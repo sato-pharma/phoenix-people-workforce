@@ -23,12 +23,13 @@ import { directionsUrl } from "@/lib/phoenix-crm/directions";
 
 const PAGE = 25;
 
-const KIND_ACCENT: Record<ProspectKind, string> = { clinic: "border-l-sky-700", doctor: "border-l-indigo-800", hospital: "border-l-amber-700" };
+/** `PROSPECT_KIND_COLOUR` written out, so the dark theme leaves it alone. */
+const KIND_ACCENT: Record<ProspectKind, string> = { clinic: "border-l-[#86198f]", doctor: "border-l-[#2563eb]", hospital: "border-l-[#d97706]" };
 
 export function KindTag({ kind }: { kind: ProspectKind }) {
   return (
     <>
-      <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 self-center" style={{ backgroundColor: PROSPECT_KIND_COLOUR[kind] }} />
+      <span aria-hidden className="phx-light-island inline-block h-2.5 w-2.5 shrink-0 self-center" style={{ backgroundColor: PROSPECT_KIND_COLOUR[kind] }} />
       <CrmPill tone="info">{PROSPECT_KIND_ONE[kind]}</CrmPill>
     </>
   );

@@ -10,13 +10,14 @@
  * 🔴 IT WATCHES NOBODY. Nothing is stored about who opened it, what he tapped or where he stood.
  */
 
+import { MY_MAP_LAYER_COLOUR } from "@/lib/phoenix-crm/my-map-rules";
 import type { ProspectKind, ProspectSpeciality } from "@/lib/prospection/open-places";
 
 export const PROSPECT_KINDS: readonly ProspectKind[] = ["hospital", "clinic", "doctor"];
 export const PROSPECT_KIND_LABEL: Record<ProspectKind, string> = { clinic: "Clinics and medical centres", doctor: "Doctors", hospital: "Hospitals" };
 export const PROSPECT_KIND_ONE: Record<ProspectKind, string> = { clinic: "Clinic or medical centre", doctor: "Doctor", hospital: "Hospital" };
-/** Flat colours, one per kind. */
-export const PROSPECT_KIND_COLOUR: Record<ProspectKind, string> = { clinic: "#0369a1", doctor: "#3730a3", hospital: "#b45309" };
+/** My map's own colours, so orange is a hospital and blue a doctor on both; a clinic is neither, and green is a pharmacy. */
+export const PROSPECT_KIND_COLOUR: Record<ProspectKind, string> = { clinic: "#86198f", doctor: MY_MAP_LAYER_COLOUR.PM, hospital: MY_MAP_LAYER_COLOUR.AM };
 
 /** What each line's reps visit, read from their validated lists on 25 Dec 2026: every speciality with ten or more. */
 export const LINE_SPECIALITIES: Readonly<Record<string, readonly ProspectSpeciality[]>> = {

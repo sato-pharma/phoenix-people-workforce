@@ -23,6 +23,12 @@ export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 /** The portal's own pages. The boot script darkens only these before first paint. */
 export const PORTAL_PATH_PREFIX = "/employee-portals";
 
+/**
+ * On <html> while a portal screen is on show, light or dark. src/styles/portal-light.css hangs on it: the light
+ * portal's gold and sand (owner, 25 Dec 2026) reach a dialog drawn outside the shell, and never an admin page.
+ */
+export const PORTAL_CLASS = "phx-portal";
+
 /** Only a stored "dark" is Dark. Anything else — nothing, the retired "system" (Auto), a hand edit — is Light. */
 export function parseThemePreference(raw: string | null | undefined): ThemePreference {
   return raw === "dark" ? "dark" : "light";
@@ -48,11 +54,13 @@ export function isPortalPath(pathname: string): boolean {
 }
 
 /**
- * The blocking script in app/layout.tsx's <head>: on a portal page, a dark choice is on <html> before
- * the first paint, so a dark screen never flashes white on load. Built from the constants above so
+ * The blocking script in app/layout.tsx's <head>: on a portal page, the portal's class and a dark choice are on
+ * <html> before the first paint, so a dark screen never flashes white and a gold tag never flashes green. Built from the constants above so
  * there is one copy of the rule; try/catch because storage can throw, and the failure
  * mode of a throw here is a blank page — the catch leaves the page light.
  */
 export const PORTAL_THEME_BOOT_SCRIPT = `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)},x=${JSON.stringify(
   PORTAL_PATH_PREFIX,
-)},p=window.location.pathname,s=window.localStorage.getItem(k);if(p!==x&&p.indexOf(x+"/")!==0)return;if(s==="dark"){var e=document.documentElement;e.classList.add("dark");e.style.colorScheme="dark";}}catch(e){}})();`;
+)},p=window.location.pathname;if(p!==x&&p.indexOf(x+"/")!==0)return;var e=document.documentElement;e.classList.add(${JSON.stringify(
+  PORTAL_CLASS,
+)});if(window.localStorage.getItem(k)==="dark"){e.classList.add("dark");e.style.colorScheme="dark";}}catch(e){}})();`;

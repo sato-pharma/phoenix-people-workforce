@@ -14,7 +14,7 @@
  *
  * 🔴 A GROUP WEARS ITS PINS' OWN COLOUR (owner, 2026-10-31: "validated doctors near each other are colored the
  * same color as the reps list"). Pins of different colours are never grouped together, so an AM tile is amber, a
- * PM tile indigo and a pharmacy tile teal — or, coloured by visits, the tier its places share.
+ * PM tile blue and a pharmacy tile green — or, coloured by visits, the tier its places share.
  *
  * 🔴 "WHERE AM I" IS DRAWN, NEVER SENT. The browser's own reading of where the phone is becomes one square on this
  * map and nothing else: it is not posted, not stored, and no distance to any pin is ever worked out from it.
@@ -50,7 +50,8 @@ import { groupPins, insideBounds, spreadTiles, type GeoBounds, type MapGroup } f
 const SQUARE = "M -9 -9 L 9 -9 L 9 9 L -9 9 z";
 const PICKED_STROKE = "#ea580c";
 const NEW_STROKE = "#0f172a";
-const ME_FILL = "#2563eb";
+/** Where the phone is: near-black, because blue is PM's own colour. */
+const ME_FILL = "#0f172a";
 
 /** One pin as the screen wants it drawn. */
 export type DrawnPin = {
@@ -386,7 +387,7 @@ export function MyMapCanvas({
       ) : null}
       {me === "shown" ? (
         <p className="mt-2 break-words text-xs font-semibold leading-5 text-slate-500">
-          The blue square is you. It is drawn on this screen only and is not saved anywhere.
+          The black square is you. It is drawn on this screen only and is not saved anywhere.
         </p>
       ) : null}
     </div>

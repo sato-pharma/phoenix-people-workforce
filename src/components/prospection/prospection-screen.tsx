@@ -197,7 +197,7 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
                   >
                     <span
                       aria-hidden
-                      className="inline-block h-3.5 w-3.5 shrink-0 border-2 border-white"
+                      className="phx-light-island inline-block h-3.5 w-3.5 shrink-0 border-2 border-white"
                       style={{ backgroundColor: on ? PROSPECT_KIND_COLOUR[kind] : "#e2e8f0", outline: "1px solid #cbd5e1" }}
                     />
                     <span className="min-w-0 flex-1 break-words">{PROSPECT_KIND_LABEL[kind]}</span>

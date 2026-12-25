@@ -16,7 +16,8 @@
  *
  * NO KEY, NO QUOTA. OpenFreeMap needs no key, no account and no referrer list, so a map can no longer
  * fail for a missing or mis-restricted browser key. The © OpenStreetMap credit is kept on every map
- * (the compact attribution button): the tiles are free on that condition.
+ * (the compact attribution button): the tiles are free on that condition. A small picture of a map that
+ * prints the credit in words under itself passes `creditPrintedBelow` and wears no button.
  *
  * Square edges: the house rule zeroes MapLibre's own rounded controls in `app/globals.css`.
  */
@@ -107,6 +108,11 @@ function toLngLat(point: LatLngLiteral): [number, number] {
 
 /** MapLibre's own class on a map box: it holds `overflow: hidden`, which keeps the pins inside the map. */
 const MAP_EDGE_CLASS = "maplibregl-map";
+/**
+ * The tiles are light in the portal's dark theme too, so everything drawn on them stays light. Without it the theme
+ * repainted the pins (blue to brown, orange to cream) while the legend beside them kept its colours (25 Dec 2026).
+ */
+const MAP_LIGHT_CLASS = "phx-light-island";
 
 let modulePromise: Promise<MapLibreModule> | null = null;
 
@@ -305,7 +311,7 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
       // A map stands upright and flat unless its screen asks to tilt and turn (Egypt Live, 16 Dec 2026).
       const threeD = options.threeD === true;
       this.native = new maplibre.Map({
-        attributionControl: { compact: true },
+        attributionControl: options.creditPrintedBelow === true ? false : { compact: true },
         bearing: threeD && typeof options.heading === "number" ? options.heading : 0,
         center: toLngLat(center),
         container: element,
@@ -357,8 +363,12 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
       // (Territory Management's Full screen swaps "h-[560px] w-full" for "h-full w-full") writes the whole
       // attribute again and wipes MapLibre's class. The pins then spilled out of the map over the legend above
       // it (production, 15 Dec 2026). The class is put back the moment it goes; adding it changes nothing else.
+      // The light class is kept the same way.
+      element.classList.add(MAP_LIGHT_CLASS);
       this.keepEdge = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
-        if (!this.removed && !element.classList.contains(MAP_EDGE_CLASS)) element.classList.add(MAP_EDGE_CLASS);
+        if (this.removed) return;
+        if (!element.classList.contains(MAP_EDGE_CLASS)) element.classList.add(MAP_EDGE_CLASS);
+        if (!element.classList.contains(MAP_LIGHT_CLASS)) element.classList.add(MAP_LIGHT_CLASS);
       });
       this.keepEdge?.observe(element, { attributeFilter: ["class"], attributes: true });
       byElement.set(element, this);

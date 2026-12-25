@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { areaBox, buildProspects, kmBetween, ourListsMatcher, ownBrick, PROSPECT_REACH_KM, type ListedCustomer, type ProspectBrick } from "@/lib/prospection/match";
 import { egyptPhone, OPEN_PLACE_SAME_POINT_MOST, sortOpenPlace, sortOpenPlaces, type OpenPlaceRow } from "@/lib/prospection/open-places";
-import { LINE_SPECIALITIES, phoneText, releaseMonth, type ProspectRow } from "@/lib/prospection/rules";
+import { LINE_SPECIALITIES, phoneText, PROSPECT_KIND_COLOUR, releaseMonth, type ProspectRow } from "@/lib/prospection/rules";
 
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -136,6 +136,10 @@ function theDoorAndTheReader() {
     const screen = stripComments(readFileSync(file, "utf8"));
     assert.ok(!/fetch\(|sendBeacon|getCurrentPosition|watchPosition/.test(screen), `${file} sends nothing about who looked at what`);
   }
+
+  // A card's edge, its square and its pin are one colour, in the dark theme too.
+  const parts = readFileSync("src/components/prospection/prospect-parts.tsx", "utf8");
+  for (const [kind, colour] of Object.entries(PROSPECT_KIND_COLOUR)) assert.ok(parts.includes(`${kind}: "border-l-[${colour}]"`), `${kind} wears its pin's colour`);
 
   // The table is ours to read on the server only.
   const migration = readFileSync("supabase/migrations/20261225175133_prospect_places.sql", "utf8");

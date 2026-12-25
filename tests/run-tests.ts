@@ -2358,6 +2358,7 @@ import { runPlaceReviewDeckTests } from "./place-review-deck.test.ts";
 import { runPhoenixCrmPlaceMatchGroupsTests } from "./phoenix-crm-place-match-groups.test.ts";
 import { runPhoenixCrmCustomerMatchGroupsTests } from "./phoenix-crm-customer-match-groups.test.ts";
 import { runPhoenixCrmSameSpotTests } from "./phoenix-crm-same-spot.test.ts";
+import { runPhoenixCrmOtherDaysTests } from "./phoenix-crm-other-days.test.ts";
 import { runPhoenixCrmValidateStepsTests } from "./phoenix-crm-validate-steps.test.ts";
 import { runPhoenixCrmOffplanCapTests } from "./phoenix-crm-offplan-cap.test.ts";
 import { runPhoenixCrmOffplanExemptionTests } from "./phoenix-crm-offplan-exemption.test.ts";
@@ -2370,6 +2371,7 @@ import { runPhoenixCrmPlanInsightTests } from "./phoenix-crm-plan-insight.test.t
 import { runCustomerIdentitySuggestionTests } from "./customer-identity-suggestions.test.ts";
 import { runPhoenixCrmWave2ReportTests } from "./phoenix-crm-wave2-reports.test.ts";
 import { runPhoenixCrmTeamCalendarManagerDaysTests } from "./phoenix-crm-team-calendar-manager-days.test.ts";
+import { runPhoenixCrmTeamVisitsTogetherTests } from "./phoenix-crm-team-visits-together.test.ts";
 import { runPhoenixCrmInsightReportsTests } from "./phoenix-crm-insight-reports.test.ts";
 import { runPhoenixCrmListAdmissionTests } from "./phoenix-crm-list-admission.test.ts";
 import { runPhoenixCrmListRowFactsTests } from "./phoenix-crm-list-row-facts.test.ts";
@@ -4337,6 +4339,7 @@ await runTest("the attendance report given a team reads that team alone, and hol
 await runTest("the Business Review reads a month of visits in one request, and counts what the day-by-day read counts", runBusinessReviewVisitRowsTests);
 await runTest("the national sales manager's calendar reads his own line alone, and holds the company build's own rows", runNsmTeamCalendarOwnLineTests);
 await runTest("Phoenix CRM Team Calendar: the managers' days are read together, once a visit, and no planned customer is read to be counted", runPhoenixCrmTeamCalendarManagerDaysTests);
+await runTest("Visits — Yesterday and Today: the reads start together, the figures stay the same, and a failed read is said", runPhoenixCrmTeamVisitsTogetherTests);
 await runTest("expense metrics", runExpenseMetricsTests);
 await runTest("payroll money rounding", runPayrollMoneyTests);
 await runTest("sales money rounding", runSalesMoneyRoundingTests);
@@ -9344,6 +9347,11 @@ await runTest(
 await runTest(
   "Phoenix CRM same spot (owner, 23 Dec 2026): a rep adding a hospital where one of his already stands is asked once whether it is that one, on both doors he adds through, before the save is sent - never refused, never told how near",
   runPhoenixCrmSameSpotTests,
+);
+
+await runTest(
+  "Phoenix CRM other clinic days (owner, 25 Dec 2026): a rep who goes on or saves with one clinic day only is asked once whether the customer receives on other days, on all four forms that save a clinic's hours, and the days he picks take the hours he typed - a second press goes on without an answer, so it never refuses, and it never says why it asks",
+  runPhoenixCrmOtherDaysTests,
 );
 
 await runTest(
