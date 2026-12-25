@@ -443,7 +443,7 @@ function archivedMidMonthDoctorKeepsHisVisits() {
 
   // The loader must hand the closed listings over, or the rule above never runs on a real board.
   const loader = readFileSync(new URL("../src/lib/crm/phoenix-kpi-data.ts", import.meta.url), "utf8");
-  assert.ok(loader.includes("loadFormerPanelRows(input.month, narrowed?.hrIds)"), "the KPI loader reads the month's closed list periods");
+  assert.match(loader, /loadFormerPanelRows\(input\.month, narrowed && narrowed\.hrIds\.length <= FORMER_PANEL_MAX_HR_IDS \? narrowed\.hrIds : undefined\)/, "the KPI loader reads the month's closed list periods, the company's when the scope is too wide for one address");
   assert.ok(loader.includes("formerPanel: formerPanelByRep.get(key) ?? [],"), "and passes each rep his own");
 }
 
