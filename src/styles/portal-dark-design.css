@@ -117,7 +117,7 @@
   }
 
   html.dark .employee-portal-shell
-    :is(.h-px, .h-0\.5, .h-\[2px\], .h-\[3px\]):is(.w-full, .inset-x-0, .left-0):is(
+    :is(.h-px, .h-0\.5, .h-1.absolute, .h-\[2px\], .h-\[3px\]):is(.w-full, .inset-x-0, .left-0):is(
       [class*="bg-sky-"],
       [class*="bg-blue-"],
       [class*="bg-indigo-"],
@@ -160,6 +160,71 @@
     fill: var(--phx-ink-faint, #b39d91) !important;
   }
 
+  /* The skeleton of that band wears the same edge while a page is on its way. */
+  html.dark .employee-portal-shell .bg-\[\#08111f\].border-slate-800 {
+    border-color: var(--phx-line, #2c2c31);
+  }
+
+  /* ── The shared buttons and tags that paint from a token ────────────────────────────────────────
+     The primary button is the one accent with white words; the token's bright orange is a word's colour.
+     A tag on the warning gold takes dark words, and the pressed accent is lifted where it is a word. */
+  html.dark .employee-portal-shell .bg-primary {
+    background-color: #ce4717;
+    color: #ffffff;
+  }
+  html.dark .employee-portal-shell .bg-primary:hover {
+    background-color: #db5522;
+  }
+  html.dark .employee-portal-shell .bg-phx-warn.text-white {
+    color: #2c1512;
+  }
+  html.dark .employee-portal-shell .text-phx-accent-press {
+    color: #f69058;
+  }
+  /* A grey rank badge: white on pale slate read 1.5:1. */
+  html.dark .employee-portal-shell
+    .text-white:is(
+      [style*="background-color:#94a3b8" i], [style*="background-color: rgb(148, 163, 184)"],
+      [style*="background-color:#cbd5e1" i], [style*="background-color: rgb(203, 213, 225)"]
+    ) {
+    background-color: #3d3d44 !important;
+  }
+
+  /* ── The Monthly Closing table ──────────────────────────────────────────────────────────────────
+     In light it is a crisp orange grid with a navy, a purple and a brown column head and a peach total.
+     On black that is every colour at once: the grid becomes the hairline, a product still ends in the
+     orange under its head, and each special column is one step of the wings' browns. */
+  html.dark table.phx-closing-grid th,
+  html.dark table.phx-closing-grid td {
+    border-color: #34302f !important;
+  }
+  html.dark table.phx-closing-grid .phx-contr {
+    background-color: #2c1a15 !important;
+  }
+  html.dark table.phx-closing-grid thead th.phx-family {
+    background-color: #3a1d12 !important;
+    color: #fdd9b0 !important;
+  }
+  html.dark table.phx-closing-grid thead th.phx-office {
+    background-color: #241a18 !important;
+    color: #eddacc !important;
+    box-shadow: inset 0 -2px 0 #c49f8d;
+  }
+  html.dark table.phx-closing-grid td:is(.bg-\[\#FBD8A6\], .bg-\[\#F4C078\]) {
+    background-color: #241915;
+    color: #f3e4d9;
+  }
+  html.dark table.phx-closing-grid td.bg-\[\#F4C078\] {
+    background-color: #33211a;
+  }
+  /* The target columns stay orange there (his "make the tgt orange"). */
+  html.dark table.phx-closing-grid td.text-orange-900:is(.bg-\[\#FBD8A6\], .bg-\[\#F4C078\]) {
+    color: #fcc07f;
+  }
+  html.dark table.phx-closing-grid td:is(.bg-\[\#FBD8A6\], .bg-\[\#F4C078\]) * {
+    color: inherit;
+  }
+
   /* The palest step of a hue is a dark panel here, so a word written in it (the count on a chosen orange
      tab) vanished. As words it is only ever used on a filled ground: it stays pale. */
   html.dark .employee-portal-shell
@@ -196,7 +261,7 @@
   html.dark .employee-portal-shell [style*="width"]:is(.bg-orange-400, .bg-orange-500, .bg-orange-600, .bg-\[\#F05A1A\], .bg-\[\#f47b20\]) {
     background-image: linear-gradient(90deg, var(--phx-shade-vermilion));
   }
-  html.dark .employee-portal-shell [style*="width"]:is(.bg-rose-400, .bg-rose-500, .bg-rose-600, .bg-red-500, .bg-red-600) {
+  html.dark .employee-portal-shell [style*="width"]:is(.bg-rose-400, .bg-rose-500, .bg-rose-600, .bg-red-400, .bg-red-500, .bg-red-600) {
     background-image: linear-gradient(90deg, var(--phx-shade-crimson));
   }
   html.dark .employee-portal-shell [style*="width"]:is(.bg-sky-400, .bg-sky-500, .bg-blue-500, .bg-sky-600) {

@@ -413,12 +413,12 @@ export function isMeaningHue(text) {
 }
 
 /** The palette family a hard-coded colour belongs to, read from its hue; null for a grey. */
-export function hueFamily(text) {
+export function hueFamily(text, leastChroma = 45) {
   const c = parseColor(text);
   if (!c) return null;
   const max = Math.max(c.r, c.g, c.b);
   const d = max - Math.min(c.r, c.g, c.b);
-  if (d < 45) return null;
+  if (d < leastChroma) return null;
   const h = (((max === c.r ? ((c.g - c.b) / d) % 6 : max === c.g ? (c.b - c.r) / d + 2 : (c.r - c.g) / d + 4) * 60) + 360) % 360;
   if (h < 12 || h >= 342) return "red";
   if (h < 29) return "orange";
@@ -458,9 +458,11 @@ function mixHex(a, b, share) {
 }
 
 /** Every hex colour written anywhere in src/ and app/ — the values a drawing's fill= and stroke= can carry. */
-export function scanHexLiterals(root) {
+export function scanHexLiterals(root, { screensOnly = false } = {}) {
   const found = new Set();
   for (const file of [...walk(path.join(root, "src"), []), ...walk(path.join(root, "app"), [])].sort()) {
+    // A colour a screen can paint inline sits in a component; an email's and a PDF's never reach a page.
+    if (screensOnly && (!file.endsWith(".tsx") || /[\\/]emails?[\\/]|[\\/]pdf[\\/]|-pdf\./.test(file))) continue;
     const source = fs.readFileSync(file, "utf8");
     for (const m of source.matchAll(/["'`]#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})["'`]/g)) {
       const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1];
@@ -487,14 +489,15 @@ export function drawingColour(hex, kind) {
   if (kind === "text") {
     if (L >= 0.6) return null;
     if (L < 0.06) return DARK.ink;
-    if (contrast(c, parseColor(DARK.surface)) >= 7) return null;
+    // A slate that already reads well still carries its blue: it takes the page's own quiet word.
+    if (contrast(c, parseColor(DARK.surface)) >= 7) return c.b - c.r >= 14 ? NEUTRAL_DARK[500] : null;
     const up = lift(hex, 7);
     return isMeaningHue(hex) ? up : neutralTwin(up);
   }
   if (L >= 0.6) return DARK.surface2;
   if (L < 0.03) return neutralTwin(hex);
   if (contrast(c, parseColor(DARK.surface)) >= 3) return null;
-  return lift(hex, 3.2);
+  return neutralTwin(lift(hex, 3.2));
 }
 
 /** A light colour as a quiet dark tint of itself; a translucent white as nothing. */
@@ -560,6 +563,12 @@ export function buildPortalDarkCss(root) {
   // The same band's orange words (a table head's "Medical rep" in orange-700) were brown at 3.7:1; they
   // take the orange the rest of the page writes in. Every orange FILL in dark mode is set by its own rule.
   for (const step of [600, 700, 800]) bandGreys.push(`  --color-orange-${step}: ${FEATHERS.orange.word};`);
+  // Its bright green, amber, red and blue words (a top rep's 106.6%) are the feathers' words. Fills are named
+  // class by class below, so only words and lines read these.
+  for (const family of families) {
+    if (NEUTRALS.includes(family) || family === "orange" || !FEATHERS[family]) continue;
+    for (const step of [300, 400]) if (palette.has(`${family}-${step}`)) bandGreys.push(`  --color-${family}-${step}: ${FEATHERS[family].word ?? NEUTRAL_DARK[600]};`);
+  }
 
   // Restore: an element with a strong fill gets the light palette back, for itself and its contents.
   const restore = [];
@@ -736,7 +745,8 @@ export function buildPortalDarkCss(root) {
       }
       return groups;
     };
-    const vivid = scanHexLiterals(root).filter((hex) => {
+    const onScreens = scanHexLiterals(root, { screensOnly: true });
+    const vivid = onScreens.filter((hex) => {
       const c = parseColor(hex);
       return c && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) >= 90;
     });
@@ -744,6 +754,27 @@ export function buildPortalDarkCss(root) {
     for (const [feather, hexes] of byFeather(chips, "word")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => ["0", "1", "2"].flatMap((d) => [`[style*="${h}${d}" i]`, `[style*="rgba(${rgb(h)}, 0.${d}"]`])).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${feather} !important; }`);
     const cold = vivid.filter((hex) => ["green", "teal", "blue", "violet", "pink"].includes(hueFamily(hex)));
     for (const [feather, hexes] of byFeather(cold, "shape")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`]).join(", ")}):empty${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    // A filled badge (a rank number) carries white words, so it takes the deep feather.
+    const ground = (h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`];
+    const strong = vivid.filter((hex) => luminance(parseColor(hex)) < 0.6 && ["green", "teal", "blue", "violet", "pink", "red"].includes(hueFamily(hex)));
+    for (const [feather, hexes] of byFeather(strong, "deep")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(ground).join(", ")}):not(:empty)${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    // A word coloured inline (an achievement in green or red) on a ground that is not its own. The browser
+    // writes "color:" first or after a semicolon, which is what keeps "background-color:" out of these.
+    const words = new Map();
+    for (const hex of strong) {
+      const word = featherOf(hex, "word") ?? NEUTRAL_DARK[600];
+      words.set(word, [...(words.get(word) ?? []), hex]);
+    }
+    for (const [word, hexes] of words) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => [`[style^="color:${h}" i]`, `[style*=";color:${h}" i]`, `[style^="color: rgb(${rgb(h)})"]`, `[style*="; color: rgb(${rgb(h)})"]`]).join(", ")}):not([style*="background"])${NOT_ISLAND}:not(.phx-honour-strip *) { color: ${word} !important; }`);
+    // A pale tinted tag (green "Reached the line", cream "points to go") is the raised ground with its feather's word.
+    const tags = new Map();
+    for (const hex of onScreens) {
+      const family = luminance(parseColor(hex)) >= 0.75 ? hueFamily(hex, 12) : null;
+      if (!family) continue;
+      const word = (FEATHERS[{ teal: "green", pink: "red" }[family] ?? family] ?? {}).word ?? DARK.ink;
+      tags.set(word, [...(tags.get(word) ?? []), hex]);
+    }
+    for (const [word, hexes] of tags) inlineRules.push(`  ${SCOPE} span:is(${hexes.flatMap(ground).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${word} !important; }`);
   }
 
   const header = `/* GENERATED by scripts/generate-portal-dark-palette.mjs from scripts/lib/portal-dark-palette.mjs —

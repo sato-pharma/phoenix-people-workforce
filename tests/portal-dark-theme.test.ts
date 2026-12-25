@@ -191,6 +191,29 @@ export async function runPortalDarkThemeTests() {
     fills += 1;
   }
   assert.ok(fills > 30, `the filled blocks were found and judged (${fills})`);
+  // Every colour a rule writes, in the generated file and in the hand-made one, is a wings' colour or a grey:
+  // nothing cold and nothing green is left on a dark page. A map is the one exception, and it is an island.
+  const handMade = readFileSync("src/styles/portal-dark-design.css", "utf8");
+  for (const [name, css] of [["the generated rules", committed.slice(committed.indexOf("@layer utilities"))], ["the hand-made rules", handMade]] as const) {
+    let judged = 0;
+    for (const body of css.matchAll(/\{([^{}]*)\}/g)) {
+      for (const colour of (body[1] ?? "").matchAll(/: *(#[0-9a-f]{6})\b/gi)) {
+        const hue = hueOf(colour[1]);
+        const { r, g, b } = palette.resolveDarkValue(colour[1]);
+        judged += 1;
+        assert.ok(hue === null || Math.max(r, g, b) - Math.min(r, g, b) < 28 || (hue >= 4 && hue <= 44), `${name} write only the wings' colours: ${colour[1]}`);
+      }
+    }
+    assert.ok(judged > 20, `${name} were read (${judged})`);
+  }
+  // An inline colour is the wings' too: a chart's swatch and bar match the chart's own shapes, a rank badge takes
+  // the deep feather under its white number, and a word is told apart from "background-color:".
+  const lineWith = (...parts: string[]) => committed.split("\n").find((line) => parts.every((part) => line.includes(part))) ?? "";
+  const violet = palette.featherOf("#8b5cf6", "shape");
+  assert.ok(lineWith('[style*="background-color:#8b5cf6" i]', ":empty:not").includes(`background-color: ${violet} !important`), "a violet swatch is the same feather as the violet series it names");
+  assert.ok(lineWith('[style*="background-color:#10b981" i]', ":not(:empty)").includes(`background-color: ${palette.featherOf("#10b981", "deep")} !important`), "a green rank badge is the deep feather");
+  const greenWord = lineWith('[style^="color:#10b981" i]', '[style*="; color: rgb(16, 185, 129)"]');
+  assert.ok(greenWord.includes(`color: ${palette.featherOf("#10b981", "word")} !important`) && greenWord.includes(':not([style*="background"])'), "a green word painted inline is the good feather's word");
   assert.equal(palette.featherOf("#25D366", "shape"), null, "WhatsApp's own green is a brand mark, never repainted");
   assert.notEqual(palette.featherOf("#0ea5e9", "shape"), palette.featherOf("#6d28d9", "shape"), "two hues of one chart stay two colours");
   assert.notEqual(palette.featherOf("#bae6fd", "shape"), palette.featherOf("#0369a1", "shape"), "and so do two shades of one hue");
@@ -247,7 +270,7 @@ export async function runPortalDarkThemeTests() {
   assert.match(design, /\.text-slate-200, \.text-slate-300[^{]*\{\n\s*color: var\(--phx-ink-faint, #b39d91\);/, "the 200 and 300 greys as words read 6:1, not 1.6:1");
 // "premium polish, make the lines grading, shaded script" (owner, 25 Dec 2026): an edge, a bar and the script
   // name are shaded from dark to bright. Lines and script only, and never a glow.
-  assert.match(design, /\[style\*="linear-gradient"\]\n\s*\):not\(\.phx-honour-strip \*, \.phx-sigcard \*, nav \*\) \{\n\s*background-color: transparent !important;\n\s*background-image: var\(--phx-line-edge\) !important;\n\s*box-shadow: none !important;/, "a thin decorative rule is the shaded edge, without a glow");
+  assert.match(design, /\[style\*="linear-gradient"\]\n\s*\):not\(\.phx-honour-strip \*, \.phx-sigcard \*, nav \*, \[style\*="width"\]\) \{\n\s*background-color: transparent !important;\n\s*background-image: var\(--phx-line-edge\) !important;\n\s*box-shadow: none !important;/, "a thin decorative rule is the shaded edge, without a glow");
   assert.match(design, /\.phx-honour-strip > span\.h-\\\[3px\\\] \{[^}]*var\(--phx-line-band\)/, "his honour strip's two rules wear the wings in dark");
   for (const feather of ["gold", "sand", "vermilion", "crimson", "taupe"]) {
     assert.ok(design.includes(`linear-gradient(90deg, var(--phx-shade-${feather}))`), `a ${feather} progress bar is shaded along its length`);
@@ -272,7 +295,7 @@ export async function runPortalDarkThemeTests() {
     "his honour strip carries the scope class the accent rules skip",
   );
   const inlineAccentRules = committed.split("\n").filter((l) => l.includes('[style*="background-color:#0ea5e9" i]') || l.includes('[style*="#0ea5e91" i]'));
-  assert.equal(inlineAccentRules.length, 2, "a decorative inline accent has a thin-rule rule and a tinted-chip rule");
+  assert.equal(inlineAccentRules.length, 4, "a decorative inline accent has a thin-rule rule, a tinted-chip rule, a swatch rule and a filled-badge rule");
   for (const rule of inlineAccentRules) {
     assert.ok(rule.includes(":not(.phx-honour-strip *)"), `an inline accent rule never reaches his honour strip: ${rule.trim().slice(0, 80)}`);
   }
