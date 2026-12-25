@@ -52,4 +52,4 @@ working on these files loads BOTH files — nothing that used to arrive stopped 
 - 🔴 **NOTHING THE SUPER ADMIN DID IS UNDONE OR CONTRADICTED BELOW HIM** (owner, 2026-11-20: *"the SFE can never return it back"*). Moving or removing his place, dropping, moving or bringing back a customer whose standing is his, refusing a step he approved, returning a plan he approved and turning round his doctor-list answer are refused before the write with `SUPER_ADMIN_APPROVAL_IS_FINAL_TEXT` ("This is the system administrator's decision. You have no right to override it."). His bulk loads and housekeeping never lock. `server/super-admin-approval.ts`; account: `docs/phoenix-crm-validation-feedback.md`, "Nothing the Super Admin did is undone below him". Pinned by `tests/phoenix-crm-super-admin-approval-is-final.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (1):** `.claude/module-notes/phoenix-crm-approvals.md` — open it before acting on anything this module's notes may cover.

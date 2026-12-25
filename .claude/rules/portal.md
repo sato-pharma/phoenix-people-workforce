@@ -56,4 +56,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - **A PHONE SHOWS ONE "+", AND NO COUNT SITS AT THE RIGHT EDGE OF A RIGHT-HAND TILE** (owner's screenshot, 24 Dec 2026). The top bar's "+ New" starts at `sm`; below it the floating button carries the same list, and the 44px goes to the role label, which had run out of the 54px bar. Offline on a phone the warning takes the bar alone. The rep's Exact / Above / Below print the count FIRST, because the floating button covers a right-aligned one. Pinned by `tests/portal-bottom-nav-godmode.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (44):** `.claude/module-notes/portal.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (48):** `.claude/module-notes/portal.md` — open it before acting on anything this module's notes may cover.
