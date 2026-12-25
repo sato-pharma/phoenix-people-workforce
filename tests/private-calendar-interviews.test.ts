@@ -145,7 +145,7 @@ export function runPrivateCalendarInterviewsTests() {
       "loadAttendanceItems(people, start, end)",
       "loadVacationItems(people, start, end)",
       "loadExcuseItems(people, start, end)",
-      "loadPlanPrivateCalendarItems(people, start, end)",
+      "loadPlanPrivateCalendarItems(people, start, end, { customerCounts: false })",
       "loadOutstationTripPrivateCalendarItems(people, start, end)",
       "loadInterviewPrivateCalendarItems(people, start, end)",
       "loadAcceptedReviewDays({ end, start })",

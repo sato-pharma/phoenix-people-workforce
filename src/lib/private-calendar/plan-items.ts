@@ -298,8 +298,8 @@ export function mapManagerHalfDayToPrivateCalendarItem(
 }
 
 /** His signed-off Phoenix CRM half-days for these people, as calendar items. */
-async function loadManagerPlanPrivateCalendarItems(employeeHrIds: string[], start: string, end: string): Promise<PrivateCalendarItem[]> {
-  const halfDays = await loadManagerPlanHalfDays({ from: start, to: end, managerHrIds: employeeHrIds, statuses: ["first_approved", "approved"] });
+async function loadManagerPlanPrivateCalendarItems(employeeHrIds: string[], start: string, end: string, customerCounts: boolean): Promise<PrivateCalendarItem[]> {
+  const halfDays = await loadManagerPlanHalfDays({ customerCounts, from: start, to: end, managerHrIds: employeeHrIds, statuses: ["first_approved", "approved"] });
   if (halfDays.length === 0) return [];
   const names = await loadPeopleNames(halfDays.flatMap((halfDay) => [halfDay.repHrId, halfDay.decidedByHrId, halfDay.seniorHrId, ...halfDay.seniorHrIds]));
   return halfDays.map((halfDay) =>
@@ -333,6 +333,8 @@ export async function loadPlanPrivateCalendarItems(
   employeeHrIds: string[],
   start: string,
   end: string,
+  // Phoenix CRM's calendar never prints "Customers planned", so it does not read every planned customer to count them.
+  options: { customerCounts?: boolean } = {},
 ): Promise<{ items: PrivateCalendarItem[]; ready: boolean }> {
   const lookupKeys = Array.from(
     new Set(employeeHrIds.flatMap((value) => hrIdLookupKeys(String(value ?? "").trim())).filter(Boolean)),
@@ -364,7 +366,7 @@ export async function loadPlanPrivateCalendarItems(
       }
     }
     try {
-      items.push(...(await loadManagerPlanPrivateCalendarItems(employeeHrIds, start, end)));
+      items.push(...(await loadManagerPlanPrivateCalendarItems(employeeHrIds, start, end, options.customerCounts !== false)));
     } catch (error) {
       // A database without the plan's tables yet adds nothing; anything else fails the source like the legacy read.
       if (!/phoenix_crm_manager_plan|PGRST205|42P01/i.test(error instanceof Error ? error.message : JSON.stringify(error))) throw error;
