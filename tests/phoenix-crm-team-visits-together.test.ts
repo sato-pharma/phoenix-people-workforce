@@ -122,9 +122,12 @@ async function noReadWaitsForOneItDoesNotUse(): Promise<void> {
       assert.ok(first(table) >= 0 && first(table) < secondWave, `${table} is asked for before anything that needs an answer first`);
     }
   });
-  // On a Saturday today and yesterday sit in two weeks, and both are asked for at once.
-  await withPostgrestStandIn(database(), async (seen) => {
-    await loadTeamVisitsReport(viewer({}, YESTERDAY));
+  // On a Saturday today and yesterday sit in two weeks, both are asked for at once, and each day reads its own.
+  const saturday = database();
+  saturday.tables.phoenix_crm_manager_plan_slots.push({ area_name: "Nasr City", half: "AM", id: id(802), kind: "single_visit", plan_date: YESTERDAY, plan_id: id(800) });
+  await withPostgrestStandIn(saturday, async (seen) => {
+    const day = district(await loadTeamVisitsReport(viewer({}, YESTERDAY)), "T-1").managerDay!;
+    assert.deepEqual([day.yesterday.headline, day.today.headline], ["Nothing planned", "Single visit day"], "the new week's plan is today's, and last week had none");
     const weeks = reads(seen, PLANS).map((entry) => entry.params.get("week_start"));
     assert.deepEqual(weeks.sort(), ["eq.2026-12-12", `eq.${YESTERDAY}`]);
     const slots = seen.findIndex((entry) => entry.table === "phoenix_crm_manager_plan_slots");
