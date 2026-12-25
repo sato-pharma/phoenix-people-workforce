@@ -4,16 +4,19 @@ import { GlobalErrorReporter } from "@/components/layout/global-error-reporter";
 import { PageTimingBeacon } from "@/components/layout/page-timing-beacon";
 import { PhxLiveBanner } from "@/components/layout/phx-live-banner";
 import { ReportingErrorBoundary } from "@/components/layout/reporting-error-boundary";
+import { SeasonProvider } from "@/components/layout/season-provider";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { ThemedToaster } from "@/components/layout/themed-toaster";
 import { CspNonceProvider } from "@/components/security/csp-nonce-provider";
 import { systemIdentity } from "@/config/system-settings";
 import { DOM_TRANSLATE_GUARD_BOOT_SCRIPT } from "@/lib/error-monitor/dom-translate-guard";
 import { PAGE_FILE_RETRY_BOOT_SCRIPT } from "@/lib/error-monitor/page-file-retry";
+import { PATH_HEADER } from "@/lib/navigation/shell-headers";
 import { CSP_NONCE_HEADER } from "@/lib/security/content-security-policy";
 import { CSP_NONCE_CAPTURE_BOOT_SCRIPT } from "@/lib/security/csp-nonce";
 import { inlineScriptLiteral } from "@/lib/security/inline-script-literal";
 import { PORTAL_THEME_BOOT_SCRIPT } from "@/lib/theme/portal-theme";
+import { CHRISTMAS_ENDS_AT, seasonNow } from "@/lib/theme/season";
 import {
   DEFAULT_DISPLAY_SCALE,
   DISPLAY_SCALE_CSS_VAR,
@@ -117,6 +120,8 @@ export default async function RootLayout({
   // The page policy allows no inline script without it, so every <script> below carries it. Reading
   // a request header makes every page render per request — which a per-request nonce needs anyway.
   const nonce = (await headers()).get(CSP_NONCE_HEADER) ?? undefined;
+  // Christmas until 10 January 2027, then nothing at all: src/lib/theme/season.ts.
+  const season = seasonNow((await headers()).get(PATH_HEADER));
   /*
     NO translate="no" HERE, AND THAT IS A DECISION — do not re-add it without reading this.
 
@@ -153,7 +158,7 @@ export default async function RootLayout({
     2026-10-16, mostly Arabic readers on /login). The translate offer stays.
   */
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="en" className="h-full antialiased" data-season={season ?? undefined} suppressHydrationWarning>
       <body className="min-h-full bg-bg font-sans text-text">
         {/* FIRST, and before anything renders — see DISPLAY_SCALE_BOOT_SCRIPT. Moving this below
             the shell reintroduces the paint-at-100%-then-snap flash it exists to prevent. */}
@@ -177,7 +182,9 @@ export default async function RootLayout({
         <PhxLiveBanner />
         <CspNonceProvider nonce={nonce}>
           <ThemeProvider>
-            <ReportingErrorBoundary>{children}</ReportingErrorBoundary>
+            <SeasonProvider endsAt={CHRISTMAS_ENDS_AT} season={season}>
+              <ReportingErrorBoundary>{children}</ReportingErrorBoundary>
+            </SeasonProvider>
             <ThemedToaster />
           </ThemeProvider>
         </CspNonceProvider>

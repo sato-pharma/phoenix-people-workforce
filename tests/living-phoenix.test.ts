@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 
 import sharp from "sharp";
 
-import { along, AWAY, HALL_PHOENIX, HEADS, partOf, PARTS, PHONE, PHONE_PHOENIX, type PhoenixFigure } from "../src/lib/ui/living-phoenix-figures.ts";
-import { blinkAt, faceOf, MOODS, posePhoenix, stepPhoenix, stillPhoenix, type PhoenixMood, type PhoenixState } from "../src/lib/ui/living-phoenix-pose.ts";
+import { along, AWAY, HALL_PHOENIX, HEADS, partOf, PARTS, PHONE, PHONE_PHOENIX, type PhoenixFigure, wearing } from "../src/lib/ui/living-phoenix-figures.ts";
+import { blinkAt, faceOf, MOODS, posePhoenix, poseWorn, stepPhoenix, stillPhoenix, type PhoenixMood, type PhoenixState } from "../src/lib/ui/living-phoenix-pose.ts";
 
 const COLUMNS = 38;
 const ROWS = 36;
@@ -25,6 +25,9 @@ const BIRDS: readonly Bird[] = [
   { figure: HALL_PHOENIX, name: "the hall's bird", neck: [745, 1090], claws: [760, 850, 960], soles: 870, tips: [[20, 880], [28, 1080], [60, 700], [240, 370], [560, 235], [604, 20], [690, 8], [960, 60], [1010, 270], [1150, 420], [1190, 640], [1100, 830], [730, 884], [1020, 884], [30, 1300], [500, 1410], [1010, 1370]] },
   { figure: PHONE_PHOENIX, name: "the phone's bird", neck: [322, 540], claws: [280, 340, 420, 470], soles: 940, tips: [[22, 790], [90, 1075], [170, 1015], [190, 135], [285, 75], [412, 23], [472, 51], [534, 150], [280, 393], [618, 590], [470, 824], [264, 952], [497, 965], [760, 1190], [958, 1265], [1025, 1357], [836, 1398]] },
 ];
+
+/** The same two in the season's clothes: another picture on the same bird, so every rule of the bird holds for them. */
+const DRESSED: readonly Bird[] = BIRDS.map((bird) => ({ ...bird, figure: wearing(bird.figure, "christmas"), name: `${bird.name} dressed for Christmas` }));
 
 const netOf = ({ picture }: PhoenixFigure) => {
   const points = new Float32Array((COLUMNS + 1) * (ROWS + 1) * 2);
@@ -190,14 +193,17 @@ async function eyesAreWhereTheySay({ figure, name }: Bird) {
   const { eyes, files, headBox, picture } = figure;
   const paper = { height: headBox.bottom - headBox.top, width: headBox.right - headBox.left };
   assert.equal(eyes.length, HEADS, `each head of ${name} knows its eyes`);
+  // Dressed, the head that is eye to eye is in the row as well, without what hangs from it: that one is what the canvas draws.
+  const inRow = figure.worn ? HEADS : HEADS - 1;
   const row = await sharp(file(files.heads)).metadata();
-  assert.ok(Math.abs((row.width ?? 0) / (HEADS - 1) / (row.height ?? 1) - paper.width / paper.height) < 0.01, `${name}'s turned heads are in a row, each on the paper the page expects`);
+  assert.ok(Math.abs((row.width ?? 0) / inRow / (row.height ?? 1) - paper.width / paper.height) < 0.01, `${name}'s turned heads are in a row, each on the paper the page expects`);
 
   for (const [head, pair] of eyes.entries()) {
-    const own = head === 0 ? files.still : files.heads;
+    const place = head - (HEADS - inRow);
+    const own = place < 0 ? files.still : files.heads;
     const { width = 0 } = await sharp(file(own)).metadata();
-    const scale = head === 0 ? width / picture.width : width / (HEADS - 1) / paper.width;
-    const shift = head === 0 ? { x: 0, y: 0 } : { x: (head - 1) * paper.width - headBox.left, y: -headBox.top };
+    const scale = place < 0 ? width / picture.width : width / inRow / paper.width;
+    const shift = place < 0 ? { x: 0, y: 0 } : { x: place * paper.width - headBox.left, y: -headBox.top };
     for (const { bottom, ends: [left, high, right, low], top } of pair) {
       assert.ok(left < right && left > headBox.left && right < headBox.right, `${name}, head ${head}: an eye runs from its left corner to its right one, on the head's own paper`);
       const long = Math.hypot(right - left, low - high);
@@ -223,7 +229,7 @@ async function eyesAreWhereTheySay({ figure, name }: Bird) {
 /** The movement is an extra: the server sends the still picture, a phone gets its own, and who asked for less movement keeps it. */
 function stillIsEnough() {
   const source = readFileSync("src/components/auth/living-phoenix.tsx", "utf8");
-  assert.match(source, /<HallPicture [^>]*phone=\{PHONE_PHOENIX\.files\.still\} wide=\{HALL_PHOENIX\.files\.still\}/, "each window has a still picture of its own");
+  assert.match(source, /<HallPicture [^>]*phone=\{wearing\(PHONE_PHOENIX, season\)\.files\.still\} wide=\{wearing\(HALL_PHOENIX, season\)\.files\.still\}/, "each window has a still picture of its own");
   const picture = readFileSync("src/components/auth/hall-picture.tsx", "utf8");
   assert.match(picture, /<source media=\{PHONE\} srcSet=\{phone\} \/>\s*<img [^>]*src=\{wide\}/, "it is in the page the server sends, and a phone never loads the large one");
   // A window made wide on 25 Dec 2026 had the phone's bird in the air beside the hall's stone until the other picture came.
@@ -243,8 +249,74 @@ function stillIsEnough() {
   }
 }
 
+/**
+ * "the chapeau of the Papa Noel to be moving. When he moves, it moves" (owner, 25 Dec 2026): the hat's ball and his beard are
+ * left behind when his head sets off, swing, and come to rest; and they are still when he is.
+ */
+async function hangsAndSwings({ figure, name }: Bird) {
+  const { picture, room, worn } = figure;
+  assert.ok(worn && worn.pieces.length === 2, `${name} wears a hat and a beard that swing`);
+  const { data, info } = await sharp(file(worn.file)).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true });
+  const wide = info.width / HEADS;
+  const tall = info.height / worn.pieces.length;
+  assert.ok(Math.abs(wide / tall - worn.size.width / worn.size.height) < 0.01, `${name}: a paper for each piece and each head`);
+  const from = new Float32Array(2);
+  for (const [row, piece] of worn.pieces.entries()) for (let head = 0; head < HEADS; head += 1) {
+    // Its lowest painted point: the ball, or the foot of the beard. And a piece cut off by its paper would have a straight edge.
+    let foot = { x: 0, y: 0 };
+    let painted = 0;
+    let edge = 0;
+    for (let y = 0; y < tall; y += 1) for (let x = 0; x < wide; x += 1) {
+      if (data[(row * tall + y) * info.width + head * wide + x] < 128) continue;
+      painted += 1;
+      if (x < 1 || y < 1 || x >= wide - 1 || y >= tall - 1) edge += 1;
+      foot = { x, y };
+    }
+    assert.ok(painted > wide * tall * 0.08, `${name}, head ${head}: ${piece.swing} is painted`);
+    assert.equal(edge, 0, `${name}, head ${head}: ${piece.swing} is whole on its paper`);
+    const paper = piece.papers[head];
+    const point = Float32Array.of(paper.x + (foot.x / wide) * worn.size.width, paper.y + (foot.y / tall) * worn.size.height);
+    const at = (state: PhoenixState) => {
+      poseWorn(figure, state, piece, head, point, from);
+      return [from[0], from[1]] as const;
+    };
+    const [x, y] = at(stillPhoenix());
+    assert.ok(Math.hypot(x - point[0], y - point[1]) < 0.01, `${name}, head ${head}: the first moment moves nothing of the ${piece.swing}`);
+    for (const mood of ALL_MOODS) {
+      let state = after(1, "rest");
+      for (let frame = 0; frame < 6 * 30; frame += 1) {
+        state = stepPhoenix(state, mood, 1 / 30, frame % 40 > 20 ? { bow: 0.32, turn: AWAY } : { bow: -0.2, turn: 0 });
+        const [across, down] = at(state);
+        assert.ok(across > -room.left && across < picture.width + room.right && down > -room.top, `${mood}: ${name}'s ${piece.swing} stays on his canvas`);
+      }
+    }
+  }
+}
+
+/** The ball flies out when he turns and settles by itself, the same on a slow computer as on a quick one. */
+function ballFollows() {
+  const run = (rate: number, seconds: number, from = stillPhoenix(), turn: number = AWAY) => {
+    let state = from;
+    let most = 0;
+    for (let frame = 0; frame < seconds * rate; frame += 1) {
+      state = stepPhoenix(state, "rest", 1 / rate, { bow: 0, turn });
+      if (Math.abs(state.swings.hat.at) > Math.abs(most)) most = state.swings.hat.at;
+    }
+    return { most, state };
+  };
+  const quick = run(60, 1);
+  const slow = run(20, 1);
+  assert.ok(quick.most > 0.2, `turning away throws the ball back (${quick.most.toFixed(2)})`);
+  assert.ok(Math.abs(quick.most - slow.most) < 0.12, `as far at twenty frames a second as at sixty (${quick.most.toFixed(2)} and ${slow.most.toFixed(2)})`);
+  assert.ok(run(60, 1, run(60, 4).state, 0).most < -0.2, "and turning back throws it the other way");
+  assert.ok(Math.abs(run(60, 5).state.swings.hat.at) < 0.01, "then it hangs still");
+  assert.ok(Math.abs(quick.state.swings.beard.at) < Math.abs(quick.most), "a beard is stiffer than a hat");
+}
+
 export async function runLivingPhoenixTests() {
-  for (const bird of BIRDS) {
+  for (const bird of DRESSED) await hangsAndSwings(bird);
+  ballFollows();
+  for (const bird of [...BIRDS, ...DRESSED]) {
     startsStill(bird);
     await neverTears(bird);
     joinsHold(bird);

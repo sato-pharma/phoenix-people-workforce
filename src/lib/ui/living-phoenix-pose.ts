@@ -3,7 +3,7 @@
 // he breathes, his crest and tail stir, his head answers what the person does, and his wings open when the sign-in goes
 // through. PURE numbers, the same for both birds: which bird is `living-phoenix-figures.ts`, and the drawing is
 // `living-phoenix-canvas.ts`. Pinned by tests/living-phoenix.test.ts.
-import { AWAY, ease, type PhoenixFigure, type PhoenixPart } from "@/lib/ui/living-phoenix-figures";
+import { AWAY, ease, type PhoenixFigure, type PhoenixPart, type PhoenixPiece } from "@/lib/ui/living-phoenix-figures";
 
 /**
  * `watching` he turns to the name being typed and leans in · `private` he looks away and shuts his eye while a password is
@@ -45,11 +45,16 @@ export type PhoenixGaze = Pick<Aim, "bow" | "turn">;
  * `wink`, 0 to 1, is how far the second eye is shut on its own. No mood holds it: an eye that stays shut looks like a fault.
  * `met` is how long he has been eye to eye with the person, in seconds, and `glow`, 0 to 1, how bright his eyes burn.
  */
-export type PhoenixState = Aim & { glow: number; met: number; mood: PhoenixMood; phase: number; shake: number; time: number; wink: number };
+export type PhoenixState = Aim & { glow: number; met: number; mood: PhoenixMood; phase: number; shake: number; swings: Swings; time: number; wink: number };
+
+/** How far a piece hangs from straight down, in radians, positive to the left; and how fast it goes. */
+type Swing = { readonly at: number; readonly speed: number };
+/** What swings after his head, and how fast the head itself was going: only a change in that sets them off. */
+type Swings = { readonly beard: Swing; readonly going: number; readonly hat: Swing };
 
 /** The first moment is the still picture itself, so the living bird takes its place unseen. */
 export function stillPhoenix(): PhoenixState {
-  return { bow: 0, depth: 0, glow: 0, lean: 0, lid: 0, met: 0, mood: "rest", open: 0, pace: 0, phase: 0, shake: 0, time: 0, turn: 0, wink: 0 };
+  return { bow: 0, depth: 0, glow: 0, lean: 0, lid: 0, met: 0, mood: "rest", open: 0, pace: 0, phase: 0, shake: 0, swings: { beard: { at: 0, speed: 0 }, going: 0, hat: { at: 0, speed: 0 } }, time: 0, turn: 0, wink: 0 };
 }
 
 /** With nothing to follow he keeps his eyes on the person, and now and then looks to the form and back. */
@@ -80,6 +85,41 @@ export function glowAt(met: number): number {
   return ease(within / 0.8) * (1 - ease((within - 1.7) / 1.1));
 }
 
+/** The bow of his head at a moment, the shake of a refusal in it. */
+const tiltOf = ({ bow, shake, time }: Pick<PhoenixState, "bow" | "shake" | "time">) => bow + Math.sin(time * 17) * 0.07 * shake;
+
+/**
+ * "When he moves, it moves" (owner, 25 Dec 2026, of Papa Noel's hat): what hangs from his head stays behind when the head sets
+ * off, flies on when it stops, and swings itself quiet. `pull` brings it back under the point it hangs from, `drag` tires it,
+ * `flung` is what one quarter of a turn of his head gives it, and `most` is as far as it may go.
+ */
+const HANGS = {
+  beard: { drag: 7, flung: 0.3, most: 0.16, pull: 95 },
+  hat: { drag: 2.6, flung: 0.95, most: 0.5, pull: 46 },
+} as const;
+/** From his neck up to where they hang, and from there down to the ball, in pixels. */
+const NECK_TO_HAT = 330;
+const HAT_TO_BALL = 230;
+
+function swingAfter(before: PhoenixState, now: Omit<PhoenixState, "swings">, step: number): Swings {
+  if (step <= 0) return before.swings;
+  const going = (now.lean - before.lean + NECK_TO_HAT * (tiltOf(now) - tiltOf(before))) / step;
+  const jolt = (going - before.swings.going) / HAT_TO_BALL;
+  const next = (piece: "beard" | "hat"): Swing => {
+    const { drag, flung, most, pull } = HANGS[piece];
+    let { at, speed } = before.swings[piece];
+    speed += jolt + flung * (now.turn - before.turn);
+    // In short steps, or a slow computer would swing it further than a quick one.
+    const parts = Math.ceil(step / 0.017);
+    for (let part = 0; part < parts; part += 1) {
+      speed -= (pull * at + drag * speed) * (step / parts);
+      at += speed * (step / parts);
+    }
+    return Math.abs(at) > most ? { at: Math.sign(at) * most, speed: 0 } : { at, speed };
+  };
+  return { beard: next("beard"), going, hat: next("hat") };
+}
+
 /**
  * One step of time. Each part follows its mood at its own pace: the head is quick, the wings are heavy. `gaze` is where
  * the pointer is: at rest he looks at what moves, and at the person when nothing does.
@@ -96,7 +136,7 @@ export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: num
   const pace = near(state.pace, aim.pace, 2.2);
   const met = state.turn < 0.5 ? state.met + step : 0;
   const facing = aim.turn + look.turn + (mood === "refused" ? Math.sin(time * 17) : 0);
-  return {
+  const now = {
     bow: near(state.bow, aim.bow + look.bow, 9),
     depth: near(state.depth, aim.depth, 1.8),
     glow: near(state.glow, glowAt(met), 12),
@@ -112,6 +152,7 @@ export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: num
     turn: state.turn + Math.min(TURN_SPEED * step, Math.max(-TURN_SPEED * step, facing - state.turn)),
     wink: near(state.wink, winks ? 1 : 0, 18),
   };
+  return { ...now, swings: swingAfter(state, now, step) };
 }
 
 /** Which head is worn now, how far each of its eyes is shut, and how bright it burns: a shut eye gives no light. */
@@ -139,7 +180,7 @@ export function posePhoenix(figure: PhoenixFigure, state: PhoenixState, part: Ph
   const { chest, left, neck, right, tail } = figure;
   const alive = Math.min(1, state.time / 1.2);
   const breath = Math.sin(state.phase) * state.depth * alive;
-  const tilt = state.bow + Math.sin(state.time * 17) * 0.07 * state.shake;
+  const tilt = tiltOf(state);
   const leftWing = figure.wingRight > 0 ? "wing" : "body";
   for (let at = 0; at < points.length; at += 2) {
     const fromX = points[at];
@@ -179,5 +220,28 @@ export function posePhoenix(figure: PhoenixFigure, state: PhoenixState, part: Ph
 
     into[at] = spot.x;
     into[at + 1] = spot.y - breath * (1 - ease((fromY - figure.hips) / 270));
+  }
+}
+
+/**
+ * Where each point of a piece he wears stands: it turns round the point it hangs from, and goes with his head. It hangs from
+ * the straight-down of the world, not of his head: when he bows, the ball does not.
+ */
+export function poseWorn(figure: PhoenixFigure, state: PhoenixState, piece: PhoenixPiece, head: number, points: Float32Array, into: Float32Array): void {
+  const { neck } = figure;
+  const from = piece.hangs[head];
+  const tilt = tiltOf(state);
+  const alive = Math.min(1, state.time / 1.2);
+  const breath = Math.sin(state.phase) * state.depth * alive;
+  const air = piece.swing === "hat" ? 0.03 * Math.sin(state.time * 1.4) + 0.012 * Math.sin(state.time * 3.1) : 0.012 * Math.sin(state.time * 1.1 + 1);
+  const angle = state.swings[piece.swing].at + air * alive - tilt * (piece.swing === "hat" ? 1 : 0.4);
+  for (let at = 0; at < points.length; at += 2) {
+    spot.x = points[at];
+    spot.y = points[at + 1];
+    const held = piece.holds(spot.x - from.x, spot.y - from.y);
+    if (held > 0) turnRound(from, angle * held);
+    turnRound(neck, tilt);
+    into[at] = spot.x + state.lean;
+    into[at + 1] = spot.y - breath;
   }
 }
