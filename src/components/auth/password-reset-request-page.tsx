@@ -111,12 +111,15 @@ export function PasswordResetRequestPage() {
 
   return (
     <AuthPoster
+      refused={error !== null}
       title={step === "identifier" ? "Set or reset your password" : "Enter your code"}
       words={
         <p>
+          {step === "identifier" ? "Enter your Sato email or HR ID. We’ll email a " : "We sent a "}
+          <span className="whitespace-nowrap">6-digit</span>
           {step === "identifier"
-            ? "Enter your Sato email or HR ID. We’ll email a 6-digit code to your Sato mailbox so you can set a new password."
-            : "We sent a 6-digit code to your Sato email. Enter it to set your new password."}{" "}
+            ? " code to your Sato mailbox so you can set a new password. "
+            : " code to your Sato email. Enter it to set your new password. "}
           The code is valid for 15 minutes and can be used once.
         </p>
       }

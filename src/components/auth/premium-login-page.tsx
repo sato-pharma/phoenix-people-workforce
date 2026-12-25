@@ -4,11 +4,9 @@ import type { startAuthentication as StartAuthentication } from "@simplewebauthn
 import { Check, Fingerprint } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { askForPosterLetters, PosterName } from "@/components/auth/auth-poster";
+import { PhoenixHall } from "@/components/auth/auth-poster";
 import styles from "@/components/auth/auth-poster.module.css";
-import { LivingPhoenix } from "@/components/auth/living-phoenix";
 import { SecondStepQrCode } from "@/components/auth/second-step-qr-code";
-import { systemUiText } from "@/config/system-settings";
 import {
   clearSessionActivity,
   markSessionActivity,
@@ -398,49 +396,36 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
     }
   }
 
-  askForPosterLetters();
-
   return (
-    <main className={styles.page}>
-      <div className={styles.stage} data-leaving={isSubmitting}>
-        <header className={styles.title}>
-          <PosterName heading />
-          <p className={styles.tagline}>{systemUiText.login.tagline}</p>
-        </header>
-        <AccessPanel
-          // The passkey button belongs to the first screen only: once a code is being asked, it is gone.
-          biometricAvailable={biometricAvailable && view.kind === "password"}
-          error={error}
-          errorField={errorField}
-          greeting={greeting}
-          isBiometricSubmitting={isBiometricSubmitting}
-          isSubmitting={isSubmitting}
-          loginId={loginId}
-          onBiometricSignIn={handleBiometricSignIn}
-          onBackToPassword={backToPassword}
-          onLoginIdChange={updateLoginId}
-          onPasswordChange={updatePassword}
-          onRecoveryCodesSaved={(destination) => window.location.assign(destination)}
-          onRememberChange={setRemember}
-          onSecondStepCodeChange={updateSecondStepCode}
-          onSubmit={handleSubmit}
-          onTogglePassword={() => setShowPassword((current) => !current)}
-          onTrustDeviceChange={setTrustDevice}
-          password={password}
-          remember={remember}
-          secondStepCode={secondStepCode}
-          shakeError={shakeError}
-          showPassword={showPassword}
-          trustDevice={trustDevice}
-          view={view}
-        />
-        <aside className="order-2 lg:order-1">
-          <div className={styles.bird}>
-            <LivingPhoenix leaving={isSubmitting} peeking={showPassword} refused={shakeError} />
-          </div>
-        </aside>
-      </div>
-    </main>
+    <PhoenixHall heading leaving={isSubmitting} peeking={showPassword} refused={shakeError}>
+      <AccessPanel
+        // The passkey button belongs to the first screen only: once a code is being asked, it is gone.
+        biometricAvailable={biometricAvailable && view.kind === "password"}
+        error={error}
+        errorField={errorField}
+        greeting={greeting}
+        isBiometricSubmitting={isBiometricSubmitting}
+        isSubmitting={isSubmitting}
+        loginId={loginId}
+        onBiometricSignIn={handleBiometricSignIn}
+        onBackToPassword={backToPassword}
+        onLoginIdChange={updateLoginId}
+        onPasswordChange={updatePassword}
+        onRecoveryCodesSaved={(destination) => window.location.assign(destination)}
+        onRememberChange={setRemember}
+        onSecondStepCodeChange={updateSecondStepCode}
+        onSubmit={handleSubmit}
+        onTogglePassword={() => setShowPassword((current) => !current)}
+        onTrustDeviceChange={setTrustDevice}
+        password={password}
+        remember={remember}
+        secondStepCode={secondStepCode}
+        shakeError={shakeError}
+        showPassword={showPassword}
+        trustDevice={trustDevice}
+        view={view}
+      />
+    </PhoenixHall>
   );
 }
 
@@ -540,115 +525,113 @@ function AccessPanel({
           : "Sign in to your account";
 
   return (
-    <section className="order-1 lg:order-2">
-      <form
-        action="/api/auth/login"
-        className={shakeError ? `${styles.form} login-card-shake` : styles.form}
-        method="post"
-        noValidate
-        onSubmit={onSubmit}
-      >
-        <h2 className={styles.heading}>{heading}</h2>
-        <p className={styles.subheading}>{subheading}</p>
+    <form
+      action="/api/auth/login"
+      className={shakeError ? `${styles.form} login-card-shake` : styles.form}
+      method="post"
+      noValidate
+      onSubmit={onSubmit}
+    >
+      <h2 className={styles.heading}>{heading}</h2>
+      <p className={styles.subheading}>{subheading}</p>
 
-        {view.kind === "codes" ? (
-          <RecoveryCodesStep codes={view.codes} onSaved={() => onRecoveryCodesSaved(view.destination)} />
-        ) : null}
+      {view.kind === "codes" ? (
+        <RecoveryCodesStep codes={view.codes} onSaved={() => onRecoveryCodesSaved(view.destination)} />
+      ) : null}
 
-        {view.kind === "code" || view.kind === "setup" ? (
-          <SecondStepFields
-            code={secondStepCode}
-            error={error}
-            invalid={errorField === "form" || errorField === "secondStepCode"}
-            isSubmitting={isSubmitting}
-            onBackToPassword={onBackToPassword}
-            onCodeChange={onSecondStepCodeChange}
-            onTrustDeviceChange={onTrustDeviceChange}
-            setup={view.kind === "setup" ? view.setup : null}
-            trustDevice={trustDevice}
-          />
-        ) : null}
+      {view.kind === "code" || view.kind === "setup" ? (
+        <SecondStepFields
+          code={secondStepCode}
+          error={error}
+          invalid={errorField === "form" || errorField === "secondStepCode"}
+          isSubmitting={isSubmitting}
+          onBackToPassword={onBackToPassword}
+          onCodeChange={onSecondStepCodeChange}
+          onTrustDeviceChange={onTrustDeviceChange}
+          setup={view.kind === "setup" ? view.setup : null}
+          trustDevice={trustDevice}
+        />
+      ) : null}
 
-        {onPasswordStep ? (
-          <>
-            <div className={styles.slip}>
-              <div className={styles.cell}>
-                <label className={styles.label} htmlFor="login-id">HR ID, Login ID or Sato email</label>
-                <input
-                  aria-describedby={error ? "login-error" : undefined}
-                  aria-invalid={loginInvalid}
-                  autoComplete="username"
-                  className={styles.input}
-                  id="login-id"
-                  maxLength={maxLoginIdLength}
-                  name="loginId"
-                  onChange={(event) => onLoginIdChange(event.target.value)}
-                  placeholder="HR ID or name@satopharma.com"
-                  required
-                  type="text"
-                  value={loginId}
-                />
-              </div>
-              <div className={styles.cell}>
-                <label className={styles.label} htmlFor="login-password">Password</label>
-                <input
-                  aria-describedby={error ? "login-error" : undefined}
-                  aria-invalid={passwordInvalid}
-                  autoComplete="current-password"
-                  className={`${styles.input} ${styles.withShow}`}
-                  id="login-password"
-                  maxLength={maxPasswordLength}
-                  name="password"
-                  onChange={(event) => onPasswordChange(event.target.value)}
-                  required
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                />
-                <button
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className={styles.show}
-                  id="login-show-password"
-                  type="button"
-                  onClick={onTogglePassword}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-              <button className={styles.go} disabled={isSubmitting} type="submit">
-                {isSubmitting ? "Signing in…" : "Sign in"}
+      {onPasswordStep ? (
+        <>
+          <div className={styles.slip}>
+            <div className={styles.cell}>
+              <label className={styles.label} htmlFor="login-id">HR ID, Login ID or Sato email</label>
+              <input
+                aria-describedby={error ? "login-error" : undefined}
+                aria-invalid={loginInvalid}
+                autoComplete="username"
+                className={styles.input}
+                id="login-id"
+                maxLength={maxLoginIdLength}
+                name="loginId"
+                onChange={(event) => onLoginIdChange(event.target.value)}
+                placeholder="HR ID or name@satopharma.com"
+                required
+                type="text"
+                value={loginId}
+              />
+            </div>
+            <div className={styles.cell}>
+              <label className={styles.label} htmlFor="login-password">Password</label>
+              <input
+                aria-describedby={error ? "login-error" : undefined}
+                aria-invalid={passwordInvalid}
+                autoComplete="current-password"
+                className={`${styles.input} ${styles.withShow}`}
+                id="login-password"
+                maxLength={maxPasswordLength}
+                name="password"
+                onChange={(event) => onPasswordChange(event.target.value)}
+                required
+                type={showPassword ? "text" : "password"}
+                value={password}
+              />
+              <button
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className={styles.show}
+                id="login-show-password"
+                type="button"
+                onClick={onTogglePassword}
+              >
+                {showPassword ? "Hide" : "Show"}
               </button>
             </div>
-
-            <div className={styles.row}>
-              <TickBox checked={remember} id="remember-login" name="remember" onChange={onRememberChange}>
-                Remember login ID
-              </TickBox>
-              <a className={styles.link} href="/password-reset">
-                Set or reset my password
-              </a>
-            </div>
-          </>
-        ) : null}
-
-        {error && (
-          <div className={styles.error} id="login-error" role="alert">
-            {error}
+            <button className={styles.go} disabled={isSubmitting} type="submit">
+              {isSubmitting ? "Signing in…" : "Sign in"}
+            </button>
           </div>
-        )}
 
-        {biometricAvailable && (
-          <button
-            className={`${styles.quiet} ${styles.wide}`}
-            disabled={isBiometricSubmitting || isSubmitting}
-            onClick={onBiometricSignIn}
-            type="button"
-          >
-            <Fingerprint aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-            {isBiometricSubmitting ? "Waiting for you…" : "Sign in with biometrics"}
-          </button>
-        )}
-      </form>
-    </section>
+          <div className={styles.row}>
+            <TickBox checked={remember} id="remember-login" name="remember" onChange={onRememberChange}>
+              Remember login ID
+            </TickBox>
+            <a className={styles.link} href="/password-reset">
+              Set or reset my password
+            </a>
+          </div>
+        </>
+      ) : null}
+
+      {error && (
+        <div className={styles.error} id="login-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      {biometricAvailable && (
+        <button
+          className={`${styles.quiet} ${styles.wide}`}
+          disabled={isBiometricSubmitting || isSubmitting}
+          onClick={onBiometricSignIn}
+          type="button"
+        >
+          <Fingerprint aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+          {isBiometricSubmitting ? "Waiting for you…" : "Sign in with biometrics"}
+        </button>
+      )}
+    </form>
   );
 }
 

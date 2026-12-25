@@ -137,6 +137,8 @@ export function PasswordSetupForm({
 
   return (
     <AuthPoster
+      leaving={isSaving}
+      refused={error !== null}
       title={signInAfter ? "Choose your own password" : purpose === "setup" ? "Create your password" : "Reset your password"}
       words={
         <>

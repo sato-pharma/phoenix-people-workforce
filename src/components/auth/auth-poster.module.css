@@ -1,6 +1,10 @@
-/* The sign-in page and the password pages beside it, composed as a printed poster (owner, 25 Dec 2026, of the version before it: it looks like ChatGPT, he
-   wants a human designer's page). Ten flat inks taken from the bird himself on one dark paper: no glow, no fade, no
-   sparks, no card. One typeface, Archivo, the Command Center's own. The bird stands in front of the name. */
+/* The sign-in page and the password pages (owner, 25 Dec 2026: "take the good from here and the good from here"). Both halls,
+   the stones and the phoenix who sits on them are the owner's own pictures. What is in front of a hall is flat ink taken from
+   the bird: no card, no shine, no round corner. One typeface, Archivo, the Command Center's own.
+
+   Everything in a picture is placed in that hall's own pixels, and --k is the size of one of them here: so he is on his stone
+   and the letters are where he put them at every size. A phone, and a tablet held upright, has the hall over the form; from a
+   laptop up the hall is the whole window, --from is where its left edge stands, and the name stands on its floor. */
 
 @font-face {
   font-family: "Archivo";
@@ -11,21 +15,22 @@
 }
 
 .page {
-  --night: #140806;
-  --cell: #21100b;
-  --rule: #7a5444;
-  --cream: #fbe5cb;
-  --sand: #eab790;
+  --night: #0f0a07;
+  --cell: #1f110c;
+  --rule: #75523f;
+  --cream: #f4e4cd;
+  --sand: #dcb797;
   --clay: #b08d78;
-  --flame: #f38a20;
-  --gold: #fbb650;
-  --red: #8a1c0d;
+  --flame: #dd7434;
+  --gold: #ee9a5b;
+  --red: #8f1f1a;
   --ink: #17100e;
   --margin: 22px;
   position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   overflow: hidden;
+  overflow: clip; /* the hall is wider than the window, and a hidden overflow still slides when a field takes the focus */
   background: var(--night);
   color: var(--cream);
   color-scheme: dark;
@@ -41,8 +46,8 @@
 /* Pulled past its end on a phone, the page shows its own paper and not the app's white; its scroll bar is of the same ink. */
 :global(html):has(.page),
 :global(body):has(.page) {
-  background: #140806;
-  scrollbar-color: #7a5444 #140806;
+  background: #0f0a07;
+  scrollbar-color: #75523f #0f0a07;
 }
 
 .page ::selection {
@@ -60,16 +65,59 @@
   container: poster / inline-size;
 }
 
-/* --- the name --- */
+/* --- the hall over the form: a phone's own, 874 wide, and he and the stone take the first 866 of its height --- */
+
+/* As tall as it can be with Sign in still on the first screen, and never wider than the window by more than its side aisles. */
+.stage > * {
+  --k: calc(clamp(232px, 100dvh - 346px, 98cqw) / 866);
+}
+
+.stage > aside {
+  position: relative;
+  flex: none;
+  height: calc(866 * var(--k));
+}
+
+.hall,
+.bird {
+  position: absolute;
+}
+
+/* The arcade goes on at both sides, 200 more each, and the floor runs into the dark the form stands in. */
+.hall {
+  top: 0;
+  left: calc(50% - 637 * var(--k));
+  width: calc(1274 * var(--k));
+  height: calc(960 * var(--k));
+  background: url("/brand/phoenix-bird/hall-phone.webp") 0 0 / 100% 100%;
+  mask-image: linear-gradient(#000 88%, transparent), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-composite: intersect;
+}
+
+.bird {
+  top: calc(190 * var(--k));
+  left: calc(50% - 166 * var(--k));
+  width: calc(441 * var(--k));
+  aspect-ratio: 1050 / 1420;
+}
+
+/* --- the name, over his crest and under the light --- */
 
 .title {
-  position: relative;
-  padding: 30px var(--margin) 0;
+  position: absolute;
+  top: calc(40 * var(--k));
+  right: 0;
+  left: 0;
+  z-index: 2;
+  text-align: center;
+  pointer-events: none;
 }
 
 .name svg {
   display: block;
+  width: calc(404 * var(--k));
   height: auto;
+  margin: 0 auto;
   max-width: none;
   overflow: visible;
   fill: var(--cream);
@@ -79,7 +127,7 @@
   fill: var(--flame);
 }
 
-/* His wings lift the letters as he goes, from the tail to the X. */
+/* He opens his wings, and the letters ride the wind of them. */
 .stage[data-leaving="true"] .letter {
   animation: gust 1340ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
@@ -91,31 +139,16 @@
     transform: none;
   }
   16% {
-    transform: translateY(-52px);
+    transform: translateY(-46px);
   }
 }
 
 .tagline {
-  margin-top: 16px;
-  font-size: clamp(17px, 3.4cqw, 24px);
+  margin-top: calc(10 * var(--k));
+  font-size: max(12.5px, 30 * var(--k));
   font-weight: 500;
   font-stretch: 108%;
   line-height: 1.2;
-}
-
-/* --- the bird --- */
-
-.stage > aside {
-  position: relative;
-  flex: 1 0 210px;
-  overflow: hidden;
-}
-
-.bird {
-  position: absolute;
-  top: 18px;
-  left: -7cqw;
-  width: 126cqw;
 }
 
 /* --- the form --- */
@@ -123,12 +156,19 @@
 .stage > section {
   position: relative;
   z-index: 3;
-  padding: 34px var(--margin) 0;
+  padding: 0 var(--margin) 28px;
 }
 
 .form {
   width: 100%;
   max-width: 460px;
+  margin: 0 auto;
+}
+
+.heading,
+.subheading,
+.words {
+  text-align: center;
 }
 
 .heading {
@@ -140,15 +180,34 @@
   text-wrap: balance;
 }
 
-.subheading {
-  margin-top: 7px;
+/* The password pages have longer headings, and most of them stay on one line this way. */
+.heading:has(+ .words) {
+  font-size: 26px;
+}
+
+.subheading,
+.words {
+  margin-top: 5px;
   color: var(--sand);
-  font-size: 17px;
+  font-size: 16px;
+}
+
+.words {
+  text-wrap: pretty;
+}
+
+.words p + p {
+  margin-top: 8px;
+}
+
+.words b {
+  color: var(--cream);
+  font-weight: 700;
 }
 
 /* The slip: the fields and the button are one ruled block, as on a printed form. */
 .slip {
-  margin-top: 24px;
+  margin-top: 18px;
   border: 1px solid var(--rule);
 }
 
@@ -162,7 +221,7 @@
 
 .label {
   position: absolute;
-  top: 12px;
+  top: 11px;
   left: 18px;
   z-index: 1;
   color: var(--sand);
@@ -175,8 +234,8 @@
 .input {
   display: block;
   width: 100%;
-  height: 68px;
-  padding: 26px 18px 6px;
+  height: 64px;
+  padding: 25px 18px 5px;
   border: 0;
   background: var(--cell);
   color: var(--cream);
@@ -188,12 +247,13 @@
 
 .input::placeholder {
   color: var(--clay);
+  font-size: clamp(15px, 4.8cqw, 18px); /* whole on the narrowest phone too */
   font-weight: 400;
   opacity: 1;
 }
 
 .input:hover {
-  background: #28140e;
+  background: #271610;
 }
 
 .input:focus {
@@ -233,13 +293,13 @@
   display: block;
   width: 100%;
   padding: 0 18px;
-  height: 60px;
+  height: 58px;
   background: var(--flame);
   color: var(--ink);
   font-size: 19px;
   font-weight: 700;
   font-stretch: 108%;
-  text-align: left;
+  text-align: center;
   transition: background-color 140ms ease-out;
 }
 
@@ -278,6 +338,7 @@
 }
 
 .wide {
+  justify-content: center;
   width: 100%;
   min-height: 56px;
   margin-top: 18px;
@@ -289,15 +350,15 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 12px 10px;
   margin-top: 16px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .tick {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-height: 28px;
   cursor: pointer;
 }
@@ -393,52 +454,6 @@
   background: var(--cell);
 }
 
-/* --- the pages beside it: the words at the left, the slip at the right --- */
-
-.sheet {
-  display: flex;
-  flex-direction: column;
-  margin: 0 auto;
-  min-height: 100vh;
-  min-height: 100dvh;
-  container: poster / inline-size;
-}
-
-.lead {
-  padding: 40px var(--margin) 0;
-}
-
-.headline {
-  max-width: 11em;
-  font-size: clamp(33px, 9.4cqw, 52px);
-  font-weight: 750;
-  font-stretch: 122%;
-  line-height: 1.04;
-  letter-spacing: -0.028em;
-  text-wrap: balance;
-}
-
-.words {
-  max-width: 34em;
-  margin-top: 16px;
-  color: var(--sand);
-  font-size: 17px;
-}
-
-.words p + p {
-  margin-top: 10px;
-}
-
-.words b {
-  color: var(--cream);
-  font-weight: 700;
-}
-
-.side {
-  max-width: 504px;
-  padding: 4px var(--margin) 40px;
-}
-
 .notice {
   margin-top: 20px;
   padding-left: 18px;
@@ -448,110 +463,141 @@
 .goLink {
   display: flex;
   align-items: center;
+  justify-content: center;
   margin-top: 26px;
 }
 
-/* --- from a laptop up: the bird at the left, the form at the right, the name along the foot --- */
+/* --- from a laptop up: the hall fills the window, the name stands on its floor and the form under its second light --- */
 
 @media (min-width: 1024px) {
-  /* Everything is a share of the stage, and the stage is never wider than its height can carry. */
+  .page {
+    --tall: max(100dvh, 620px);
+  }
+
   .stage {
     display: grid;
     grid-template-rows: 1fr auto;
-    width: min(100%, 178dvh);
+    width: min(100%, 1672 / 941 * var(--tall));
+    min-height: var(--tall);
   }
 
+  .stage > * {
+    --k: calc(var(--tall) / 941);
+    /* A window narrower than the hall loses a little of its left side and more of its right. */
+    --from: min(0px, (100cqw - 1672 * var(--k)) * 0.2);
+  }
+
+  /* A form longer than the window (an authenticator to set up) scrolls in front of the hall, and the hall stays. */
   .stage > aside {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    overflow: visible;
+    position: sticky;
+    top: 0;
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: start;
+    height: var(--tall);
     pointer-events: none;
   }
 
+  /* The picture goes on past the hall at both sides, 214 more each. */
+  .hall {
+    left: calc(var(--from) - 214 * var(--k));
+    width: calc(2100 * var(--k));
+    height: calc(941 * var(--k));
+    background-image: url("/brand/phoenix-bird/hall.webp");
+    mask-image: none;
+  }
+
   .bird {
-    top: 1.2dvh;
-    left: 0;
-    width: min(61cqw, 107dvh, 100cqw - 456px);
+    top: calc(49 * var(--k));
+    left: calc(var(--from) + 92 * var(--k));
+    width: calc(696 * var(--k));
+    aspect-ratio: 1200 / 1416;
   }
 
   .stage > section {
-    grid-row: 1;
+    grid-area: 1 / 1;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 4.5dvh 4.2cqw 3dvh;
+    padding: 3dvh 4.2cqw 2dvh;
   }
 
   .form {
     width: clamp(360px, 30.5cqw, 500px);
     max-width: none;
+    margin: 0;
   }
 
-  .title {
-    grid-row: 2;
+  .heading,
+  .subheading,
+  .words {
+    text-align: left;
+  }
+
+  .heading,
+  .heading:has(+ .words) {
+    font-size: clamp(31px, 2.75cqw, 42px);
+  }
+
+  .subheading,
+  .words {
+    margin-top: 7px;
+    font-size: 17px;
+  }
+
+  .slip {
+    margin-top: 24px;
+  }
+
+  .label {
+    top: 12px;
+  }
+
+  .input {
+    height: 68px;
+    padding: 26px 18px 6px;
+  }
+
+  .go {
+    height: 60px;
+  }
+
+  .row {
+    gap: 12px 20px;
+    font-size: 15px;
+  }
+
+  /* From the stone's right side to the form's right edge, with its foot on the floor. */
+  .stage > .title {
+    position: relative;
+    top: auto;
+    z-index: 1;
+    grid-area: 2 / 1;
     display: flex;
     flex-direction: column-reverse;
-    margin-top: -4.6cqw; /* the line stands beside the form, never under it */
-    padding: 0 4.2cqw 5dvh 20.6cqw;
-    pointer-events: none;
+    margin-left: calc(var(--from) + 842 * var(--k));
+    padding: 0 4.2cqw calc(56 * var(--k)) 0;
+    text-align: left;
   }
 
-  /* The line stands on the H, clear of his tail. */
+  /* The X's feathers reach past its foot, over the margin. The floor is polished: it holds a little of what stands on it, and
+     a browser that cannot draw that has a dull floor. */
+  .name svg {
+    width: 101.57%;
+    margin: 0;
+    -webkit-box-reflect: below -2px linear-gradient(transparent 58%, rgb(0 0 0 / 26%));
+  }
+
   .tagline {
-    margin: 0 0 1.1cqw 14.99%;
+    margin: 0 0 1.1cqw;
     font-size: clamp(18px, 1.75cqw, 30px);
-  }
-
-  .heading {
-    font-size: clamp(31px, 2.75cqw, 42px);
   }
 }
 
-@media (min-width: 1024px) {
-  .sheet {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: 1fr auto 1fr auto;
-    width: min(100%, 178dvh);
-  }
-
-  .lead,
-  .side {
-    grid-row: 2;
-    align-self: start;
-    padding: 0 4.2cqw;
-  }
-
-  /* The slip starts at the height of the headline's capitals. */
-  .side {
-    box-sizing: content-box;
-    margin-top: calc(clamp(44px, 4.9cqw, 78px) * 0.17);
-    width: clamp(360px, 30.5cqw, 500px);
-    padding-left: 0;
-  }
-
-  .side .slip:first-child,
-  .side form:first-child .slip:first-child,
-  .goLink {
-    margin-top: 0;
-  }
-
-  .headline {
-    font-size: clamp(44px, 4.9cqw, 78px);
-  }
-
-  .words {
-    max-width: 30em;
-    margin-top: 22px;
-    font-size: 18px;
-  }
-
-  .sheet .title {
-    grid-row: 4;
-    grid-column: 1 / -1;
-    margin-top: 0;
-    padding-left: 4.2cqw;
+/* In a window nearly as tall as it is wide the form stands over the ring's bright edge, so the hall is dimmer under it. */
+@media (min-width: 1024px) and (max-aspect-ratio: 3 / 2) {
+  .hall {
+    --here: calc(214 * var(--k) - var(--from));
+    mask-image: linear-gradient(90deg, #000 calc(46cqw + var(--here)), rgb(0 0 0 / 34%) calc(61cqw + var(--here)));
   }
 }
 

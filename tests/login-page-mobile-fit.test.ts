@@ -1,4 +1,4 @@
-// The login page must fit a phone — and on a phone the SIGN-IN FORM must come first.
+// The login page must fit a phone — and on a phone SIGN IN must be on the first screen, without a scroll.
 //
 // WHY THIS EXISTS. `/login` is the one page every employee sees before anything else, and since
 // 2026-09-29 it is also the mobile app's own login: the Expo app renders this exact page in a
@@ -12,14 +12,11 @@
 // never a horizontal scroll, always mobile AND desktop friendly). The page happens to be correct
 // today; this keeps it correct.
 //
-// 🔴 THE LOAD-BEARING PROPERTY IS THE STACKING ORDER, AND IT IS EASY TO BREAK WITHOUT NOTICING.
-// The layout is two panels in a `lg:grid-cols-[…]` grid. Below `lg` they stack, and the ORDER
-// classes are what decide which one a phone shows first: the sign-in `<section>` is `order-1` with
-// `lg:order-2`, and the branding `<aside>` is `order-2` with `lg:order-1`. That deliberate inversion
-// is why a desktop reads branding-left / form-right while a phone lands directly on the form. Delete
-// or flip those classes — which looks like tidying, since on desktop nothing moves — and every phone
-// gets a 500px-tall branding wall to scroll past before it can reach the password field. The desktop
-// screenshot would look identical, so review would not catch it.
+// 🔴 THE LOAD-BEARING PROPERTY IS THAT THE PICTURE GIVES WAY TO THE FORM. Until 25 Dec 2026 the form simply came first on a
+// phone and the picture lay under it. The owner then drew the phone himself — the phoenix on his stone at the top, the form
+// below — so the promise is kept another way: the hall's height is what the screen has left over once Sign in is on it. Make
+// the hall a little taller, or a field, and on a small phone the button slides under the edge while every large screen and
+// every desktop picture still looks right, so review would not catch it. Section 1 does that sum from the style itself.
 //
 // WHAT THIS DELIBERATELY DOES NOT ASSERT. There is one `whitespace-nowrap` on the biometric sign-in
 // button. It is not a layout floor: the button is `w-full`, and it only renders when
@@ -34,6 +31,7 @@ import { readFileSync } from "node:fs";
 import { stripComments } from "./support/comment-strip.ts";
 
 const LOGIN_PAGE = "src/components/auth/premium-login-page.tsx";
+const HALL = "src/components/auth/auth-poster.tsx";
 const POSTER = "src/components/auth/auth-poster.module.css";
 const ROUTE = "app/login/page.tsx";
 const RULE = "FITS-THE-SCREEN GOLDEN RULE (AGENTS.md §4)";
@@ -43,6 +41,8 @@ const read = (relativePath: string) =>
 
 export function runLoginPageMobileFitTests() {
   const source = read(LOGIN_PAGE);
+  const hall = read(HALL);
+  const css = stripComments(read(POSTER));
   const route = read(ROUTE);
 
   // Anchors first. Without these the whole file could pass against a page that moved or was gutted,
@@ -54,43 +54,38 @@ export function runLoginPageMobileFitTests() {
       "Point it at whatever draws the login page now, rather than deleting it.",
   );
   assert.ok(
-    source.includes("<aside") && source.includes("<section"),
-    `${LOGIN_PAGE} no longer has the two-panel <aside>/<section> layout this test grades — find where the login ` +
-      "panels live now and re-point the assertions.",
+    source.includes("<PhoenixHall heading") && hall.includes("<aside>") && hall.includes("<section>{children}</section>"),
+    `${LOGIN_PAGE} no longer stands in ${HALL}'s hall — find where the picture and the form live now and re-point the assertions.`,
   );
 
-  // 1 · The form comes FIRST on a phone. This is the property worth a test.
-  //
-  // Pick the panels by their ORDER classes, never by position: the first <section> in this file is
-  // the grid WRAPPER (`lg:grid-cols-[1.06fr_0.94fr]`), not the sign-in panel. Taking [0] graded the
-  // wrapper and failed against a perfectly correct page — caught while writing this.
-  const openingTags = (tag: string): string[] =>
-    [...source.matchAll(new RegExp(`<${tag}\\s+className="([^"]+)"`, "g"))].map((match) => match[1] ?? "");
-
-  const aside = openingTags("aside").find((cls) => /\border-\d/.test(cls)) ?? "";
-  const section = openingTags("section").find((cls) => /\border-\d/.test(cls)) ?? "";
-
-  assert.ok(
-    aside !== "" && section !== "",
-    `${LOGIN_PAGE}: neither panel carries an \`order-*\` class any more, so the phone stacking order is now whatever ` +
-      "the source happens to be in. Restore the explicit order classes — see this file's header for why it matters.",
-  );
-
-  assert.ok(
-    /\border-1\b/.test(section) && /\blg:order-2\b/.test(section),
-    `${RULE}: the sign-in panel must be \`order-1 … lg:order-2\` so a PHONE lands on the form and a DESKTOP still ` +
-      "reads form-right. It currently is not, which means every phone — and the mobile app, which renders this " +
-      "very page in a WebView — now has to scroll past the branding panel to reach the password field.",
-  );
-  assert.ok(
-    /\border-2\b/.test(aside) && /\blg:order-1\b/.test(aside),
-    `${RULE}: the branding aside must be \`order-2 … lg:order-1\` so it sits BELOW the form on a phone. ` +
-      "Flipping this looks harmless because desktop is unchanged, and it costs every phone user a scroll " +
-      "before they can sign in.",
-  );
+  // 1 · Sign in is on the first screen of every phone. This is the property worth a test.
+  assert.ok(hall.indexOf("<aside>") < hall.indexOf("<section>"), "the hall is over the form, as the owner drew it, and in the order a screen reader meets it");
+  const phone = css.slice(0, css.indexOf("@media (min-width: 1024px)"));
+  const number = (pattern: RegExp) => {
+    const found = pattern.exec(phone)?.[1];
+    assert.ok(found, `${POSTER}: ${pattern} is not there any more, so the sum below has nothing to add up. Re-point it, never delete it.`);
+    return Number(found);
+  };
+  const least = number(/--k: calc\(clamp\((\d+)px, 100dvh - \d+px, \d+cqw\) \/ 866\)/);
+  const kept = number(/--k: calc\(clamp\(\d+px, 100dvh - (\d+)px, \d+cqw\) \/ 866\)/);
+  const across = number(/--k: calc\(clamp\(\d+px, 100dvh - \d+px, (\d+)cqw\) \/ 866\)/);
+  const heading = number(/\.heading \{[^}]*font-size: (\d+)px/) * number(/\.heading \{[^}]*line-height: ([\d.]+)/);
+  const under = number(/\.subheading,\s*\.words \{[^}]*margin-top: (\d+)px/) + number(/\.subheading,\s*\.words \{[^}]*font-size: (\d+)px/) * 1.45;
+  const slip = number(/\.slip \{[^}]*margin-top: (\d+)px/) + 2 * number(/\.input \{[^}]*height: (\d+)px/) + number(/\.go \{[^}]*height: (\d+)px/) + 4;
+  // An iPhone SE of 2016, one of 2022 inside Safari's own bars and without them, a small and a common Android, an iPhone 15.
+  for (const [width, height] of [[320, 548], [375, 553], [375, 667], [360, 640], [360, 740], [393, 852]]) {
+    const picture = Math.max(least, Math.min(height - kept, (width * across) / 100));
+    const foot = picture + heading + under + slip;
+    assert.ok(
+      foot <= height,
+      `${RULE}: on a phone of ${width} x ${height} the Sign in button ends at ${foot.toFixed(0)}, under the edge of the screen. ` +
+        "The hall gives way to the form, never the other way round.",
+    );
+  }
 
   // 2 · No width floor. A min-width is the classic cause of a sideways scroll.
-  const minWidth = source.match(/\bmin-w-[^\s"']+/g) ?? [];
+  const markup = source + hall;
+  const minWidth = markup.match(/\bmin-w-[^\s"']+/g) ?? [];
   assert.deepEqual(
     minWidth,
     [],
@@ -99,7 +94,7 @@ export function runLoginPageMobileFitTests() {
   );
 
   // 3 · No sideways scroller. AGENTS.md is explicit that overflow-x-auto over a min-width IS the bug.
-  const overflowX = source.match(/\boverflow-x-(?:auto|scroll)\b/g) ?? [];
+  const overflowX = markup.match(/\boverflow-x-(?:auto|scroll)\b/g) ?? [];
   assert.deepEqual(
     overflowX,
     [],
@@ -108,7 +103,7 @@ export function runLoginPageMobileFitTests() {
   );
 
   // 4 · No ellipsis. The owner's rule is that text wraps; it is never truncated.
-  const ellipsis = source.match(/\b(?:truncate|text-ellipsis|overflow-ellipsis)\b/g) ?? [];
+  const ellipsis = markup.match(/\b(?:truncate|text-ellipsis|overflow-ellipsis)\b/g) ?? [];
   assert.deepEqual(
     ellipsis,
     [],
@@ -116,17 +111,18 @@ export function runLoginPageMobileFitTests() {
       "ellipsis, and where it collides with the no-horizontal-scroll rule, wrapping wins (AGENTS.md §4).",
   );
 
-  // 5 · One flat ground, and a page that does not look machine-made (owner, 25 Dec 2026: first "the whole background one
-  // piece", then of the glowing card that followed: "it very look as chatgpt", he wants a human designer's page).
-  const css = stripComments(read(POSTER));
+  // 5 · The hall is the owner's own picture, and everything in front of it is flat ink (owner, 25 Dec 2026: "it very look as
+  // chatgpt", of the glowing card before it, then "3ayz background zy di", of his hall).
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ body, selector: selector.trim() }));
   const paints = (selector: string) => rules.filter((rule) => rule.selector.split(/,\s*/).includes(selector)).map((rule) => /background(?:-color)?:\s*([^;]+);/.exec(rule.body)?.[1]).filter(Boolean);
-  assert.deepEqual(paints(".page"), ["var(--night)"], "the page has one flat ground, laid on the whole of it");
-  for (const half of [".stage", ".stage > aside", ".stage > section", ".form", ".title", ".bird", ".sheet", ".lead", ".side"]) {
+  assert.deepEqual(paints(".page"), ["var(--night)"], "the page has one ground, laid on the whole of it");
+  for (const half of [".stage", ".stage > aside", ".stage > section", ".form", ".title", ".bird"]) {
     assert.ok(rules.some((rule) => rule.selector.split(/,\s*/).includes(half)), `${half} is still a part of the page`);
-    assert.deepEqual(paints(half), [], `${half} paints no ground of its own, or the seam comes back`);
+    assert.deepEqual(paints(half), [], `${half} paints no ground of its own, or a seam or a card comes back`);
   }
-  const glossy = css.match(/gradient\(|blur\(|text-shadow|filter:|border-radius|box-shadow:(?! inset 0 0 0 100px var\(--cell\))/g) ?? [];
-  assert.deepEqual(glossy, [], `${POSTER} holds flat inks only: a fade, a glow, a blur or a soft corner is the look he refused`);
-  assert.doesNotMatch(source, /gradient|shadow-|backdrop-blur|animate-/, "and the page's own markup adds none");
+  // Two fades are the hall's: its picture runs into the dark at its own edges, and its polished floor mirrors the name.
+  const inFront = css.replace(/(?:mask-image|-webkit-box-reflect):[^;]+;/g, "");
+  const glossy = inFront.match(/gradient\(|blur\(|text-shadow|filter:|border-radius|box-shadow:(?! inset 0 0 0 100px var\(--cell\))/g) ?? [];
+  assert.deepEqual(glossy, [], `${POSTER}: in front of the hall there are flat inks only; a fade, a glow, a blur or a soft corner is the look he refused`);
+  assert.doesNotMatch(markup, /gradient|shadow-|backdrop-blur|animate-/, "and the page's own markup adds none");
 }
