@@ -60,6 +60,9 @@ async function withFakeDatabase<T>(answer: Answer, run: (fake: Fake) => Promise<
     await new Promise((resolve) => setTimeout(resolve, delayOf(table, url)));
     if (table === PLANS) inFlight -= 1;
     request.doneAt = performance.now();
+    // These count the page walks a database without the one-statement people reads still runs; the functions
+    // themselves are pinned in tests/kpi-line-in-one-read.test.ts.
+    if (table.startsWith("rpc/phx_crm_people_")) return new Response(JSON.stringify({ code: "PGRST202", message: "Could not find the function" }), { status: 404 });
     const answered = answer(table, url);
     if (answered instanceof Response) return answered;
     return new Response(JSON.stringify(answered ?? []), { headers: { "content-type": "application/json" }, status: 200 });
