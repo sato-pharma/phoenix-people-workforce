@@ -6,7 +6,11 @@
  * Everything Next derives from the port (request.url, redirects, the address it prints) stays as it was.
  */
 import http from "node:http";
+import { createRequire } from "node:module";
 import net from "node:net";
+
+import { keepPagesOpen } from "./dev-server-open-pages.mjs";
+import { keepPageParts } from "./dev-server-page-parts.mjs";
 
 const publicPort = Number(process.env.PHOENIX_DEV_DOOR_PORT);
 const serverPort = Number(process.env.PHOENIX_DEV_DOOR_SERVER_PORT);
@@ -16,9 +20,15 @@ const isDevServer = process.argv.some((arg) => /start-server(\.js)?$/.test(Strin
 if (publicPort && serverPort && doorPid && isDevServer) {
   const BEHIND = Symbol("phoenix.behindTheDoor");
   const { listen, address } = net.Server.prototype;
+  const withItsParts = keepPageParts();
   net.Server.prototype.listen = function (port, ...rest) {
     if (!(this instanceof http.Server) || port !== publicPort) return listen.call(this, port, ...rest);
     this[BEHIND] = true;
+    const { emit } = this;
+    this.emit = function (event, ...args) {
+      const pass = () => emit.call(this, event, ...args);
+      return event === "request" ? withItsParts(args[1], pass) : pass();
+    };
     return listen.call(this, serverPort, ...rest);
   };
   net.Server.prototype.address = function () {
@@ -26,7 +36,13 @@ if (publicPort && serverPort && doorPid && isDevServer) {
     return this[BEHIND] && real && typeof real === "object" ? { ...real, port: publicPort } : real;
   };
 
-  /** "hold": a restart is due, keep new requests at the door. "open": let them through. */
+  try {
+    keepPagesOpen(createRequire(import.meta.url)("next/dist/compiled/ws"));
+  } catch (error) {
+    console.warn(`[dev-server] open pages may reload by themselves: ${error.message}`);
+  }
+
+  /** "hold": a restart is due, keep new requests at the door. "open": let them through. "started": this is a new run. */
   const tell = (word) => {
     const call = http.request({
       host: "127.0.0.1",
@@ -40,7 +56,7 @@ if (publicPort && serverPort && doorPid && isDevServer) {
     call.end();
   };
   globalThis[Symbol.for("phoenix.devDoor")] = tell;
-  tell("open"); // a server that has just started ends the hold the last one asked for
+  tell("started"); // it also ends the hold the last run asked for
 
   // Stopped by port, only the launcher ends: without this the server would live on behind a door that is gone.
   setInterval(() => {

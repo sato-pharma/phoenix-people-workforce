@@ -3059,6 +3059,7 @@ import { runAwsSdkClientS3BuildStubTests } from "./aws-sdk-client-s3-build-stub.
 import { runDevServerGracefulRestartTests } from "./dev-server-graceful-restart.test.ts";
 import { runDevServerPageRetentionTests } from "./dev-server-page-retention.test.ts";
 import { runDevServerDoorTests } from "./dev-server-door.test.ts";
+import { runDevServerPagePartsTests } from "./dev-server-page-parts.test.ts";
 import { runRawNextDevGuardTests } from "./raw-next-dev-guard.test.ts";
 import { runLocalTypecheckGuardTests } from "./local-typecheck-guard.test.ts";
 import { runRailwayIacPreapplyTests } from "./railway-iac-preapply.test.ts";
@@ -3635,6 +3636,7 @@ import {
   runMarketWatchRefreshTests,
   runMarketWatchWiringTests,
 } from "./market-watch.test.ts";
+import { runModuleLaunchRuleTests, runModuleLaunchSidebarTests, runModuleLaunchStoreTests } from "./module-launches.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
 import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
 import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
@@ -12284,6 +12286,11 @@ await runTest(
 );
 
 await runTest(
+  "a page on the dev server keeps finding its own parts while another page opens: with Next's own installer, a page that waits for its data no longer fails with \"Cannot read properties of undefined (reading 'call')\", and what a request leaves running does not hold its page's code",
+  runDevServerPagePartsTests,
+);
+
+await runTest(
   "bash-guard C7 refuses a raw `next dev` in every form a session starts one (node, npx, pnpm exec, a quoted path with spaces, cmd /c, Start-Process, WMI) and names the launcher with the same port, while the launcher, next build, and commands, commit messages, heredocs and here-strings that only mention it stay allowed",
   runRawNextDevGuardTests,
 );
@@ -14245,6 +14252,9 @@ await runTest("market watch: every figure lists what it counts, one event is one
 await runTest("market watch: a new notice is dated, an empty page is a fault, and one source down never costs the other", runMarketWatchRefreshTests);
 await runTest("market watch: the bell rings once each, in Phoenix only, and a week is told when it is whole", runMarketWatchBellTests);
 await runTest("market watch: the pages, the save and the job are gated and declared", runMarketWatchWiringTests);
+await runTest("new pages: the dot lasts 72 hours, and only a page nobody had is new", runModuleLaunchRuleTests);
+await runTest("new pages: the first page served live records them, and each person is told once, in the bell only", runModuleLaunchStoreTests);
+await runTest("new pages: every sidebar row can be new, and every surface that draws a row draws the dot", runModuleLaunchSidebarTests);
 await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
 await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);
 await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);

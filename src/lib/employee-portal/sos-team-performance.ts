@@ -39,6 +39,7 @@
 
 import type { AccessContext } from "@/lib/auth/permissions";
 import { reconcileUnattributed } from "@/lib/employee-portal/performance-reconciliation";
+import { targetsOfOpenMonths } from "@/lib/incentives/rep-own-months";
 import { applyAchievementAreaMerges } from "@/lib/sales/closing-area-merges";
 import type { AchievementRow } from "@/lib/sales/monthly-targets";
 import { loadEmployeeNameMap, loadProductNameMap } from "@/lib/sales/monthly-targets";
@@ -226,18 +227,35 @@ async function loadScopedRows(
  * `buildDsmTeamPerformanceFromSos` total for the headline, so the achievement the tab scores equals
  * the one the sales pages print. The caller reads `boundKind` — a rep's own bound (`self`) and a
  * closed bound (`none`) are not a manager's and stay on the portal's own sales view.
+ *
+ * `openTargets` is every other target in the same reach for the months asked for, with the sales taken out
+ * (`targetsOfOpenMonths`): the incentive measures a semester against its whole target. `rows` never changes
+ * with it, and a caller that asks for no month gets none.
  */
 export async function loadPublishedClosingRowsForViewer(
   ctx: AccessContext,
-): Promise<{ boundKind: VsTargetBound["kind"]; rows: AchievementRow[] }> {
+  openMonths: readonly string[] = [],
+): Promise<{ boundKind: VsTargetBound["kind"]; openTargets: AchievementRow[]; rows: AchievementRow[] }> {
+  const wanted = new Set(openMonths);
+  // The window ends at this month; a target is set ahead, so the months after it are read beside it.
+  const { current } = salesVsTargetPeriods();
+  const ahead = [...wanted].filter((period) => period > current).sort();
   // Read together, as in loadScopedRows above.
-  const [viewerBound, { rows: windowRows, publishedKeys }] = await Promise.all([
+  const [viewerBound, { rows: windowRows, publishedKeys }, aheadRows] = await Promise.all([
     resolveVsTargetBound(ctx),
     loadWindowRows(),
+    ahead.length > 0 ? loadVsTargetRange(ahead[0], ahead[ahead.length - 1]) : [],
   ]);
   const bound = performanceBoundFor(ctx.role, viewerBound);
   const scoped = filterRowsForBound(windowRows, bound);
-  return { boundKind: bound.kind, rows: selectRows(scoped, activePeriodsOf(scoped, publishedKeys), null, publishedKeys) };
+  const rows = selectRows(scoped, activePeriodsOf(scoped, publishedKeys), null, publishedKeys);
+  const counted = new Set(rows);
+  const reach = [...scoped, ...filterRowsForBound(applyAchievementAreaMerges(aheadRows), bound)];
+  return {
+    boundKind: bound.kind,
+    openTargets: targetsOfOpenMonths(reach.filter((row) => wanted.has(row.period)), (row) => counted.has(row)),
+    rows,
+  };
 }
 
 /**

@@ -263,7 +263,7 @@ export async function runShellChatterTests() {
     const appShell = code("src/components/layout/app-shell.tsx");
     assert.match(
       appShell,
-      /const \[\{ layout: personalLayout \}, viewer, mailboxConnected, pushHrId\] = await Promise\.all\(\[[\s\S]*?personalMailboxConnected\(access\),\s*resolvePushIdentity\(access\),\s*\]\);/,
+      /const \[\{ layout: personalLayout \}, viewer, mailboxConnected, pushHrId, launches\] = await Promise\.all\(\[[\s\S]*?personalMailboxConnected\(access\),\s*resolvePushIdentity\(access\),\s*recentModuleLaunches\(\),\s*\]\);/,
       "the admin shell reads both in its one wave — never a second await",
     );
     assert.match(appShell, /<OneSignalProvider pushHrId=\{pushHrId\} \/>/);
