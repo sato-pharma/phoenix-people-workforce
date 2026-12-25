@@ -230,6 +230,14 @@ export function filterRows(rows: Row[], params: URLSearchParams): Row[] {
   let out = rows.filter((row) => {
     for (const [key, raw] of params) {
       if (RESERVED_PARAMS.has(key)) continue;
+      // `link.column=op.value` on a list the query embeds with !inner: a row stays when one of its linked rows matches.
+      const [link, linkedColumn, ...deeper] = key.split(".");
+      const linked = row[link];
+      const inner = linkedColumn && deeper.length === 0 && new RegExp(`(^|,)${link}:\\w+!inner\\(`).test(params.get("select") ?? "");
+      if (inner && Array.isArray(linked)) {
+        if (!linked.some((item) => matchesParam(item as Row, linkedColumn, raw))) return false;
+        continue;
+      }
       if (!matchesParam(row, key, raw)) return false;
     }
     return true;
