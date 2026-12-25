@@ -1144,7 +1144,7 @@ export function CrmMasterTable({
         </p>
         {/* The portal row WRAPS: Export, Rows and Prev · Page · Next need about 380px, and a 360–390px
             phone gives them 336–366px, so without a wrap the shell's overflow clip cut Next off. */}
-        <div className={portal ? "flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end" : "flex items-center gap-3"}>
+        <div className={portal ? "flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end" : "flex flex-wrap items-center gap-3"}>
           <button
             className="inline-flex h-8 items-center gap-2 border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition enabled:hover:border-orange-300 enabled:hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={exportBusy || data.totalCount === 0}
@@ -1158,7 +1158,7 @@ export function CrmMasterTable({
           <label className="flex items-center gap-1.5 text-slate-500">
             Rows
             <select
-              className={phxSelectClassName}
+              className={cn(phxSelectClassName, "w-24")}
               onChange={(event) => navigate({ page: null, pageSize: event.target.value })}
               value={data.pageSize}
             >
