@@ -532,7 +532,7 @@ function AccessPanel({
       noValidate
       onSubmit={onSubmit}
     >
-      <h2 className={styles.heading}>{heading}</h2>
+      <h2 className={view.kind === "setup" || view.kind === "codes" ? `${styles.heading} ${styles.longHeading}` : styles.heading}>{heading}</h2>
       <p className={styles.subheading}>{subheading}</p>
 
       {view.kind === "codes" ? (
@@ -559,7 +559,7 @@ function AccessPanel({
             <div className={styles.cell}>
               <label className={styles.label} htmlFor="login-id">HR ID, Login ID or Sato email</label>
               <div className={styles.field}>
-                <UserRound aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+                <UserRound aria-hidden="true" className={styles.icon} strokeWidth={1.45} />
                 <input
                   aria-describedby={error ? "login-error" : undefined}
                   aria-invalid={loginInvalid}
@@ -579,7 +579,7 @@ function AccessPanel({
             <div className={styles.cell}>
               <label className={styles.label} htmlFor="login-password">Password</label>
               <div className={styles.field}>
-                <LockKeyhole aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+                <LockKeyhole aria-hidden="true" className={styles.icon} strokeWidth={1.45} />
                 <input
                   aria-describedby={error ? "login-error" : undefined}
                   aria-invalid={passwordInvalid}
@@ -649,7 +649,7 @@ function TickBox({ checked, children, id, name, onChange }: { checked: boolean; 
     <label className={styles.tick} htmlFor={id}>
       <input checked={checked} className="sr-only" id={id} name={name} onChange={(event) => onChange(event.target.checked)} type="checkbox" value="true" />
       <span className={checked ? `${styles.box} ${styles.boxOn}` : styles.box}>
-        {checked ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.6} /> : null}
+        {checked ? <Check aria-hidden="true" className="h-[72%] w-[72%]" strokeWidth={2.2} /> : null}
       </span>
       {children}
     </label>
@@ -743,7 +743,7 @@ function SecondStepFields({
             {setup ? "Code from the app" : "Authenticator code"}
           </label>
           <div className={styles.field}>
-            <ShieldCheck aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+            <ShieldCheck aria-hidden="true" className={styles.icon} strokeWidth={1.45} />
             <input
               aria-describedby={error ? "login-error" : undefined}
               aria-invalid={invalid}

@@ -18,7 +18,7 @@ export function PageNotFound() {
         <Image alt="" className="h-40 w-auto max-w-full justify-self-start object-contain @min-[560px]:order-last @min-[560px]:h-56" height={560} src="/brand/phoenix-bird/not-found.webp" unoptimized width={551} />
         <div className="min-w-0">
           <p className="text-phx-2xs font-black uppercase tracking-[0.22em] text-phx-accent-press">Page not found</p>
-          <h1 className="mt-3 text-2xl font-black leading-tight tracking-tight text-slate-950 sm:text-3xl">There is no page at this address</h1>
+          <h1 className="mt-3 text-balance text-2xl font-black leading-tight tracking-tight text-slate-950 sm:text-3xl">There is no page at this address</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600">
             The link may be old, or a letter in the address may be missing. Nothing you saved is affected.
           </p>

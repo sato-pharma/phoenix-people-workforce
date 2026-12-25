@@ -26,7 +26,7 @@
 // `min-w-*` / `overflow-x-*` are its actual causes.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { systemUiText } from "../src/config/system-settings.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -77,10 +77,13 @@ export function runLoginPageMobileFitTests() {
   const heading = number(/\.heading \{[^}]*font-size: (\d+)px/) * number(/\.heading \{[^}]*line-height: ([\d.]+)/);
   const under = number(/\.subheading,\s*\.words \{[^}]*margin-top: (\d+)px/) + number(/\.subheading,\s*\.words \{[^}]*font-size: (\d+)px/) * 1.45;
   const field = number(/\.label \{[^}]*margin-bottom: (\d+)px/) + number(/\.label \{[^}]*line-height: (\d+)px/) + number(/\.input \{[^}]*height: (\d+)px/);
-  const row = number(/\.row \{[^}]*margin-top: (\d+)px/) + number(/\.tick \{[^}]*min-height: (\d+)px/); // one line: his drawing, and the reason for the row's own type size
-  const go = number(/\.goAlone \{[^}]*margin-top: (\d+)px/) + number(/\.go \{[^}]*height: (\d+)px/);
-  const slip = number(/\.slip \{[^}]*margin-top: (\d+)px/) + 2 * field + number(/\.cell \+ \.cell \{[^}]*margin-top: (\d+)px/) + row + go;
-  const biometrics = number(/\.wide \{[^}]*margin-top: (\d+)px/) + number(/\.wide \{[^}]*min-height: (\d+)px/);
+  const row = number(/\.row \{[^}]*margin-top: calc\((\d+)px/) + number(/\.tick \{[^}]*min-height: (\d+)px/); // one line: his drawing, and the reason for the row's own type size
+  const go = number(/\.goAlone \{[^}]*margin-top: calc\((\d+)px/) + number(/\.go \{[^}]*height: (\d+)px/);
+  const slip = number(/\.slip \{[^}]*margin-top: calc\((\d+)px/) + 2 * field + number(/\.cell \+ \.cell \{[^}]*margin-top: calc\((\d+)px/) + row + go;
+  const biometrics = number(/\.wide \{[^}]*margin-top: calc\((\d+)px/) + number(/\.wide \{[^}]*min-height: (\d+)px/);
+  // What a tall phone has left over is shared out between the lines, and none of it is taken on a phone that has nothing left.
+  const shared = number(/--air: clamp\(0px, \(100dvh - 866 \* var\(--k\) - (\d+)px\) \/ 6, \d+px\);/);
+  assert.ok(shared >= heading + under + slip + biometrics + 20, "the room it shares out is only what is left under the whole form");
   // An iPhone SE of 2016, one of 2022 inside Safari's own bars and without them, a small and a common Android, an iPhone 15.
   for (const [width, height] of [[320, 548], [375, 553], [375, 667], [360, 640], [360, 740], [393, 852]]) {
     const picture = Math.max(least, Math.min(Math.max(height - whole, Math.min(height - kept, short)), (width * across) / 100));
@@ -133,7 +136,7 @@ export function runLoginPageMobileFitTests() {
   }
   // Two fades are the hall's: its picture runs into the dark at its own edges, and its polished floor mirrors the name.
   const inFront = css.replace(/(?:mask-image|-webkit-box-reflect):[^;]+;/g, "");
-  const glossy = inFront.match(/blur\(|text-shadow|filter:|box-shadow:(?! inset 0 0 0 100px var\(--cell\))/g) ?? [];
+  const glossy = inFront.match(/blur\(|text-shadow|filter:|box-shadow:/g) ?? [];
   assert.deepEqual(glossy, [], `${POSTER}: a glow, a shadow or a blur in front of the hall is the look he refused`);
   const shaded = rules.filter((rule) => /gradient\(/.test(rule.body.replace(/(?:mask-image|-webkit-box-reflect):[^;]+;/g, ""))).map((rule) => rule.selector);
   assert.deepEqual(shaded, [".go", ".go:hover"], "one thing is shaded, his Sign in button");
@@ -148,10 +151,25 @@ export function runLoginPageMobileFitTests() {
   };
   const apart = (one: string, other: string) => (Math.max(light(one), light(other)) + 0.05) / (Math.min(light(one), light(other)) + 0.05);
   for (const { body, selector } of rules.filter((rule) => shaded.includes(rule.selector) && rule.body.includes("gradient("))) {
-    const [top, middle, foot] = /linear-gradient\(([^;]*)\);/.exec(body)?.[1].match(/#[0-9a-f]{6}/g) ?? [];
-    assert.ok(top && middle && foot, `${selector}: its three shades are read from here`);
-    assert.ok(apart("#fdeedb", top) > 3 && apart("#fdeedb", middle) > 4.4 && apart("#fdeedb", foot) > 4.5, `${selector}: the words on the button are easy to read across the whole of its shading`);
+    // His shading: lighter at the top, and darker to the right.
+    const [, dark, top, foot] = /linear-gradient\(90deg, transparent, rgb\(20 0 0 \/ (\d+)%\)\), linear-gradient\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/.exec(body) ?? [];
+    assert.ok(dark && top && foot, `${selector}: its shades are read from here`);
+    const at = (across: number, down: number) => `#${[0, 1, 2].map((part) => {
+      const [high, low] = [top, foot].map((hex) => Number.parseInt(hex.slice(1 + part * 2, 3 + part * 2), 16));
+      const shade = (Number(dark) / 100) * across;
+      return Math.round((high + (low - high) * down) * (1 - shade) + (part === 0 ? 20 : 0) * shade).toString(16).padStart(2, "0");
+    }).join("")}`;
+    assert.ok(apart("#fdeedb", at(0.5, 0.5)) > 4.4 && apart("#fdeedb", at(0.35, 0.3)) > 3.9, `${selector}: the words on the button are easy to read across the whole of its shading`);
   }
+  // His boxes are clear: the wall is seen through them, also when the browser fills in a saved name, which paints a pale box.
+  assert.deepEqual(paints(".input"), ["transparent"], "a filled box is not the box he drew");
+  assert.deepEqual(paints(".quiet"), ["transparent"], "nor is a filled biometrics button");
+  assert.match(css, /\.input:-webkit-autofill:focus \{[^}]*transition: background-color \d{5,}s;/, "the browser's own pale box never arrives");
+  // The lettering is his drawing's: the page asks for no weight it has no file for, or the browser smears one of its own.
+  const files = [...css.matchAll(/url\("(\/fonts\/montserrat-latin-(\d+)\.woff2)"\)[^}]*font-weight: (\d+);/g)];
+  assert.ok(files.length === 3 && files.every(([, file, inName, weight]) => inName === weight && existsSync(new URL(`../public${file}`, import.meta.url))), "every weight has its own file");
+  for (const [, weight] of css.matchAll(/font-weight: (\d+);/g)) assert.ok(files.some(([, , , has]) => has === weight), `${weight} has no file`);
+  assert.doesNotMatch(css, /text-stroke/, "and none is thickened by hand");
   // Every box has its sign and its line, on the password pages as well, and the way to a lost password is over the button.
   for (const page of [LOGIN_PAGE, "src/components/auth/password-setup-form.tsx", "src/components/auth/password-reset-request-page.tsx"]) {
     const drawn = read(page);

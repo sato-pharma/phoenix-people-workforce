@@ -46,10 +46,13 @@ function theFireIsCalm() {
 
 function theFireStandsOnItsRim() {
   const top = figure(CSS, ".flame", "top") / 100;
-  const wide = figure(CSS, ".flame", "width") / 100;
-  const scale = (wide * METAL.width) / FLAME.width;
-  assert.ok(Math.abs(top * METAL.height + FLAME.rim * scale - METAL.rim) < 4, "the fire's foot is at the basket's rim, or it hangs over the torch");
-  assert.ok(Number.parseFloat(FLAME_CANVAS.top) < -15 && Number.parseFloat(FLAME_CANVAS.left) < -12, "it has room to leap and to lean, or its tip is cut by its own box");
+  const wide = (figure(CSS, ".flame", "width") / 100) * METAL.width;
+  const [, across, down] = /\.flame \{[^}]*aspect-ratio: (\d+) \/ (\d+);/.exec(CSS) ?? [];
+  assert.ok(across && down, "the fire's own shape is read from here");
+  const tall = (wide * Number(down)) / Number(across);
+  assert.ok(Math.abs(top * METAL.height + (FLAME.rim / FLAME.height) * tall - METAL.rim) < 4, "the fire's foot is at the basket's rim, or it hangs over the torch");
+  assert.ok(tall > METAL.width * 1.3, "it stands as tall over its basket as he drew it");
+  assert.ok(Number.parseFloat(FLAME_CANVAS.top) < -25 && Number.parseFloat(FLAME_CANVAS.left) < -12, "it has room to leap and to lean, or its tip is cut by its own box");
 }
 
 /** The torches hang where the owner drew them, and the phoenix is never in front of a fire. */
@@ -70,7 +73,7 @@ async function heNeverHidesTheFire() {
     assert.ok(far - near > 400, "one on each side of him");
     for (const left of [near, far]) {
       let hidden = 0;
-      for (let y = top - width * 0.8; y < top + width * 0.55; y += 1) {
+      for (let y = top - width * 1.05; y < top + width * 0.55; y += 1) {
         for (let x = left; x < left + width; x += 1) {
           const at = [Math.round(x - bird.left), Math.round(y - bird.top)];
           if (at[0] >= 0 && at[1] >= 0 && at[0] < bird.width && at[1] < tall && him[at[1] * bird.width + at[0]] > 40) hidden += 1;

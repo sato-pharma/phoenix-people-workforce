@@ -17,7 +17,7 @@ type Feels = { leaving?: boolean; peeking?: boolean; refused?: boolean };
  */
 export function PhoenixHall({ children, heading = false, ...feels }: Feels & { children: ReactNode; heading?: boolean }) {
   // The words are asked for with the page, or they change shape on arrival.
-  preload("/fonts/montserrat-latin-400.woff2", { as: "font", crossOrigin: "anonymous", type: "font/woff2" });
+  for (const weight of [400, 500]) preload(`/fonts/montserrat-latin-${weight}.woff2`, { as: "font", crossOrigin: "anonymous", type: "font/woff2" });
   const Name = heading ? "h1" : "p";
 
   return (

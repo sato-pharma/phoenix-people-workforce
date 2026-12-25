@@ -1,7 +1,8 @@
 /* The sign-in page and the password pages (owner, 25 Dec 2026: "take the good from here and the good from here"). Both halls,
-   the stones, the torches and the phoenix are the owner's own pictures, and so is the form in front of them: every box with its
-   sign and a line beside it, its name over it, and a small round corner. He drew those corners; the rest of Phoenix is square.
-   Nothing here shines or casts a shadow, and one button is shaded, his Sign in. One typeface, Montserrat, as in his drawing.
+   the stones, the torches and the phoenix are the owner's own pictures, and so is the form in front of them: every box clear, so
+   the wall shows through it, with its sign and a line beside it, its name over it, and a small round corner. He drew those
+   corners; the rest of Phoenix is square. Nothing here shines or casts a shadow, and one button is shaded, his Sign in.
+   One typeface, Montserrat, with the round a and the barred G of his drawing (public/fonts/montserrat-OFL.txt).
 
    Everything in a picture is placed in that hall's own pixels, and --k is the size of one of them here: so he is on his stone
    and the letters are where he put them at every size. A phone, and a tablet held upright, has the hall over the form; from a
@@ -16,17 +17,24 @@
 
 @font-face {
   font-family: "Montserrat Phoenix";
-  src: url("/fonts/montserrat-latin-700.woff2") format("woff2");
-  font-weight: 700;
+  src: url("/fonts/montserrat-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Montserrat Phoenix";
+  src: url("/fonts/montserrat-latin-600.woff2") format("woff2");
+  font-weight: 600;
   font-display: swap;
 }
 
 .page {
   --night: #0f0a07;
-  --cell: #261a13;
-  --rule: #c79b74; /* the edge of every box */
+  --cell: rgb(244 228 205 / 5%);
+  --rule: #c9a98c; /* the edge of every box */
   --bar: #846c59; /* the short line between a sign and its words */
-  --round: 9px;
+  --round: 10px;
   --cream: #f4e4cd;
   --sand: #dcb797;
   --clay: #b08d78;
@@ -150,10 +158,10 @@
 /* Behind the basket's front bar and its horns, and standing on its rim. */
 .flame {
   position: absolute;
-  top: -24.167%;
-  left: 2.5%;
-  width: 95.556%;
-  aspect-ratio: 344 / 400;
+  top: -31.6%;
+  left: -4.2%;
+  width: 109%;
+  aspect-ratio: 392 / 496;
 }
 
 .flame > img {
@@ -202,10 +210,12 @@
 
 /* --- the form --- */
 
+/* What a tall phone has left under the form is shared out between its lines, as he spaced them, and never left at the foot. */
 .stage > section {
+  --air: clamp(0px, (100dvh - 866 * var(--k) - 425px) / 6, 14px);
   position: relative;
   z-index: 3;
-  padding: 0 var(--margin) 28px;
+  padding: var(--air) var(--margin) 28px;
 }
 
 .form {
@@ -222,11 +232,10 @@
 
 .heading {
   font-size: 30px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.01em;
   text-wrap: balance;
-  -webkit-text-stroke: 0.4px currentcolor; /* a shade over regular, as he drew it: there is no file for the weight between */
 }
 
 /* The password pages have longer headings, and most of them stay on one line this way. */
@@ -234,11 +243,20 @@
   font-size: clamp(20px, 6.2cqw, 25px);
 }
 
+/* Setting the authenticator up and keeping its codes have the longest, over the most to read. */
+.longHeading {
+  font-size: clamp(17px, 5.3cqw, 24px);
+}
+
 .subheading,
 .words {
   margin-top: 4px;
-  color: #e6d3bd;
-  font-size: 15px;
+  color: #ecd9c3;
+  font-size: 16px;
+}
+
+.subheading {
+  text-wrap: balance;
 }
 
 .words {
@@ -251,15 +269,15 @@
 
 .words b {
   color: var(--cream);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .slip {
-  margin-top: 15px;
+  margin-top: calc(15px + var(--air));
 }
 
 .cell + .cell {
-  margin-top: 11px;
+  margin-top: calc(11px + var(--air));
 }
 
 .label {
@@ -267,8 +285,8 @@
   margin-bottom: 5px;
   color: var(--cream);
   font-size: 14px;
+  font-weight: 500;
   line-height: 18px;
-  -webkit-text-stroke: 0.25px currentcolor;
 }
 
 /* A box: its sign, a short line, then what is written. */
@@ -294,8 +312,8 @@
   top: 50%;
   left: calc(var(--sign) / 2);
   z-index: 1;
-  width: 21px;
-  height: 21px;
+  width: 24px;
+  height: 24px;
   color: var(--cream);
   pointer-events: none;
   translate: -50% -50%;
@@ -308,7 +326,7 @@
   padding: 0 12px 0 calc(var(--sign) + 13px);
   border: 1px solid var(--rule);
   border-radius: var(--round);
-  background: var(--cell);
+  background: transparent;
   color: var(--cream);
   font: inherit;
   font-size: 16px; /* never less: an iPhone zooms the whole page into a smaller one */
@@ -319,7 +337,7 @@
 
 /* The dots of a hidden password, each on its own. */
 .input[type="password"] {
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.2em;
 }
 
@@ -332,7 +350,7 @@
 }
 
 .input:hover {
-  background: #2d2018;
+  background: var(--cell);
 }
 
 .input:focus {
@@ -344,12 +362,13 @@
   outline-color: #e4573a;
 }
 
-/* A saved name and password are filled in by the browser, which paints its own pale box over the night. */
+/* A saved name and password are filled in by the browser, which paints its own pale box over the wall: told to take a week over
+   it, it never arrives, and the box stays clear. */
 .input:-webkit-autofill,
 .input:-webkit-autofill:hover,
 .input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--cream);
-  box-shadow: inset 0 0 0 100px var(--cell);
+  transition: background-color 604800s;
 }
 
 .withShow {
@@ -387,17 +406,17 @@
   width: 100%;
   padding: 0 18px;
   height: 50px;
-  border: 1px solid #cb6631;
+  border: 1px solid #cf6f3f;
   border-radius: var(--round);
-  background: linear-gradient(168deg, #cd632b, #a84c1b 52%, #86310b);
+  background: linear-gradient(90deg, transparent, rgb(20 0 0 / 27%)), linear-gradient(#d86c2e, #a14717);
   color: #fdeedb;
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 
 .go:hover {
-  background: linear-gradient(168deg, #d2672f, #ae501d 52%, #90380e);
+  background: linear-gradient(90deg, transparent, rgb(20 0 0 / 27%)), linear-gradient(#ca6228, #923d12);
 }
 
 .go:disabled {
@@ -407,7 +426,7 @@
 .slip + .go,
 .row + .go,
 .goAlone {
-  margin-top: 13px;
+  margin-top: calc(13px + var(--air));
 }
 
 .quiet {
@@ -418,7 +437,7 @@
   padding: 0 16px;
   border: 1px solid var(--rule);
   border-radius: var(--round);
-  background: #17100c;
+  background: transparent;
   color: var(--cream);
   font-size: 15px;
   transition: background-color 140ms ease-out;
@@ -437,14 +456,14 @@
   justify-content: center;
   width: 100%;
   min-height: 48px;
-  margin-top: 13px;
+  margin-top: calc(13px + var(--air));
   font-size: 16px;
 }
 
 /* The fingerprint, the same short line, and the words. */
 .wide svg {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   margin-right: 6px;
 }
 
@@ -460,7 +479,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 10px;
-  margin-top: 9px;
+  margin-top: calc(9px + var(--air) / 2);
   font-size: clamp(12px, 3.35cqw, 14px); /* the two of them on one line, as he drew them */
 }
 
@@ -531,7 +550,7 @@
 
 .steps b {
   color: var(--cream);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .key {
@@ -615,7 +634,7 @@
   .stage > * {
     --k: calc(var(--tall) / 941);
     --form: clamp(360px, 32cqw, 530px);
-    --u: clamp(0.75px, var(--tall) / 826, 1.15px); /* one of the form's own pixels: all of it stands over the name */
+    --u: clamp(0.72px, var(--tall) / 858, 1.15px); /* one of the form's own pixels: all of it stands over the name */
     /* A window narrower than the hall loses a little of its left side and more of its right. */
     --from: min(0px, (100cqw - 1672 * var(--k)) * 0.2);
   }
@@ -670,12 +689,12 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 3dvh 4.2cqw 2dvh;
+    padding: 1.5dvh 4.2cqw 3dvh;
   }
 
   /* A refusal has its own line, and the form draws in for it instead of pushing the page into a scroll bar. */
   .stage > section:has(.error) {
-    --u: clamp(0.68px, var(--tall) / 935, 1.15px);
+    --u: clamp(0.65px, var(--tall) / 970, 1.15px);
     padding-block: 10px 0;
   }
 
@@ -696,26 +715,40 @@
   }
 
   .heading:has(+ .words) {
-    font-size: min(36 * var(--u), var(--form) / 11);
+    font-size: min(36 * var(--u), var(--form) / 11.6);
+  }
+
+  .longHeading {
+    font-size: calc(var(--form) / 17.2);
   }
 
   .subheading,
   .words {
     margin-top: calc(4 * var(--u));
-    font-size: max(15px, 19 * var(--u));
+    font-size: max(15px, 23 * var(--u));
+  }
+
+  /* Whole sentences, not a line. */
+  .words {
+    margin-top: calc(8 * var(--u));
+    font-size: max(15px, 17.5 * var(--u));
+  }
+
+  .longHeading + .subheading {
+    font-size: 15px;
   }
 
   .slip {
-    margin-top: calc(22 * var(--u));
+    margin-top: calc(25 * var(--u));
   }
 
   .cell + .cell {
-    margin-top: calc(17 * var(--u));
+    margin-top: calc(20 * var(--u));
   }
 
   .label {
-    margin-bottom: calc(7 * var(--u));
-    font-size: max(14px, 17 * var(--u));
+    margin-bottom: calc(8 * var(--u));
+    font-size: max(14px, 18 * var(--u));
     line-height: 1.25;
   }
 
@@ -723,20 +756,25 @@
     --sign: calc(64 * var(--u));
   }
 
-  .icon,
+  .icon {
+    width: calc(29 * var(--u));
+    height: calc(29 * var(--u));
+  }
+
+  .wide svg,
   .show svg {
-    width: calc(25 * var(--u));
-    height: calc(25 * var(--u));
+    width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
   }
 
   .input {
-    height: calc(58 * var(--u));
+    height: calc(54 * var(--u));
     padding-left: calc(var(--sign) + 18 * var(--u));
-    font-size: max(16px, 18 * var(--u));
+    font-size: max(16px, 17.5 * var(--u));
   }
 
   .input::placeholder {
-    font-size: min(var(--form) / 23.5, max(15px, 18 * var(--u)));
+    font-size: min(var(--form) / 23.5, max(14.5px, 16.5 * var(--u)));
   }
 
   .withShow {
@@ -747,25 +785,30 @@
     font-size: max(15px, 17 * var(--u));
   }
 
+  .box {
+    width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
+  }
+
   .row {
-    margin-top: calc(13 * var(--u));
+    margin-top: calc(17 * var(--u));
     font-size: min((var(--form) - 46px) / 22.9, max(14px, 16 * var(--u)));
   }
 
   .go {
-    height: calc(60 * var(--u));
-    font-size: max(18px, 22 * var(--u));
+    height: calc(56 * var(--u));
+    font-size: max(18px, 22.5 * var(--u));
   }
 
   .slip + .go,
   .row + .go,
   .goAlone {
-    margin-top: calc(17 * var(--u));
+    margin-top: calc(20 * var(--u));
   }
 
   .wide {
-    min-height: calc(58 * var(--u));
-    margin-top: calc(17 * var(--u));
+    min-height: calc(54 * var(--u));
+    margin-top: calc(18 * var(--u));
     font-size: max(15px, 18 * var(--u));
   }
 
@@ -803,7 +846,7 @@
 @media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) and (max-aspect-ratio: 3 / 2) {
   .hall {
     --here: calc(214 * var(--k) - var(--from));
-    mask-image: linear-gradient(90deg, #000 calc(46cqw + var(--here)), rgb(0 0 0 / 34%) calc(61cqw + var(--here)));
+    mask-image: linear-gradient(90deg, #000 calc(44cqw + var(--here)), rgb(0 0 0 / 14%) calc(60cqw + var(--here)));
   }
 }
 

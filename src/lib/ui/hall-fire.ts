@@ -3,7 +3,7 @@
 // free at the tip. A browser that cannot draw it, or a person who asked for less movement, keeps the still flame.
 
 /** The flame's picture, and the room round it that the fire may lean and leap into, in the picture's own pixels. */
-export const FLAME = { height: 400, rim: 372, room: { left: 62, right: 62, top: 84 }, width: 344 } as const;
+export const FLAME = { height: 400, rim: 372, room: { left: 62, right: 62, top: 130 }, width: 344 } as const;
 
 const FIELD = { height: FLAME.height + FLAME.room.top, width: FLAME.width + FLAME.room.left + FLAME.room.right } as const;
 
@@ -52,22 +52,32 @@ vec4 fire(vec2 at) {
 void main() {
   float up = max(0.0, (RIM - on.y) / RIM); // 0 at the rim, 1 at the tip
   float free = smoothstep(0.0, 0.4, up);
-  vec2 from = vec2(on.x, RIM - (RIM - on.y) / mix(0.86, 1.16, burn));
+  vec2 from = vec2(on.x, RIM - (RIM - on.y) / mix(0.9, 1.14, burn));
   // slow and wide, quick and small, and a lean of the whole fire
-  from.x += noise(vec2(on.x * 0.011, on.y * 0.0095 + time * 2.7) + torch * 9.1) * 104.0 * up;
-  from.x += noise(vec2(on.x * 0.03, on.y * 0.023 + time * 5.6) + torch * 5.3) * 34.0 * free;
+  from.x += noise(vec2(on.x * 0.011, on.y * 0.0095 + time * 2.7) + torch * 9.1) * 96.0 * up;
+  from.x += noise(vec2(on.x * 0.03, on.y * 0.023 + time * 5.6) + torch * 5.3) * 22.0 * free;
   from.x += noise(vec2(time * 0.55, torch * 3.7)) * 84.0 * up * up;
-  // the fire itself goes up: two of it, half a beat apart, each fading as the other comes
+  // the fire itself goes up: two of it, half a beat apart, and one of them is always whole, or both are a haze
   float beat = time * 1.25 + torch * 0.37;
   float first = fract(beat), second = fract(beat + 0.5);
-  vec4 seen = mix(fire(from + vec2(0.0, (first - 0.5) * 62.0 * free)), fire(from + vec2(0.0, (second - 0.5) * 62.0 * free)), abs(first * 2.0 - 1.0));
-  // its tips are licked away and come again
-  float lick = noise(vec2(on.x * 0.021, on.y * 0.015 + time * 4.3) + torch * 2.9);
-  float heat = seen.a * (1.0 - 0.9 * smoothstep(0.5, 1.02, up + lick * 0.95));
+  vec2 whole = clamp(2.6 - 3.2 * abs(vec2(first, second) * 2.0 - 1.0), 0.0, 1.0);
+  vec4 seen = max(fire(from + vec2(0.0, (first - 0.5) * 62.0 * free)) * whole.x, fire(from + vec2(0.0, (second - 0.5) * 62.0 * free)) * whole.y);
+  // its tips are licked away and come again: only from the top down, or a dark band is bitten out of its middle
+  float lick = noise(vec2(on.x * 0.017, time * 2.6 + torch * 2.9));
+  float heat = seen.a * (1.0 - 0.95 * smoothstep(0.7, 1.0, up + lick * 0.7));
   // fire that thins out cools: its blue goes first and then its green, or a half-seen yellow is the olive of smoke
   vec3 hue = seen.rgb / max(seen.a, 0.004) * vec3(1.0, pow(heat, 0.42), pow(heat, 0.9)) * mix(0.95, 1.1, burn);
   float light = pow(heat, 0.85);
-  ink = vec4(min(hue, vec3(1.0)) * light, light);
+  // yellow at its heart, as he drew it, and not white
+  ink = vec4(min(hue * vec3(1.0, 0.96, 0.66), vec3(1.0)) * light, light);
+  // and a few sparks, up and out
+  for (float one = 0.0; one < 7.0; one += 1.0) {
+    vec2 luck = vec2(dice(vec2(one * 0.37 + 1.3, torch + 2.1)), dice(vec2(one * 0.71 + 4.7, torch + 5.9)));
+    float life = fract(time * mix(0.3, 0.55, luck.x) + luck.y);
+    vec2 at = vec2(SIZE.x * (0.5 + (luck.x - 0.5) * mix(0.35, 1.05, life)) + sin(time * 2.1 + one * 2.4) * 16.0 * life, RIM - 110.0 - life * 370.0);
+    float glow = smoothstep(mix(6.5, 3.0, life), 1.0, length(on - at)) * smoothstep(0.0, 0.15, life) * (1.0 - life);
+    ink += vec4(vec3(1.0, 0.6, 0.2) * glow, glow) * (1.0 - ink.a);
+  }
 }`;
 
 /** Lights one fire on its canvas; the answer draws it at a moment. Null where the browser cannot. */
