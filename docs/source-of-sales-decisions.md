@@ -284,6 +284,18 @@ All three readings now refuse it. Old rule against new on all 109,840 active row
 word had silenced 38 other answers, 35 of them the exact brick the pharmacy is on. A pharmacy that really is in that
 brick is placed by its label, by the same address as a mapped one, or by hand.
 
+**A new الرحمانية pharmacy is filed in Behira 1 (owner, 25 Dec 2026: "Move الرحمانية", then "File them in Behira
+1").** The town is in Beheira, and two bricks carry its name: `B182-2` in Behira 1 and `B200-4` in Kafr El-Sheikh 2.
+Overseas and Ibn Sina sell it under Desouk, across the river, and the address is read only inside the label's own
+region, so every new one found the Kafr El-Sheikh brick. All 20 pharmacies there were the Beheira town's; they were
+moved that day as his rulings, January to June sales followed, and the published months from July stayed. Three things
+changed for the next ones: the labels الرحمانية and الرحمانيه now mean `B182-2` (production, undo saved); an address that
+would have answered `B200-4` answers `B182-2` (`TOWN_FILED_ON`, `address-brick.ts`); and the AI is no longer offered
+`B200-4`. The name answers in no other region, because Qena has villages of it, and an address that states Kafr
+El-Sheikh is not taken out of it, except كفر الشيخ حسن, which is a village of الرحمانية. Old rule against new on all
+109,840 active rows: the importer's answer changed on none. Both bricks stay, his ruling of July 2026 on the same-named pairs: `B200-4` still
+takes a pharmacy put on it by hand.
+
 ## One door for the import's money rules (14 Nov 2026, audit REC-008)
 
 Three screens load a distributor's sales: Monthly Import (`/sales/import`), the Sales Upload (`/sales/upload`) and the Source Normalizer (`/sales/normalizer`). They reach two writers:
