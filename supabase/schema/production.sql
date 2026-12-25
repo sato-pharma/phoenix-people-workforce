@@ -33483,7 +33483,7 @@ begin
       group by 1, 2, 3, 4, 5, 6, 7
       offset 0 -- keeps the per-group predicates below from being pushed back down onto every row
     ),
-    period_price as (
+    period_price as materialized (
       select d.product_code, d.period,
              public.phx_factory_price(d.product_code, d.period) as period_price
       from (select distinct g.product_code, g.period from g) d
@@ -33543,7 +33543,7 @@ begin
       group by 1, 2, 3, 4, 5, 6, 7
       offset 0 -- keeps the per-group predicates below from being pushed back down onto every row
     ),
-    period_price as (
+    period_price as materialized (
       select d.product_code, d.period,
              public.phx_factory_price(d.product_code, d.period) as period_price
       from (select distinct g.product_code, g.period from g) d
