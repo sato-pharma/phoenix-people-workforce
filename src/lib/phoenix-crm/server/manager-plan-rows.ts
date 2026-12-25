@@ -210,20 +210,17 @@ function slotRowOf(raw: unknown): ManagerSlotRow | null {
   };
 }
 
-/** The half-days of these plans. */
+/** The half-days of these plans, a hundred plans a read, every read started together and kept in the plans' order. */
 export async function loadManagerSlotRows(planIds: ReadonlyArray<string>): Promise<ManagerSlotRow[]> {
-  const out: ManagerSlotRow[] = [];
-  for (const part of chunk(dedupeIds(planIds), 100)) {
-    const rows = await fetchAllRowsKeyset<Row>(
-      () => getSupabaseAdmin().from("phoenix_crm_manager_plan_slots").select(SLOT_COLUMNS).in("plan_id", part),
-      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
-    );
-    for (const row of rows) {
-      const slot = slotRowOf(row);
-      if (slot) out.push(slot);
-    }
-  }
-  return out;
+  const parts = await Promise.all(
+    chunk(dedupeIds(planIds), 100).map((part) =>
+      fetchAllRowsKeyset<Row>(
+        () => getSupabaseAdmin().from("phoenix_crm_manager_plan_slots").select(SLOT_COLUMNS).in("plan_id", part),
+        { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+      ),
+    ),
+  );
+  return parts.flat().flatMap((row) => slotRowOf(row) ?? []);
 }
 
 /** A customer he planned for a half-day: a rep's own, or one of Manager's own list. */
