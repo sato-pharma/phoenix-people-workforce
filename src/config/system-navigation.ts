@@ -2275,8 +2275,8 @@ const employeePortalNavigationSectionSeeds = [
         // 161px against a 136px budget. It already sits under the Marketing Requests section, so
         // the "Marketing" prefix was doing no work in the rail. Page title keeps it in full.
         label: "Coverage Report",
+        // No Medical Rep: the tab it opens is hidden from reps (canOpenEmployeePortalCoverageTab).
         roles: [
-          "Medical Rep",
           "District Manager",
           "Regional Manager",
           "National Sales Manager",
