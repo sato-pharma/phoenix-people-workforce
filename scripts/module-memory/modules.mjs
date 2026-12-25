@@ -1414,7 +1414,8 @@ const HAND_MODULES = [
       "supabase/migrations/*prospect_places*",
       "tests/prospection.test.ts",
     ],
-    keywords: ["prospection", "prospect", "prospects", "overture", "open map", "new doctors on the map"],
+    keywords: ["prospection", "prospect", "prospects", "overture", "new doctors on the map"],
+    tables: ["prospect_places"],
   },
   // 🔴 SPLIT, 6 Dec 2026, FOR THE SAME REASON AS THE ONES ABOVE: the owner's ruling that a pharmacy's details
   // are all or nothing (its name, one Pharma Overseas or Ibn Sina code, its captured location) was this

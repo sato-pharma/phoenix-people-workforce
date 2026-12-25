@@ -71,14 +71,14 @@ function personWords(name: string): string[] {
 }
 
 /** How many of his names the place carries, each once and in his own order, from his given name on. */
-function namesInOrder(his: readonly string[], theirs: readonly string[], same: (left: string, right: string) => boolean): { inARow: boolean; shared: number } {
+function namesInOrder(ours: readonly string[], theirs: readonly string[], same: (left: string, right: string) => boolean): { inARow: boolean; shared: number } {
   let best = { inARow: false, shared: 0 };
   for (let start = 0; start < theirs.length; start += 1) {
-    if (!same(his[0], theirs[start])) continue;
+    if (!same(ours[0], theirs[start])) continue;
     let shared = 1;
     let at = start;
     let inARow = true;
-    for (const name of his.slice(1)) {
+    for (const name of ours.slice(1)) {
       const next = theirs.findIndex((word, index) => index > at && same(name, word));
       if (next < 0) continue;
       if (next !== at + 1) inARow = false;
