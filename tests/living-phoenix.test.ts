@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import sharp from "sharp";
 
-import { blinkAt, MOODS, partOf, PARTS, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, type PhoenixMood, type PhoenixState } from "../src/lib/ui/living-phoenix-pose.ts";
+import { blinkAt, EYES, faceOf, HEAD_BOX, HEADS, MOODS, partOf, PARTS, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, type PhoenixMood, type PhoenixState } from "../src/lib/ui/living-phoenix-pose.ts";
 
 const COLUMNS = 38;
 const ROWS = 36;
@@ -37,7 +37,7 @@ async function neverTears() {
   for (const mood of Object.keys(MOODS) as PhoenixMood[]) {
     let state = after(1, "rest");
     for (let frame = 0; frame < 12 * 30; frame += 1) {
-      state = stepPhoenix(state, mood, 1 / 30, frame % 240 > 120 ? 0.32 : null);
+      state = stepPhoenix(state, mood, 1 / 30, frame % 240 > 120 ? { bow: 0.32, turn: frame % 480 > 240 ? 4 : 0 } : null);
       if (frame % 6 !== 0) continue;
       for (const part of PARTS) {
         posePhoenix(state, part, points, posed);
@@ -89,10 +89,44 @@ function moods() {
   assert.equal(refused.shake, 1, "a wrong password makes him shake his head");
   assert.ok(after(2.5, "private", refused).shake < 0.01, "and he stops");
   assert.ok(after(3, "leaving").rise > 40, "he takes off when the sign-in goes through");
-  const below = [...Array(60).keys()].reduce((state) => stepPhoenix(state, "rest", 1 / 30, 0.3), stillPhoenix());
-  assert.ok(below.bow > 0.25, "at rest he looks down at a pointer below him");
-  assert.ok(after(2, "private").lid > 0.97 && stepPhoenix(after(2, "private"), "private", 1 / 30, 0.3).lid > 0.97, "and no pointer opens his eye while a password is typed");
+  const follows = (mood: PhoenixMood, bow: number, turn: number) => [...Array(60).keys()].reduce((state) => stepPhoenix(state, mood, 1 / 30, { bow, turn }), stillPhoenix());
+  assert.ok(follows("rest", 0.3, 0).bow > 0.25, "at rest he looks down at a pointer below him");
+  assert.equal(faceOf(follows("rest", 0, 4)).head, HEADS - 1, "and turns eye to eye when it comes to him");
+  const hidden = faceOf(follows("private", 0.3, 4));
+  assert.ok(hidden.head === 0 && Math.min(...hidden.lids) > 0.97, "no pointer turns him or opens an eye while a password is typed");
   assert.ok([...Array(400).keys()].some((tick) => blinkAt(tick / 20) > 0.7) && blinkAt(1) === 0, "he blinks, and is not always blinking");
+}
+
+/** "bylf demagho w yelook eye to eye" (owner, 25 Dec 2026): he turns to the person by himself, and once in a while winks. */
+async function eyeToEye() {
+  let state = stillPhoenix();
+  let met = 0;
+  let winks = 0;
+  const worn = new Set<number>();
+  for (let frame = 0; frame < 20 * 60; frame += 1) {
+    const before = faceOf(state).head;
+    state = stepPhoenix(state, "rest", 1 / 60);
+    const face = faceOf(state);
+    assert.ok(Math.abs(face.head - before) <= 1, "he turns through every head in between, never with a jump");
+    worn.add(face.head);
+    if (face.head === HEADS - 1 && !met) met = frame / 60;
+    if (face.head === HEADS - 1 && face.lids[1] > 0.9 && face.lids[0] < 0.1) winks += 1;
+  }
+  assert.ok(met > 1 && met < 2.5, `he looks at whoever arrives within a couple of seconds, not after ${met}`);
+  assert.equal(worn.size, HEADS, "and all five heads are used");
+  assert.ok(winks > 5, "he winks with one eye, long enough to be seen");
+  const peek = faceOf(after(1.5, "peek", after(2, "private")));
+  assert.ok(peek.head === HEADS - 1 && peek.lids[0] < 0.6 && peek.lids[1] > 0.95, "a password made visible gets a look through one eye");
+
+  assert.equal(EYES.length, HEADS, "each head knows where its eyes are, or a lid would close on a feather");
+  const file = "public/brand/phoenix-bird/sign-in-heads.webp";
+  assert.ok(existsSync(file), "the four turned heads are there to be worn");
+  const { height = 0, width = 0 } = await sharp(file).metadata();
+  const paper = (HEAD_BOX.right - HEAD_BOX.left) / (HEAD_BOX.bottom - HEAD_BOX.top);
+  assert.ok(Math.abs(width / (HEADS - 1) / height - paper) < 0.01, "in a row of four, each on the paper the page expects");
+  for (const [index, eyes] of EYES.entries()) for (const { ends } of eyes) {
+    assert.ok(ends[0] < ends[2] && ends[0] > HEAD_BOX.left && ends[2] < HEAD_BOX.right, `head ${index}: an eye runs from its left corner to its right one, on the head's own paper`);
+  }
 }
 
 /** The movement is an extra: the server sends the still picture, and who asked for less movement keeps it. */
@@ -108,5 +142,6 @@ export async function runLivingPhoenixTests() {
   await neverTears();
   joinsHold();
   moods();
+  await eyeToEye();
   stillIsEnough();
 }

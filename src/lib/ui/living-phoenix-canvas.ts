@@ -1,7 +1,8 @@
 // Draws the living phoenix: the owner's picture laid on a fine net, and the net bent by `posePhoenix`, once for each of his
 // three layers. One picture on the graphics chip, so an old tablet carries it; a browser that cannot keeps the still one.
 import {
-  blinkAt, CREST_LINE, EYE, HEAD_FOOT, HEAD_RIGHT, partOf, PARTS, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, TAIL_LINE, TAIL_RIGHT, type PhoenixMood,
+  CREST_LINE, EYES, faceOf, HEAD_BOX, HEAD_FOOT, HEAD_RIGHT, HEADS, partOf, PARTS, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, TAIL_LINE, TAIL_RIGHT,
+  type PhoenixGaze, type PhoenixMood,
 } from "@/lib/ui/living-phoenix-pose";
 
 const COLUMNS = 56;
@@ -33,40 +34,53 @@ const chipLine = (name: string, line: readonly (readonly [number, number])[]) =>
   return p[${line.length - 1}].y;
 }`;
 
+const paper = { height: HEAD_BOX.bottom - HEAD_BOX.top, width: HEAD_BOX.right - HEAD_BOX.left };
 const BIRD_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 on; out vec4 ink;
-uniform sampler2D bird; uniform float lid; uniform int part;
+uniform sampler2D bird; uniform sampler2D heads; uniform int part; uniform int head;
+uniform vec4 ends[2]; uniform vec2 depth[2]; uniform vec2 lids;
 const vec2 SIZE = vec2(${PICTURE.width.toFixed(1)}, ${PICTURE.height.toFixed(1)});
 ${chipLine("tailLine", TAIL_LINE)}
 ${chipLine("crestLine", CREST_LINE)}
 float within(float past) { return smoothstep(-0.8, 0.8, past); }
+
+// a lid: one flat ink drawn down over the eye and the dark line above it, so that a shut eye is a single curve
+vec3 shut(vec3 feather, float solid, vec4 ends, vec2 depth, float lid) {
+  vec2 along = normalize(ends.zw - ends.xy);
+  float reach = length(ends.zw - ends.xy) * 0.5 + 2.0;
+  vec2 from = on - (ends.xy + ends.zw) * 0.5;
+  float u = dot(from, along) / reach;
+  float down = dot(from, vec2(-along.y, along.x));
+  float open = max(0.0, 1.0 - u * u);
+  float high = -(depth.x + 6.0 * min(1.0, reach / 12.0) * smoothstep(0.5, 1.0, lid)) * open;
+  float low = (depth.y + 1.0) * open;
+  float inside = smoothstep(-0.3, 0.3, open * reach) * smoothstep(-0.4, 0.4, down - high) * smoothstep(-0.4, 0.4, low - down);
+  float edge = mix(-(depth.x + 1.0) * open, low - 2.7 * open, lid);
+  float closed = inside * (1.0 - smoothstep(edge - 0.4, edge + 0.4, down)) * step(0.02, lid);
+  float fold = closed * (1.0 - smoothstep(0.3, 0.9, abs(down - mix(high, edge, 0.62)))) * smoothstep(0.7, 1.0, lid) * step(abs(u), 0.72);
+  float lash = inside * smoothstep(edge - 0.8, edge - 0.1, down) * (1.0 - smoothstep(0.9, 1.6, down - edge) * (1.0 - smoothstep(0.8, 1.0, lid))) * smoothstep(0.02, 0.2, lid);
+  feather = mix(feather, vec3(0.902, 0.361, 0.071) * solid, closed);
+  feather = mix(feather, vec3(0.541, 0.110, 0.051) * solid, fold);
+  return mix(feather, vec3(0.090, 0.063, 0.055) * solid, lash);
+}
+
 void main() {
-  // each layer runs a little under the one in front of it, so no seam opens between two that stand still
+  vec4 feather = texture(bird, on / SIZE, -0.6); // a shade sharper than the chip would choose, or small feathers blur
+  vec2 spot = (on - vec2(${HEAD_BOX.left.toFixed(1)}, ${HEAD_BOX.top.toFixed(1)})) / vec2(${paper.width.toFixed(1)}, ${paper.height.toFixed(1)});
+  vec4 turned = texture(heads, vec2((clamp(spot.x, 0.002, 0.998) + float(max(head, 1) - 1)) / ${(HEADS - 1).toFixed(1)}, spot.y), -0.6);
+  // the tail runs a little under the wing and the neck a little under the head, so no seam opens where they stand still
   float under = part == 0 ? 5.0 : 0.0;
   float tail = within(on.y - tailLine(on.x) + under) * within(${TAIL_RIGHT.toFixed(1)} - on.x + under);
-  float slip = part == 1 ? -5.0 : 0.0;
-  float head = within(on.x - crestLine(on.y) + slip) * within(${HEAD_RIGHT.toFixed(1)} - on.x + slip) * within(${HEAD_FOOT.toFixed(1)} - on.y + slip);
-  float shown = part == 0 ? tail : part == 2 ? head : (1.0 - tail) * (1.0 - head);
-  if (shown < 0.004) discard;
-  vec4 feather = texture(bird, on / SIZE, -0.6); // a shade sharper than the chip would choose, or small feathers blur
-  if (part == 2) {
-    // the lid: one flat ink drawn down over the eye and the dark line above it, so that a shut eye is a single curve
-    vec2 eye = on - vec2(${EYE.x.toFixed(1)}, ${EYE.y.toFixed(1)});
-    float u = (eye.x - 0.6) / 12.4;
-    float open = max(0.0, 1.0 - u * u);
-    float middle = 0.5 + u;
-    float high = middle - (4.6 + 6.0 * smoothstep(0.5, 1.0, lid)) * open;
-    float low = middle + 7.0 * open;
-    float inside = smoothstep(-0.3, 0.3, open * 12.4) * smoothstep(-0.4, 0.4, eye.y - high) * smoothstep(-0.4, 0.4, low - eye.y);
-    float edge = mix(middle - 5.6 * open, low - 2.7 * open, lid);
-    float shut = inside * (1.0 - smoothstep(edge - 0.4, edge + 0.4, eye.y)) * step(0.02, lid);
-    float fold = shut * (1.0 - smoothstep(0.3, 0.9, abs(eye.y - mix(high, edge, 0.62)))) * smoothstep(0.7, 1.0, lid) * step(abs(u), 0.72);
-    float lash = inside * smoothstep(edge - 0.8, edge - 0.1, eye.y) * (1.0 - smoothstep(0.9, 1.6, eye.y - edge) * (1.0 - smoothstep(0.8, 1.0, lid))) * smoothstep(0.02, 0.2, lid);
-    feather.rgb = mix(feather.rgb, vec3(0.953, 0.541, 0.125) * feather.a, shut);
-    feather.rgb = mix(feather.rgb, vec3(0.761, 0.196, 0.059) * feather.a, fold);
-    feather.rgb = mix(feather.rgb, vec3(0.090, 0.063, 0.055) * feather.a, lash);
+  float neck = part == 1 ? (on.x < 562.0 || on.x > 688.0 ? 2.0 : -20.0) : 0.0;
+  float skull = within(on.x - crestLine(on.y)) * within(${HEAD_RIGHT.toFixed(1)} - on.x) * within(${HEAD_FOOT.toFixed(1)} - on.y + neck);
+  float shown = part == 0 ? tail : part == 1 ? (1.0 - tail) * (1.0 - skull) : skull;
+  if (part == 2 && head > 0) {
+    feather = turned;
+    shown = step(0.0, spot.x) * step(spot.x, 1.0) * step(0.0, spot.y) * step(spot.y, 1.0);
   }
+  if (shown < 0.004) discard;
+  if (part == 2) for (int eye = 0; eye < 2; eye++) if (ends[eye].z > 0.0) feather.rgb = shut(feather.rgb, feather.a, ends[eye], depth[eye], lids[eye]);
   ink = feather * shown;
 }`;
 
@@ -97,7 +111,11 @@ function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
   return gl.getProgramParameter(made, gl.LINK_STATUS) ? made : null;
 }
 
-export type LivingPhoenix = { draw: (seconds: number, mood: PhoenixMood, towards?: number | null) => void };
+export type LivingPhoenix = {
+  draw: (seconds: number, mood: PhoenixMood, gaze?: PhoenixGaze | null) => void;
+  /** Hands him the four turned heads. Until they come he looks to the side. */
+  wear: (heads: HTMLImageElement) => void;
+};
 
 /** The bird on a canvas, one `draw` a frame. Null where the browser cannot draw it, and the still picture stays. */
 export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement): LivingPhoenix | null {
@@ -118,6 +136,8 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
       if (row === ROWS || column === COLUMNS) continue;
       const corner = row * (COLUMNS + 1) + column;
       const touched = new Set<string>();
+      const [right, foot] = place(column + 1, row + 1);
+      if (right > HEAD_BOX.left && x < HEAD_BOX.right && foot > HEAD_BOX.top && y < HEAD_BOX.bottom) touched.add("head");
       for (const [across, down] of [[-0.4, -0.4], [1.4, -0.4], [-0.4, 1.4], [1.4, 1.4], [0.5, 0.5]]) touched.add(partOf(...place(column + across, row + down)));
       for (const part of PARTS) if (touched.has(part)) nets[part].push(corner, corner + 1, corner + COLUMNS + 1, corner + 1, corner + COLUMNS + 2, corner + COLUMNS + 1);
     }
@@ -152,17 +172,23 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
   input(spark, "at", 3, 16, 0);
   input(spark, "size", 1, 16, 12);
 
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const lay = (from: HTMLImageElement, unit: number) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
+  lay(picture, 0);
+  let wears = 0;
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-  const uniform = { lid: gl.getUniformLocation(bird, "lid"), part: gl.getUniformLocation(bird, "part") };
+  const slot = (name: string) => gl.getUniformLocation(bird, name);
+  const uniform = { bird: slot("bird"), depth: slot("depth"), ends: slot("ends"), head: slot("head"), heads: slot("heads"), lids: slot("lids"), part: slot("part") };
   let state = stillPhoenix();
   let seed = 7;
   const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -182,12 +208,16 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
   };
 
   return {
-    draw(seconds, mood, towards = null) {
+    wear(heads) {
+      lay(heads, 1);
+      wears = HEADS - 1;
+    },
+    draw(seconds, mood, gaze = null) {
       const sharp = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
       const width = Math.max(1, Math.round(canvas.clientWidth * sharp));
       const height = Math.max(1, Math.round(canvas.clientHeight * sharp));
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { height, width });
-      state = stepPhoenix(state, mood, seconds, towards);
+      state = stepPhoenix(state, mood, seconds, gaze);
       for (const part of PARTS) posePhoenix(state, part, points, posed[part]);
       blow(Math.min(0.1, seconds), sharp);
 
@@ -197,7 +227,15 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
       gl.useProgram(bird);
       gl.bindVertexArray(birdShape);
       gl.bindBuffer(gl.ARRAY_BUFFER, moved);
-      gl.uniform1f(uniform.lid, Math.max(state.lid, blinkAt(state.time)));
+      const face = faceOf(state);
+      const head = Math.min(face.head, wears);
+      const [near, far] = EYES[head];
+      gl.uniform1i(uniform.bird, 0);
+      gl.uniform1i(uniform.heads, wears ? 1 : 0);
+      gl.uniform1i(uniform.head, head);
+      gl.uniform4fv(uniform.ends, [...near.ends, ...(far?.ends ?? [0, 0, 0, 0])]);
+      gl.uniform2fv(uniform.depth, [near.top, near.bottom, far?.top ?? 0, far?.bottom ?? 0]);
+      gl.uniform2fv(uniform.lids, face.lids);
       PARTS.reduce((from, part, index) => {
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, posed[part]);
         gl.uniform1i(uniform.part, index);

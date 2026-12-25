@@ -8,8 +8,24 @@
 export const PICTURE = { height: 1068, width: 1121 } as const;
 /** How far past the picture a beating wing or a rising bird may reach. */
 export const ROOM = { bottom: 60, left: 50, right: 90, top: 110 } as const;
-/** The eye's middle; its outline is drawn in the picture, and the lid's in `living-phoenix-canvas.ts`. */
+/** The eye he follows the pointer with, side on. */
 export const EYE = { x: 641, y: 153 } as const;
+
+/**
+ * His head was painted five times by the owner, from side on (0, the one in the picture) to eye to eye (4). The other four
+ * stand in a row in a file of their own, each on a piece of paper of this size and in this place.
+ */
+export const HEAD_BOX = { bottom: 306, left: 392, right: 772, top: 34 } as const;
+export const HEADS = 5;
+type Eye = { bottom: number; ends: readonly [number, number, number, number]; top: number };
+/** The eyes of each head: the corners, and how far the lids stand above and below the line between them. */
+export const EYES: readonly (readonly Eye[])[] = [
+  [{ bottom: 6, ends: [631.3, 151.5, 652.2, 156], top: 5 }],
+  [{ bottom: 6.8, ends: [620.8, 150, 644.3, 156], top: 5.3 }],
+  [{ bottom: 6.7, ends: [608, 150, 629.7, 156], top: 5.4 }, { bottom: 6.3, ends: [668.4, 155.2, 676.4, 151], top: 4.6 }],
+  [{ bottom: 6.6, ends: [589.7, 150, 608.5, 156.8], top: 5.4 }, { bottom: 6.2, ends: [651.8, 156.8, 665.2, 150.5], top: 4.8 }],
+  [{ bottom: 6.7, ends: [571.3, 149, 588.2, 157.5], top: 4.7 }, { bottom: 6.7, ends: [632.2, 157.5, 648.8, 149], top: 4.6 }],
+];
 
 /** Three layers, back to front: a wing may pass over the tail, and the crest over a wing, without pulling on it. */
 export const PARTS = ["tail", "body", "head"] as const;
@@ -39,7 +55,8 @@ export function partOf(x: number, y: number): PhoenixPart {
 
 /**
  * `watching` he leans in to the name being typed · `private` he shuts his eye while a password is typed · `peek` the
- * password was made visible, so he looks · `refused` he shakes his head · `leaving` the sign-in is going through.
+ * password was made visible, so he turns and looks through one eye · `refused` he shakes his head at the person ·
+ * `leaving` the sign-in is going through.
  */
 export type PhoenixMood = "leaving" | "peek" | "private" | "refused" | "rest" | "watching";
 
@@ -58,24 +75,29 @@ type Aim = {
   rise: number;
   /** 0 to 1: how many sparks his wings throw. */
   heat: number;
-  /** 0 in profile, 1 the face brought round towards us: the beak shortens as it comes. */
+  /** Which of his five heads: 0 side on, 4 eye to eye. */
   turn: number;
+  /** 0 to 1: how far the second eye is shut on its own. */
+  wink: number;
 };
 
 export const MOODS: Record<PhoenixMood, Aim> = {
-  leaving: { beat: 1.5, bow: -0.14, heat: 1, lean: 8, lid: 0, reach: 0.34, rise: 70, turn: 0 },
-  peek: { beat: 0.34, bow: 0.02, heat: 0, lean: 16, lid: 0.45, reach: 0.1, rise: 0, turn: 0.5 },
-  private: { beat: 0.3, bow: 0.3, heat: 0, lean: -10, lid: 1, reach: 0.08, rise: 0, turn: 0 },
-  refused: { beat: 0.9, bow: 0, heat: 0.7, lean: 0, lid: 0, reach: 0.2, rise: 0, turn: 0 },
-  rest: { beat: 0.4, bow: 0, heat: 0, lean: 0, lid: 0, reach: 0.16, rise: 0, turn: 0 },
-  watching: { beat: 0.4, bow: 0.12, heat: 0, lean: 20, lid: 0, reach: 0.12, rise: 0, turn: 0 },
+  leaving: { beat: 1.5, bow: -0.14, heat: 1, lean: 8, lid: 0, reach: 0.34, rise: 70, turn: 0, wink: 0 },
+  peek: { beat: 0.34, bow: 0.03, heat: 0, lean: 4, lid: 0.3, reach: 0.1, rise: 0, turn: 4, wink: 1 },
+  private: { beat: 0.3, bow: 0.3, heat: 0, lean: -10, lid: 1, reach: 0.08, rise: 0, turn: 0, wink: 0 },
+  refused: { beat: 0.9, bow: 0, heat: 0.7, lean: 0, lid: 0, reach: 0.2, rise: 0, turn: 3, wink: 0 },
+  rest: { beat: 0.4, bow: 0, heat: 0, lean: 0, lid: 0, reach: 0.16, rise: 0, turn: 0, wink: 0 },
+  watching: { beat: 0.4, bow: 0.12, heat: 0, lean: 20, lid: 0, reach: 0.12, rise: 0, turn: 0, wink: 0 },
 };
+
+/** Where the pointer draws his look: how far his head bows to it, and how far it comes round. */
+export type PhoenixGaze = Pick<Aim, "bow" | "turn">;
 
 export type PhoenixState = Aim & { mood: PhoenixMood; phase: number; shake: number; time: number };
 
 /** The first moment is the still picture itself, so the living bird takes its place unseen. */
 export function stillPhoenix(): PhoenixState {
-  return { beat: 0, bow: 0, heat: 0, lean: 0, lid: 0, mood: "rest", phase: 0, reach: 0, rise: 0, shake: 0, time: 0, turn: 0 };
+  return { beat: 0, bow: 0, heat: 0, lean: 0, lid: 0, mood: "rest", phase: 0, reach: 0, rise: 0, shake: 0, time: 0, turn: 0, wink: 0 };
 }
 
 const ease = (part: number) => {
@@ -83,13 +105,14 @@ const ease = (part: number) => {
   return at * at * (3 - 2 * at);
 };
 
-/** A bird looks about in quick turns with rests between them, never in a slow swing. */
-const GLANCES = [
-  { bow: 0, turn: 0 }, { bow: 0.12, turn: 0.1 }, { bow: 0.12, turn: 0.75 }, { bow: -0.09, turn: 0 }, { bow: 0.02, turn: 0 },
-  { bow: 0.17, turn: 0.5 }, { bow: -0.03, turn: 1 }, { bow: -0.12, turn: 0.15 }, { bow: 0.05, turn: 0 },
-] as const;
-const STILL = { bow: 0, turn: 0 } as const;
+/** With nothing to follow he looks about in quick turns with rests between, and every so often straight at the person. */
+const GLANCES: readonly (PhoenixGaze & { wink?: true })[] = [
+  { bow: 0, turn: 0 }, { bow: 0.02, turn: 4 }, { bow: 0, turn: 4 }, { bow: 0.12, turn: 0 }, { bow: -0.08, turn: 0 },
+  { bow: 0.05, turn: 2 }, { bow: 0, turn: 4 }, { bow: 0.03, turn: 4, wink: true }, { bow: 0.14, turn: 0 }, { bow: 0, turn: 1 },
+];
 const GLANCE_SECONDS = 1.5;
+/** Heads a second: five painted heads read as one quick turn. */
+const TURN_SPEED = 15;
 const BLINK_SECONDS = 4.3;
 
 /** 0 open to 1 shut: a blink every few seconds, and every third one doubled. */
@@ -100,20 +123,23 @@ export function blinkAt(time: number): number {
 }
 
 /**
- * One step of time. Each part follows its mood at its own pace: the head is quick, the wings are heavy. `towards` is the
- * way down or up to the pointer, in radians: at rest he looks at what moves, and glances about when nothing does.
+ * One step of time. Each part follows its mood at its own pace: the head is quick, the wings are heavy. `gaze` is where
+ * the pointer is: at rest he looks at what moves, and glances about when nothing does.
  */
-export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: number, towards: number | null = null): PhoenixState {
+export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: number, gaze: PhoenixGaze | null = null): PhoenixState {
   const step = Math.min(0.1, Math.max(0, seconds));
   const aim = MOODS[mood];
   const time = state.time + step;
-  const idle = towards === null ? GLANCES[Math.floor(time / GLANCE_SECONDS) % GLANCES.length] : { bow: towards, turn: 0 };
-  const glance = mood === "rest" ? idle : STILL;
+  const glance = GLANCES[Math.floor(time / GLANCE_SECONDS) % GLANCES.length];
+  const look = mood === "rest" ? (gaze ?? glance) : { bow: 0, turn: 0 };
+  const within = time % GLANCE_SECONDS;
+  const winks = mood === "rest" && !gaze && glance.wink && within > 0.45 && within < 0.85;
   const near = (from: number, to: number, pace: number) => from + (to - from) * (1 - Math.exp(-step * pace));
   const beat = near(state.beat, aim.beat, 2.2);
+  const facing = aim.turn + look.turn + (mood === "refused" ? Math.sin(time * 17) : 0);
   return {
     beat,
-    bow: near(state.bow, aim.bow + glance.bow, 9),
+    bow: near(state.bow, aim.bow + look.bow, 9),
     heat: near(state.heat, aim.heat, 2),
     lean: near(state.lean, aim.lean, 6),
     lid: near(state.lid, aim.lid, 14),
@@ -123,16 +149,21 @@ export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: num
     rise: near(state.rise, aim.rise, 2.4),
     shake: mood === "refused" && state.mood !== "refused" ? 1 : near(state.shake, 0, 2.6),
     time,
-    turn: near(state.turn, aim.turn + glance.turn, 8),
+    turn: state.turn + Math.min(TURN_SPEED * step, Math.max(-TURN_SPEED * step, facing - state.turn)),
+    wink: near(state.wink, winks ? 1 : aim.wink, 18),
   };
+}
+
+/** Which head is worn now, and how far each of its eyes is shut. */
+export function faceOf(state: PhoenixState): { head: number; lids: readonly [number, number] } {
+  const lid = Math.max(state.lid, blinkAt(state.time));
+  return { head: Math.min(HEADS - 1, Math.max(0, Math.round(state.turn))), lids: [lid, Math.max(lid, state.wink)] };
 }
 
 const LEFT_SHOULDER = { x: 560, y: 310 } as const;
 const RIGHT_SHOULDER = { x: 715, y: 305 } as const;
 const TAIL_ROOT = { x: 575, y: 455 } as const;
 const NECK = { x: 612, y: 288 } as const;
-/** The line the head turns round: the beak lies to its right, the crest to its left. */
-const SKULL = 606;
 
 /** How far down the wing stands at a distance from the shoulder. The tip follows late, which is what makes a wing soft. */
 function wingAngle(state: PhoenixState, far: number): number {
@@ -159,7 +190,7 @@ function turnRound(joint: { x: number; y: number }, angle: number): void {
 export function posePhoenix(state: PhoenixState, part: PhoenixPart, points: Float32Array, into: Float32Array): void {
   const alive = Math.min(1, state.time / 1.2);
   const body = -Math.sin(state.phase) * 7 * alive - state.rise;
-  const turnHead = state.bow + Math.sin(state.time * 27) * 0.17 * state.shake;
+  const tilt = state.bow + Math.sin(state.time * 17) * 0.07 * state.shake;
   for (let at = 0; at < points.length; at += 2) {
     const fromX = points[at];
     const fromY = points[at + 1];
@@ -185,9 +216,7 @@ export function posePhoenix(state: PhoenixState, part: PhoenixPart, points: Floa
     if (part === "head") {
       const far = Math.hypot(fromX - NECK.x, fromY - NECK.y);
       const free = ease((far - 26) / 110) * ease((HEAD_FOOT - fromY) / 62);
-      const face = spot.x - SKULL;
-      spot.x = SKULL + face * (1 - (face > 0 ? 0.17 : 0.06) * state.turn * free);
-      turnRound(NECK, turnHead * free);
+      turnRound(NECK, tilt * free);
       spot.x += state.lean * free;
       const crest = free * ease((590 - fromX) / 130) * alive;
       const ruffle = 1 + state.shake * 2 + state.heat * 0.5;

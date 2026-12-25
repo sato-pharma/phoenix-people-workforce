@@ -20,6 +20,7 @@ export const systemAssets = {
   iconLogo: "/brand/phoenix-bird-icon.png",
   loginEmblem: "/brand/phoenix-login-emblem.png",
   loginPhoenix: "/brand/phoenix-bird/sign-in.webp",
+  loginPhoenixHeads: "/brand/phoenix-bird/sign-in-heads.webp",
   sharedLink: "/brand/phoenix-bird/shared-link.jpg",
   adminSidebarBadge: "/brand/phoenix-admin-intelligence-badge.png",
   // Full admin sidebar lockup (phoenix emblem + wordmark on black). Renders as the
