@@ -49,4 +49,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE WEEKLY MONTH CHECKLIST DOES NOT WAIT FOR PHARMA OVERSEAS PURCHASING SALES, SOFICO OR RAMCO** (owner, 24 Dec 2026: "take both off the weekly checklist", then "Take Ramco off too"; the first two had never sent a weekly sheet, Ramco's last was June's). `offChecklist` in `src/lib/sales/weekly/distributors.ts`, set on his word only: the upload, the mapping and the reports still take the file, and a sheet that does arrive still shows. A month is 22 sheets. Pinned by `tests/weekly-sales-import.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (19):** `.claude/module-notes/weekly-sales.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (20):** `.claude/module-notes/weekly-sales.md` — open it before acting on anything this module's notes may cover.

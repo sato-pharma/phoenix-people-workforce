@@ -81,4 +81,4 @@ stays here.
 - 🔴 **A WITHDRAWN MONTH PUBLISHED AGAIN TAKES A NEW `published_at`; PRESSING PUBLISH ON A LIVE MONTH KEEPS ITS OWN** (code review, 23 Dec 2026). The notice's key carries that time, so on the old stamp the corrected month was announced to nobody. The revive is one filtered update inside `publishClosing`. Pinned by `tests/monthly-closing-review-fixes.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (64):** `.claude/module-notes/sales-closing.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (65):** `.claude/module-notes/sales-closing.md` — open it before acting on anything this module's notes may cover.
