@@ -75,6 +75,17 @@ const toks = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(strip
 const skel = (t: string) => t.replace(/(.{2,})ه$/, "$1").replace(/[اوي]/g, "");
 const baseName = (n: string) => String(n).split(/\s*-\s*/)[0];
 
+/**
+ * A district or brick name as one key, so two spellings of one place meet: "الابراهيمية" and "الإبراهيميه",
+ * "دار السلام 1" and "دار السلام", "الضاهرية" and "الظاهرية". A street keeps its mark: "ش النزهه" in Nasr City
+ * is not the district النزهه. Empty when nothing in it names a place.
+ */
+export function placeKey(name: string): string {
+  const words = toks(foldAddress(baseName(name)).replace(/ض/g, "ظ")).filter((t) => !/^\d+$/.test(t));
+  const core = words.length > 1 && ADMIN_PREFIX.has(words[0]) ? words.slice(1) : words;
+  return core.join("").length < 3 || core.every((t) => GENERIC.has(t)) ? "" : core.join(" ");
+}
+
 // a street marker — or an owner marker (بملك / ملك / بم: the words after it are a PERSON) — ends the
 // place part of a segment
 const STREET = new Set(["ش", "شارع", "طريق", "ميدان", "كوبري", "قنال", "ترعه", "حاره", "زقاق", "عطفه", "ممر", "محور", "كورنيش", "شياخه", "بملك", "ملك", "بم"]);
@@ -297,10 +308,11 @@ function namesArea(tokensAll: string[], areaCode: string, distributorCode: strin
  * The brick the customer's address names, when it should replace `baseline` (what the territory
  * label or the stored mapping would otherwise give). Null means "keep the baseline" — the address
  * agrees with it, names nothing usable, or is ambiguous. With no baseline at all, the address must
- * also state the governorate the brick sits in.
+ * also state the governorate the brick sits in, or `regions` must say where the distributor's branch
+ * delivers (branch-regions.ts).
  */
 export function addressBrick(
-  input: { addressValues: (string | null | undefined)[]; baseline: AddressBaseline; distributorCode: string },
+  input: { addressValues: (string | null | undefined)[]; baseline: AddressBaseline; distributorCode: string; regions?: ReadonlySet<string> },
   maps: AddressMaps,
 ): BrickRef | null {
   const dist = String(input.distributorCode ?? "").trim().toUpperCase();
@@ -319,6 +331,8 @@ export function addressBrick(
   const blockNamed = !!mapped?.blockName && namesPlace(fullTokens, mapped.blockName, lastPrefix, false);
 
   const region = baseline?.regionCode || mapped?.regionCode || "";
+  const inScope = (e: Entry) => (region ? e.regions.includes(region)
+    : input.regions ? e.regions.some((r) => input.regions!.has(r)) : s.govs.size > 0);
   const areaCode = baseline?.areaCode || mapped?.areaCode || "";
   const tokensWithAl = s.folded.split(/[^\p{L}\p{N}]+/u);
   const evidence: Entry[][] = [];
@@ -327,7 +341,7 @@ export function addressBrick(
     if (NEEDS_AL.has(h.key) && !tokensWithAl.some((t) => ["ال", "بال", "وال"].some((p) => t === p + h.key))) continue;
     // owner ruling: a منفلوط ADDRESS legitimately sits in Assuit 1 (the brick) OR Assuit 2
     if (h.key === "منفلوط" && (areaCode === "UE3" || areaCode === "UE4")) continue;
-    const inRegion = h.entries.filter((e) => !e.street && (region ? e.regions.includes(region) : s.govs.size > 0));
+    const inRegion = h.entries.filter((e) => !e.street && inScope(e));
     // governorate veto: a hit outside every governorate the address states is a namesake
     const ok = inRegion.filter((e) => !s.govs.size || (AREA_GOV[e.brick.areaCode] ?? []).some((g) => s.govs.has(g)));
     if (ok.length) evidence.push(ok);

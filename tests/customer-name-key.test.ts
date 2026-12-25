@@ -140,6 +140,7 @@ const NOT_A_CUSTOMER_NAME: Readonly<Record<string, string>> = {
   "src/lib/recruitment/my-candidates-find.ts": "a candidate's name",
   "src/lib/sales/closing-organogram-regions.ts": "a region of the organogram",
   "src/lib/sales/normalizer/address-brick.ts": "an address",
+  "src/lib/sales/normalizer/branch-regions.ts": "the name of a Ramco branch",
   "src/lib/sales/weekly/governorates.ts": "a governorate",
   "src/lib/satoslim-orders/comments/talk.ts": "a comment's words under a Satoslim post",
   "src/lib/satoslim-orders/whatsapp/rules.ts": "a WhatsApp buyer's reply, matched to an answer's words",
