@@ -421,21 +421,21 @@ export function ManagerEngagementView({ report }: { report: ManagerCvEngagementR
               <table className="hidden w-full table-fixed text-sm md:table" data-portal-desktop-table>
                 <colgroup>
                   <col className="w-[22.5%]" />
-                  <col className="w-[20.5%]" />
+                  <col className="w-[18.5%]" />
+                  <col className="w-[13.5%]" />
                   <col className="w-[12%]" />
-                  <col className="w-[10.5%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[10.5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[7%]" />
                 </colgroup>
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-phx-2xs uppercase tracking-[0.12em]">
                     <th className="px-4 py-3 font-black">Manager</th>
                     <th className="px-4 py-3 font-black">Area / Line</th>
-                    <th className="px-4 py-3 text-right font-black">Received</th>
-                    <th className="px-4 py-3 text-right font-black">Opened</th>
-                    <th className="px-4 py-3 text-right font-black">Not opened</th>
-                    <th className="px-4 py-3 text-right font-black">Answered</th>
+                    <th className="px-2 py-3 text-right font-black">Received</th>
+                    <th className="px-2 py-3 text-right font-black">Opened</th>
+                    <th className="px-2 py-3 text-right font-black">Not opened</th>
+                    <th className="px-2 py-3 text-right font-black">Answered</th>
                     <th className="px-4 py-3" aria-label="Expand" />
                   </tr>
                 </thead>

@@ -21,13 +21,11 @@ export const systemAssets = {
   loginEmblem: "/brand/phoenix-login-emblem.png",
   sharedLink: "/brand/phoenix-bird/shared-link.jpg",
   adminSidebarBadge: "/brand/phoenix-admin-intelligence-badge.png",
-  // Full admin sidebar lockup (phoenix emblem + wordmark on black). Renders as the
-  // expanded admin sidebar header in place of the icon + "PHOENIX / Workforce · Admin"
-  // text. Native size 640×288 (~2.22:1) — optimized via `pnpm run optimize:brand-assets`.
-  adminSidebarLockup: "/brand/phoenix-sidebar-lockup.png",
-  // Square phoenix mark on black — used for the COLLAPSED admin sidebar rail (no
-  // white background box). Native size 128×128 — optimized via `pnpm run optimize:brand-assets`.
-  adminRailMark: "/brand/phoenix-rail-mark.png",
+  // The admin menu's logo: the phoenix whose crest of fire runs over the gold name, on the menu's
+  // own black (owner, 25 Dec 2026). Native size 696×252.
+  adminSidebarLockup: "/brand/phoenix-menu-logo.png",
+  // The same face alone on black, for the FOLDED admin menu and the top bar. Native size 144×144.
+  adminRailMark: "/brand/phoenix-flame-mark.png",
 } as const;
 
 export const systemDeployment = {

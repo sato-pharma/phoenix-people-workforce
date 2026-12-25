@@ -12,7 +12,7 @@ export default function NotFound() {
     <main className="flex min-h-screen flex-col items-center justify-center bg-phx-paper px-4 py-10">
       <div className="w-full max-w-2xl">
         <div className="flex justify-center bg-black px-6 py-5">
-          <Image alt={systemIdentity.logoAlt} className="h-auto w-40" height={288} priority src={systemAssets.adminSidebarLockup} width={640} />
+          <Image alt={systemIdentity.logoAlt} className="h-auto w-56" height={252} priority src={systemAssets.adminSidebarLockup} width={696} />
         </div>
         <PageNotFound />
       </div>
