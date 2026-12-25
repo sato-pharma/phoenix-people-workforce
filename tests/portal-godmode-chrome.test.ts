@@ -295,9 +295,19 @@ export function runPortalGodmodeChromeTests() {
     "the retired 2026-09-29 default (everything folded but My Workspace) must not come back",
   );
 
-  // The collapsed rail wears the transparent phoenix mark (the expanded panel keeps the bird-icon
-  // lockup, whose white tile is invisible on the white panel — only the navy rail needed transparency).
-  assert.match(sidebar, /src="\/brand\/phoenix-notification-icon\.png"/, "the collapsed rail wears the transparent phoenix mark");
+  // The collapsed rail wears his face on a transparent ground, the opened panel the logo drawn for
+  // white (owner, 2026-12-25), and dark mode swaps that one for its gold twin by its exact src.
+  assert.match(sidebar, /src="\/brand\/phoenix-flame-clear\.webp"/, "the collapsed rail wears the transparent phoenix face");
+  assert.match(
+    sidebar,
+    /src="\/brand\/phoenix-portal-logo\.webp"\s+unoptimized/,
+    "the opened panel wears the owner's logo for white, unoptimized, or the dark-mode swap cannot find it",
+  );
+  assert.match(
+    readFileSync("src/styles/portal-dark-design.css", "utf8"),
+    /html\.dark \.employee-portal-shell img\[src="\/brand\/phoenix-portal-logo\.webp"\] \{\s*content: url\("\/brand\/phoenix-portal-logo-dark\.webp"\);/,
+    "in dark mode the crimson letters sink into the ground, so the gold twin takes their place",
+  );
 
   const chrome = componentBody(layout, "EmployeePortalChrome");
   assert.match(

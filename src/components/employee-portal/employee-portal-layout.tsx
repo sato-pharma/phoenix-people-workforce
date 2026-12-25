@@ -2126,20 +2126,19 @@ export function EmployeePortalSidebar({
           <div className="flex h-full min-h-0 flex-col items-center py-4">
             {/* The brand at the top of the collapsed rail (owner, 2026-09-29). The rail opens folded
                 by default, so without this the narrow strip had no Phoenix mark at all — only the
-                icons. The full logo + wordmark still shows in the expanded panel's header; here, at
-                78px, the bird alone reads cleanly. */}
+                icons. The full logo still shows in the expanded panel's header; here, at 78px, his
+                face alone reads cleanly. */}
             {collapsed ? (
-              // phoenix-notification-icon.png, not phoenix-bird-icon.png: the bird icon carries a white
-              // rounded tile baked into the artwork, which showed as a white box on the navy rail. This
-              // one is a genuinely transparent phoenix emblem (transparent background), so it reads
-              // straight on the navy (owner, 2026-09-29 — "logo transparent background").
+              // The flame-crested head of the browser tab, on a transparent ground so it reads straight
+              // on the navy (owner, 2026-09-29 — "logo transparent background").
               <Image
                 alt="Phoenix Workforce"
-                className="mb-3 h-9 w-9 object-contain"
-                height={36}
+                className="mb-3 h-10 w-10 object-contain"
+                height={40}
                 priority
-                src="/brand/phoenix-notification-icon.png"
-                width={36}
+                src="/brand/phoenix-flame-clear.webp"
+                unoptimized
+                width={40}
               />
             ) : null}
             <button
@@ -2231,25 +2230,18 @@ export function EmployeePortalSidebar({
         </div>
 
         <div className={`${collapsed ? "hidden" : "flex"} min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,#ffffff_0%,#fbfcff_100%)] px-4 py-5`}>
-          <div className="mb-4 flex items-start justify-between pl-1 pr-0">
-            <div className="flex items-center gap-2.5">
-              <Image
-                alt="Phoenix Workforce logo"
-                className="h-8 w-8 rounded-sm border border-orange-100 bg-orange-50 object-contain p-1 shadow-[0_8px_18px_rgba(249,115,22,0.12)]"
-                height={32}
-                priority
-                src="/brand/phoenix-bird-icon.png"
-                width={32}
-              />
-              <div>
-                <div className="text-phx-xs font-black leading-none tracking-[0.30em] text-[#25314A]">
-                  PHOENIX
-                </div>
-                <div className="mt-1 text-phx-4xs font-black leading-none tracking-[0.34em] text-[#F05A1A]">
-                  WORKFORCE
-                </div>
-              </div>
-            </div>
+          <div className="mb-4 flex items-start justify-between gap-2">
+            {/* The owner's logo drawn for a white ground. In dark mode portal-dark-design.css swaps it for
+                its gold twin, and it finds this picture by its exact src: keep it unoptimized. */}
+            <Image
+              alt="Phoenix Workforce"
+              className="h-auto w-[192px] shrink-0 object-contain"
+              height={241}
+              priority
+              src="/brand/phoenix-portal-logo.webp"
+              unoptimized
+              width={640}
+            />
             <button
               aria-label="Collapse sidebar"
               className="flex h-7 w-7 items-center justify-center rounded-sm bg-slate-100 text-[#293268] transition hover:bg-orange-50 hover:text-orange-700"

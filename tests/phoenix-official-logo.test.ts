@@ -57,6 +57,9 @@ const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" }
 /** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
 const MENU_LOGO_HASH = "305c666575514f4a";
 
+/** The same logo drawn for the portal's white menu, its letters running from crimson to gold. On white. */
+const PORTAL_LOGO_HASH = "cdc1e178488090b4";
+
 /** Slack for a resampler or libvips upgrade re-rounding the reference itself. */
 const REFERENCE_DRIFT_BITS = 4;
 
@@ -250,6 +253,19 @@ export async function runPhoenixOfficialLogoTests() {
     const at = (y * menuInfo.width + x) * menuInfo.channels;
     assert.deepEqual([...menuPixels.subarray(at, at + 3)], [0, 0, 0], `${menuLogo} is not on pure black at ${x},${y}, so its edge would show in the menu`);
   }
+
+  // The employee portal's menu: the logo for its white panel, the gold twin for dark mode, his face on the navy strip.
+  const portalLogos = [
+    { background: WHITE, file: "public/brand/phoenix-portal-logo.webp", hash: PORTAL_LOGO_HASH },
+    { background: BLACK, file: "public/brand/phoenix-portal-logo-dark.webp", hash: MENU_LOGO_HASH },
+  ];
+  for (const { background, file, hash } of portalLogos) {
+    const bits = hammingBits(await differenceHash(file, background), hash);
+    assert.ok(bits <= SAME_MARK_BITS, `${file} is not the owner's logo with his fire over the name (${bits} bits from it)`);
+    await isClearAround(file, file);
+  }
+  await sameTabMark("the portal's folded menu", "public/brand/phoenix-flame-clear.webp", INK);
+  await isClearAround("the portal's folded menu", "public/brand/phoenix-flame-clear.webp");
 
   // Everywhere the mark leaves the app.
   await sameMark("the desktop notification icon", "public/brand/phoenix-notification-icon.png", WHITE);
