@@ -3,10 +3,11 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 
 import { getAttendanceAnalytics } from "../src/lib/attendance/analytics.ts";
-import { getFingerprintAttendanceReport, getFingerprintDayStatuses } from "../src/lib/attendance/fingerprint-report.ts";
+import { getFingerprintAttendanceReport, getFingerprintDayCounts, getFingerprintDayStatuses } from "../src/lib/attendance/fingerprint-report.ts";
 import { cairoTodayIso } from "../src/lib/attendance/working-days.ts";
 import { CEO_PLATFORM_SECTIONS } from "../src/lib/ceo/command-center.ts";
 import { publishedManagerLinkageRecords } from "../src/lib/ceo/published-closing-sales.ts";
+import { loadPersonalRecord } from "../src/lib/hr/command-center.ts";
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 import { resolveDestinationCoords } from "../src/lib/outstation/destination-geocode.ts";
 import { isNonTravelDestinationLabel, nonTravelDestinationLabel } from "../src/lib/outstation/non-travel-expense.ts";
@@ -221,6 +222,27 @@ async function testTheAttendanceTrendNeverReadsTheCrm() {
     assert.ok(seen.some((entry) => entry.table === "attendance_raw_punches"), "the trend was really built");
     assert.deepEqual(visits(seen), [], "the page's trend reads no visit");
     assert.equal(trend.weeklyTrend.length, 8);
+
+    // The HR landing pages' own-record card (25 Dec 2026, "Fix the HR page"): her recorded days and her approved
+    // exceptions, which no visit decides. The person beside her has a punch too and is not counted.
+    database.tables.employees.push({ ...employee, full_name: "Other Person", hr_id: "T-3", id: 3 });
+    database.tables.attendance_device_user_map.push({ employee_hr_id: "T-3", id: 3, is_active: true });
+    database.tables.attendance_raw_punches.push({ device_user_id: "8", employee_hr_id: "T-3", id: 3, punch_time: `${day}T09:00:00Z` });
+    assert.deepEqual(await getFingerprintDayCounts({ ...range, hrId: "T-1" }), { exceptions: 0, recordedDays: 1 });
+    database.tables.attendance_exceptions.push({
+      created_at: `${day}T10:00:00Z`, employee_hr_id: "T-1", exception_date: day, id: 1, notes: null, reason: "Device was down", requested_by: "T-9",
+      reviewed_at: null, reviewed_by: null, status: "approved",
+    });
+    const own = (await getFingerprintAttendanceReport({ ...range, exactEmployeeHrId: "T-1" })).rows;
+    seen.length = 0;
+    const counts = await getFingerprintDayCounts({ ...range, hrId: "T-1" });
+    assert.deepEqual(counts, { exceptions: 1, recordedDays: 1 });
+    assert.deepEqual(counts, { exceptions: own.filter((entry) => entry.hasException).length, recordedDays: own.length }, "the full report's own two numbers");
+
+    const record = await loadPersonalRecord({ hrId: "T-1", role: "HR Resourcing", scope: "company", source: "session" });
+    assert.equal(record.attendance?.recordedDays, 1);
+    assert.equal(record.attendance?.exceptions, 1);
+    assert.deepEqual(visits(seen), [], "her page reads no rep's visit");
   });
 }
 

@@ -74,17 +74,21 @@ export function currentCairoMinutesOfDay(now: Date = new Date()): number {
   return hours * 60 + minutes;
 }
 
+// ONE FORMATTER, KEPT. Building one costs about 120 microseconds and using it about 3: the Customer potential
+// board asks for the day of 35,000 rows, and building one each time held the server 4.4 s (25 Dec 2026).
+const CAIRO_DATE_PARTS = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: PHOENIX_BUSINESS_TIME_ZONE,
+});
+
 // Today's calendar date in Africa/Cairo — use this instead of new Date().getFullYear()/
 // getMonth()/getDate() for any "default to the current period" UI state. The server
 // (UTC) and a Cairo browser can disagree on the date/month near midnight Cairo time;
 // computing from the raw runtime clock renders a different default period per side.
 export function currentCairoDateParts(now: Date = new Date()): { year: number; month: number; day: number } {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: PHOENIX_BUSINESS_TIME_ZONE,
-  }).formatToParts(now);
+  const parts = CAIRO_DATE_PARTS.formatToParts(now);
   const year = Number(parts.find((part) => part.type === "year")?.value ?? "0");
   const month = Number(parts.find((part) => part.type === "month")?.value ?? "0");
   const day = Number(parts.find((part) => part.type === "day")?.value ?? "0");

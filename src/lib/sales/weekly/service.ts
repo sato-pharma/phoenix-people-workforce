@@ -39,6 +39,7 @@ import { parseWeeklyWorkbookBuffer } from "@/lib/sales/weekly/parser";
 import { narrowBatchesToCycleMonths } from "@/lib/sales/weekly/batch-scope";
 import { cycleMonthOf } from "@/lib/sales/weekly/cycle-month";
 import { bumpWeeklyRowsGeneration, getOrLoadWeeklyRows, weeklyRowCacheKey } from "@/lib/sales/weekly/row-cache";
+import { inWeeklyWalkOrder, planWeeklyRowReads } from "@/lib/sales/weekly/row-read-plan";
 import { shareDerivedWeeklyRows, weeklyPriceFingerprint } from "@/lib/sales/weekly/derived-rows";
 import { vanishedCells, vanishedDepotSalesInView } from "@/lib/sales/weekly/vanished-depot-sales";
 import {
@@ -87,11 +88,11 @@ import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
 import { asyncPool } from "@/lib/utils/async-pool";
 
 /**
- * How many 100-batch chunks of weekly_sales_rows are walked at once in loadWeeklyDashboard. Each
- * chunk is still a serial keyset walk; four keep the PostgREST pool as calm as the other bounded
- * fan-outs in sales. asyncPool clamps it to one in development.
+ * How many lanes of weekly_sales_rows are walked at once in loadWeeklyDashboard. A lane is a few whole
+ * uploads (row-read-plan.ts) and is still a serial keyset walk of 3 or 4 pages; the database answers a
+ * page in about 20 ms. asyncPool clamps it to one in development.
  */
-const WEEKLY_ROW_CHUNK_CONCURRENCY = 4;
+const WEEKLY_ROW_LANE_CONCURRENCY = 8;
 
 // ── distributor dropdown (only distributors with a registered weekly template) ─────────────────
 
@@ -812,6 +813,7 @@ type DashboardBatch = {
   distributor_name: string | null;
   file_name: string | null;
   id: string;
+  total_rows: number | null;
   week_number: number | null;
   week_start: string | null;
 };
@@ -1191,7 +1193,7 @@ export async function loadWeeklyDashboard(filters: {
       () =>
         supabase
           .from("weekly_sales_batches")
-          .select("id, week_start, cycle_month, week_number, distributor_code, distributor_name, file_name")
+          .select("id, week_start, cycle_month, week_number, distributor_code, distributor_name, file_name, total_rows")
           .eq("status", "validated")
           .order("week_start", { ascending: false }),
       "id",
@@ -1454,21 +1456,23 @@ export async function loadWeeklyDashboard(filters: {
   // ended and stop after pageSize matches: ~2.4ms/page, identical rows in the identical id order.
   // The exact row count is gone with it — it only ever drove the OFFSET math.
   //
-  // CHUNKS WALKED FOUR AT A TIME (2026-10-01, "slow to transfer between page and page"), where they
-  // used to go one after another. Each chunk still pages by keyset inside itself, and the chunks'
-  // rows are joined back in CHUNK order — asyncPool keeps input order — so `allRows` holds the
-  // identical rows in the identical order the one-by-one walk produced, which is what de-cumulation
-  // and every figure below read. Serial in development, by asyncPool's own clamp.
+  // SHORT LANES, EIGHT AT A TIME (25 Dec 2026, "Fix Weekly Sales"). 100 uploads to a lane left one lane
+  // of 67 pages, each waiting for the last. planWeeklyRowReads packs whole uploads into lanes of about
+  // 3,000 rows, and inWeeklyWalkOrder puts the rows back in the one-by-one walk's own order, so
+  // `allRows` holds the identical rows in the identical order, which is what de-cumulation and every
+  // figure below read. Serial in development, by asyncPool's own clamp.
   // CACHED SINCE 2026-10-04 (row-cache.ts): the same rows for the same batches are served from memory
   // for up to 60 s, until any weekly write bumps the generation. Only the RAW rows are kept — the live
   // re-pricing and de-cumulation below still run on every call, on copies.
-  const loadRawRows = async (): Promise<{ rows: FactRow[]; pages: number }> => {
+  const loadRawRows = async (): Promise<{ rows: FactRow[]; ids: number[]; pages: number }> => {
     const fetchedRows: FactRow[] = [];
+    const fetchedIds: number[] = [];
     let fetchedPages = 0;
-    const batchIdChunks: string[][] = [];
-    for (let bi = 0; bi < batchIdsForRows.length; bi += 100) batchIdChunks.push(batchIdsForRows.slice(bi, bi + 100));
-    const chunkResults = await asyncPool(WEEKLY_ROW_CHUNK_CONCURRENCY, batchIdChunks, async (batchIdBatch) => {
+    const rowsByBatch = new Map(batches.map((batch) => [String(batch.id), batch.total_rows]));
+    const lanes = planWeeklyRowReads(batchIdsForRows, (batchId) => rowsByBatch.get(batchId));
+    const chunkResults = await asyncPool(WEEKLY_ROW_LANE_CONCURRENCY, lanes, async (batchIdBatch) => {
       const chunkRows: FactRow[] = [];
+      const chunkIds: number[] = [];
       let chunkPages = 0;
       let cursor: number | null = null;
       for (;;) {
@@ -1487,6 +1491,7 @@ export async function loadWeeklyDashboard(filters: {
         chunkPages += 1;
         for (const row of rows) {
           if (!validIds.has(String(row.batch_id))) continue; // skip rows from blocked batches
+          chunkIds.push(Number(row.id));
           chunkRows.push({
             batchId: String(row.batch_id ?? ""),
             weekStart: String(row.week_start ?? ""),
@@ -1511,17 +1516,20 @@ export async function loadWeeklyDashboard(filters: {
         if (rows.length < pageSize) break; // short page ⇒ chunk exhausted
         cursor = Number(rows[rows.length - 1].id); // advance by last FETCHED id (before validIds filter)
       }
-      return { rows: chunkRows, pages: chunkPages };
+      return { rows: chunkRows, ids: chunkIds, pages: chunkPages };
     });
     for (const chunk of chunkResults) {
       for (const row of chunk.rows) fetchedRows.push(row);
+      for (const id of chunk.ids) fetchedIds.push(id);
       fetchedPages += chunk.pages;
     }
-    return { rows: fetchedRows, pages: fetchedPages };
+    return { ...inWeeklyWalkOrder(fetchedRows, fetchedIds, batchIdsForRows), pages: fetchedPages };
   };
   const rawRows = await getOrLoadWeeklyRows(
     weeklyRowCacheKey({ batches, batchIds: batchIdsForRows, distributorCodes: distributorCodesForQuery }),
     loadRawRows,
+    Date.now,
+    batchIdsForRows,
   );
   for (const row of rawRows.rows) allRows.push(row);
   const totalPagesFetched = rawRows.pages;

@@ -37,7 +37,7 @@ import {
 import { buildPotentialBoard, POTENTIAL_BOARD_PATHS, potentialBoardAudience } from "../src/lib/phoenix-crm/server/customer-potential-board.ts";
 import { buildPotentialBoardWorkbook } from "../src/lib/phoenix-crm/server/customer-potential-workbook.ts";
 import { buildDetailed } from "../src/lib/phoenix-crm/server/potential-dashboard.ts";
-import { countTerritories, customerStates, placesOf } from "../src/lib/phoenix-crm/server/potential-territories.ts";
+import { countTerritories, customerStates, customerStatesFromSummary, placesOf, type PotentialSummaryTuple } from "../src/lib/phoenix-crm/server/potential-territories.ts";
 import {
   choiceInReach,
   chosenTerritories,
@@ -385,6 +385,55 @@ function theField() {
   const places = placesOf(org, reps, nameIt);
   const states = customerStates(rows);
   return { reps, org, rows, places, states, nameIt, territories: countTerritories(places, states) };
+}
+
+/**
+ * The summary is ONE request (25 Dec 2026): the database adds the rows up per Cairo day and decides nothing, and the
+ * figures come out of the same fold as the three reads' — the detailed list's and the Excel file's.
+ */
+function theSummaryIsOneReadOfTheSameFigures() {
+  const { places, rows, states, territories } = theField();
+  const day13 = "2026-12-13";
+  const tuples: PotentialSummaryTuple[] = [
+    // 22:30 UTC on the 16th is 00:30 on the 17th in Cairo.
+    ["c1", "r1", [["2026-12-17", "Saginkgo", 5], ["2026-12-18", "Conviban", 7]], [[day13, false, false, "manual", 1], [day13, false, false, "recommended", 1]]],
+    ["c2", "r1", [], [[day13, false, false, "recommended", 1], [day13, true, true, "recommended", 1]]],
+    ["c3", "r1", [], [[day13, true, false, "manual", 1]]],
+    ["c4", "r1", [], []],
+    ["c5", "r2", [], []],
+    ["c6", "r3", [["2026-12-16", "Conviban", 40]], []],
+    ["c7", "r4", [["2026-12-17", "Lacto", 0]], []],
+  ];
+  assert.deepEqual(customerStatesFromSummary(tuples), states, "the summary's one read gives every customer the state the three reads gave him");
+  assert.deepEqual(countTerritories(places, customerStatesFromSummary(tuples)), territories, "and every territory the same counts, a saved zero filled and a pharmacy waiting for its code apart");
+
+  const links = [0, 1, 2].map((n) => ({ customer_id: "c4", seat_id: "r1", direct_order: false, sato_code: null, origin: "manual", linked_at: `${day13}T1${n}:00:00Z` }));
+  assert.deepEqual(
+    customerStatesFromSummary([["c4", "r1", [], [[day13, false, false, "manual", 3]]]]),
+    customerStates({ customers: rows.customers.filter((row) => row.id === "c4"), potentials: [], links }),
+    "three pharmacies of one day and one kind count three, linked and by hand",
+  );
+
+  const code = (path: string) => stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const dashboard = code("src/lib/phoenix-crm/server/potential-dashboard.ts");
+  assert.match(dashboard, /summary \? loadPotentialStates\(\[\.\.\.read\]\) : null,\s*summary \? null : readPotentialRows\(\[\.\.\.read\]\)/, "🔴 the summary never fetches the rows the detailed list prints: 60 requests and 11 MB for the company");
+  const board = code("src/lib/phoenix-crm/server/customer-potential-board.ts");
+  const loader = board.slice(board.indexOf("export async function loadPotentialStates("), board.indexOf("export type PotentialWorkbookView"));
+  assert.match(loader, /\.rpc\("phoenix_crm_potential_summary_rows", \{ p_seat_ids: \[\.\.\.seatIds\] \}\)/, "one request, naming the territories the caller may read");
+  assert.match(loader, /if \(isMissingRpcError\(error\)\) return customerStates\(await readPotentialRows\(seatIds\)\);\s*if \(error\) throw/, "only a missing function falls back to the three reads; any other failure is said");
+  assert.match(loader, /if \(!Array\.isArray\(data\)\) throw/, "a broken answer is an error, never 'nothing filled'");
+
+  const sql = readFileSync(new URL("../supabase/migrations/20261225025834_phoenix_crm_potential_summary_rows.sql", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.equal(sql.split("at time zone 'Africa/Cairo')::date").length - 1, 2, "a day is Cairo's, for the figures and for the pharmacies");
+  assert.match(sql, /and l\.is_test = false\s+and l\.removed_at is null/, "a pharmacy taken off a customer is in no count");
+  assert.match(sql, /and c\.list_type = 'PM'\s+and c\.status = 'active'\s+and c\.is_test = false;/, "active PM customers, real ones");
+  assert.ok(sql.includes("revoke execute on function public.phoenix_crm_potential_summary_rows(text[]) from public, anon, authenticated;"), "never the browser roles");
+
+  // Building a formatter costs forty times what using one does, and this page asked for 35,000 days.
+  const format = code("src/lib/i18n/format.ts");
+  const parts = format.slice(format.indexOf("export function currentCairoDateParts("), format.indexOf("export function currentCairoDateOnlyIso("));
+  assert.match(parts, /CAIRO_DATE_PARTS\.formatToParts\(now\)/, "the Cairo day comes from one kept formatter");
+  assert.doesNotMatch(parts, /new Intl\./, "🔴 never a formatter built per row: it held the server 4.4 s on every open");
 }
 
 function theDashboardSummary() {
@@ -882,6 +931,7 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theDashboardSummary();
   theDailyProgress();
   theDashboardDetail();
+  theSummaryIsOneReadOfTheSameFigures();
   theSystemsPharmaciesAndTheOnesAddedByHand();
   await theWorkbookCarriesTheSummary();
   theScreensHoldTheirGates();

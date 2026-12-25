@@ -1436,20 +1436,18 @@ export async function getKpisBoard(input: {
   // ONLY THESE REPS' ROWS, when the scope is a few people (2026-10-01): a medical rep's landing tile
   // read the whole company's month for his one row. crm/kpi-board-agents.ts says why the narrowed
   // rows are the same rows; null keeps the company-wide read. The window spans both loaders' reads.
-  // NOT FOR THE COVERAGE TAB: its doctor list names an off-plan doctor from ANOTHER rep's plan row
-  // (buildRepDoctorListsBoard, "a doctor off THIS rep's plan is usually on another's"), and a read
-  // of these reps alone would print that doctor as a bare id. Every other output of the doctor
-  // lists the board reads is per rep, so only that tab keeps the company-wide read.
+  // THE COVERAGE AND FREQUENCY TABS TOO (25 Dec 2026, "Fix Coverage"). They kept the company-wide read
+  // so an off-plan doctor could be named from another rep's plan row, but groupLegacyKpiCoverageDoctors
+  // drops every off-plan doctor before the list is drawn, and the Phoenix list holds planned doctors
+  // only. So 71,130 rows were read to name nobody: 16.5 s for one rep's page, 19.4 s for a manager's.
   // ONE BOARD, ONE ASK (2 Nov 2026, "fix the portal home slow opens"): the doctor lists and the Phoenix
   // half ask the same discovery and read the same plan rows, so they share them (PlanChunkMemo).
   const planChunks: PlanChunkMemo = new Map();
   const discover = kpiBoardDiscovery(planChunks);
-  const agentsRead = input.coverageDoctors
-    ? Promise.resolve(null)
-    : discover(scope, {
-        from: callRange.dateFrom < range.dateFrom ? callRange.dateFrom : range.dateFrom,
-        to: callRange.dateTo > range.windowEnd ? callRange.dateTo : range.windowEnd,
-      });
+  const agentsRead = discover(scope, {
+    from: callRange.dateFrom < range.dateFrom ? callRange.dateFrom : range.dateFrom,
+    to: callRange.dateTo > range.windowEnd ? callRange.dateTo : range.windowEnd,
+  });
   const employeesRead = getEmployeeDirectoryRows({ includeInactive: true });
   // An unreadable setting is "no cutover": see the note where it is awaited below.
   const cutoverRead = getCrmCutoverSetting().catch(() => NO_CRM_CUTOVER);
@@ -1478,9 +1476,8 @@ export async function getKpisBoard(input: {
           month: { start: `${input.month}-01`, end: range.monthEnd },
           today: input.todayIso,
           employees,
-          // Only the scope's reps when it is a few people, as the doctor-list half above reads —
-          // and, like it, the Coverage tab keeps the company-wide read (crm/phoenix-kpi-data.ts).
-          narrowToScope: !input.coverageDoctors,
+          // Only the scope's reps when it is a few people, as the doctor-list half above reads.
+          narrowToScope: true,
           reuseRecentWindow: true,
           boardReads: { discover, planChunks },
         })
@@ -1648,7 +1645,7 @@ export async function getKpisBoard(input: {
   // THE DOCTOR LISTS, for every rep on screen, when the Coverage or Frequency tab asked for them. Read
   // from whichever rules scored EACH rep's row — a board can hold both at once, and a rep still on
   // the vendor's rules must get the plan-basis list that adds up to his row. The reads behind them are
-  // already uncapped and company-wide on these tabs, so every list here is complete.
+  // uncapped on these tabs and hold every row of every rep on screen, so every list here is complete.
   const legacyLists = input.coverageDoctors ? groupLegacyKpiCoverageDoctors(docList.doctors) : null;
   const repLists: KpiRepDoctorList[] = input.coverageDoctors
     ? reps.flatMap((row) =>

@@ -428,8 +428,8 @@ export type PlanChunkMemo = Map<string, Promise<ScannedPlanRow[] | null>>;
 /**
  * 🔴 THE COMPANY PLAN WINDOW IS SHARED FOR A MINUTE, BY DISPLAY BOARDS ONLY (25 Nov 2026). From 17:21 Cairo
  * the Anti Infective team, twelve reps and their district manager, kept opening KPIs → Frequency and
- * Coverage. Those two tabs read the whole company's plans on purpose (an off-plan doctor is named from
- * another rep's plan row), and each open read the month TWICE — the doctor lists and the Phoenix half —
+ * Coverage. Those two tabs then read the whole company's plans for every viewer (since 25 Dec 2026 only a
+ * viewer of more than a few reps does), and each open read the month TWICE — the doctor lists and the Phoenix half —
  * at about 80 requests a read: 3,213 calls and 9,947 s of database time on the plan view in 18 minutes,
  * against 221 calls and 176 s in the 18 minutes before, and the 2-core database ran at 87-96% CPU until
  * it was resized at 17:33. The visits and check-ins beside it already came from the minute-old copy
