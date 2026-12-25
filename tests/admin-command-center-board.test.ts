@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 
+import sharp from "sharp";
+
 import {
   buildSeatBoard,
   monthName,
@@ -11,7 +13,7 @@ import {
   visitedByManager,
   type SeatLine,
 } from "../src/lib/admin/command-center-board.ts";
-import { featherPicture, layoutSeatWings, splitWingLines, WING_DOWN, WINGS_VIEW_BOX } from "../src/lib/admin/seat-wings.ts";
+import { CENTRE, featherPicture, layoutSeatWings, splitWingLines, WING_DOWN, WINGS_VIEW_BOX } from "../src/lib/admin/seat-wings.ts";
 import type { CeoDvManagerRow } from "../src/lib/ceo/command-center.ts";
 import type { PublishedClosingSales } from "../src/lib/ceo/published-closing-sales.ts";
 import { adminTeamReportLinks } from "../src/lib/employee-portal/regional-team-reports.ts";
@@ -99,7 +101,7 @@ function wings(board: ReturnType<typeof seats>) {
     const of = (rep: boolean, counts: readonly number[]) =>
       (["filled", "due", "open"] as const).flatMap((state, at) => [...Array(counts[at]).keys()].map((index) => ({ href: "/", rep, state, what: name, who: `${name} ${state} ${rep} ${index}` })));
     const group = ([filled, due, open]: readonly number[]) => ({ due, filled, open });
-    return { line: name, others: group(managers ?? [0, 0, 0]), reps: group(reps), sales: null, seats: [...of(true, reps), ...of(false, managers ?? [])] };
+    return { line: name, others: group(managers ?? [0, 0, 0]), reps: group(reps), sales: null, seats: [...of(true, reps), ...of(false, managers ?? [0, 0, 0])] };
   };
   const [left, top, width, height] = WINGS_VIEW_BOX.split(" ").map(Number);
   const painted = new Set<string>([WING_DOWN.href, "/brand/phoenix-bird/shade.webp"]);
@@ -126,9 +128,31 @@ function wings(board: ReturnType<typeof seats>) {
       assert.deepEqual(outer, [...outer].sort((a, b) => order.indexOf(a) - order.indexOf(b)), "filled from the body, open at the tip");
     }
   }
+  // His tail (his picture of 25 Dec 2026): one broad feather down the middle of every fan, over the rest, the wings' own gold
+  // beside it on the top one, and no two neighbours as long as each other, or it is a fan drawn with a compass.
+  for (let count = 1; count <= 12; count++) {
+    const tail = layoutSeatWings(["One", "Two", "Three"].map((name) => line(name, [1, 0, 0], [count, 0, 0]))).filter((feather) => !feather.rep);
+    for (const row of [0, 1, 2]) {
+      const fan = tail.filter((feather) => feather.row === row);
+      const middle = fan.at(-1)!;
+      assert.ok(middle.angle === 90 && middle.x === CENTRE && featherPicture(middle).href.endsWith(`/tail-${row}.webp`), `${count}: one broad feather hangs down the middle and is painted last`);
+      assert.ok(fan.slice(0, -1).every((feather) => feather.angle < 88 && feather.length < middle.length), `${count}: the others open to its sides, and none is longer`);
+      if (row === 2) assert.ok(fan.slice(0, -1).every((feather) => /\/covert-2[ab]\.webp$/.test(featherPicture(feather).href)), `${count}: those of the top fan are the wings' own gold`);
+      const across = [...fan].sort((a, b) => a.side * (90 - a.angle) - b.side * (90 - b.angle));
+      across.slice(1).forEach((feather, index) => assert.ok(Math.abs(feather.length - across[index].length) > middle.length * 0.045, `${count}: neighbours are not cut to one length`));
+    }
+  }
   // The feathers are cut from the owner's own picture, so a missing file is a hole in the bird.
   for (const href of painted) assert.ok(existsSync(`public${href}`), `${href} is in the app`);
   assert.ok([...painted].reduce((sum, href) => sum + statSync(`public${href}`).size, 0) < 300_000, "the whole bird weighs under 300 KB");
+}
+
+/** The down over the wings fades out over the tail. Cropped before it had, it drew a straight line across the chest (25 Dec 2026). */
+async function theDownFades() {
+  const { data, info } = await sharp(`public${WING_DOWN.href}`).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true });
+  const foot = [...data.subarray((info.height - 2) * info.width)];
+  assert.ok(Math.max(...foot) < 24, `the last rows of ${WING_DOWN.href} are still ${Math.max(...foot)} of 255 there: cut it lower, or it ends in a line`);
+  assert.ok(Math.abs(info.width / info.height - WING_DOWN.width / WING_DOWN.height) < 0.01, "and it is drawn in its own shape");
 }
 
 function probation() {
@@ -193,7 +217,8 @@ function page() {
   assert.doesNotMatch(source, /Scoreboard/, "the banner carries no scoreboard");
 }
 
-export function runAdminCommandCenterBoardTests() {
+export async function runAdminCommandCenterBoardTests() {
+  await theDownFades();
   wings(seats());
   probation();
   visited();

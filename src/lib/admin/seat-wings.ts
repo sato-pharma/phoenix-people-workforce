@@ -28,7 +28,7 @@ export const WINGS_VIEW_BOX = "-92 -14 1304 562";
 /** Where the shade the bird throws on the page is laid: past the picture on every side, so it fades and is never cut. */
 export const WINGS_SHADE = { height: 662, width: 1404, x: -142, y: -64 } as const;
 /** The down along the front of a wing, over its quills: no seat. The left wing's as it is, and turned over for the right. */
-export const WING_DOWN = { height: 251, href: "/brand/phoenix-bird/arm.webp", width: 431, x: -429, y: 130.4 } as const;
+export const WING_DOWN = { height: 267.7, href: "/brand/phoenix-bird/arm.webp", width: 431, x: -429, y: 130.4 } as const;
 export const CENTRE = 560;
 
 /**
@@ -57,10 +57,15 @@ const WING_POSES: Record<FeatherRow, readonly Pose[]> = {
 
 /** The tail's three fans: how far a feather's point is from the root, its length, and how far a full fan opens each side. */
 const TAIL_FANS: Record<FeatherRow, { reach: number; length: number; opens: number }> = {
-  0: { reach: 168, length: 104, opens: 36 },
-  1: { reach: 136, length: 108, opens: 46 },
-  2: { reach: 100, length: 100, opens: 66 },
+  0: { reach: 174, length: 116, opens: 42 },
+  1: { reach: 142, length: 116, opens: 51 },
+  2: { reach: 100, length: 100, opens: 70 },
 };
+/**
+ * The middle feather is the longest, and no two beside each other are as long or lie as evenly: a fan drawn with a compass is
+ * not a tail. Shares of the length, and degrees; a side takes every other one, so those are the ones that differ.
+ */
+const TAIL_LIES: readonly (readonly [long: number, turn: number])[] = [[0.82, 0], [0.86, 2.5], [0.95, -2], [0.96, 1.5], [0.84, -2.5], [0.89, 2], [0.95, -1]];
 const TAIL_ROOT = 362;
 const LINES_IN_THE_BIRD = 3;
 const FULL_FAN = 7;
@@ -108,7 +113,11 @@ type FeatherName = keyof typeof FEATHERS;
 
 /** Which feather a seat wears. Several take turns along a row, so a wing never shows one feather repeated. */
 function featherName({ at, rank, rep, row, state }: Pick<Feather, "at" | "rank" | "rep" | "row" | "state">): FeatherName {
-  if (!rep) return state === "filled" ? `tail-${row}` : `tail-${state}`;
+  if (!rep) {
+    if (state !== "filled") return `tail-${state}`;
+    // One broad feather down the middle of the top fan, and the wings' own gold beside it, as in his picture.
+    return row === 2 && rank > 0 ? (rank % 2 === 0 ? "covert-2a" : "covert-2b") : `tail-${row}`;
+  }
   // The long feathers with a curled point are the outer half of the wing; nearer the body they are broad.
   if (row === 0 && at > 0.5) {
     if (state !== "filled") return `flight-${state}`;
@@ -173,19 +182,19 @@ function wingRow(seats: readonly Seat[], row: FeatherRow): Feather[] {
   });
 }
 
-/** A fan opens from its middle feather outward, left and right in turn. */
+/** A fan opens from its middle feather outward, left and right in turn: there is always one down the middle, over the rest. */
 function tailFan(seats: readonly Seat[], row: FeatherRow): Feather[] {
   const fan = TAIL_FANS[row];
-  const half = (seats.length - 1) / 2;
+  const half = Math.floor(seats.length / 2);
   const opens = fan.opens * Math.min(1, half / ((FULL_FAN - 1) / 2));
-  const middle = seats.length % 2 === 0 ? 0.5 : 0;
   return seats.map((seat, index) => {
-    const step = Math.ceil(index / 2) * (index % 2 === 0 ? 1 : -1) + middle;
+    const step = Math.ceil(index / 2) * (index % 2 === 0 ? 1 : -1);
     const at = half > 0 ? step / half : 0;
-    const angle = 90 - Math.abs(at) * opens;
+    const [long, lies] = index === 0 ? [1, 0] : TAIL_LIES[(index + row * 2) % TAIL_LIES.length];
+    const angle = Math.min(90, 90 - Math.abs(at) * opens + lies);
     const side = at < 0 ? -1 : 1;
     const turn = (angle * Math.PI) / 180;
-    const [length, start] = [fan.length * (1 - 0.1 * Math.abs(at)), (fan.reach - fan.length) * (1 - 0.1 * Math.abs(at))];
+    const [length, start] = [fan.length * long * (1 - 0.08 * Math.abs(at)), (fan.reach - fan.length) * (1 - 0.1 * Math.abs(at))];
     return {
       ...seat,
       angle: tenth(angle),

@@ -1,11 +1,12 @@
-// Which of the six phoenix pictures an empty screen shows (the owner's own pictures, 25 Dec 2026). Each says the same
+// Which of the six phoenix pictures an empty screen shows (the owner's own pictures, 25 Dec 2026): the phoenix of the sign-in
+// page on the same stone, put together by quiet.py, which is kept beside them. Each says the same
 // thing as the words beside it, so the words choose it: a screen passes nothing, and a new empty screen gets a
 // picture that is right. PURE; pinned by tests/empty-picture.test.ts.
 
 /**
- * `done` the bird asleep, its work finished · `nothing` an egg in a nest, not here yet · `match` the bird looking the
- * wrong way, the feather behind it · `choose` a branch that splits in two · `closed` a shut door · `signal` a sealed
- * letter kept dry under its wing: nothing is lost, it has only not arrived.
+ * `done` the bird asleep, its work finished · `nothing` an egg in a nest on the stone, not here yet · `match` the bird
+ * looking the wrong way, the feather behind it · `choose` two torches and the bird between them, waiting · `closed` a shut
+ * door · `signal` a sealed letter kept at its feet: nothing is lost, it has only not arrived.
  */
 export type EmptyPictureName = "choose" | "closed" | "done" | "match" | "nothing" | "signal";
 
@@ -27,12 +28,12 @@ export function emptyPictureFor(title: unknown, message?: unknown): EmptyPicture
   return BY_TITLE.find(([, pattern]) => pattern.test(heading))?.[0] ?? "nothing";
 }
 
-/** Each picture's own size, saved at twice the height it is drawn. */
+/** Each picture's own size, saved for a sharp screen. */
 export const EMPTY_PICTURES: Record<EmptyPictureName, { height: number; src: string; width: number }> = {
-  choose: { height: 256, src: "/brand/phoenix-bird/empty-choose.webp", width: 183 },
-  closed: { height: 256, src: "/brand/phoenix-bird/empty-closed.webp", width: 262 },
-  done: { height: 256, src: "/brand/phoenix-bird/empty-done.webp", width: 202 },
-  match: { height: 256, src: "/brand/phoenix-bird/empty-match.webp", width: 330 },
-  nothing: { height: 256, src: "/brand/phoenix-bird/empty-nothing.webp", width: 341 },
-  signal: { height: 256, src: "/brand/phoenix-bird/empty-signal.webp", width: 262 },
+  choose: { height: 336, src: "/brand/phoenix-bird/empty-choose.webp", width: 314 },
+  closed: { height: 336, src: "/brand/phoenix-bird/empty-closed.webp", width: 266 },
+  done: { height: 336, src: "/brand/phoenix-bird/empty-done.webp", width: 237 },
+  match: { height: 336, src: "/brand/phoenix-bird/empty-match.webp", width: 367 },
+  nothing: { height: 336, src: "/brand/phoenix-bird/empty-nothing.webp", width: 256 },
+  signal: { height: 336, src: "/brand/phoenix-bird/empty-signal.webp", width: 252 },
 };

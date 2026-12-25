@@ -50,9 +50,9 @@ function isOutsidePhoenix(pathname: string) {
   return /^\/(join|share|r|print)(\/|$)/.test(pathname);
 }
 
-/** The owner's own picture: a page that stopped gets up again, so the young phoenix is already rising from the ash. */
+/** The owner's own picture: a page that stopped gets up again, so the phoenix is already opening its wings. */
 function Rising({ className }: { className: string }) {
-  return <Image alt="" className={className} height={520} src="/brand/phoenix-bird/rising.webp" unoptimized width={574} />;
+  return <Image alt="" className={className} height={560} src="/brand/phoenix-bird/rising.webp" unoptimized width={560} />;
 }
 
 export function RouteErrorState({
@@ -117,7 +117,7 @@ export function RouteErrorState({
             Try again
           </Button>
         </div>
-        {sessionCheckUnavailable ? null : <Rising className="h-32 w-auto max-w-full object-contain sm:h-44" />}
+        {sessionCheckUnavailable ? null : <Rising className="h-36 w-auto max-w-full object-contain sm:h-48" />}
       </section>
     );
   }
@@ -132,7 +132,7 @@ export function RouteErrorState({
         ) : sessionCheckUnavailable ? (
           <EmptyPicture picture="signal" title={title} />
         ) : (
-          <Rising className="mx-auto h-44 w-auto max-w-full object-contain" />
+          <Rising className="mx-auto h-52 w-auto max-w-full object-contain" />
         )}
         <div className="space-y-2">
           <p className="text-phx-2xs font-black uppercase tracking-[0.22em] text-rose-600">{eyebrow}</p>

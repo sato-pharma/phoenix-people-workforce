@@ -90,6 +90,11 @@
   --k: calc(clamp(200px, max(100dvh - 420px, min(100dvh - 346px, 300px)), 98cqw) / 866);
 }
 
+/* The password pages say more over their boxes, so on a short phone the hall gives up a little more to keep their button in sight. */
+.stage:where(:has(.words)) > * {
+  --k: calc(clamp(186px, max(100dvh - 420px, min(100dvh - 384px, 300px)), 98cqw) / 866);
+}
+
 .stage > aside {
   position: relative;
   flex: none;
@@ -208,6 +213,24 @@
   letter-spacing: max(0px, (440 * var(--k) - 13.5em) / 25);
 }
 
+/* On a phone too short for that line to be read and still be no wider than the name, the name stands alone, as large as the ring
+   lets it, and the words are said to a screen reader. */
+@media (max-height: 620px) and (max-width: 1023px) {
+  .title {
+    --name: calc(520 * var(--k));
+  }
+
+  .tagline {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* --- the form --- */
 
 /* What a tall phone has left under the form is shared out between its lines, as he spaced them, and never left at the foot. */
@@ -259,8 +282,9 @@
   text-wrap: balance;
 }
 
-.words {
-  text-wrap: pretty;
+/* Even lines, so no word is ever left alone on the last one. */
+.words p {
+  text-wrap: balance;
 }
 
 .words p + p {
@@ -344,7 +368,8 @@
 .input::placeholder {
   color: #d9c6b1;
   font-weight: 400;
-  font-size: clamp(12px, 3.95cqw, 16px); /* whole on the narrowest phone too */
+  /* The longest hint is 17.32em, and the sign, the line and the box's own edges take 75px: whole on the narrowest phone too. */
+  font-size: min(16px, (100cqw - 2 * var(--margin) - 78px) / 17.32);
   letter-spacing: normal;
   opacity: 1;
 }
@@ -486,7 +511,7 @@
 .tick {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px; /* half the box's own width between them, as he drew it */
   min-height: 30px;
   cursor: pointer;
 }
@@ -792,7 +817,11 @@
 
   .row {
     margin-top: calc(17 * var(--u));
-    font-size: min((var(--form) - 46px) / 22.9, max(14px, 16 * var(--u)));
+    font-size: min((var(--form) - 37 * var(--u) - 10px) / 22.9, max(14px, 16 * var(--u)));
+  }
+
+  .tick {
+    gap: calc(13 * var(--u));
   }
 
   .go {

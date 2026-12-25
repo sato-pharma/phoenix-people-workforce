@@ -96,6 +96,32 @@ export function runLoginPageMobileFitTests() {
     if (height >= 740) assert.ok(foot + biometrics <= height, `on a phone of ${width} x ${height} the biometrics button is on the first screen too`);
   }
 
+  // The same on the password pages, whose words are four lines over their two boxes. Their hall is a rule of its own, and it
+  // weighs no more than the page's first one (:where), or it would beat the laptop's further down the sheet.
+  const small = /\.stage:where\(:has\(\.words\)\) > \* \{\s*--k: calc\(clamp\((\d+)px, max\(100dvh - (\d+)px, min\(100dvh - (\d+)px, (\d+)px\)\), (\d+)cqw\) \/ 866\);/.exec(phone)?.slice(1).map(Number);
+  assert.ok(small, `${POSTER}: the password pages' hall is not where this reads it any more`);
+  const [floor, all, button, brief, edge] = small;
+  const [low, share, high] = /\.heading:has\(\+ \.words\) \{\s*font-size: clamp\((\d+)px, ([\d.]+)cqw, (\d+)px\);/.exec(phone)!.slice(1).map(Number);
+  const said = under + 3 * 16 * 1.45 + number(/\.words p \+ p \{[^}]*margin-top: (\d+)px/);
+  const boxes = number(/\.slip \{[^}]*margin-top: calc\((\d+)px/) + 2 * field + number(/\.cell \+ \.cell \{[^}]*margin-top: calc\((\d+)px/) + go;
+  for (const [width, height] of [[320, 548], [375, 553], [375, 667], [360, 640], [360, 740], [393, 852]]) {
+    const picture = Math.max(floor, Math.min(Math.max(height - all, Math.min(height - button, brief)), (width * edge) / 100));
+    const foot = picture + Math.max(low, Math.min((width * share) / 100, high)) * 1.1 + said + boxes;
+    assert.ok(foot <= height, `${RULE}: on a phone of ${width} x ${height} the password button ends at ${foot.toFixed(0)}, under the edge of the screen`);
+  }
+  assert.match(phone, /\.words p \{\s*text-wrap: balance;/, "no word is left alone on the last line");
+
+  // The hint in the first box, whole: "HR ID or name@satopharma.com" is 17.32em of Montserrat, and on 25 Dec 2026 a phone 360
+  // across cut its last letter, because it was sized from the screen and not from the room beside the sign.
+  const taken = number(/--sign: (\d+)px;/) + number(/\.input \{[^}]*padding: 0 \d+px 0 calc\(var\(--sign\) \+ (\d+)px\)/) + number(/\.input \{[^}]*padding: 0 (\d+)px/) + 2;
+  const [largest, beside, long] = /\.input::placeholder \{[^}]*font-size: min\((\d+)px, \(100cqw - 2 \* var\(--margin\) - (\d+)px\) \/ ([\d.]+)\);/.exec(phone)!.slice(1).map(Number);
+  assert.match(source, /HR ID or name@satopharma\.com/, "the words this was measured on");
+  for (const width of [320, 345, 346, 360, 375, 390, 412, 430]) {
+    const room = width - 2 * (width <= 345 ? number(/max-width: 345px\) \{\s*\.page \{\s*--margin: (\d+)px;/) : number(/--margin: (\d+)px;/)) - taken;
+    const hint = Math.min(largest, (room + taken - beside) / long);
+    assert.ok(hint * 17.32 <= room && hint >= 12, `on a phone ${width} wide the hint needs ${(hint * 17.32).toFixed(0)} of the ${room} its box has`);
+  }
+
   // 2 · No width floor. A min-width is the classic cause of a sideways scroll.
   const markup = source + hall;
   const minWidth = markup.match(/\bmin-w-[^\s"']+/g) ?? [];
