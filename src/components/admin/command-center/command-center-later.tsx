@@ -7,7 +7,7 @@ import { featherPath } from "@/lib/admin/seat-wings";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { getCeoLandingDeferred, type CeoCommandCenterData } from "@/lib/ceo/command-center";
 import { getLatestLineEarlyBirds } from "@/lib/early-birds/service";
-import { getEmployeePhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
+import { getShownPhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
 import { getRetentionRiskView } from "@/lib/retention-risk/service";
 
 const names = (list: readonly string[]) => list.join(", ");
@@ -34,7 +34,7 @@ export async function CommandCenterLater({ access, data }: { access: AccessConte
     getCeoLandingDeferred(access, data.adminSignals, { includeAttendance: true, includeExpense: true }),
     getLatestLineEarlyBirds().catch(() => []),
     getRetentionRiskView().catch(() => null),
-    getEmployeePhotoMap(),
+    getShownPhotoMap(),
   ]);
   const visited = landing.doubleVisit ? visitedByManager(landing.doubleVisit.managerRows) : [];
 

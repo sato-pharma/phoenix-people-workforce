@@ -27,6 +27,10 @@ function theRealPhotoIsUntouched() {
   const stream = photos.slice(photos.indexOf("export async function streamEmployeePhoto("), photos.indexOf("/** The dressed picture the route may give"));
   assert.ok(stream.length > 200 && !/dressed|season/i.test(stream), "the insurer's file and the printed cards read the photo itself");
   assert.ok(!photos.includes(`upload(\`\${SEASON_PHOTO_FOLDER}`) && SEASON_PHOTO_FOLDER.startsWith("season-"), "the app never writes a dressed picture");
+  // A leave, a payroll step and the staff list never ask what anybody wears: only a page that draws people does.
+  for (const file of ["src/lib/employees/employee-directory.ts", "src/lib/medical-insurance/service.ts"]) assert.ok(!read(file).includes("getShownPhotoMap"), `${file} asks for the photos alone`);
+  assert.ok(!photos.slice(photos.indexOf("export async function getEmployeePhotoMap("), photos.indexOf("export async function getShownPhotoMap(")).includes("loadDressedPhotos()"), "and the plain map lists nothing beside itself");
+  for (const file of ["app/employee-portals/approvals/early-bird/page.tsx", "app/employee-portals/training-manager/page.tsx", "src/components/admin/command-center/command-center-later.tsx"]) assert.ok(read(file).includes("getShownPhotoMap()") && !read(file).includes("getEmployeePhotoMap"), `${file} draws people, so it asks`);
   const route = read("app/api/employees/[hrId]/photo/route.ts");
   assert.match(route, /const dressed = asked\.has\(WEAR_PARAM\) \? await dressedEmployeePhoto\(hrId\) : null;/, "only an address that asks is given one");
   assert.match(route, /if \(!dressed\.bundled\) await assertCanViewTargetPhoto\(access, hrId\);/, "who may see the photo is who may see it dressed");

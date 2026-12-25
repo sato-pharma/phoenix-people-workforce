@@ -182,6 +182,7 @@
     {"pattern":"/api/employee-portals/weekly-sales/rep-depot-detail/export","file":null,"reasons":["registry:export"]},
     {"pattern":"/api/employee-portals/weekly-stock/export","file":null,"reasons":["registry:export"]},
     {"pattern":"/api/employees/:hrId/cv","file":"app/api/employees/[hrId]/cv/route.ts","reasons":["file:content-disposition"]},
+    {"pattern":"/api/employees/:hrId/photo","file":"app/api/employees/[hrId]/photo/route.ts","reasons":["file:image"]},
     {"pattern":"/api/employees/quick-card/vcard","file":"app/api/employees/quick-card/vcard/route.ts","reasons":["file:content-disposition"]},
     {"pattern":"/api/employees/template","file":"app/api/employees/template/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
     {"pattern":"/api/exports","file":"app/api/exports/route.ts","reasons":["file:content-disposition","file:pdf","file:spreadsheet","registry:export"]},

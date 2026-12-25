@@ -97,6 +97,8 @@ async function fetchEmployeePhotoMap(): Promise<Map<string, PhotoMapEntry> | nul
 // The dressed pictures there are (season-photos.ts): file name -> when it was made. One listing every five minutes, and
 // only while the season lasts. A listing that fails leaves everybody in their own photo, never without one.
 const DRESSED_TTL_MS = 5 * 60_000;
+/** One picture a person, and fewer than half as many people as this. */
+const DRESSED_LIMIT = 500;
 let dressedCache: { value: Map<string, number>; expiresAt: number } | null = null;
 let inFlightDressed: Promise<void> | null = null;
 
@@ -106,7 +108,7 @@ async function loadDressedPhotos(): Promise<void> {
     const value = new Map<string, number>();
     let ttl = DRESSED_TTL_MS;
     try {
-      const { data, error } = await getSupabaseAdmin().storage.from(EMPLOYEE_PHOTOS_BUCKET).list(SEASON_PHOTO_FOLDER, { limit: 1000 });
+      const { data, error } = await getSupabaseAdmin().storage.from(EMPLOYEE_PHOTOS_BUCKET).list(SEASON_PHOTO_FOLDER, { limit: DRESSED_LIMIT });
       if (error) ttl = PHOTO_MAP_TTL_MS;
       for (const file of data ?? []) value.set(file.name, Date.parse(file.updated_at ?? "") || 0);
     } catch {
@@ -135,12 +137,6 @@ function dressedPhotoFor(key: string, entry: PhotoMapEntry | undefined, hrId: st
  * back to an empty map so nothing in the read path breaks.
  */
 export async function getEmployeePhotoMap(): Promise<Map<string, PhotoMapEntry>> {
-  // Beside the map, so that whoever holds the map can ask resolveEmployeePhotoSrc without waiting.
-  const [map] = await Promise.all([readEmployeePhotoMap(), loadDressedPhotos()]);
-  return map;
-}
-
-async function readEmployeePhotoMap(): Promise<Map<string, PhotoMapEntry>> {
   const now = Date.now();
   if (photoMapCache && photoMapCache.expiresAt > now) {
     return photoMapCache.value;
@@ -159,6 +155,16 @@ async function readEmployeePhotoMap(): Promise<Map<string, PhotoMapEntry>> {
   }
 
   return inFlightPhotoMap;
+}
+
+/**
+ * The same map for a page that DRAWS the people: the dressed pictures are listed beside it, so resolveEmployeePhotoSrc
+ * answers without waiting. The staff list itself asks only getEmployeePhotoMap; a leave or a payroll step has no use for
+ * what anybody wears.
+ */
+export async function getShownPhotoMap(): Promise<Map<string, PhotoMapEntry>> {
+  const [map] = await Promise.all([getEmployeePhotoMap(), loadDressedPhotos()]);
+  return map;
 }
 
 function cacheBust(updatedAt: string | null): string {
@@ -184,7 +190,7 @@ const dressedRouteFor = (hrId: string, dressed: DressedPhoto): string =>
 export async function uploadedEmployeePhotoUrl(hrId: string | null | undefined): Promise<string | null> {
   const key = normalizeHrId(hrId);
   if (!key) return null;
-  const entry = (await getEmployeePhotoMap()).get(key);
+  const entry = (await getShownPhotoMap()).get(key);
   const dressed = dressedPhotoFor(key, entry, hrId);
   if (dressed) return dressedRouteFor(String(hrId), dressed);
   return entry ? photoRouteFor(String(hrId), entry.updatedAt) : null;
@@ -356,7 +362,7 @@ export async function streamEmployeePhoto(
 export async function dressedEmployeePhoto(hrId: string): Promise<{ path: string; etag: string; bundled: boolean } | null> {
   const key = normalizeHrId(hrId);
   if (!key) return null;
-  const dressed = dressedPhotoFor(key, (await getEmployeePhotoMap()).get(key), hrId);
+  const dressed = dressedPhotoFor(key, (await getShownPhotoMap()).get(key), hrId);
   if (!dressed) return null;
   const name = dressed.path.split("/").pop()?.replace(/[^A-Za-z0-9._-]/g, "") ?? "";
   return { bundled: dressed.bundled, etag: `"${name}-${dressed.madeAt}"`, path: dressed.path };
