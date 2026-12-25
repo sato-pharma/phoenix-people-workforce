@@ -524,6 +524,7 @@ import { runDeductionsOutstationTripDaysTests } from "./deductions-outstation-tr
 import { runDeductionsAcceptedReviewDaysTests } from "./deductions-accepted-review-days.test.ts";
 import { runDeductionsCurrentSourceWordingTests } from "./deductions-current-source-wording.test.ts";
 import { runDeductionsPhoenixWorkEvidenceTests } from "./deductions-phoenix-work-evidence.test.ts";
+import { runPhoenixWorkEvidenceNamedPeopleTests } from "./phoenix-work-evidence-named-people.test.ts";
 import { runDeductionsWorkEvidenceGapsTests } from "./deductions-work-evidence-gaps.test.ts";
 import { runDeductionsModulePortalTests } from "./deductions-module-portal.test.ts";
 import { runDeductionsModuleSafetyTests } from "./deductions-module-safety.test.ts";
@@ -4916,6 +4917,7 @@ await runTest("deductions module foundation (unified module — candidate key, c
 await runTest("deductions module publish eligibility (mandatory-vs-approval-gated selection rule)", runDeductionsModulePublishTests);
 await runTest("deductions module CRM guards (suspect-date sync-gap detection + exclusion)", runDeductionsModuleCrmGuardsTests);
 await runTest("deductions Phoenix CRM work evidence (no day the rep provably worked is charged, started team or not)", runDeductionsPhoenixWorkEvidenceTests);
+await runTest("Phoenix CRM work evidence for named people (one person's calendar reads his own visits, and gives the same days)", runPhoenixWorkEvidenceNamedPeopleTests);
 await runTest("deductions work-evidence gaps (named on another manager's visit, a manager's Thursday, leave on a worked day, a name in a note)", runDeductionsWorkEvidenceGapsTests);
 await runTest("deductions outstation trip days (any trip not rejected spares the day; a rejected one does not)", runDeductionsOutstationTripDaysTests);
 await runTest("deductions accepted review days (a day the Super Admin accepted a review request for is never charged)", runDeductionsAcceptedReviewDaysTests);
