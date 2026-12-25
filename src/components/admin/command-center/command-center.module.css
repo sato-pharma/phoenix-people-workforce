@@ -297,8 +297,9 @@
   transition: opacity 0.25s ease-out;
 }
 
+/* The feathers lie on each other, so a faint one adds up: any stronger and the picked line is seen through brown. */
 .bird [data-off] {
-  opacity: 0.16;
+  opacity: 0.05;
 }
 
 .bird image {
@@ -317,11 +318,15 @@
 
 .down {
   pointer-events: none;
+}
+
+.shade,
+.down {
   transition: opacity 0.25s ease-out;
 }
 
-.down[data-off] {
-  opacity: 0.3;
+.bird[data-row] .shade {
+  opacity: 0.4;
 }
 
 @keyframes appear {
