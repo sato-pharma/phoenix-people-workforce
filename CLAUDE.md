@@ -103,6 +103,9 @@ confirm paths with `git worktree list` — another session can switch branches u
   Windows starts them AboveNormal (registry PerfOptions); never put them back on a lower or close list (msedgewebview2 stays background).
 - 🔴 **THE SPARE LAPTOP RUNS THE DEV SERVERS AND THE TESTS** — Ubuntu Server, BASH, `ssh phoenix-spare`; Phoenix's setup
   there is in its AGENTS.md §4 (moved 19 Dec 2026).
+- 🔴 **HEAVY PICTURE AND VIDEO JOBS RUN ON THE SPARE TOO** (26 Dec 2026, his word "Move them"; one film took 1.8 GB here) — any
+  render, film, batch of pictures or cut-outs: `python ~/.claude/scripts/spare-job.py --root <job folder> --cwd <sub> -- '<bash>'`
+  in the background; it sends the folder, runs, brings results home. Exit 5 or 6 (no room, no answer) = run it here, two parts at most.
 - 🔴 **Never run a typecheck locally** (bash-guard C8; the PR's CI answers; `PHX_TYPECHECK_OK=1` for one watched command).
 - **Never `npx` a tool the project has** (+1.3–1.7 s a call) — `node node_modules/<pkg>/<bin>` (`next/dist/bin/next`,
   `vitest/vitest.mjs`, `eslint/bin/eslint.js`).

@@ -1,0 +1,9 @@
+// node strip.mjs <out.jpg> <tile:x0,y0,x1,y1> … : fractions of the board crop used on the third sheets, each strip enlarged to 1400 wide, stacked
+import { readFileSync } from "node:fs"; import { createRequire } from "node:module";
+const sharp = createRequire("F:/Phoenix Workforce/phoenix-workforce/package.json")("sharp"); sharp.cache(false); sharp.concurrency(1);
+const Z = JSON.parse(readFileSync("zoom.json", "utf8")); const [out, ...a] = process.argv.slice(2); const parts = []; let H = 0; const W = 1400;
+for (const q of a) { const [n, f] = q.split(":"); const [a0, b0, a1, b1] = f.split(",").map(Number); const c = Z[n]; const { data, info: m } = await sharp(`img/${c.file}`).rotate().toBuffer({ resolveWithObject: true });
+  const x0 = Math.max(0, c.x0 - 0.03), x1 = Math.min(1, c.x1 + 0.03), y0 = Math.max(0, c.y0 - 0.02), y1 = Math.min(1, c.y1 + 0.06); const X = x0 + a0 * (x1 - x0), X2 = x0 + a1 * (x1 - x0), Y = y0 + b0 * (y1 - y0), Y2 = y0 + b1 * (y1 - y0);
+  const left = Math.floor(X * m.width), top = Math.floor(Y * m.height); const im = await sharp(data).extract({ left, top, width: Math.max(8, Math.min(m.width - left, Math.floor((X2 - X) * m.width))), height: Math.max(8, Math.min(m.height - top, Math.floor((Y2 - Y) * m.height))) }).normalise().resize({ width: W, kernel: "lanczos3" }).sharpen().toBuffer({ resolveWithObject: true });
+  parts.push({ input: Buffer.from(`<svg width="${W}" height="30"><rect width="100%" height="100%" fill="#fff"/><text x="6" y="24" font-size="24" font-weight="700" font-family="Segoe UI" fill="#c00">${n}  (${im.info.width / Math.floor((X2 - X) * m.width) | 0}x)</text></svg>`), left: 0, top: H }); H += 30; parts.push({ input: im.data, left: 0, top: H }); H += im.info.height + 6; }
+await sharp({ create: { width: W, height: H, channels: 3, background: "#000" } }).composite(parts).jpeg({ quality: 90 }).toFile(out); console.log(out, W, H);

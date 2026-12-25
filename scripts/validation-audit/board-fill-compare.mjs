@@ -1,0 +1,7 @@
+// Second reading of the phones filled off boards, against the number saved.   node board-fill-compare.mjs <cells.json> <saved.json> <read dir> <out.json>
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+const [cellsFile, savedFile, dir, out] = process.argv.slice(2); const cells = JSON.parse(readFileSync(cellsFile, "utf8")), saved = JSON.parse(readFileSync(savedFile, "utf8"));
+const read = new Map(); for (const f of readdirSync(dir).filter((x) => x.endsWith(".txt"))) for (const l of readFileSync(`${dir}/${f}`, "utf8").split(/\r?\n/)) { const m = /^\s*(\d+)\s*\|\s*(.+?)\s*$/.exec(l); if (m) read.set(Number(m[1]), m[2].split(",").map((x) => x.trim().replace(/:.*/, ""))); }
+const fits = (seen, num) => seen.length === num.length && [...seen].every((c, i) => c === "?" || c === num[i]); const g = { same: [], fitsWithDoubt: [], none: [], differs: [], missing: [] };
+for (const c of cells) { const s = saved[c.place], r = read.get(c.n); const row = { n: c.n, place: c.place, ...s, read: r ?? null, stored: c.read }; if (!r) g.missing.push(row); else if (r.includes(s.saved)) g.same.push(row); else if (r.some((x) => x.includes("?") && fits(x, s.saved))) g.fitsWithDoubt.push(row); else if (r.every((x) => x === "none")) g.none.push(row); else g.differs.push(row); }
+writeFileSync(out, JSON.stringify(g)); console.log(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.length]))); for (const k of ["differs", "missing"]) for (const r of g[k].slice(0, 200)) console.log(k, r.n, r.name, "saved", r.saved, "read", r.read?.join(" "));

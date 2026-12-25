@@ -5,7 +5,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 13491 | `821ece9a6208b743` |
+| `CLAUDE.md` | 13890 | `0b58dfd3ff8b2232` |
 | `docs/standing-rules-account.md` | 31685 | `557b7d211e76032f` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
@@ -129,6 +129,18 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/logs.mjs` | 2051 | `816065e81f939133` |
 | `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
 | `scripts/false-location-audit/startcheck.mjs` | 2203 | `723ffa0643f4b588` |
+| `scripts/false-location-audit/virtual-phone/avd-setup.sh` | 211 | `ee9b7e572548e828` |
+| `scripts/false-location-audit/virtual-phone/cert.py` | 1114 | `bd843d8e0c100512` |
+| `scripts/false-location-audit/virtual-phone/dl3.sh` | 427 | `091a9175b115b359` |
+| `scripts/false-location-audit/virtual-phone/env.sh` | 401 | `44074c5540f152af` |
+| `scripts/false-location-audit/virtual-phone/lib.sh` | 275 | `6bbf066ad793c909` |
+| `scripts/false-location-audit/virtual-phone/probe.py` | 1387 | `b77544588b3e6dc4` |
+| `scripts/false-location-audit/virtual-phone/run.sh` | 936 | `50d3fb992fdb6622` |
+| `scripts/false-location-audit/virtual-phone/setup.sh` | 359 | `a14e483b5e1c24bf` |
+| `scripts/false-location-audit/virtual-phone/ui.py` | 991 | `65da866007e7a0fa` |
+| `scripts/false-location-audit/visits-excel-simple.mjs` | 10862 | `79dfbc1f08e055fd` |
+| `scripts/false-location-audit/visits-excel.mjs` | 14844 | `6a46abf480d671ef` |
+| `scripts/false-location-audit/visits-real-location.mjs` | 9898 | `9504194e9304c759` |
 | `scripts/ff-primary-when-free-detached.sh` | 2569 | `0ed193a11dd4fe96` |
 | `scripts/field-day-nightly.mjs` | 6525 | `0abe551cf78b101f` |
 | `scripts/firefox-user.js-backup-20260913-prememory.js` | 886 | `a2f95371f8d50e95` |
@@ -146,6 +158,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
 | `scripts/memory-notes-backup.mjs` | 4015 | `09ac5ec66237dc61` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
+| `scripts/notifications-nightly-restart.ps1` | 1637 | `0e6169817d4d7b21` |
 | `scripts/office-spare-dev-server-run.ps1` | 7011 | `2f0ae6b1a433901e` |
 | `scripts/office-spare-finish.ps1` | 23603 | `ab4fe5c9b4fc1c00` |
 | `scripts/office-spare-follow-production.ps1` | 11939 | `85b5ebd80b64078f` |
@@ -262,6 +275,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-extender-night.sh` | 5682 | `300a84cc03cb5bb9` |
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
 | `scripts/spare-follow-production.ps1` | 12662 | `1f2a6275f09aa190` |
+| `scripts/spare-job.py` | 21711 | `cff3d506bf22c98e` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
 | `scripts/spare-line-log.py` | 8242 | `d94f7697b862f81c` |
 | `scripts/spare-line-log.sh` | 1538 | `16e8227b45d654aa` |
@@ -297,6 +311,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare.ps1` | 3305 | `17c3772273bf6b1b` |
 | `scripts/speak-arabic-reply.py` | 11489 | `e32d41c7adc5e013` |
 | `scripts/ssh-file-safe.ps1` | 2267 | `ec68225ac90825b7` |
+| `scripts/tablet-look/proxy-tab.cjs` | 6090 | `b571272a77b84fb6` |
+| `scripts/tablet-look/walk-tab.js` | 30858 | `b32547022337e38e` |
 | `scripts/tests/archive/lock-racer.mjs` | 561 | `48a1e54132cc6dce` |
 | `scripts/tests/archive/run-all.mjs` | 4108 | `5ae84e5c757c2d1c` |
 | `scripts/tests/archive/test-busy-lock.mjs` | 7494 | `6cdb2fcde5618427` |
@@ -313,6 +329,10 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/tests/archive/test-verify.mjs` | 5585 | `e16c151eb7ce39c1` |
 | `scripts/tests/archive/window-racer.mjs` | 1897 | `30f7bb33449b0110` |
 | `scripts/validation-audit/an.mjs` | 3094 | `4c0b835321df659c` |
+| `scripts/validation-audit/board-fill-compare.mjs` | 1561 | `899a63a610f2ed0e` |
+| `scripts/validation-audit/board-strip.mjs` | 1898 | `96d146f6bcbb5335` |
+| `scripts/validation-audit/board-third-sheets.mjs` | 2434 | `08a91474161b4df1` |
+| `scripts/validation-audit/board-whole-photo.mjs` | 1000 | `62e7e787552cd887` |
 | `scripts/validation-audit/check-413/c3.mjs` | 2377 | `712c1ebd168c1169` |
 | `scripts/validation-audit/check-413/fin.mjs` | 1656 | `af95a14cf387f4ac` |
 | `scripts/validation-audit/check-413/final.mjs` | 1202 | `8a75b458c788e3cc` |
@@ -326,6 +346,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/validation-audit/sign-phones-compare.mjs` | 3283 | `b5493509fdfbb2ed` |
 | `scripts/validation-audit/sign-phones-decide.mjs` | 2798 | `d3d6b0af9709e205` |
 | `scripts/validation-audit/sign-phones-sort.mjs` | 2776 | `8df2ca74572d64c5` |
+| `scripts/validation-audit/wrong-phones-pick.mjs` | 1548 | `e676a6f30e695d28` |
 | `scripts/validation-audit/zoom.mjs` | 1204 | `9616137cb920fb97` |
 | `scripts/worktree-snapshot-watch.ps1` | 18336 | `32c3cfdb5c0c74e2` |
 | `scripts/worktree-uncommitted-snapshot.mjs` | 17958 | `a968c224f2a433c0` |
