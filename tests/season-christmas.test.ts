@@ -85,11 +85,17 @@ function staysReadable() {
     ["crimson words on white", colour("--color-orange-600"), "#ffffff"],
     ["crimson words on the ivory", colour("--color-orange-700"), colour("--xm-ivory")],
     ["gold words in the green menu", colour("--xm-gold"), colour("--xm-fir-deep")],
+    ["gold words in a table's head", colour("--xm-gold"), colour("--xm-fir-well")],
+    ["the pale second line in a table's head", /thead th \{[^}]*--phx-pale-on-dark: (#[0-9a-f]{6});/.exec(sheet)?.[1] ?? assert.fail("a head has its own pale grey"), colour("--xm-fir-well")],
+    ["gold words on a black panel", colour("--xm-gold"), "#0b0b0b"],
     ["the bar's pale words on crimson", "#e6cdbf", colour("--xm-crimson-deep")],
   ] as const;
   for (const [what, ink, ground] of pairs) assert.ok(contrast(ink, ground) >= 4.5, `${what}: ${contrast(ink, ground).toFixed(1)} to 1`);
   const buttons = /:is\(button, a, label, summary, \[role="button"\]\):is\([^{]*\{\s*background-color: var\(--xm-(\w+)\);/.exec(sheet);
   assert.equal(buttons?.[1], "fir", "an orange button turns green, never red");
+  assert.match(sheet, /thead th :is\(\.text-orange-500, \.text-orange-600, \.text-orange-700\)[^{]*\{\s*color: var\(--xm-gold\);/, "the heading a table is sorted by is gold, never crimson on green");
+  const onBlack = /:is\(\.bg-\\\[\\#0B0B0B[^{]*\.text-\\\[\\#F97316[^{]*\.text-orange-600[^{]*\{\s*color: var\(--xm-(\w+)\);/.exec(sheet);
+  assert.equal(onBlack?.[1], "gold", "an orange word on a black panel turns gold, never crimson");
   assert.doesNotMatch(sheet, /\.bg-(rose|red|emerald|amber)-/, "delete, approve and every status keep their own colours");
 }
 

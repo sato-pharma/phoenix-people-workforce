@@ -438,11 +438,11 @@ export function MyVisitsWorkspace({
                 renderTable={() => (
                   <table className={TABLE} data-portal-desktop-table>
                     <colgroup>
-                      <col style={{ width: "18%" }} />
                       <col style={{ width: "17%" }} />
-                      <col style={{ width: "25%" }} />
+                      <col style={{ width: "22%" }} />
+                      <col style={{ width: "22%" }} />
                       <col style={{ width: "15%" }} />
-                      <col style={{ width: "25%" }} />
+                      <col style={{ width: "24%" }} />
                     </colgroup>
                     <thead>
                       <tr>
@@ -496,10 +496,10 @@ export function MyVisitsWorkspace({
                 renderTable={() => (
                   <table className={TABLE} data-portal-desktop-table>
                     <colgroup>
-                      <col style={{ width: "18%" }} />
-                      <col style={{ width: "30%" }} />
+                      <col style={{ width: "22%" }} />
+                      <col style={{ width: "27%" }} />
                       <col style={{ width: "20%" }} />
-                      <col style={{ width: "32%" }} />
+                      <col style={{ width: "31%" }} />
                     </colgroup>
                     <thead>
                       <tr>
@@ -556,10 +556,10 @@ export function MyVisitsWorkspace({
                 renderTable={() => (
                   <table className={TABLE} data-portal-desktop-table>
                     <colgroup>
-                      <col style={{ width: "18%" }} />
-                      <col style={{ width: "30%" }} />
+                      <col style={{ width: "22%" }} />
+                      <col style={{ width: "27%" }} />
                       <col style={{ width: "20%" }} />
-                      <col style={{ width: "32%" }} />
+                      <col style={{ width: "31%" }} />
                     </colgroup>
                     <thead>
                       <tr>

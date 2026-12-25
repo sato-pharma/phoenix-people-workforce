@@ -472,7 +472,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
         {/* ── The card for the chosen occasion ──────────────────────────────────────────────────── */}
         {selected ? (
           <SectionCard surface="portal" icon={OccasionIcon(selected.kind)} title={selected.label} subtitle={`${selected.onLong} · ${whenLabel(selected.daysAway)}`}>
-            <div className="space-y-3">
+            <div className="space-y-3 p-4 sm:p-5">
               {showFraming ? (
                 <>
                   {/* The fixed 4:5 frame; the picture is dragged inside it.

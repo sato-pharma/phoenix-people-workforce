@@ -790,7 +790,7 @@ export function MakeItHappenPlanner({
                   {busy === "suggest" ? "Phoenix is building your plan" : "Press here and Phoenix will Make It Happen"}
                 </button>
                 <button
-                  className={cn("inline-flex items-center gap-1.5 px-3 py-3 text-xs font-bold", SECONDARY_BUTTON, FOCUS_RING)}
+                  className={cn("inline-flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-bold", SECONDARY_BUTTON, FOCUS_RING)}
                   disabled={busy !== null || Object.keys(units).length === 0}
                   onClick={clearForecast}
                   type="button"
@@ -982,7 +982,7 @@ export function MakeItHappenPlanner({
                     />
                   </label>
                   <button
-                    className={cn("inline-flex h-10 items-center gap-1.5 px-4 text-sm font-bold", PRIMARY_BUTTON, FOCUS_RING)}
+                    className={cn("inline-flex h-10 items-center justify-center gap-1.5 px-4 text-sm font-bold", PRIMARY_BUTTON, FOCUS_RING)}
                     aria-busy={busy === "save"}
                     disabled={busy !== null}
                     onClick={() => savePlan(false)}
@@ -993,7 +993,7 @@ export function MakeItHappenPlanner({
                   </button>
                   {activePlanId ? (
                     <button
-                      className={cn("inline-flex h-10 items-center gap-1.5 px-4 text-sm font-bold", SECONDARY_BUTTON, FOCUS_RING)}
+                      className={cn("inline-flex h-10 items-center justify-center gap-1.5 px-4 text-sm font-bold", SECONDARY_BUTTON, FOCUS_RING)}
                       disabled={busy !== null}
                       onClick={() => savePlan(true)}
                       type="button"
