@@ -17,6 +17,8 @@ import {
   districtCardsRemainderText,
   earnerTally,
   earnerTallyNote,
+  namedCustomers,
+  sumSlices,
 } from "@/lib/business-review/portal-tallies";
 
 const PORTAL = "src/components/business-review/portal-review.client.tsx";
@@ -44,6 +46,7 @@ export function runBusinessReviewPortalTalliesTests() {
     assert.ok(text, "a gap between the cards and the header is said under the cards");
     assert.ok(text.includes("EGP 8,547,338") && text.includes("EGP 79,062"), text);
     assert.ok(text.includes("Others (vacant) EGP 79,062 (no target in this window)"), text);
+    assert.ok(!/card/i.test(text), `the districts are rows since 25 Dec 2026, so the sentence speaks of districts: ${text}`);
 
     // A vacant district hidden by the "Exclude vacant" switch is named for that reason.
     const vacantWithTarget = { dm: "Vacant — Assiut", vacant: true, allProducts: slice(50_000, 100_000) };
@@ -82,13 +85,49 @@ export function runBusinessReviewPortalTalliesTests() {
     const portal = readFileSync(PORTAL, "utf8").replace(/\s+/g, " ");
     assert.ok(portal.includes("const earners = useMemo(() => earnerTally(areas), [areas]);"), `${PORTAL}: the Earners card must count with earnerTally`);
     assert.ok(
-      portal.includes('label="Earners ≥ 90%" note={earnerTallyNote(earners, num)} value={num(earners.earners)}'),
+      portal.includes('label="Earners ≥ 90%" note={earnerTallyNote(earners, num)} onOpen={() => openList("earning")} value={num(earners.earners)}'),
       `${PORTAL}: the Earners card must say what its denominator counts`,
     );
     assert.ok(
       portal.includes("districtCardsRemainderText(districtCardsRemainder(dms, visibleDms, totals.sales), egp)"),
       `${PORTAL}: the district cards must be measured against the header's sales`,
     );
-    assert.ok(portal.includes("{dmCardsNote ? <p"), `${PORTAL}: the remainder sentence must be printed under the district cards`);
+    assert.ok(portal.includes("dmCardsNote ? <p"), `${PORTAL}: the remainder sentence must be printed under the district cards`);
+  }
+  // ── 4. Slices add up the closing's way ────────────────────────────────────────────────────────────
+  {
+    const all = sumSlices([
+      { ach: 50, graded: 50, sales: 50, target: 100 },
+      undefined,
+      { ach: 100, graded: 300, sales: 300, target: 300 },
+      { ach: null, graded: 0, sales: 40, target: 0 }, // sold in a month with no target
+    ]);
+    assert.deepEqual({ graded: all.graded, sales: all.sales, target: all.target }, { graded: 350, sales: 390, target: 400 });
+    assert.equal(all.ach, 87.5, "graded over target: 97.5 is sales over target, 75 is the average of the percentages");
+    assert.equal(sumSlices([{ ach: null, graded: 0, sales: 40, target: 0 }]).ach, null, "no target, no percentage");
+  }
+
+  // ── 5. A month whose visits name nobody is not a month that reached nobody ────────────────────────
+  // July 2026: one CNS rep logged 246 campaign visits and the page said he had reached 0 customers.
+  {
+    assert.equal(namedCustomers(0, 246), null, "visits that name no customer print a dash");
+    assert.equal(namedCustomers(undefined, 246), null);
+    assert.equal(namedCustomers(0, 0), 0, "no visit at all is a real zero");
+    assert.equal(namedCustomers(114, 287), 114);
+    for (const file of ["field-board.client.tsx", "rep-review.client.tsx"]) {
+      const screen = readFileSync(`src/components/business-review/${file}`, "utf8");
+      assert.ok(screen.includes("namedCustomers(") && screen.includes("NO_NAME_NOTE"), `${file}: the months must print the dash and say what it means`);
+    }
+  }
+
+  // ── 6. A narrowed page never carries the whole line's product totals ──────────────────────────────
+  // Until 25 Dec 2026 one district with sales of EGP 1,174,893 listed a product at EGP 3,331,199: the line's.
+  {
+    const page = readFileSync("app/employee-portals/business-review/page.tsx", "utf8").replace(/\s+/g, " ");
+    assert.ok(
+      page.includes("filter.applied.regions.length === 0 && filter.applied.dmSeatId == null && filter.applied.areaCodes.length === 0;"),
+      "the page must know whether the whole line is still on it",
+    );
+    assert.match(page, /productTables=\{ onlyDs && only && wholeLine \?/, "and hand over the line's product table only then");
   }
 }

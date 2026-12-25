@@ -469,7 +469,9 @@ function channels(facts: ConcentrationFacts): PackSection | null {
     align: ["left", "right", "right"],
     columns: ["Channel", "Sales", "Share"],
     metric: "channel-split",
-    note: "The three add up to the window's whole sales value. A direct order is direct whoever bought it; a store is a customer that sells on.",
+    // Never "the whole sales value": the closing spreads a store's sales across its city at area level, so an
+    // area's total and its customers' rows are two figures (ConcentrationPanels, 25 Dec 2026).
+    note: "The three add up to the sales that carry a customer's name; store sales the Monthly Closing spreads across a city are in the area's total only. A direct order is direct whoever bought it; a store is a customer that sells on.",
     rows: [
       ["Through distributors", num(facts.channels.distributor), share(facts.channels.distributor)],
       ["Through stores", num(facts.channels.wholesaler), share(facts.channels.wholesaler)],

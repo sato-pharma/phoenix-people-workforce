@@ -41,6 +41,9 @@ const FILTER = "src/lib/business-review/scope-filter.ts";
 const CONTROL = "src/components/business-review/scope-filter.client.tsx";
 const PAGE = "app/employee-portals/business-review/page.tsx";
 const PORTAL = "src/components/business-review/portal-review.client.tsx";
+/** The portal's one filter line and its one table (rebuilt 25 Dec 2026). CONTROL is the admin page's. */
+const BAR = "src/components/business-review/review-bar.client.tsx";
+const TEAM = "src/components/business-review/team-board.client.tsx";
 
 const area = (
   line: string,
@@ -383,10 +386,26 @@ export function runBusinessReviewScopeFilterTests() {
       `${PAGE}: the export links and the metric picker must carry the applied filter, or applying ` +
         `metrics throws the territory narrowing away.`,
     );
+    // The portal's months and territory are ONE form since 25 Dec 2026, so neither can undo the other: every
+    // name the page reads is submitted by the same press, and there is nothing to carry.
+    const bar = stripComments(readFileSync(BAR, "utf8"));
+    assert.equal((bar.match(/<form\b/g) ?? []).length, 1, `${BAR}: the months and the territory are one form — two would undo each other.`);
+    const form = bar.slice(bar.indexOf("<form"), bar.indexOf("</form>"));
+    for (const name of ["from", "to", "line", "region", "dm", "area"]) {
+      assert.ok(form.includes(`name="${name}"`), `${BAR}: "${name}" must be submitted by the one form, or changing another control drops it.`);
+    }
     assert.ok(
-      page.includes("windowHidden={appliedParams}"),
-      `${PAGE}: the PERIOD filter must carry the narrowing, or changing the month silently widens ` +
-        `the view back to the whole scope.`,
+      /metrics\?\.map\(\(metric\) => <input key=\{metric\} name="m"/.test(form),
+      `${BAR}: the sections he chose must ride along, or a new month resets them.`,
+    );
+    assert.ok(/href=\{action\}/.test(form), `${BAR}: Clear must be a link to the bare page.`);
+    assert.ok(bar.includes("territory.dropped.join("), `${BAR}: a dropped filter must be shown to the viewer.`);
+    for (const literal of ['"Pedia"', '"CNS"', '"Anti-Infective"', '"Cairo"', '"Alex-BHR"']) {
+      assert.ok(!bar.includes(literal), `${BAR}: ${literal} is hard-coded. Every option comes from filterChoices.`);
+    }
+    assert.ok(
+      page.includes("choices: filterChoices(scopedTerritories)") && (page.match(/territory=\{territory\}/g) ?? []).length >= 4,
+      `${PAGE}: every manager view must hand the bar the scoped choices.`,
     );
 
     // A "Clear" that is a submit cannot empty the selects sitting beside it.
@@ -409,90 +428,52 @@ export function runBusinessReviewScopeFilterTests() {
   }
 
   // ------------------------------------------------------------------ 10. the folded long lists
+  //
+  // The 144-row area table was 69% of a 10.1-screen page, so it was folded (26 Sep 2026). Since 25 Dec 2026 the
+  // fold is the table itself: it opens on the districts, and a district's areas stand under it once it is opened.
   {
     const portal = stripComments(readFileSync(PORTAL, "utf8"));
+    const team = stripComments(readFileSync(TEAM, "utf8"));
 
-    assert.ok(portal.includes("function LongList("), `${PORTAL}: the long-list fold is missing.`);
-
-    // The 144-row area table was 69% of a 10.1-screen page. It must be folded.
-    assert.match(
-      portal,
-      /<LongList count=\{visibleAreas\.length\} label="areas">/,
-      `${PORTAL}: the areas list must be folded by default — it was 7,376px of a 10,676px page.`,
-    );
-
-    // Every fold must be closed, or the page renders inside a disclosure that never ends.
-    const opens = (portal.match(/<LongList /g) ?? []).length;
-    const closesCount = (portal.match(/<\/LongList>/g) ?? []).length;
-    assert.equal(opens, closesCount, `${PORTAL}: ${opens} folds opened but ${closesCount} closed.`);
-    assert.ok(opens >= 3, `${PORTAL}: expected the long lists to be folded, found ${opens}.`);
-
-    // 🔴 FOLDING IS NOT CAPPING. The fold must render its children whole — a slice here would drop
-    // rows silently, and a reader would quote a total that is not the total. That is strictly worse
-    // than the scrolling it replaced.
-    const body = /function LongList\([\s\S]*?\n\}/.exec(portal);
-    assert.ok(body, `${PORTAL}: could not read the LongList body.`);
-    // A POSITIVE check, not a blacklist.
-    //
-    // 🔴 The first draft of this forbade `.slice(` and was SATISFIED by
-    // `[].slice.call(children, 0, 10)` — found by breaking the fold into a cap and watching
-    // nothing fire. A blacklist only ever bans the spellings you thought of.
-    //
-    // What must be TRUE is that both paths render the children whole: the short-list early
-    // return, and the folded body.
-    const whole = (body[0].match(/\{children\}/g) ?? []).length;
     assert.ok(
-      whole >= 2,
-      `${PORTAL}: both the unfolded and the folded path must render {children} whole — found ` +
-        `${whole}. Folding hides rows behind one click; capping removes them, and nothing on the ` +
-        `page would say so, so a reader would quote a total that is not the total.`,
+      portal.includes('useState<TeamView>(dms.length > 1 ? "districts" : "areas")'),
+      `${PORTAL}: a scope of several districts must open on the districts, never on every area.`,
     );
     assert.ok(
-      !/children\s*[.[(]/.test(body[0]),
-      `${PORTAL}: the children must not be indexed, called or sliced on their way to the page.`,
-    );
-    assert.ok(
-      body[0].includes("{num(count)}"),
-      `${PORTAL}: the summary must carry the REAL row count, so a folded list still says how big it is.`,
-    );
-    assert.ok(
-      /count <= LONG_LIST_ROWS/.test(body[0]),
-      `${PORTAL}: a short list must not be folded — a disclosure around five rows is furniture.`,
+      team.includes("useState<ReadonlySet<string>>(() => new Set())") &&
+        team.includes("opened.has(key) ? visibleAreas.filter((area) => holds(dm, area)) : []"),
+      `${TEAM}: every district must start closed, and its areas be drawn once it is opened.`,
     );
 
-    // The square-edge golden rule reaches a disclosure too. Measured on production: every control
-    // on this page computes to a 0px radius.
-    assert.ok(
-      !/rounded(-[a-z0-9]+)?["'\s]/.test(body[0]),
-      `${PORTAL}: the fold must not introduce a rounded corner.`,
-    );
+    // 🔴 FOLDING IS NOT CAPPING. Dropping rows silently would have a reader quote a total that is not the total.
+    // A POSITIVE check first: every list is the whole list it names, and its button carries that list's real count.
+    assert.ok(team.includes("...own.map((area): Row => (") && team.includes("list.map((area): Row => ("), `${TEAM}: a list must map every row it was given.`);
+    for (const [view, list] of [["areas", "visibleAreas"], ["earning", "earning"], ["vacant", "vacantAreas"]]) {
+      assert.ok(team.includes(`if (view === "${view}") return flat(${list});`), `${TEAM}: the "${view}" list must be drawn whole.`);
+      assert.ok(team.includes(`{ count: ${list}.length, id: "${view}"`), `${TEAM}: the "${view}" button must carry the REAL row count.`);
+    }
+    assert.ok(team.includes("items={rows}"), `${TEAM}: both the phone and the desktop list must be handed every row.`);
+    assert.ok(!/\.s(p)?lice\(|\.length = /.test(team), `${TEAM}: nothing here may cut a list short.`);
+    assert.ok(!/rounded(-[a-z0-9]+)?["'\s]/.test(team), `${TEAM}: the square-edge rule reaches a disclosure too.`);
   }
 
   // ------------------------------------------------------------------ 11. the three stay separate
   {
-    const portal = stripComments(readFileSync(PORTAL, "utf8"));
+    const team = stripComments(readFileSync(TEAM, "utf8"));
 
     // 🔒 OWNER DECISION, 2026-09-26. Achievement, Band and Payout were merged into one column that
     // day on his instruction, and he reversed it the same day: "no leave separated".
     //
-    // This pin exists because the measurement that argued for the merge is STILL TRUE — 1,129 cells
-    // on this page wrap onto three or more lines, these three among the worst. Any later session
-    // that measures the page will reach the same conclusion and merge them again, which is
-    // re-litigating a decision already made. The page's length is handled by folding instead.
-    assert.equal(
-      (portal.match(/>Band<\/th>/g) ?? []).length,
-      2,
-      `${PORTAL}: Band stays its own column in both tables — owner decision 2026-09-26, do not merge.`,
-    );
-    assert.equal(
-      (portal.match(/>Payout<\/th>/g) ?? []).length,
-      2,
-      `${PORTAL}: Payout stays its own column in both tables — owner decision 2026-09-26, do not merge.`,
-    );
-    assert.ok(
-      !portal.includes("Achievement · band · payout"),
-      `${PORTAL}: the merged column was reversed by the owner on 2026-09-26 ("no leave separated").`,
-    );
+    // The measurement that argued for the merge will be made again by a later session, which would then
+    // re-litigate a decision already made. The page's length is handled by folding instead. The districts and
+    // the areas are one table since 25 Dec 2026, so the three headings stand once.
+    for (const heading of ["Achievement", "Band", "Payout"]) {
+      assert.equal(
+        (team.match(new RegExp(`>${heading}</th>`, "g")) ?? []).length,
+        1,
+        `${TEAM}: ${heading} stays its own column — owner decision 2026-09-26, do not merge.`,
+      );
+    }
   }
 
   // ------------------------------------------------------------------ 12. multiple regions and areas
