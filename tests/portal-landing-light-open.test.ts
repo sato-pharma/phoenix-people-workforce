@@ -37,6 +37,11 @@ const LATER_CARDS = [
     users: ["src/components/employee-portal/portal-command-center.tsx"],
   },
   {
+    name: "RepRankShare",
+    file: "@/components/employee-portal/rep-rank-share",
+    users: ["src/components/employee-portal/rep-identity-panel.tsx"],
+  },
+  {
     name: "MmInboxClient",
     file: "@/components/employee-portal/dashboards/mm-inbox-client",
     users: ["src/components/employee-portal/dashboards/marketing-manager-command-center.tsx"],
@@ -53,7 +58,7 @@ const LATER_CARDS = [
 ] as const;
 
 export function runPortalLandingLightOpenTests() {
-  // 1. The four later cards are each their own download, and the landing places them from landing-later.tsx only.
+  // 1. The later cards are each their own download, and the landing places them from landing-later.tsx only.
   const later = read("src/components/employee-portal/landing-later.tsx");
   assert.match(later, /^\s*"use client";/, "landing-later.tsx is a client module, so next/dynamic may split each card off");
   assert.equal(

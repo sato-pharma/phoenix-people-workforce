@@ -12,7 +12,8 @@
  *
  *   · the map, by the four homes that carry My map (rep, district, regional, national), while the server's picture
  *     of it stays on screen until it arrives;
- *   · the interview card, the inbox and the CV folders row, only by the roles that see them.
+ *   · the interview card, the inbox and the CV folders row, only by the roles that see them;
+ *   · the save and share beside a rep's rank, only by a rep who holds one.
  *
  * The server still renders each one in full, so nothing blinks; only the code moves. A server component imports the
  * card from HERE, never from its own file (`tests/portal-landing-light-open.test.ts` holds that).
@@ -22,6 +23,7 @@ import dynamic from "next/dynamic";
 
 export const MyMapCardMap = dynamic(() => import("@/components/phoenix-crm/my-map/my-map-card-map").then((mod) => mod.MyMapCardMap));
 export const MyInterviewsCard = dynamic(() => import("@/components/employee-portal/my-interviews-card").then((mod) => mod.MyInterviewsCard));
+export const RepRankShare = dynamic(() => import("@/components/employee-portal/rep-rank-share").then((mod) => mod.RepRankShare));
 export const MmInboxClient = dynamic(() => import("@/components/employee-portal/dashboards/mm-inbox-client").then((mod) => mod.MmInboxClient));
 export const ManagerCvFoldersRow = dynamic(() =>
   import("@/components/employee-portal/dashboards/manager-cv-folders-row").then((mod) => mod.ManagerCvFoldersRow),

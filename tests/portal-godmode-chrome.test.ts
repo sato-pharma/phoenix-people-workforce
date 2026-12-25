@@ -295,9 +295,10 @@ export function runPortalGodmodeChromeTests() {
     "the retired 2026-09-29 default (everything folded but My Workspace) must not come back",
   );
 
-  // The collapsed rail wears his face on a transparent ground, the opened panel the logo drawn for
+  // The collapsed rail wears his wings on a transparent ground, the opened panel the logo drawn for
   // white (owner, 2026-12-25), and dark mode swaps that one for its gold twin by its exact src.
-  assert.match(sidebar, /src="\/brand\/phoenix-flame-clear\.webp"/, "the collapsed rail wears the transparent phoenix face");
+  assert.match(sidebar, /src="\/brand\/phoenix-wings-mark\.webp"/, "the collapsed rail wears the owner's wings");
+  assert.doesNotMatch(sidebar, /phoenix-flame-clear/, "the flame face left the collapsed rail (owner, 2026-12-25)");
   assert.match(
     sidebar,
     /src="\/brand\/phoenix-portal-logo\.webp"\s+unoptimized/,

@@ -1,0 +1,25 @@
+/* src/styles/portal-rep-rank.css
+ *
+ * The figure of a rep's rank, in his identity panel (rep-identity-panel.tsx). Playfair Display's lining
+ * figures, the face the owner chose the number in on 25 Dec 2026. Only the figure and "of N" wear it; every
+ * word round them stays in the portal's own type. The file is asked for only by a page that draws a rank.
+ */
+@font-face {
+  font-family: "Playfair Display";
+  src: url("/fonts/playfair-display-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+.phx-rank-figure {
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-variant-numeric: lining-nums;
+}
+
+/* On black, the two inks he saw: the figure in soft ivory, "of N" in a lit bronze. */
+html.dark .employee-portal-shell .phx-rank-figure.font-bold {
+  color: #f6ecdf;
+}
+html.dark .employee-portal-shell .phx-rank-figure.font-medium {
+  color: #d2a368;
+}

@@ -283,7 +283,7 @@ export async function runPhoenixOfficialLogoTests() {
     assert.deepEqual([...menuPixels.subarray(at, at + 3)], [0, 0, 0], `${menuLogo} is not on pure black at ${x},${y}, so its edge would show in the menu`);
   }
 
-  // The employee portal's menu: the logo for its white panel, the gold twin for dark mode, his face on the navy strip.
+  // The employee portal's menu: the logo for its white panel, the gold twin for dark mode.
   const portalLogos = [
     { background: WHITE, file: "public/brand/phoenix-portal-logo.webp", hash: PORTAL_LOGO_HASH },
     { background: BLACK, file: "public/brand/phoenix-portal-logo-dark.webp", hash: MENU_LOGO_HASH },
@@ -293,8 +293,13 @@ export async function runPhoenixOfficialLogoTests() {
     assert.ok(bits <= SAME_MARK_BITS, `${file} is not the owner's logo with his fire over the name (${bits} bits from it)`);
     await isClearAround(file, file);
   }
-  await sameTabMark("the portal's folded menu", "public/brand/phoenix-flame-clear.webp", INK);
-  await isClearAround("the portal's folded menu", "public/brand/phoenix-flame-clear.webp");
+  // The folded menu wears the wings, the picture held to his logo above ("remove this logo and put the
+  // wings up one", 25 Dec 2026).
+  assert.equal(
+    readFileSync("src/components/employee-portal/employee-portal-layout.tsx", "utf8").split(`src="${configured.get("topbarMark")}"`).length - 1,
+    1,
+    "the portal's folded menu draws the owner's wings, the same picture as the top bar",
+  );
 
   // Everywhere the mark leaves the app.
   await sameMark("the desktop notification icon", "public/brand/phoenix-notification-icon.png", WHITE);
