@@ -1928,7 +1928,8 @@ function KeyFigure({
     <div className={["min-w-0 border bg-white px-3 py-2", strong ? "border-slate-900" : "border-slate-200"].join(" ")}>
       <p className="flex items-center gap-1.5">
         {swatch ? <span aria-hidden="true" className={["h-2.5 w-2.5 shrink-0", swatch].join(" ")} /> : null}
-        <span className="min-w-0 text-phx-sm font-black uppercase tracking-[0.1em] text-slate-500 [overflow-wrap:anywhere]">{label}</span>
+        {/* Breaks between words only, never inside one (owner, 2026-12-25: "it truncate"). */}
+        <span className="min-w-0 text-phx-sm font-black uppercase leading-tight tracking-[0.08em] text-slate-500">{label}</span>
       </p>
       <p
         className={[
@@ -1982,11 +1983,14 @@ function KeyFigures({
         </span>
       </button>
       {open ? (
-        <div id="private-calendar-key-figures">
+        // 🔴 The columns follow the calendar's OWN width, never the window's: with the menu open the
+        // window still reads "xl" while the calendar has 860px, and twelve boxes cut "Attendance" into
+        // "ATTE / NDA / NCE" (owner, 2026-12-25). Pinned by tests/private-calendar.test.ts.
+        <div className="@container" id="private-calendar-key-figures">
           {/* Row one — every visit, per colour, AM · PM · Pharmacies apart. */}
           <div className="border-t border-slate-100 bg-white px-4 py-3">
             <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Visits · AM, PM and PH counted apart</p>
-            <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 @[27rem]:grid-cols-2 @[54rem]:grid-cols-4">
             {privateCalendarVisitKinds.map((kind) => {
               const split = visits?.[kind];
               return (
@@ -2005,7 +2009,7 @@ function KeyFigures({
           {/* Row two — every other kind of day. */}
           <div className="border-t border-slate-100 bg-slate-50 px-4 py-3">
             <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Days</p>
-            <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-3 lg:grid-cols-6 xl:grid-cols-12">
+            <div className="grid grid-cols-2 gap-2 @[29rem]:grid-cols-3 @[38rem]:grid-cols-4 @[56rem]:grid-cols-6 @[112rem]:grid-cols-12">
             <KeyFigure big label="Attendance" ready={sourceReadiness.attendance} swatch={kindSwatchColor("attendance")} value={String(summary.attendance)} />
             <KeyFigure big label="Vacations" ready={sourceReadiness.vacation} swatch={kindSwatchColor("vacation")} value={String(summary.vacation)} />
             <KeyFigure big label="Excuses" ready={sourceReadiness.excuse} swatch={kindSwatchColor("excuse")} value={String(summary.excuse)} />

@@ -28,18 +28,17 @@ import { readFileSync, readdirSync } from "node:fs";
  * warms slate is scoped to `.admin-shell` and never reaches here. So a surface takes a depth-ONLY
  * token and nothing else changes — not a radius, not a padding, not a colour, not a size.
  *
- * THE THREE CARVE-OUTS, each with its own assertion, and each one HIS and not a matter of taste:
+ * THE TWO CARVE-OUTS, each with its own assertion, and each one HIS and not a matter of taste:
  *
- *   · THE REP'S HONOUR STRIP (assertion 4). His ruling, 2026-10-03: *"the page became so crowded.
- *     I want only a strip telling the rank in company and line, then buttons telling the export or
- *     share. That simple, easy cake — not all over-engineered."* Lifting its bar and its three
- *     chips re-ornaments precisely what he cut. All four of its grounds stay flat.
  *   · ANYTHING THAT REACHES PAPER (assertion 6). A class string carrying a `print:` modifier is on
  *     a surface the expense and excuses dashboards print, and a shadow on paper is ink the house
  *     ink rule does not allow. Three sites, flat on purpose.
  *   · THE INVOICE IMAGE FRAME (assertion 5). `object-contain` on a grey ground is a photograph of
  *     a document: an inner shadow hides under the image and a drop shadow makes a scan read as a
  *     floating card.
+ *
+ * There was a third, the rep's striped honour bar, until he replaced it on 25 Dec 2026 with the identity
+ * panel (rep-identity-panel.tsx), which takes the soft depth like every other panel (assertion 4).
  *
  * AND ONE FILE THIS PASS WAS NOT ALLOWED TO ENTER (assertion 10): `identity-card.tsx` is a
  * protected file (CLAUDE.md) and no session edits it without his approval for that specific
@@ -64,7 +63,6 @@ const BOXED_GROUND =
 /** The carve-outs, each recognised by something in the markup rather than by a count. */
 const IMAGE_FRAME = /object-contain|object-cover/;
 const REACHES_PAPER = /\bprint:/;
-const HONOUR_STRIP = "rep-honour-strip.tsx";
 const PROTECTED_CARD = "identity-card.tsx";
 
 /** Anything that puts a shadow on the surface, token or hand-written. */
@@ -105,17 +103,16 @@ export function runEmployeePortalPremiumDepthTests() {
   const tokens = readFileSync(TOKENS, "utf8");
   assert.ok(files.length >= 75, `${DIR}: only ${files.length} components found — the walk is wrong.`);
 
-  // 1. NO SURFACE DRAWS A FOUR-SIDED GROUND WITH NO DEPTH. The ratchet is ZERO once the three
+  // 1. NO SURFACE DRAWS A FOUR-SIDED GROUND WITH NO DEPTH. The ratchet is ZERO once the two
   //    carve-outs are set aside, never a tolerance — 189 were flat before this pass, and a count
   //    would quietly re-admit them one at a time.
   const flat: string[] = [];
   let grounded = 0;
   for (const { name, source } of files) {
-    const base = name.split("/").pop() ?? name;
     for (const value of classExpressions(source)) {
       if (!BOXED_GROUND.test(value)) continue;
       grounded += 1;
-      if (base === HONOUR_STRIP || IMAGE_FRAME.test(value) || REACHES_PAPER.test(value)) continue;
+      if (IMAGE_FRAME.test(value) || REACHES_PAPER.test(value)) continue;
       if (CARRIES_DEPTH.test(value)) continue;
       flat.push(`${name}: ${value.slice(0, 90)}…`);
     }
@@ -170,24 +167,19 @@ export function runEmployeePortalPremiumDepthTests() {
     );
   }
 
-  // 4. HIS HONOUR STRIP STAYS FLAT (2026-10-03: "that simple, easy cake — not all
-  //    over-engineered"). The inverse of assertion 1: a sweep that "finishes the portal" would
-  //    lift the one surface he explicitly stripped back.
-  const strip = files.find(({ name }) => name.split("/").pop() === HONOUR_STRIP);
-  assert.ok(strip, `${DIR}/${HONOUR_STRIP} was not found — it carries his 2026-10-03 ruling.`);
-  const stripGrounds = classExpressions(strip.source).filter((value) => BOXED_GROUND.test(value));
-  assert.ok(
-    stripGrounds.length >= 4,
-    `${DIR}/${HONOUR_STRIP}: ${stripGrounds.length} four-sided ground(s) found, expected at least ` +
-      `4 — if the strip were rebuilt this assertion would stop protecting anything.`,
+  // 4. THE REP'S IDENTITY PANEL TAKES THE SOFT DEPTH, once, on its own frame. The figure inside it carries
+  //    none: "don't make it noisy, make it classy" (owner, 25 Dec 2026).
+  const panel = files.find(({ name }) => name.split("/").pop() === "rep-identity-panel.tsx");
+  assert.ok(panel, `${DIR}/rep-identity-panel.tsx was not found — it carries a rep's rank, details and KPI month.`);
+  assert.match(
+    panel.source,
+    /const PANEL = `border [^`]*bg-white \$\{adminSoftDepthClassName\}`;/,
+    `${DIR}/rep-identity-panel.tsx: the panel's one frame takes adminSoftDepthClassName, like its sibling panels.`,
   );
-  const liftedInStrip = stripGrounds.filter((value) => CARRIES_DEPTH.test(value));
-  assert.deepEqual(
-    liftedInStrip,
-    [],
-    `${DIR}/${HONOUR_STRIP}: ${liftedInStrip.length} surface(s) took depth. The owner cut two ` +
-      `full-width medals and an export panel down to ONE bar on 2026-10-03 — "not all ` +
-      `over-engineered" — so lighting its bar or its chips restores the ornament he removed.`,
+  assert.equal(
+    panel.source.split("adminSoftDepthClassName").length - 1,
+    2,
+    `${DIR}/rep-identity-panel.tsx: one import and one frame — nothing inside the panel is lifted again.`,
   );
 
   // 5. AN INVOICE IMAGE FRAME IS NOT A SURFACE. A photograph of a document on a grey ground: an
@@ -335,9 +327,8 @@ export function runEmployeePortalPremiumDepthTests() {
   );
 
   // "raise the employee portal screens' fonts too" (owner, 2026-11-09): nothing on a portal screen is drawn below
-  // 11px. Every .tsx under the portal's components and pages is read, so a new screen is held to it too. Three are
-  // left as measured: the honour strip's line labels, sized to fit the owner's own locked strip (tests/rep-rank-
-  // badges.test.ts); the phone bottom bar, whose label widths are measured at 10px (src/config/sidebar-metrics.ts,
+  // 11px. Every .tsx under the portal's components and pages is read, so a new screen is held to it too. Two are
+  // left as measured: the phone bottom bar, whose label widths are measured at 10px (src/config/sidebar-metrics.ts,
   // tests/sidebar-label-width.test.ts) and would need a fresh browser measurement to move; and the WORKFORCE word
   // under the Phoenix bird, which is the logo lockup.
   const wordmark = "mt-1 text-phx-4xs font-black leading-none tracking-[0.34em] text-[#F05A1A]";
@@ -347,7 +338,7 @@ export function runEmployeePortalPremiumDepthTests() {
       if (!entry.endsWith(".tsx")) continue;
       const file = `${folder}/${entry.replace(/\\/g, "/")}`;
       screens++;
-      if (file.endsWith("/rep-honour-strip.tsx") || file.endsWith("/employee-portal-bottom-nav.tsx")) continue;
+      if (file.endsWith("/employee-portal-bottom-nav.tsx")) continue;
       const text = readFileSync(file, "utf8").split(wordmark).join("");
       assert.ok(!/text-phx-(?:2xs|3xs|4xs)\b|text-\[(?:[1-9]|10)px\]/.test(text), `${file}: no text below 11px on a portal screen`);
     }

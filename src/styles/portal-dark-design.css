@@ -132,7 +132,7 @@
       [class*="from-"],
       [style*="background-color"],
       [style*="linear-gradient"]
-    ):not(.phx-honour-strip *, .phx-sigcard *, nav *, [style*="width"]) {
+    ):not(.phx-sigcard *, nav *, [style*="width"]) {
     background-color: transparent !important;
     background-image: var(--phx-line-edge) !important;
     box-shadow: none !important;
@@ -243,13 +243,6 @@
     background-origin: border-box;
     background-size: 100% 2px;
     background-repeat: no-repeat;
-  }
-
-  /* His honour strip keeps its two rules, its grid and its layout; in dark its blue pair wears the wings,
-     brightest over the ranking in the middle. */
-  html.dark .phx-honour-strip > span.h-\[3px\] {
-    background-color: transparent !important;
-    background-image: var(--phx-line-band) !important;
   }
 
   /* Bars: the filled part of a track carries its share as an inline width (or height, for a column). */

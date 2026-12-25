@@ -18,6 +18,7 @@ function read(relativePath: string): string {
 
 const IDENTITY_CARD = read("../src/components/employee-portal/identity-card.tsx");
 const SIGNATURE_CARD = read("../src/components/phoenix-signature-card/PhoenixSignatureCard.tsx");
+const EMBER = read("../src/styles/portal-banner-ember.css");
 
 export function runIdentityCardSignatureLockTests() {
   // ── The lock notice itself must survive ─────────────────────────────────────
@@ -54,6 +55,30 @@ export function runIdentityCardSignatureLockTests() {
     /export\s+function\s+PhoenixSignatureCard\b/,
     "PhoenixSignatureCard.tsx must still export a component named PhoenixSignatureCard",
   );
+
+  // ── The orange line glows and a light runs along it (owner, 25 Dec 2026) ─────
+  // On the phone's banner and on the wide one, over the line each already draws. The light is masked by
+  // a picture of that same line, so the path in the pictures IS the path in the component: a wave changed
+  // in one place only would leave a glow floating off the line.
+  assert.equal(SIGNATURE_CARD.split("<EmberLine phone />").length - 1, 1, "the phone's banner keeps the glow on its orange line");
+  assert.equal(SIGNATURE_CARD.split("<EmberLine />").length - 1, 1, "the wide banner keeps the glow on its orange line");
+  assert.match(read("../app/globals.css"), /@import "\.\.\/src\/styles\/portal-banner-ember\.css";/, "the glow's stylesheet is loaded");
+  const waves = [...SIGNATURE_CARD.matchAll(/<path d="(M0 [^"]+)" fill="none" stroke="#f47b20"/g)].map((match) => match[1] ?? "");
+  assert.equal(waves.length, 2, "the banner draws its orange line twice, once for a phone and once for a wide screen");
+  const [phoneWave, wideWave] = waves;
+  const pictures = [...EMBER.matchAll(/--phx-ember-([a-z-]+): url\("data:image\/svg\+xml,([^"]+)"\)/g)];
+  assert.equal(pictures.length, 6, "the glow, the gold light and its bright thread, for each of the two sizes");
+  for (const [, name = "", picture = ""] of pictures) {
+    const wave = name.endsWith("-phone") ? phoneWave : wideWave;
+    const drawn = [...decodeURIComponent(picture).matchAll(/ d='([^']+)'/g)].map((match) => match[1]);
+    assert.ok(drawn.length > 0 && drawn.every((path) => path === wave), `--phx-ember-${name} follows another line than the banner's own (${wave})`);
+  }
+  // Reps keep this page open all day on a tablet: only what a browser moves without repainting may move.
+  const frames = [...EMBER.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)].map((match) => match[1] ?? "").join("\n");
+  const moved = new Set([...frames.matchAll(/^\s+([a-z-]+):/gm)].map((match) => match[1]));
+  assert.deepEqual([...moved].sort(), ["opacity", "transform"], "the banner's glow moves or fades a painted layer, never a gradient, a filter, a size or an offset");
+  const still = EMBER.slice(EMBER.indexOf("prefers-reduced-motion"));
+  assert.equal(still.split("animation: none;").length - 1, 2, "someone who asked for less motion sees the line glow, still");
 
   // ── Discrimination: the render assertion must actually catch a swap ──────────
   // Simulated in a string copy so the protected file on disk is never touched. If the banner
