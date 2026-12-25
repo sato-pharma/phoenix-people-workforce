@@ -26,6 +26,7 @@ import {
   recruitmentToolbarClassName,
   type RecruitmentPillTone,
 } from "@/components/recruitment/recruitment-premium";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxWhatsAppShareButtonClassName } from "@/components/ui/brand-tokens";
 import { Button } from "@/components/ui/button";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
@@ -99,7 +100,7 @@ function Contact({ person }: { person: TrackerPerson }) {
       {person.email ? (
         <a className="flex items-start gap-1.5 text-slate-600 hover:text-orange-700 hover:underline" href={`mailto:${person.email}`}>
           <Mail aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span className="min-w-0 break-all">{person.email}</span>
+          <span className="min-w-0 break-words"><BreakableCode value={person.email} /></span>
         </a>
       ) : null}
       {reminder && number ? (

@@ -39,6 +39,7 @@ import {
   isOutsideCompanyAddress,
   parseTypedEmailAddresses,
 } from "@/lib/sato-email/typed-recipients";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
@@ -1273,7 +1274,7 @@ export function SatoEmailComposer({
                                     {[match.jobTitle, match.where].filter(Boolean).join(" · ")}
                                   </span>
                                 ) : null}
-                                <span className="block break-all text-xs text-phx-ink-soft">{match.email}</span>
+                                <span className="block break-words text-xs text-phx-ink-soft"><BreakableCode value={match.email} /></span>
                               </span>
                             </button>
                           </li>

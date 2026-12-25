@@ -660,9 +660,9 @@ export function MarketingRequestHistory() {
                 cols={
                   <colgroup>
                     <col className="w-[12%]" />
-                    <col className="w-[20%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[22%]" />
+                    <col className="w-[19.5%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[21.5%]" />
                     <col className="w-[10%]" />
                     <col className="w-[12%]" />
                     <col className="w-[12%]" />

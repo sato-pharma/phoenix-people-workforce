@@ -11,6 +11,7 @@
 import { Check, ClipboardCopy, ListChecks, Loader2, MessageCircle, Plus, RefreshCw, Sparkles, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxWhatsAppShareButtonClassName } from "@/components/ui/brand-tokens";
 import { RecruitmentPill, type RecruitmentPillTone } from "@/components/recruitment/recruitment-premium";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
@@ -460,7 +461,7 @@ function Attendance({ part }: { part: InterviewZoomInsights["attendance"] }) {
           {people.map((person, index) => (
             <li className="px-3 py-2" key={`${person.name}-${index}`}>
               <p className="break-words text-[13px] font-semibold text-slate-900">{person.name}</p>
-              {person.email ? <p className="break-all text-[11px] text-slate-500">{person.email}</p> : null}
+              {person.email ? <p className="break-words text-[11px] text-slate-500"><BreakableCode value={person.email} /></p> : null}
               <p className="text-[11px] tabular-nums text-slate-600">
                 {person.joinedAt ? `Joined ${cairoTime(person.joinedAt)}` : ""}
                 {person.leftAt ? ` · left ${cairoTime(person.leftAt)}` : ""} · in the meeting {spent(person.seconds)}

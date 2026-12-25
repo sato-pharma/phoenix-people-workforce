@@ -193,10 +193,10 @@ export function MarketingWatchedRequests({ workspace }: { workspace: MarketingWa
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[30%]" />
+                  <col className="w-[28.5%]" />
                   <col className="w-[16%]" />
                   <col className="w-[22%]" />
-                  <col className="w-[11%]" />
+                  <col className="w-[12.5%]" />
                   <col className="w-[9%]" />
                   <col className="w-[12%]" />
                 </colgroup>

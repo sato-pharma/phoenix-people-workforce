@@ -240,10 +240,10 @@ function SortableHeader({
 }) {
   return (
     <th
-      className="cursor-pointer select-none border-b border-r border-slate-100 px-3 py-2.5 transition hover:bg-slate-100"
+      className="cursor-pointer select-none border-b border-r border-slate-100 px-2 py-2.5 transition hover:bg-slate-100"
       onClick={() => onSort(sortKey)}
     >
-      <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="inline-flex flex-wrap items-center justify-center gap-1">
         {children}
         {active ? (
           direction === "asc" ? (
@@ -733,16 +733,17 @@ export function CompanyActivityReportTable({
                 <div className="hidden md:block">
                   <table className="w-full table-fixed border-collapse text-left text-phx-sm">
                     <colgroup>
-                      <col style={{ width: "24%" }} />
-                      <col style={{ width: "8%" }} />
-                      <col style={{ width: "8%" }} />
-                      <col style={{ width: "11%" }} />
-                      {/* "UNPLANNED" is one word that cannot wrap: its column took three points from Employee. */}
-                      <col style={{ width: "14%" }} />
-                      <col style={{ width: "10%" }} />
-                      <col style={{ width: "8%" }} />
-                      <col style={{ width: "8%" }} />
+                      {/* Every share holds its heading's longest word with the sort arrow: "UNPLANNED",
+                          "WORKING", "CONFLICT". They ran over the next column when they had 8%. */}
+                      <col style={{ width: "18%" }} />
+                      <col style={{ width: "11.5%" }} />
+                      <col style={{ width: "9.2%" }} />
                       <col style={{ width: "9%" }} />
+                      <col style={{ width: "13.5%" }} />
+                      <col style={{ width: "8.6%" }} />
+                      <col style={{ width: "9%" }} />
+                      <col style={{ width: "11.5%" }} />
+                      <col style={{ width: "9.7%" }} />
                     </colgroup>
                     <thead className="bg-slate-50 text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">
                       <tr>
@@ -770,7 +771,7 @@ export function CompanyActivityReportTable({
                         <SortableHeader active={sortKey === "conflict"} direction={sortDirection} onSort={toggleSort} sortKey="conflict">
                           Conflict
                         </SortableHeader>
-                        <th className="border-b border-slate-100 px-3 py-2.5">Days</th>
+                        <th className="border-b border-slate-100 px-2 py-2.5">Days</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -782,35 +783,35 @@ export function CompanyActivityReportTable({
                             <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{orgLine(row)}</p>
                             <NoSignalNote row={row} />
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center font-bold text-slate-900">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center font-bold text-slate-900">
                             {row.workingDays}
                             <InterviewNote row={row} />
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center font-semibold text-slate-700">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center font-semibold text-slate-700">
                             {row.officePresentDays}
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <span className="font-semibold text-slate-700">{row.totalCrmVisits}</span>
                             <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">{row.crmFieldVisitDays} field days</p>
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <CountBadge tone="accent" value={row.campaignVisits} />
                             <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">
                               {row.campaignVisitDays} {row.campaignVisitDays === 1 ? "day" : "days"}
                               {row.campaignVisitDays > 0 ? ` · ${(row.campaignVisits / row.campaignVisitDays).toFixed(1)}/day` : ""}
                             </p>
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <span className="font-semibold text-slate-700">{row.leaveApprovedDays}</span>
                             <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">{row.leavePendingDays} pending</p>
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <CountBadge tone="danger" value={row.noEntryDays} />
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <CountBadge tone="warn" value={row.conflictDays} />
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-2 py-2.5">
                             <Link
                               className="inline-flex items-center gap-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1 text-phx-xs font-bold text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
                               href={drilldownHref(row.employeeHrId)}

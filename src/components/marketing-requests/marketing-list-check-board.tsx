@@ -262,10 +262,10 @@ export function MarketingListCheckBoard({ board }: { board: ListCheckBoard }) {
               <col className="w-[15%]" />
               <col className="w-[10%]" />
               <col className="w-[10%]" />
-              <col className="w-[7%]" />
+              <col className="w-[8%]" />
               <col className="w-[12%]" />
               <col className="w-[10%]" />
-              <col className="w-[21%]" />
+              <col className="w-[20%]" />
             </colgroup>
             <thead className="text-left">
               <tr>

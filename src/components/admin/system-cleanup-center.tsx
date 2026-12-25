@@ -361,12 +361,12 @@ export function SystemCleanupCenter({
             <table className="w-full table-fixed border-collapse text-left text-sm">
               <colgroup>
                 <col className="w-[4%]" />
-                <col className="w-[22%]" />
-                <col className="w-[15%]" />
-                <col className="w-[13%]" />
-                <col className="w-[16%]" />
                 <col className="w-[20%]" />
-                <col className="w-[10%]" />
+                <col className="w-[14%]" />
+                <col className="w-[16%]" />
+                <col className="w-[14%]" />
+                <col className="w-[19.5%]" />
+                <col className="w-[12.5%]" />
               </colgroup>
               <thead className="bg-slate-100 text-xs font-bold uppercase tracking-[0.08em] text-slate-500">
                 <tr>

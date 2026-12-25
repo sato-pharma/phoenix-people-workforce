@@ -322,30 +322,30 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
               table-fixed + a percentage colgroup then makes a sideways scroll impossible. */}
           <table className="w-full table-fixed text-sm">
             <colgroup>
-              <col className={showsKeywords ? "w-[15%]" : "w-[18%]"} />
-              {showsKeywords ? <col className="w-[10%]" /> : null}
-              <col className={showsKeywords ? "w-[12%]" : "w-[15%]"} />
-              <col className={showsKeywords ? "w-[12%]" : "w-[13%]"} />
-              <col className={showsKeywords ? "w-[12%]" : "w-[12%]"} />
+              <col className={showsKeywords ? "w-[14%]" : "w-[18%]"} />
+              {showsKeywords ? <col className="w-[11.5%]" /> : null}
+              <col className={showsKeywords ? "w-[11%]" : "w-[15%]"} />
+              <col className={showsKeywords ? "w-[13%]" : "w-[13%]"} />
               <col className={showsKeywords ? "w-[11%]" : "w-[12%]"} />
-              <col className={showsKeywords ? "w-[8%]" : "w-[9%]"} />
-              <col className={showsKeywords ? "w-[10%]" : "w-[11%]"} />
+              <col className={showsKeywords ? "w-[11.5%]" : "w-[12%]"} />
+              <col className={showsKeywords ? "w-[8.5%]" : "w-[9%]"} />
+              <col className={showsKeywords ? "w-[9.5%]" : "w-[11%]"} />
               {/* The View link cannot shrink below about 61px, and this table starts at md —
                   a narrower share CLIPS the button at exactly 768px. */}
               <col className="w-[10%]" />
             </colgroup>
             <thead className="bg-[#0B0B0B] text-slate-100">
               <tr>
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Customer" onSort={table.toggleSort} sort={table.sort} sortKey="clientName" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Customer" onSort={table.toggleSort} sort={table.sort} sortKey="clientName" variant="dark" />
                 {showsKeywords ? (
-                  <SortableTh className="break-words text-xs tracking-[0.12em]" label="Matched Word" onSort={table.toggleSort} sort={table.sort} sortKey="matchedKeywords" variant="dark" />
+                  <SortableTh className="break-words text-xs tracking-[0.04em]" label="Matched Word" onSort={table.toggleSort} sort={table.sort} sortKey="matchedKeywords" variant="dark" />
                 ) : null}
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Address" onSort={table.toggleSort} sort={table.sort} sortKey="clientAddress" variant="dark" />
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Distributor" onSort={table.toggleSort} sort={table.sort} sortKey="distributorName" variant="dark" />
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Brick" onSort={table.toggleSort} sort={table.sort} sortKey="brickName" variant="dark" />
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Territory" onSort={table.toggleSort} sort={table.sort} sortKey="areaName" variant="dark" />
-                <SortableTh align="right" className="break-words text-xs tracking-[0.12em]" label="Units" onSort={table.toggleSort} sort={table.sort} sortKey="totalUnits" variant="dark" />
-                <SortableTh align="right" className="break-words text-xs tracking-[0.12em]" label="Value" onSort={table.toggleSort} sort={table.sort} sortKey="totalValue" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Address" onSort={table.toggleSort} sort={table.sort} sortKey="clientAddress" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Distributor" onSort={table.toggleSort} sort={table.sort} sortKey="distributorName" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Brick" onSort={table.toggleSort} sort={table.sort} sortKey="brickName" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Territory" onSort={table.toggleSort} sort={table.sort} sortKey="areaName" variant="dark" />
+                <SortableTh align="right" className="break-words text-xs tracking-[0.04em]" label="Units" onSort={table.toggleSort} sort={table.sort} sortKey="totalUnits" variant="dark" />
+                <SortableTh align="right" className="break-words text-xs tracking-[0.04em]" label="Value" onSort={table.toggleSort} sort={table.sort} sortKey="totalValue" variant="dark" />
                 <th className="px-3 py-2 text-left text-xs font-black uppercase tracking-[0.12em]"></th>
               </tr>
             </thead>

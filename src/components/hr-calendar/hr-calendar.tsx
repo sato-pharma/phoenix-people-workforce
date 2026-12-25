@@ -26,6 +26,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -787,9 +788,9 @@ export function HrCalendar({ canPrintCards, initialData, initialError, quality }
               */}
           <table className="w-full table-fixed text-left text-sm">
             <colgroup>
-              <col className="w-[12%]" />
-              <col className="w-[12%]" />
-              <col className="w-[24%]" />
+              <col className="w-[10.5%]" />
+              <col className="w-[14.5%]" />
+              <col className="w-[23%]" />
               <col className="w-[18%]" />
               <col className="w-[16%]" />
               <col className="w-[18%]" />
@@ -846,9 +847,9 @@ export function HrCalendar({ canPrintCards, initialData, initialError, quality }
                         <p className="break-words font-semibold text-phx-ink">
                           {formatEmployeeDisplayName(event.employee.fullName)}
                         </p>
-                        {/* `break-all`: an email address has no space to break at. */}
-                        <p className="mt-0.5 break-all text-xs text-phx-ink-soft">
-                          {event.employee.workEmail ?? "No work email"}
+                        {/* An email address has no space to break at: it wraps after its "@" or a dot. */}
+                        <p className="mt-0.5 break-words text-xs text-phx-ink-soft">
+                          <BreakableCode value={event.employee.workEmail ?? "No work email"} />
                         </p>
                         <p className="mt-0.5 break-words font-mono text-xs text-phx-ink-soft">
                           {event.employee.hrId}

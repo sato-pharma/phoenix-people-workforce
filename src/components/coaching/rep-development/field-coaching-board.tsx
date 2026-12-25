@@ -95,13 +95,13 @@ function ManagersTable({ rows }: { rows: readonly FieldCoachingBoardRow[] }) {
     <div className="@container min-w-0">
       <table className="hidden w-full table-fixed border-collapse text-xs @min-[860px]:table">
         <colgroup>
-          <col className="w-[26%]" />
-          <col className="w-[9%]" />
-          <col className="w-[17%]" />
+          <col className="w-[24%]" />
+          <col className="w-[9.8%]" />
+          <col className="w-[16%]" />
           <col className="w-[8%]" />
-          <col className="w-[22%]" />
-          <col className="w-[9%]" />
-          <col className="w-[9%]" />
+          <col className="w-[21%]" />
+          <col className="w-[11.7%]" />
+          <col className="w-[9.5%]" />
         </colgroup>
         <thead>
           <tr className={surveyHeadRow}>

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { ChevronDown, Download, FileText, FolderArchive, FolderOpen, Phone, Mail } from "lucide-react";
 
 import { adminChipDepthClassName, adminControlDepthClassName } from "@/components/admin/admin-design-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxButtonGhostClassName, phxLabelClassName, phxLabelTextClassName } from "@/components/ui/form-tokens";
 import { RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
 import { cairoDate } from "@/lib/format/cairo-datetime";
@@ -46,7 +47,7 @@ function PersonCell({ person }: { person: WhatsAppCvArchivePerson }) {
       {person.email ? (
         <span className="mt-0.5 flex items-start gap-1.5 text-xs text-slate-600" dir="ltr">
           <Mail aria-hidden="true" className="mt-0.5 h-3 w-3 flex-none text-slate-400" />
-          <span className="min-w-0 break-all">{person.email}</span>
+          <span className="min-w-0 break-words"><BreakableCode value={person.email} /></span>
         </span>
       ) : null}
     </div>

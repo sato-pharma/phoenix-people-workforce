@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Trash2 } from "lucide-react";
 
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
 import { replyMessage } from "@/lib/http/reply-words";
@@ -177,7 +178,7 @@ export function UploadedSheetsPanel({
             </CrmCard>
           ))}
         </CrmCardsOnPhone>
-        <CrmTable columns={["22%", "12%", "11%", "13%", "14%", "20%", "8%"]}>
+        <CrmTable columns={["19%", "12%", "9%", "12.5%", "13.5%", "27%", "7%"]}>
           <thead className={darkHead}>
             <tr>
               <th className="px-3 py-2">Distributor</th>
@@ -210,7 +211,7 @@ export function UploadedSheetsPanel({
                       whole file name is shown. */}
                   <span className="flex items-start gap-1">
                     <FileSpreadsheet className="mt-0.5 h-3.5 w-3.5 shrink-0 text-phx-ink-faint" />
-                    <span className="min-w-0 break-words">{batch.fileName || "—"}</span>
+                    <span className="min-w-0 break-words">{batch.fileName ? <BreakableCode value={batch.fileName} /> : "—"}</span>
                   </span>
                   {/* The file's fingerprint (REC-069): two rows with the same one are the same bytes,
                       whatever they are called. Merged into the File cell — never a new column. */}

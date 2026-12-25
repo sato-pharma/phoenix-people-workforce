@@ -302,12 +302,12 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                 <table className="w-full table-fixed text-sm">
                   <colgroup>
                     <col className="w-[58%] md:w-[18%]" />
-                    <col className="hidden md:table-column md:w-[17%]" />
+                    <col className="hidden md:table-column md:w-[15%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
-                    <col className="hidden md:table-column md:w-[14%]" />
-                    <col className="hidden md:table-column md:w-[7%]" />
+                    <col className="hidden md:table-column md:w-[15%]" />
+                    <col className="hidden md:table-column md:w-[8%]" />
                     <col className="w-[42%] md:w-[8%]" />
                   </colgroup>
                   <thead className="bg-[#0B0B0B] text-slate-100">

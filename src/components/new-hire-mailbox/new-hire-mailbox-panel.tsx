@@ -9,6 +9,7 @@ import { AppPasswordControlsCard } from "@/components/new-hire-mailbox/app-passw
 import { AppPasswordRehearsalCard } from "@/components/new-hire-mailbox/app-password-rehearsal-card";
 import { InviteInboxCard } from "@/components/new-hire-mailbox/invite-inbox-card";
 import { INVITE_INBOX_ADDRESS } from "@/lib/new-hire-mailbox/robot/invite-inbox";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { PremiumHero } from "@/components/ui/premium-hero";
 import { employeeLeftLabel } from "@/lib/employees/left-flag";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
@@ -431,7 +432,7 @@ export function NewHireMailboxPanel({
                   <p className="break-words text-sm font-bold text-slate-900">{task.subject.displayName}</p>
                   <p className="mt-1 break-words text-sm text-slate-700">{outcomeLabel(task)}</p>
                   {task.status === "connected" && task.subject.emailAddress ? (
-                    <p className="break-all text-xs text-slate-600">{task.subject.emailAddress}</p>
+                    <p className="break-words text-xs text-slate-600"><BreakableCode value={task.subject.emailAddress} /></p>
                   ) : null}
                   {task.resolutionNote ? <p className="break-words text-xs text-slate-500">{task.resolutionNote}</p> : null}
                   <p className="mt-1 break-words text-xs text-slate-500">

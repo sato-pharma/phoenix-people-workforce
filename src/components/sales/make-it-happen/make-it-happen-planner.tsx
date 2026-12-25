@@ -1745,12 +1745,12 @@ function LineSection({
       <div className="hidden xl:block">
         <table className="w-full table-fixed text-sm">
           <colgroup>
-            <col className="w-[23%]" />
+            <col className="w-[22.5%]" />
             <col className="w-[12%]" />
             <col className="w-[12%]" />
             <col className="w-[13%]" />
             <col className="w-[13%]" />
-            <col className="w-[14%]" />
+            <col className="w-[14.5%]" />
             <col className="w-[13%]" />
           </colgroup>
           <thead className={TABLE_HEAD_CLASS}>

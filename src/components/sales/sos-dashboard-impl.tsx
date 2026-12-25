@@ -992,14 +992,14 @@ export function SosDashboard({
                 narrowest columns fold away and reappear as a line under the distributor. */}
             <table className="w-full table-fixed text-sm">
               <colgroup>
-                <col className="w-[34%] md:w-[24%]" />
+                <col className="w-[34%] md:w-[19.5%]" />
                 <col className="w-[24%] md:w-[16%]" />
                 <col className="w-[20%] md:w-[11%]" />
                 <col className="hidden md:table-column md:w-[11%]" />
                 <col className="w-[22%] md:w-[12%]" />
+                <col className="hidden md:table-column md:w-[10.5%]" />
                 <col className="hidden md:table-column md:w-[9%]" />
-                <col className="hidden md:table-column md:w-[8%]" />
-                <col className="hidden md:table-column md:w-[9%]" />
+                <col className="hidden md:table-column md:w-[11%]" />
               </colgroup>
               <thead className="bg-[#020617] text-white">
                   <tr>

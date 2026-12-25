@@ -1,3 +1,4 @@
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { IntegrationConfiguredState } from "@/lib/integrations/registry";
@@ -31,9 +32,9 @@ function Configured({ row }: { row: IntegrationRow }) {
   return (
     <div className="min-w-0 space-y-1">
       <p className={cn("font-bold", STATE_TONE[configuration.state])}>{configuration.label}</p>
-      {configuration.detail ? <p className="break-words text-slate-500">{configuration.detail}</p> : null}
+      {configuration.detail ? <p className="break-words text-slate-500"><BreakableCode value={configuration.detail} /></p> : null}
       {configuration.missing.length > 0 ? (
-        <p className="break-all text-phx-sm text-slate-500">Not set: {configuration.missing.join(", ")}</p>
+        <p className="break-words text-phx-sm text-slate-500">Not set: <BreakableCode value={configuration.missing.join(", ")} /></p>
       ) : null}
     </div>
   );
@@ -48,14 +49,14 @@ function Health({ cell, failure = false }: { cell: IntegrationHealthCell; failur
     return (
       <div className="min-w-0">
         <p className="font-semibold text-amber-800">Unavailable</p>
-        <p className="break-words text-phx-sm text-slate-500">{cell.why}</p>
+        <p className="break-words text-phx-sm text-slate-500"><BreakableCode value={cell.why} /></p>
       </div>
     );
   }
   return (
     <div className="min-w-0">
       <p className="text-slate-600">Not recorded</p>
-      <p className="break-words text-phx-sm text-slate-500">{cell.why}</p>
+      <p className="break-words text-phx-sm text-slate-500"><BreakableCode value={cell.why} /></p>
     </div>
   );
 }

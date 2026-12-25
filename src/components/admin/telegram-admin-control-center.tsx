@@ -12,6 +12,7 @@ import type {
 } from "@/lib/notifications/telegram-admin";
 import { datesInWords } from "@/lib/format/cairo-datetime";
 import type { TelegramModulePolicy } from "@/lib/notifications/telegram-governance";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { usePagedList } from "@/components/ui/use-paged-list";
@@ -347,8 +348,8 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
               <p className="flex items-center justify-between gap-2"><span>Status check</span>{healthBadge(data.pilotHealth.webhook.checked, "Checked", "Unavailable")}</p>
               <p className="flex items-center justify-between gap-2"><span>URL match</span>{healthBadge(data.pilotHealth.webhook.urlMatchesExpected, "Matches", "Mismatch")}</p>
               <p>Pending updates: {data.pilotHealth.webhook.pendingUpdateCount ?? "Unknown"}</p>
-              <p className="break-all text-slate-500">Expected: {data.pilotHealth.webhook.expectedUrl ?? "Missing PHOENIX_APP_URL"}</p>
-              <p className="break-all text-slate-500">Configured: {data.pilotHealth.webhook.configuredUrl ?? "Not configured"}</p>
+              <p className="break-words text-slate-500">Expected: <BreakableCode value={data.pilotHealth.webhook.expectedUrl ?? "Missing PHOENIX_APP_URL"} /></p>
+              <p className="break-words text-slate-500">Configured: <BreakableCode value={data.pilotHealth.webhook.configuredUrl ?? "Not configured"} /></p>
               {data.pilotHealth.webhook.lastErrorMessage ? <p className="text-rose-700">Last error: {data.pilotHealth.webhook.lastErrorMessage}</p> : null}
               {data.pilotHealth.webhook.error ? <p className="text-rose-700">{data.pilotHealth.webhook.error}</p> : null}
             </div>

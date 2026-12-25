@@ -86,7 +86,7 @@ const COLUMNS: Col[] = [
     label: "Status",
     width: "w-[14%]",
     facts: (r) => [
-      { label: "", value: <DirectOrderStatusPill status={r.status} salesMonth={r.salesMonth} variant="ring" /> },
+      { label: "", value: <DirectOrderStatusPill status={r.status} salesMonth={r.salesMonth} variant="ring" wrap /> },
       ...(has(r.activeStepLabel) ? [{ label: "Awaiting", value: r.activeStepLabel }] : []),
     ],
   },

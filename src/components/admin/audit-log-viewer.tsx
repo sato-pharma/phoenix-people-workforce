@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import type { AuditLogFilter, AuditLogPage } from "@/lib/admin/audit";
 import { AUDIT_ENTITY_TYPES } from "@/lib/admin/audit-entity-types";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
@@ -283,7 +284,7 @@ export function AuditLogViewer({
                           {humanizeCode(log.entityType)}
                         </span>
                       ) : null}
-                      {log.entityId ? <p className="mt-1 break-all font-mono text-xs font-semibold text-phx-ink-soft">{log.entityId}</p> : null}
+                      {log.entityId ? <p className="mt-1 break-words font-mono text-xs font-semibold text-phx-ink-soft"><BreakableCode value={log.entityId} /></p> : null}
                       {!log.entityType && !log.entityId ? <span className="text-phx-ink-soft">—</span> : null}
                     </td>
                     <td className="min-w-0 break-words px-3 py-4 text-sm font-medium text-phx-ink">{log.summary ?? "—"}</td>
@@ -310,7 +311,7 @@ export function AuditLogViewer({
                 {log.entityType || log.entityId ? (
                   <p className="break-words text-xs font-semibold text-phx-ink-soft">
                     {log.entityType ? humanizeCode(log.entityType) : null}
-                    {log.entityId ? <span className="ml-1 break-all font-mono">{log.entityId}</span> : null}
+                    {log.entityId ? <span className="ml-1 break-words font-mono"><BreakableCode value={log.entityId} /></span> : null}
                   </p>
                 ) : null}
                 {log.summary ? <p className="break-words text-sm text-phx-ink">{log.summary}</p> : null}

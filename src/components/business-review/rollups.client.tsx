@@ -321,17 +321,13 @@ export function RoleActivityTable({ roles, scopeNote }: { roles: ReviewRoleRow[]
             cols={
               <colgroup>
                 <col className="w-[14%]" />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
+                <col className="w-[12%]" />
+                <col className="w-[13%]" />
+                <col className="w-[7.7%]" />
+                <col className="w-[10.3%]" />
+                <col className="w-[15.5%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[15%]" />
               </colgroup>
             }
           >
@@ -339,10 +335,7 @@ export function RoleActivityTable({ roles, scopeNote }: { roles: ReviewRoleRow[]
               <tr className="border-b border-border">
                 <th className={TH}>Role</th>
                 <th className={THR}>Headcount</th>
-                <th className={THR}>Active</th>
                 <th className={THR}>Field visits</th>
-                <th className={THR}>Planned</th>
-                <th className={THR}>Unplanned</th>
                 <th className={THR}>Rides led</th>
                 <th className={THR}>Reps coached</th>
                 <th className={THR}>AM · PM · Pharmacies</th>
@@ -354,11 +347,15 @@ export function RoleActivityTable({ roles, scopeNote }: { roles: ReviewRoleRow[]
               {roles.map((r) => (
                 <tr className="border-b border-border/60 last:border-0" key={r.role}>
                   <td className={cn(TD, "break-words font-semibold")}>{r.role}</td>
-                  <td className={TDR}>{num(r.headcount)}</td>
-                  <td className={TDR}>{num(r.people)}</td>
-                  <td className={cn(TDR, "font-semibold")}>{num(r.fieldVisits)}</td>
-                  <td className={cn(TDR, "text-muted-foreground")}>{num(r.regularVisits)}</td>
-                  <td className={cn(TDR, "text-muted-foreground")}>{num(r.campaignVisits)}</td>
+                  <td className={TDR}>
+                    {num(r.headcount)}
+                    <span className="block text-xs text-muted-foreground">{num(r.people)} active</span>
+                  </td>
+                  <td className={cn(TDR, "font-semibold")}>
+                    {num(r.fieldVisits)}
+                    <span className="block text-xs font-normal text-muted-foreground">{num(r.regularVisits)} planned</span>
+                    <span className="block text-xs font-normal text-muted-foreground">{num(r.campaignVisits)} unplanned</span>
+                  </td>
                   <td className={TDR}>{num(r.ridesLed)}</td>
                   <td className={cn(TDR, "text-muted-foreground")}>{num(r.repsCoached)}</td>
                   <td className={TDR}>{splitOf(r)}</td>
@@ -443,15 +440,15 @@ export function PeopleActivityTable({
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[5%]" />
-                <col className="w-[20%]" />
-                <col className="w-[15%]" />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
+                <col className="w-[5.5%]" />
+                <col className="w-[16.5%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[8.5%]" />
+                <col className="w-[10%]" />
+                <col className="w-[8.5%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[11%]" />
+                <col className="w-[13%]" />
               </colgroup>
             }
           >

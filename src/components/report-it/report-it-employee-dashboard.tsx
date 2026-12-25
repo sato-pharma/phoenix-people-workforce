@@ -591,8 +591,8 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                       <col className="w-[12%]" />
                       <col className="w-[18%]" />
                       <col className="w-[10%]" />
-                      <col className="w-[24%]" />
-                      <col className="w-[8%]" />
+                      <col className="w-[23%]" />
+                      <col className="w-[9%]" />
                       <col className="w-[16%]" />
                     </colgroup>
                   }

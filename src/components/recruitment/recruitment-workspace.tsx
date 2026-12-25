@@ -5493,19 +5493,21 @@ function CandidatesTab({
                  * Widened 2026-10-19 ("fix the cramped Expected salary column"): at a 1280px window
                  * the table is 1,203px and the answers were 96 / 108 / 96 / 84px while Applying for
                  * took 318px, so the answer editor opened in 84px and "Biotechnology" broke mid-word.
-                 * The answers now take 10 / 10 / 9 / 9%, leaving Applying for about 247px there and
-                 * about 104px at the ~924px the table renders from `xl`.
+                 * The answers took 10 / 10 / 9 / 9%, leaving Applying for about 247px there. Re-cut
+                 * 2026-12-25 to each answer's own longest word ("Administration" broke in 96px): 11.5 / 9 /
+                 * 9.3 / 9.5% and 9.5% for the actions, which leaves Applying for the 121px "Representative"
+                 * needs at the 956px the table renders at on a 1,280px laptop.
                  */
                 usesPinnedLayout ? (
                 <colgroup>
                   {canSelect ? <col className="w-[36px]" /> : null}
                   <col className="w-[332px]" />
                   <col />
-                  <col className="w-[10%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[11.5%]" />
                   <col className="w-[9%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[11%]" />
+                  <col className="w-[9.3%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[9.5%]" />
                 </colgroup>
                 ) : (
                   /* A role's own questions, or a layout the reader chose: the name keeps a quarter,

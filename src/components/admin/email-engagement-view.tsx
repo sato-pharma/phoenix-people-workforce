@@ -1,3 +1,4 @@
+import { BreakableCode } from "@/components/ui/breakable-code";
 import type { EmailActivityData } from "@/lib/email/engagement";
 import {
   phxFieldClassName,
@@ -74,10 +75,10 @@ export function EmailEngagementView({ data, filters }: { data: EmailActivityData
         <table className="hidden w-full table-fixed border-collapse text-left text-sm md:table">
           <colgroup>
             <col className="w-[24%]" />
-            <col className="w-[26%]" />
-            <col className="w-[8%]" />
+            <col className="w-[25%]" />
+            <col className="w-[10%]" />
             <col className="w-[24%]" />
-            <col className="w-[18%]" />
+            <col className="w-[17%]" />
           </colgroup>
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -97,8 +98,8 @@ export function EmailEngagementView({ data, filters }: { data: EmailActivityData
                 return (
                   <tr key={row.id} className="align-top">
                     <td className="min-w-0 break-words px-3 py-3">
-                      <div className="font-medium text-slate-900">{row.recipientName ?? row.recipientEmail}</div>
-                      {row.recipientName ? <div className="text-xs text-slate-500">{row.recipientEmail}</div> : null}
+                      <div className="font-medium text-slate-900">{row.recipientName ?? <BreakableCode value={row.recipientEmail} />}</div>
+                      {row.recipientName ? <div className="text-xs text-slate-500"><BreakableCode value={row.recipientEmail} /></div> : null}
                     </td>
                     <td className="min-w-0 break-words px-3 py-3 text-slate-700">{row.subject ?? "—"}</td>
                     <td className="min-w-0 break-words px-3 py-3 capitalize text-slate-600">{row.provider}</td>
@@ -135,8 +136,8 @@ export function EmailEngagementView({ data, filters }: { data: EmailActivityData
               const notSent = row.sendStatus !== "sent";
               return (
                 <div key={row.id} className="min-w-0 space-y-1.5 px-4 py-3">
-                  <p className="break-words text-sm font-medium text-slate-900">{row.recipientName ?? row.recipientEmail}</p>
-                  {row.recipientName ? <p className="break-words text-xs text-slate-500">{row.recipientEmail}</p> : null}
+                  <p className="break-words text-sm font-medium text-slate-900">{row.recipientName ?? <BreakableCode value={row.recipientEmail} />}</p>
+                  {row.recipientName ? <p className="break-words text-xs text-slate-500"><BreakableCode value={row.recipientEmail} /></p> : null}
                   <p className="break-words text-sm text-slate-700">{row.subject ?? "—"}</p>
                   <p className="text-xs capitalize text-slate-600">{row.provider} · {formatCairo(row.lastActivityAt ?? row.sentAt)}</p>
                   {notSent ? (

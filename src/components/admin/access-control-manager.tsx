@@ -29,6 +29,7 @@ import {
   AdminTableShell,
   AdminSectionHeader,
 } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -1676,15 +1677,18 @@ export function AccessControlManager({
                 </div>
               )}
 
-              <div className="hidden lg:block">
+              {/* The list sits beside the account form, so it is far narrower than the window: it shows the table
+                  when ITS OWN width holds every badge whole (672px), and the cards below that. */}
+              <div className="@container">
+              <div className="hidden @2xl:block">
                 <table className="w-full table-fixed border-collapse text-left">
                   <colgroup>
                     {canManageUsers ? <col className="w-[4%]" /> : null}
-                    <col className={canManageUsers ? "w-[24%]" : "w-[28%]"} />
-                    <col className="w-[18%]" />
-                    <col className="w-[14%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[24%]" />
+                    <col className={canManageUsers ? "w-[22%]" : "w-[26%]"} />
+                    <col className="w-[21%]" />
+                    <col className="w-[18.7%]" />
+                    <col className="w-[14.5%]" />
+                    <col className="w-[19.8%]" />
                   </colgroup>
                   <thead className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-600">
                     <tr>
@@ -1740,7 +1744,7 @@ export function AccessControlManager({
                                 <p className="text-sm font-semibold text-slate-900 transition-colors duration-160 ease-out group-hover:text-orange-950">{user.name}</p>
                                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
                                   <span className="font-mono text-slate-700">{user.loginId}</span>
-                                  {user.email && <span className="break-all text-slate-700">{user.email}</span>}
+                                  {user.email && <span className="break-words text-slate-700"><BreakableCode value={user.email} /></span>}
                                 </div>
                               </div>
                             </div>
@@ -1783,7 +1787,7 @@ export function AccessControlManager({
                 </table>
               </div>
 
-              <div className="grid gap-3 p-4 lg:hidden">
+              <div className="grid gap-3 p-4 @2xl:hidden">
                 {hasUsers ? (
                   visibleUsers.map((user) => (
                     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={user.loginId}>
@@ -1803,7 +1807,7 @@ export function AccessControlManager({
                           <div className="min-w-0">
                             <p className="break-words text-base font-semibold text-slate-900">{user.name}</p>
                             <p className="mt-1 break-all font-mono text-xs text-slate-600">{user.loginId}</p>
-                            {user.email && <p className="mt-1 break-all text-xs text-slate-500">{user.email}</p>}
+                            {user.email && <p className="mt-1 break-words text-xs text-slate-500"><BreakableCode value={user.email} /></p>}
                           </div>
                         </div>
                         <StatusBadge isActive={user.isActive} />
@@ -1836,6 +1840,7 @@ export function AccessControlManager({
                 ) : (
                   renderEmptyUsers()
                 )}
+              </div>
               </div>
 
               <div className="flex items-center justify-between border-t border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 px-5 py-4 text-sm">

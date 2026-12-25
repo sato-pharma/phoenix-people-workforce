@@ -125,16 +125,14 @@ function RoiReportTable({
         <PortalDesktopTable
           cols={
             <colgroup>
-              <col className="w-[15%]" />
-              <col className="w-[8%]" />
-              <col className="w-[8%]" />
-              <col className="w-[9%]" />
-              <col className="w-[9%]" />
-              <col className="w-[9%]" />
-              <col className="w-[8%]" />
-              <col className="w-[10%]" />
               <col className="w-[16%]" />
-              <col className="w-[8%]" />
+              <col className="w-[9%]" />
+              <col className="w-[10%]" />
+              <col className="w-[15%]" />
+              <col className="w-[14%]" />
+              <col className="w-[12%]" />
+              <col className="w-[14%]" />
+              <col className="w-[10%]" />
             </colgroup>
           }
           className="text-phx-sm"
@@ -144,10 +142,8 @@ function RoiReportTable({
               <th className="px-3 py-2.5">Request / {secondaryColumnLabel}</th>
               <th className="px-3 py-2.5">Pay date</th>
               <th className="px-3 py-2.5 text-right">Cost</th>
-              <th className="px-3 py-2.5 text-right">Required ROI</th>
-              <th className="px-3 py-2.5 text-right">Forecast ROI</th>
-              <th className="px-3 py-2.5 text-right">Actual sales</th>
-              <th className="px-3 py-2.5 text-right">Actual coverage</th>
+              <th className="px-3 py-2.5 text-right">Required / Forecast ROI</th>
+              <th className="px-3 py-2.5 text-right">Actual sales / Coverage</th>
               <th className="px-3 py-2.5">Status</th>
               <th className="px-3 py-2.5">Main problem / next action</th>
               <th className="px-2 py-2.5 text-right">Details</th>
@@ -162,10 +158,14 @@ function RoiReportTable({
                 </td>
                 <td className="break-words px-3 py-2.5 font-medium text-phx-ink-soft">{cairoDate(row.payDate)}</td>
                 <td className="px-3 py-2.5 text-right font-medium text-phx-ink-soft">{money(row.estimatedCost)}</td>
-                <td className="px-3 py-2.5 text-right font-semibold text-phx-ink-2">{money(row.requiredRoiValue)}</td>
-                <td className="px-3 py-2.5 text-right font-medium text-phx-ink-soft">{money(row.expectedRoiValue)}</td>
-                <td className="px-3 py-2.5 text-right font-bold text-phx-ink">{money(row.actualSalesValue)}</td>
-                <td className="px-3 py-2.5 text-right font-bold text-phx-ink">{row.hasSalesData ? percent(row.actualCoverageRatio) : "—"}</td>
+                <td className="px-3 py-2.5 text-right">
+                  <span className="block font-semibold text-phx-ink-2">Required {money(row.requiredRoiValue)}</span>
+                  <span className="block font-medium text-phx-ink-soft">Forecast {money(row.expectedRoiValue)}</span>
+                </td>
+                <td className="px-3 py-2.5 text-right font-bold text-phx-ink">
+                  <span className="block">{money(row.actualSalesValue)}</span>
+                  <span className="block">{row.hasSalesData ? `${percent(row.actualCoverageRatio)} covered` : "—"}</span>
+                </td>
                 <td className="px-3 py-2.5"><StatusBadge status={row.simpleStatus} /></td>
                 <td className="break-words px-3 py-2.5 text-phx-xs font-semibold text-phx-ink-soft">
                   <span className="block">{ROI_MAIN_PROBLEM_LABEL[row.mainProblem]}</span>
@@ -320,10 +320,10 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
                           <col className="w-[14%]" />
                           <col className="w-[11%]" />
                           <col className="w-[15%]" />
-                          <col className="w-[28%]" />
+                          <col className="w-[25.5%]" />
                           <col className="w-[10%]" />
                           <col className="w-[11%]" />
-                          <col className="w-[11%]" />
+                          <col className="w-[13.5%]" />
                         </colgroup>
                       }
                       className="text-phx-sm"
@@ -410,13 +410,13 @@ function CohortTable({ entityLabel, title, hint, rows, showForecast }: { entityL
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className={showForecast ? "w-[28%]" : "w-[32%]"} />
+                  <col className={showForecast ? "w-[27%]" : "w-[32%]"} />
                   <col className="w-[10%]" />
                   <col className={showForecast ? "w-[14%]" : "w-[16%]"} />
                   <col className={showForecast ? "w-[14%]" : "w-[16%]"} />
                   <col className={showForecast ? "w-[12%]" : "w-[13%]"} />
                   <col className={showForecast ? "w-[12%]" : "w-[13%]"} />
-                  {showForecast ? <col className="w-[10%]" /> : null}
+                  {showForecast ? <col className="w-[11%]" /> : null}
                 </colgroup>
               }
               className="text-phx-sm"

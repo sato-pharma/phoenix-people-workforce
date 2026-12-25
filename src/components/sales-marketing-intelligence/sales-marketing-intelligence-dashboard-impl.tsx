@@ -480,30 +480,24 @@ function RoiComparisonTable({
               cols={
                 kind === "product" ? (
                   <colgroup>
-                    <col className="w-[15%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[7%]" />
-                    <col className="w-[7%]" />
-                    <col className="w-[8%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[8%]" />
-                    <col className="w-[8%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[10.5%]" />
+                    <col className="w-[14%]" />
                     <col className="w-[11%]" />
+                    <col className="w-[11.5%]" />
+                    <col className="w-[13.5%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[10%]" />
                   </colgroup>
                 ) : (
                   <colgroup>
-                    <col className="w-[18%]" />
-                    <col className="w-[7%]" />
-                    <col className="w-[8%]" />
-                    <col className="w-[8%]" />
-                    <col className="w-[10%]" />
-                    <col className="w-[10%]" />
-                    <col className="w-[10%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[11%]" />
+                    <col className="w-[25%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[10.5%]" />
                   </colgroup>
                 )
               }
@@ -512,14 +506,11 @@ function RoiComparisonTable({
                 <tr>
                   <th className="border-r border-slate-100 px-3 py-2.5">{kind === "product" ? "Product" : kind === "line" ? "Line" : "Segment"}</th>
                   {kind === "product" ? <th className="border-r border-slate-100 px-3 py-2.5">Line</th> : null}
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Requests</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Customers</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Pharmacies</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Reach</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage / Gap</th>
                   <th className="px-3 py-2.5 text-right">Behind / No data</th>
                 </tr>
               </thead>
@@ -528,14 +519,18 @@ function RoiComparisonTable({
                   <tr className="border-t border-slate-100" key={`${title}-${row.value}`}>
                     <td className="border-r border-slate-100 px-3 py-2.5 font-bold text-slate-900">{row.label}</td>
                     {kind === "product" ? <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.line ?? "—"}</td> : null}
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.requestCount)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.customerCount)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.pharmacyCount)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">
+                      <span className="block">{number(row.requestCount)} requests</span>
+                      <span className="block">{number(row.customerCount)} customers</span>
+                      <span className="block">{number(row.pharmacyCount)} pharmacies</span>
+                    </td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.marketingCost)}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">
+                      <span className="block">{percent(row.actualRoiCoverage)}</span>
+                      <span className="block text-amber-700">Gap {money(row.coverageGap)}</span>
+                    </td>
                     <td className="px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.behindRequests)} / {number(row.noDataRequests)}</td>
                   </tr>
                 ))}
@@ -601,34 +596,26 @@ function RequestReportTable({ rows }: { rows: SalesMarketingRequestRow[] }) {
               className="text-phx-md"
               cols={
                 <colgroup>
-                  <col className="w-[20%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[7%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[11.5%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[11.5%]" />
                 </colgroup>
               }
             >
               <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
                 <tr>
-                  <th className="border-r border-slate-100 px-3 py-2.5">Customer</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5">Line</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Customer / Line</th>
                   <th className="border-r border-slate-100 px-3 py-2.5">Pay date</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Expected</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required / Expected</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales / Gap</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5">Attribution</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5">Status</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Status / Attribution</th>
                   <th className="px-3 py-2.5">Action</th>
                 </tr>
               </thead>
@@ -640,20 +627,24 @@ function RequestReportTable({ rows }: { rows: SalesMarketingRequestRow[] }) {
                       <p className="break-words font-mono text-phx-2xs font-semibold text-slate-400">
                         {row.requestCode}
                       </p>
+                      <p className="break-words font-semibold text-slate-600">{row.line ?? "—"}</p>
                     </td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.line ?? "—"}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{payDateLabel(row)}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.estimatedCost)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.expectedRoiValue)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">
+                      <span className="block text-slate-700">Required {money(row.requiredRoiValue)}</span>
+                      <span className="block">Expected {money(row.expectedRoiValue)}</span>
+                    </td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">
+                      <span className="block">{money(row.actualSalesValue)}</span>
+                      <span className="block text-amber-700">Gap {money(row.coverageGap)}</span>
+                    </td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5">
-                      <AttributionBadge quality={row.attributionQuality} />
-                    </td>
-                    <td className="border-r border-slate-100 px-3 py-2.5">
-                      <RoiStatusBadge status={row.actualRoiStatus} />
+                      <div className="flex flex-col items-start gap-1">
+                        <RoiStatusBadge status={row.actualRoiStatus} />
+                        <AttributionBadge quality={row.attributionQuality} />
+                      </div>
                     </td>
                     <td className="px-3 py-2.5">
                       <ActionBadge action={row.recommendedAction} />
@@ -718,49 +709,49 @@ function CustomerImpactTable({ rows }: { rows: SalesMarketingCustomerImpactRow[]
               className="text-phx-md"
               cols={
                 <colgroup>
-                  <col className="w-[15%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[11.5%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[11.5%]" />
+                  <col className="w-[13.5%]" />
+                  <col className="w-[11.5%]" />
                   <col className="w-[11%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
                 </colgroup>
               }
             >
               <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
                 <tr>
                   <th className="border-r border-slate-100 px-3 py-2.5">Customer / Pharmacy</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5">Distributor</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5">Region</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Distributor / Region</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Requests</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
                   <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
-                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Exact Rows</th>
-                  <th className="px-3 py-2.5 text-right">Fallback Rows</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage / Gap</th>
+                  <th className="px-3 py-2.5 text-right">Exact / Fallback rows</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.rows.map((row) => (
                   <tr className="border-t border-slate-100" key={row.value}>
                     <td className="border-r border-slate-100 px-3 py-2.5 font-bold text-slate-900">{row.label}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.distributorName ?? "—"}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.regionName ?? "Unmapped pharmacy"}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">
+                      <span className="block">{row.distributorName ?? "—"}</span>
+                      <span className="block font-medium text-slate-500">{row.regionName ?? "Unmapped pharmacy"}</span>
+                    </td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.requestCount)}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.marketingCost)}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
                     <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
-                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-emerald-700">{number(row.exactSalesRows)}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-amber-700">{number(row.fallbackSalesRows)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">
+                      <span className="block">{percent(row.actualRoiCoverage)}</span>
+                      <span className="block text-amber-700">Gap {money(row.coverageGap)}</span>
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-semibold">
+                      <span className="block text-emerald-700">Exact {number(row.exactSalesRows)}</span>
+                      <span className="block text-amber-700">Fallback {number(row.fallbackSalesRows)}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -863,7 +854,8 @@ export function SalesMarketingIntelligenceDashboard({
           title="Region ROI report"
         />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        // One under the other: side by side each table had 445px on a laptop for seven columns of amounts.
+        <div className="grid gap-4">
           <RoiComparisonTable
             description="ROI coverage by product line, using marketing cost allocation and attributed actual sales."
             kind="line"

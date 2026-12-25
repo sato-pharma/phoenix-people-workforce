@@ -749,11 +749,11 @@ export async function SatoslimDashboard({
             <AdminTableShell title="By day" description="Newest first. Returns are counted on the day the agency's sheet says the order came back; a day with none on a loaded sheet reads None.">
               <FitTable
                 columns={[
-                  { label: "Day", width: "34%" },
-                  { label: "Orders", width: "16%", align: "right" },
+                  { label: "Day", width: "29%" },
+                  { label: "Orders", width: "17%", align: "right" },
                   { label: "Units", width: "16%", align: "right" },
                   { label: "Value", width: "20%", align: "right" },
-                  { label: "Returns", width: "14%", align: "right" },
+                  { label: "Returns", width: "18%", align: "right" },
                 ]}
                 rows={[...new Set([...read.summary.days.map((d) => d.day), ...read.summary.returnDays.map((d) => d.day)])]
                   .sort()

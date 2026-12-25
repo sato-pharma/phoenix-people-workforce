@@ -203,10 +203,10 @@ function HospitalsSection({ hospitals }: { hospitals: NearbyHospital[] }) {
             cols={
               <colgroup>
                 <col className="w-[24%]" />
-                <col className="w-[10%]" />
+                <col className="w-[11.5%]" />
                 <col className="w-[16%]" />
                 <col className="w-[16%]" />
-                <col className="w-[34%]" />
+                <col className="w-[32.5%]" />
               </colgroup>
             }
           >

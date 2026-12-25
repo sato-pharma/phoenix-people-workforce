@@ -904,9 +904,9 @@ export function CompanyVacationReportTable({
                       <col style={{ width: "19%" }} />
                       <col style={{ width: "13%" }} />
                       <col style={{ width: "13%" }} />
-                      <col style={{ width: "8%" }} />
+                      <col style={{ width: "9%" }} />
                       <col style={{ width: "14%" }} />
-                      <col style={{ width: canApprove ? "20%" : "33%" }} />
+                      <col style={{ width: canApprove ? "19%" : "32%" }} />
                       {canApprove ? <col style={{ width: "13%" }} /> : null}
                     </colgroup>
                     <thead className="bg-slate-50 text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">

@@ -19,6 +19,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { cairoDate, cairoDateTime, cairoDayMonthTime12h, utcDate } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
@@ -112,8 +113,8 @@ function ListedAsCell({ range, row }: { range: CeoApprovalsRange; row: Marketing
 
 function RequestCodeLink({ row }: { row: MarketingCeoApprovalRow }) {
   return (
-    <Link className="break-all font-bold text-slate-900 hover:text-orange-700 hover:underline" href={row.href}>
-      {row.requestCode}
+    <Link className="break-words font-bold text-slate-900 hover:text-orange-700 hover:underline" href={row.href}>
+      <BreakableCode value={row.requestCode} />
     </Link>
   );
 }
