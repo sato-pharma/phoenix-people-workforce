@@ -79,7 +79,7 @@ const BY_REP_COLUMNS: ExportColumn[] = [
   { key: "strong", label: "Strong on their own", numeric: true, width: 20 },
   { key: "open", label: "Nobody has decided", numeric: true, width: 20 },
   { key: "settled", label: "Settled", numeric: true, width: 12 },
-  { key: "withdrawn", label: "The evidence gave way", numeric: true, width: 22 },
+  { key: "withdrawn", label: "Withdrawn by Phoenix", numeric: true, width: 22 },
 ];
 
 const DASH = "-";

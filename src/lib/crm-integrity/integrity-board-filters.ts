@@ -20,7 +20,7 @@ import { distinctValues } from "@/lib/phoenix-crm/validation-review-filters";
 /** Whether the finding stands on its own or only alongside others. */
 export type IntegrityStrength = "all" | "strong" | "corroborating";
 
-/** Where the case sits: nobody has decided it, the Super Admin has, or its own evidence gave way. */
+/** Where the case sits: nobody has decided it, the Super Admin has, or Phoenix withdrew it by itself. */
 export type IntegrityStanding = "all" | "open" | "settled" | "withdrawn";
 
 /** Whether a photograph is kept for the case. "None kept" is an ordinary answer, not a gap. */
@@ -144,7 +144,7 @@ export const INTEGRITY_STANDING_LABELS: Record<IntegrityStanding, string> = {
   all: "Open, settled and withdrawn",
   open: "Nobody has decided it",
   settled: "Settled",
-  withdrawn: "The evidence gave way",
+  withdrawn: "Withdrawn by Phoenix",
 };
 
 export const INTEGRITY_PHOTO_LABELS: Record<IntegrityPhoto, string> = {

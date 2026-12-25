@@ -26,11 +26,7 @@ import { pmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
 import { PHOENIX_CRM_TEAM_STARTS_TABLE, parsePhoenixTeamStart } from "@/lib/crm/phoenix-team-starts";
 import { invalidateRepRanksCache } from "@/lib/dashboard/invalidation";
 import { hrIdLookupKeys, normalizeHrIdForAccess } from "@/lib/hr-id";
-import {
-  judgeLaterSignboardReading,
-  readStoredSignboardVerdict,
-  type StoredSignboardVerdict,
-} from "@/lib/phoenix-crm/location-integrity";
+import { judgeSignboardCase } from "@/lib/phoenix-crm/location-integrity";
 import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
 import { groupPlanByTerritory } from "@/lib/phoenix-crm/report-rules";
 import { seatsWithRealActivity } from "@/lib/phoenix-crm/server/daily-digest";
@@ -38,6 +34,7 @@ import { callPhoenixCrm, chunk } from "@/lib/phoenix-crm/server/db";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { seatOccupants } from "@/lib/phoenix-crm/scope";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { loadSignboardCaseFacts } from "@/lib/phoenix-crm/server/signboard-case-facts";
 import { loadPhoenixCrmConfig, openLineCodes } from "@/lib/phoenix-crm/server/settings";
 import { PHOENIX_CRM_DEFAULT_SETTINGS } from "@/lib/phoenix-crm/types";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
@@ -276,8 +273,9 @@ async function readIntegrityFlags(seatIds: readonly string[], from: string, to: 
  * the pillar honours is unreachable for exactly these cases. Measured on production 2026-10-12, the
  * night the pillar first counted place cases at all: three live cases, three reps, all three already
  * withdrawn on the board (`ابراهيم عبدالوافى` re-read `match` at 13:24 Cairo, 38 minutes after the
- * compound-name fix shipped). `judgeLaterSignboardReading` is the board's own rule, unchanged and
- * pure — an `unjudged` re-read still withdraws nothing, and a case with no later reading stands.
+ * compound-name fix shipped). `judgeSignboardCase` is the board's own rule, unchanged and pure: since
+ * 25 Dec 2026 (owner, "Build it") it also drops a case whose reading was judged again to a match, whose
+ * photo was replaced, or whose customer left the list. An `unjudged` re-read still withdraws nothing.
  */
 async function readIntegrityPlaceCases(seatIds: readonly string[], from: string, to: string): Promise<RankPlaceCase[]> {
   const candidates: Array<{ placeId: string; source: string; filedAt: string | null; flags: string[]; case: RankPlaceCase }> = [];
@@ -339,33 +337,25 @@ async function readIntegrityPlaceCases(seatIds: readonly string[], from: string,
 }
 
 /**
- * Drop the cases a later reading of the same signboard has taken the ground out from under.
+ * Drop the signboard cases that need nobody any more, by the board's own rule on the board's own facts.
  *
- * Only the signboard pass keeps a re-readable verdict anywhere (`judgeLaterSignboardReading` returns
- * null for every other source), so this read is the flagged places' own `signboard_check` and nothing
- * else. 🔴 IT FAILS TOWARDS CHARGING THE CASE: a place whose current verdict could not be read keeps
- * its case counted, which is also where the board leaves it, so the two screens still agree.
+ * Only a signboard case can be finished this way (`judgeSignboardCase` returns null for every other
+ * source). 🔴 IT FAILS TOWARDS CHARGING THE CASE: a place that could not be read keeps its case counted,
+ * which is also where the board leaves it, so the two screens still agree. A settled case never gets
+ * this far: `rankCountedFlags` has already dropped it.
  */
 async function dropWithdrawnPlaceCases(
   candidates: ReadonlyArray<{ placeId: string; source: string; filedAt: string | null; flags: string[]; case: RankPlaceCase }>,
 ): Promise<RankPlaceCase[]> {
-  const placeIds = [...new Set(candidates.filter((entry) => entry.source === "signboard").map((entry) => entry.placeId).filter(Boolean))];
-  const verdicts = new Map<string, StoredSignboardVerdict>();
-  for (const part of chunk(placeIds, 50)) {
-    const { data, error } = await db().from("phoenix_crm_places").select("id, signboard_check").in("id", part);
-    if (error) break;
-    for (const place of (data ?? []) as Array<{ id: string; signboard_check: unknown }>) {
-      const stored = readStoredSignboardVerdict(place.signboard_check);
-      if (stored) verdicts.set(String(place.id), stored);
-    }
-  }
+  const facts = await loadSignboardCaseFacts(candidates.filter((entry) => entry.source === "signboard").map((entry) => entry.placeId));
   return candidates
     .filter((entry) => {
-      const later = judgeLaterSignboardReading({
+      const later = judgeSignboardCase({
         source: entry.source,
         flags: entry.flags,
         filedAt: entry.filedAt,
-        stored: verdicts.get(entry.placeId) ?? null,
+        settled: false,
+        facts: facts.get(entry.placeId) ?? null,
       });
       return later === null || !later.withdrawsFlag;
     })

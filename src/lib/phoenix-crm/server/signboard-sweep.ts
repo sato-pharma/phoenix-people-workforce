@@ -545,7 +545,8 @@ export async function rereadUnreadablePlacesOnce(
 // rulings on ؤ/ئ, the dotted letters and the paper photo). Every place keeps the reader's signs in
 // `signboard_check.signs`, so judging them again under today's rules costs nothing. Only the two changes
 // `signboardRejudge` names are ever written. 🔴 A CASE ON HIS INTEGRITY BOARD IS LISTED, NEVER SETTLED
-// HERE: a sign the reader filed as another doctor's that now names the customer is his to close.
+// HERE. Since 25 Dec 2026 (owner, "Build it") the board itself withdraws a sign the reader filed as another
+// doctor's that now names the customer (`judgeSignboardCase`); until then it was his to close by hand.
 
 export type SignboardRejudgeRow = {
   placeId: string;
