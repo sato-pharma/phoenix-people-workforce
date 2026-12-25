@@ -56,6 +56,7 @@ import { type CSSProperties, Fragment, useCallback, useEffect, useId, useMemo, u
 import { ApprovalNavBadge, GroupNavBadge } from "@/components/layout/nav-badge";
 import { useIsNavItemLocked } from "@/components/layout/module-lock-context";
 import { hasNewPage, NameWithNewDot, NewPageDot, useNewPages } from "@/components/layout/new-page-dot";
+import { useSeason } from "@/components/layout/season-provider";
 import {
   getNavigationSections,
   navigationHomePathByMode,
@@ -77,6 +78,7 @@ import {
   type PermissionLookup,
 } from "@/lib/navigation/active-path";
 import { applyPersonalLayout, type PersonalNavigationLayout } from "@/lib/navigation/personal-layout";
+import { CHRISTMAS_MENU } from "@/lib/theme/season";
 import { cn } from "@/lib/utils";
 
 // ── Shared admin palette — matches the top navigation bar exactly ────────────
@@ -1566,6 +1568,7 @@ function SidebarBrand({
   onNavigate?: () => void;
   rail?: boolean;
 }) {
+  const season = useSeason();
   const homePath = commandCenterHomeRoles.has(currentRole as PhoenixRole)
     ? resolveLandingPathForRole(currentRole)
     : navigationHomePathByMode[mode];
@@ -1581,7 +1584,7 @@ function SidebarBrand({
           href={homePath}
           onClick={onNavigate}
         >
-          <Image alt={`${systemIdentity.brandName} Admin`} className="h-11 w-11 object-contain" height={44} src={systemAssets.adminRailMark} width={44} />
+          <Image alt={`${systemIdentity.brandName} Admin`} className="h-11 w-11 object-contain" height={44} src={season ? CHRISTMAS_MENU.face : systemAssets.adminRailMark} width={44} />
         </Link>
       );
     }
@@ -1610,7 +1613,7 @@ function SidebarBrand({
           className="h-auto w-full object-contain"
           height={252}
           priority
-          src={systemAssets.adminSidebarLockup}
+          src={season ? CHRISTMAS_MENU.logo : systemAssets.adminSidebarLockup}
           width={696}
         />
       </Link>
@@ -1724,7 +1727,7 @@ export function Sidebar({
       // begins — and the surfaces that must still cover the sidebar are all above 40: the mobile
       // drawer at z-50 and the command palette at z-[60].
       className={cn(
-        "sticky top-0 z-40 hidden h-screen shrink-0 flex-col lg:flex",
+        "phx-side-menu sticky top-0 z-40 hidden h-screen shrink-0 flex-col lg:flex",
         transitionsReady && "transition-[width] duration-200",
         isAdmin
           ? cn("border-r text-slate-100", ADMIN_SIDEBAR_BORDER, ADMIN_SIDEBAR_BG)
@@ -1792,7 +1795,7 @@ export function MobileSidebar({
       />
       <aside
         className={cn(
-          "absolute inset-y-0 left-0 flex w-[min(90vw,320px)] flex-col shadow-2xl transition-transform duration-200",
+          "phx-side-menu absolute inset-y-0 left-0 flex w-[min(90vw,320px)] flex-col shadow-2xl transition-transform duration-200",
           isAdmin ? cn("border-r text-slate-100", ADMIN_SIDEBAR_BORDER, ADMIN_SIDEBAR_BG) : "border-r border-phx-line bg-white",
           open ? "translate-x-0" : "-translate-x-full",
         )}

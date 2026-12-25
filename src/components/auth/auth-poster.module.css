@@ -894,3 +894,86 @@
     transition: none;
   }
 }
+
+/* --- Christmas, until 10 January 2027 (src/lib/theme/season.ts), all from the owner's own five pictures: his tree and gifts
+   stand in the corner behind the wing, the tree of 2027 on the floor behind the letters, the gold balls hang from the ceiling,
+   snow lies on the letters, and Sign in is crimson. Without the season none of it is drawn or even fetched. --- */
+
+.balls,
+.tree {
+  display: none;
+}
+
+:global(html[data-season="christmas"]) .balls,
+:global(html[data-season="christmas"]) .tree {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+:global(html[data-season="christmas"]) .tree {
+  top: calc(548 * var(--k));
+  left: calc(50% + 203 * var(--k));
+  width: calc(214 * var(--k));
+  aspect-ratio: 2 / 3;
+  background: url("/brand/season/tree.webp") 50% 100% / contain no-repeat;
+}
+
+:global(html[data-season="christmas"]) .balls {
+  top: 0;
+  left: calc(50% - 437 * var(--k));
+  width: calc(210 * var(--k));
+  aspect-ratio: 480 / 417;
+  background: url("/brand/season/balls.webp") 0 0 / 100% auto no-repeat;
+}
+
+:global(html[data-season="christmas"]) .go {
+  border-color: #c9545a;
+  background: linear-gradient(90deg, transparent, rgb(20 0 0 / 27%)), linear-gradient(#b52a36, #74131d);
+}
+
+:global(html[data-season="christmas"]) .go:hover {
+  background: linear-gradient(90deg, transparent, rgb(20 0 0 / 27%)), linear-gradient(#a3222e, #650f18);
+}
+
+/* The snow falls in the hall: behind the words and the form. */
+:global(html):has(.page) :global(.phx-snow) {
+  z-index: 1;
+}
+
+:global(html):has(.page) :global(.phx-snow > i) {
+  background-color: #f4e4cd;
+}
+
+@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) {
+  /* Its foot is behind the step of the name, and its year stands over the letters. */
+  :global(html[data-season="christmas"]) .tree {
+    top: calc(402 * var(--k));
+    left: calc(var(--from) + 792 * var(--k));
+    width: calc(300 * var(--k));
+  }
+
+  :global(html[data-season="christmas"]) .hall {
+    background-image: url("/brand/season/hall.webp");
+  }
+
+  /* His tree stands where the first torch hung, so it hangs a little further in, as he drew it, and further back. */
+  :global(html[data-season="christmas"]) .torch[data-torch="near"] {
+    top: calc(128 * var(--k));
+    left: calc(var(--from) + 267 * var(--k));
+    width: calc(81.6 * var(--k));
+  }
+
+  :global(html[data-season="christmas"]) .balls {
+    left: calc(var(--from) + 874 * var(--k));
+    width: calc(178 * var(--k));
+  }
+}
+
+/* In a narrower window the form comes over that place. */
+@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) and (max-aspect-ratio: 17 / 10) {
+  :global(html[data-season="christmas"]) .tree,
+  :global(html[data-season="christmas"]) .balls {
+    display: none;
+  }
+}

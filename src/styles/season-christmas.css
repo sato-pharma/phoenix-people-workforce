@@ -1,0 +1,365 @@
+/* src/styles/season-christmas.css
+   ---------------------------------------------------------------------------------------------------
+   PHOENIX IN ITS CHRISTMAS DRESS, UNTIL 10 JANUARY 2027 (owner, 25 Dec 2026: red then green, gold balls in a row, a
+   tree with 2027 on it, a little snow, everywhere; "we don't have to build from scratch … we can edit").
+
+   It is today's Phoenix with its colours changed, and nothing here applies without `data-season="christmas"` on <html>:
+   the date is in src/lib/theme/season.ts and it ends by itself. What each colour now says:
+
+     · the menus and table heads, black before, are FIR GREEN; the admin top bar is CRIMSON;
+     · orange WORDS and LINES are crimson; orange EDGES and pale grounds are gold;
+     · an orange BUTTON is fir green, never red: a red button here means "delete", and a red Save beside it would be
+       read as one. The delete red, the approve green and every status colour stay as they were;
+     · an orange BAR, dot or chart column is gold, and its key with it.
+
+   A map keeps its real colours (`.phx-light-island`), and paper keeps everything (`@media screen`).
+   Pinned by tests/season-christmas.test.ts. Account: docs/christmas-theme.md.
+   --------------------------------------------------------------------------------------------------- */
+
+@media screen {
+  html[data-season="christmas"] {
+    --xm-crimson: #a01b27;
+    --xm-crimson-deep: #5a0f18;
+    --xm-crimson-well: #430a11;
+    --xm-fir: #17573d;
+    --xm-fir-press: #10432e;
+    --xm-fir-deep: #0c2b20;
+    --xm-fir-well: #123a2b;
+    --xm-gold: #e3b869;
+    --xm-gold-fill: #c8892b;
+    --xm-ivory: #fcf7ec;
+
+    --color-orange-50: #fcf7ec;
+    --color-orange-100: #f8edd5;
+    --color-orange-200: #eedab0;
+    --color-orange-300: #e2c07f;
+    --color-orange-400: #d3a04a;
+    --color-orange-500: #b8242f;
+    --color-orange-600: #a01b27;
+    --color-orange-700: #86151f;
+    --color-orange-800: #6c1119;
+    --color-orange-900: #540e14;
+    --color-orange-950: #30070b;
+
+    --phx-accent: #b8242f;
+    --phx-accent-hover: #a01b27;
+    --phx-accent-press: #86151f;
+    --phx-accent-soft: #fcf7ec;
+    --phx-accent-line: #e2c07f;
+  }
+
+  /* The dark portal: its grounds and its gold stay. Words that were orange are a clear warm red. */
+  html[data-season="christmas"].dark {
+    --color-orange-50: #1d1d20;
+    --color-orange-100: #232327;
+    --color-orange-200: #2c2c31;
+    --color-orange-300: #3d3d44;
+    --color-orange-400: #f28b82;
+    --color-orange-500: #f28b82;
+    --color-orange-600: #f28b82;
+    --color-orange-700: #f28b82;
+    --color-orange-800: #f6b0a9;
+    --color-orange-900: #f8ece4;
+    --color-orange-950: #f8ece4;
+    --phx-accent: #c4323d;
+    --phx-accent-hover: #d3434d;
+    --phx-accent-press: #a62731;
+    --phx-accent-soft: #1d1d20;
+    --phx-accent-line: #8f2a33;
+    --phx-line-edge: linear-gradient(90deg, #a01b27 0%, #e3b869 14%, #7a5a2c 38%, #2f2a22 74%, #2c2c31 100%);
+    --phx-line-band: linear-gradient(90deg, #0c2b20 0%, #17573d 20%, #e3b869 50%, #a01b27 80%, #430a11 100%);
+    --phx-shade-vermilion: #5a0f18, #b8242f 66%, #d96a63;
+  }
+
+  /* ── Buttons are fir green ─────────────────────────────────────────────────────────────────────── */
+  html[data-season="christmas"] :is(button, a, label, summary, [role="button"]):is(
+      .bg-orange-500, .bg-orange-600, .bg-orange-700, .bg-phx-accent, .bg-phx-accent-hover, .bg-phx-accent-press,
+      .bg-primary, .bg-\[\#F05A1A\], .bg-\[\#f47b20\], .bg-\[\#f97316\], .bg-\[\#F97316\]
+    ) {
+    background-color: var(--xm-fir);
+    border-color: var(--xm-fir);
+  }
+  @media (hover: hover) {
+    html[data-season="christmas"] :is(button, a, label, summary, [role="button"]):is(
+        .bg-orange-500, .bg-orange-600, .bg-orange-700, .bg-phx-accent, .bg-phx-accent-hover, .bg-phx-accent-press,
+        .bg-primary, .bg-\[\#F05A1A\], .bg-\[\#f47b20\], .bg-\[\#f97316\], .bg-\[\#F97316\],
+        .hover\:bg-orange-600, .hover\:bg-orange-700, .hover\:bg-phx-accent, .hover\:bg-phx-accent-hover
+      ):hover:not(:disabled) {
+      background-color: var(--xm-fir-press);
+      border-color: var(--xm-fir-press);
+    }
+  }
+  /* The one black or navy button of a page is the menu's green. */
+  html[data-season="christmas"]:not(.dark) :is(button, a):is(.bg-slate-900, .bg-slate-950, .bg-\[\#0F172A\], .bg-\[\#111111\], .bg-black):not(.phx-side-menu *, header *) {
+    background-color: var(--xm-fir-well);
+    border-color: var(--xm-fir-well);
+  }
+  @media (hover: hover) {
+    html[data-season="christmas"]:not(.dark) :is(button, a):is(.bg-slate-900, .bg-slate-950, .bg-\[\#0F172A\], .bg-\[\#111111\], .bg-black):not(.phx-side-menu *, header *):hover:not(:disabled) {
+      background-color: var(--xm-fir);
+      border-color: var(--xm-fir);
+    }
+  }
+  /* The soft light under an orange button was orange too. */
+  html[data-season="christmas"] :is(button, a)[class*="rgba(249,115,22"],
+  html[data-season="christmas"] :is(button, a)[class*="rgba(240,90,26"] {
+    --tw-shadow: 0 1px 2px rgb(13 16 21 / 0.08);
+  }
+
+  /* A box being written in is edged in gold and green: a red edge is what a wrong answer wears. */
+  html[data-season="christmas"] :is(input, select, textarea):is(
+      .focus\:border-orange-400, .focus\:border-orange-500, .focus\:border-orange-600, .focus\:border-phx-accent, .focus\:border-phx-accent-line
+    ):focus:not(.border-rose-400) {
+    border-color: var(--xm-fir);
+    --tw-ring-color: rgb(23 87 61 / 0.18);
+  }
+  html[data-season="christmas"] :is(.admin-shell, .employee-portal-shell)
+    input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate) {
+    border-color: var(--xm-fir) !important;
+  }
+  html[data-season="christmas"] :is(.admin-shell, .employee-portal-shell) input[type="checkbox"]:is(:checked, :indeterminate) {
+    background-color: var(--xm-fir) !important;
+  }
+  html[data-season="christmas"] :is(.accent-orange-500, .accent-orange-600, .accent-phx-accent) {
+    accent-color: var(--xm-fir);
+  }
+
+  /* ── Bars, dots and drawings are gold, and so is their key ─────────────────────────────────────── */
+  html[data-season="christmas"] :is(span, div, i, li, p, td):is(.bg-orange-400, .bg-orange-500, .bg-\[\#f97316\], .bg-\[\#F97316\]):not(:where(.phx-light-island, .phx-light-island *)) {
+    background-color: var(--xm-gold-fill);
+  }
+  html[data-season="christmas"] :is([fill="#f97316" i], [fill="#f59f0a" i]):not(text, tspan, :where(.phx-light-island, .phx-light-island *)) { fill: var(--xm-gold-fill); }
+  html[data-season="christmas"] :is([fill="#ea580c" i], [fill="#f47b20" i], [fill="#f05a1a" i]):not(text, tspan, :where(.phx-light-island, .phx-light-island *)) { fill: #a01b27; }
+  html[data-season="christmas"] :is([fill="#fb923c" i], [fill="#fdba74" i]):not(text, tspan, :where(.phx-light-island, .phx-light-island *)) { fill: #dfb972; }
+  html[data-season="christmas"] [fill="#c2410c" i]:not(:where(.phx-light-island, .phx-light-island *)) { fill: #86151f; }
+  html[data-season="christmas"] [stroke="#f97316" i]:not(:where(.phx-light-island, .phx-light-island *)) { stroke: var(--xm-gold-fill); }
+  html[data-season="christmas"] :is([stroke="#ea580c" i], [stroke="#f47b20" i], [stroke="#f05a1a" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #a01b27; }
+  html[data-season="christmas"] [stop-color="#f97316" i] { stop-color: var(--xm-gold-fill); }
+  html[data-season="christmas"] :is([style*="background:#f97316" i], [style*="background-color:#f97316" i], [style*="background: rgb(249, 115, 22)"], [style*="background-color: rgb(249, 115, 22)"]):not(:where(.phx-light-island, .phx-light-island *)) {
+    background-color: var(--xm-gold-fill) !important;
+  }
+
+  /* ── Colours written out by hand ───────────────────────────────────────────────────────────────── */
+  html[data-season="christmas"]:not(.dark) :is(.text-\[\#F05A1A\], .text-\[\#f47b20\], .text-\[\#F97316\], .text-\[\#C2410C\], .hover\:text-\[\#F05A1A\]:hover, .group:hover .group-hover\:text-\[\#F05A1A\]) {
+    color: var(--xm-crimson);
+  }
+  html[data-season="christmas"] :is(span, div, i):is(.bg-\[\#F05A1A\], .bg-\[\#f47b20\]) {
+    background-color: #b8242f;
+    --tw-shadow: 0 0 #0000;
+  }
+  html[data-season="christmas"] :is(.border-\[\#F05A1A\], .border-\[\#f47b20\], .border-\[\#F97316\]):not(button, a, label) {
+    border-color: #b8242f;
+  }
+  html[data-season="christmas"]:not(.dark) :is(
+      .bg-\[\#FFF7ED\], .bg-\[\#FFF6F0\], .bg-\[\#FFF0E7\], .bg-\[\#FFF2EE\], .bg-\[\#FFF7EE\],
+      .hover\:bg-\[\#FFF6F0\]:hover, .hover\:bg-\[\#FFE8DD\]:hover
+    ) {
+    background-color: var(--xm-ivory);
+  }
+  html[data-season="christmas"]:not(.dark) :is(.border-\[\#F6D4B8\], .border-\[\#F0C3A3\], .border-\[\#F3D8C4\]) {
+    border-color: #eedab0;
+  }
+
+  /* Navy and black grounds that are not buttons: a section's band is crimson, a small tile and a dark panel are fir. */
+  html[data-season="christmas"]:not(.dark) :is(.bg-\[\#0b1f3a\], .bg-\[\#08111f\], .hover\:bg-\[\#0d2547\]:hover, .hover\:bg-\[\#13315a\]:hover) {
+    background-color: var(--xm-crimson-deep);
+  }
+  html[data-season="christmas"]:not(.dark) :is(.bg-slate-900, .bg-\[\#020617\], .bg-\[\#111820\], .bg-\[\#0F1930\]):where(:not(button, a, .phx-light-island *)) {
+    background-color: var(--xm-fir-well);
+  }
+  html[data-season="christmas"] .bg-black:has(> img[src*="phoenix-menu-logo"]) {
+    background-color: var(--xm-fir-deep);
+  }
+
+  /* The rail beside a page's name, and the line under it. */
+  html[data-season="christmas"] .bg-\[linear-gradient\(180deg\,\#F97316_0\%\,\#FB923C_45\%\,rgba\(251\,146\,60\,0\.12\)_100\%\)\] {
+    background-image: linear-gradient(180deg, #b8242f 0%, #d3a04a 60%, rgb(211 160 74 / 0.15) 100%);
+  }
+  html[data-season="christmas"] .bg-\[linear-gradient\(90deg\,rgba\(249\,115\,22\,0\.6\)_0\%\,rgba\(251\,146\,60\,0\.38\)_9\%\,rgba\(148\,163\,184\,0\.34\)_34\%\,rgba\(148\,163\,184\,0\.12\)_68\%\,rgba\(148\,163\,184\,0\)_100\%\)\] {
+    background-image: linear-gradient(90deg, #b8242f 0%, #d3a04a 12%, rgb(211 160 74 / 0.3) 40%, rgb(211 160 74 / 0.08) 70%, transparent 100%);
+  }
+  html[data-season="christmas"] .admin-shell {
+    background-image: radial-gradient(1150px 400px at 14% -6%, rgb(200 149 63 / 0.09), transparent 62%), linear-gradient(180deg, rgb(255 255 255 / 0.72) 0%, rgb(255 255 255 / 0) 340px);
+  }
+
+  /* ── Table heads ───────────────────────────────────────────────────────────────────────────────── */
+  html[data-season="christmas"]:not(.dark) :is(.admin-shell, .employee-portal-shell) thead th {
+    background-color: var(--xm-fir-well) !important;
+  }
+  html[data-season="christmas"]:not(.dark) :is(.admin-shell, .employee-portal-shell) :is(th, td) {
+    border-color: rgb(178 128 46 / 0.28) !important;
+  }
+
+  /* ── The admin's menu and top bar ──────────────────────────────────────────────────────────────── */
+  html[data-season="christmas"] .phx-side-menu,
+  html[data-season="christmas"] .phx-side-menu .bg-\[\#000000\],
+  html[data-season="christmas"] .phx-side-menu > .z-10 {
+    background-color: var(--xm-fir-deep);
+  }
+  html[data-season="christmas"] .phx-side-menu {
+    --phx-accent: #e3b869;
+    --phx-accent-line: #b48a42;
+    --phx-pale-on-dark: #b9c5ba;
+    --color-orange-400: #e3b869;
+    --color-orange-500: #e3b869;
+    border-color: rgb(227 184 105 / 0.32);
+  }
+  html[data-season="christmas"] .phx-side-menu button.bg-\[\#111111\] {
+    background-color: var(--xm-fir-well);
+    border-color: rgb(227 184 105 / 0.45);
+  }
+  /* The menu's own logo is swapped in sidebar.tsx for his picture with the hat; the page nobody finds is drawn on the server. */
+  html[data-season="christmas"] .bg-black > img[src*="phoenix-menu-logo"] {
+    content: url("/brand/season/menu-logo.webp");
+  }
+  /* The folded menu's face is painted on black, and black laid on in this way is no colour at all. */
+  html[data-season="christmas"] .phx-side-menu img[src*="menu-face"] {
+    mix-blend-mode: screen;
+  }
+  html[data-season="christmas"] .admin-shell .phx-chrome-edge {
+    --phx-navrow-ground: #0c2b20;
+  }
+  html[data-season="christmas"] .admin-shell .phx-chrome-edge > header {
+    background-color: var(--xm-crimson-deep);
+    border-color: rgb(227 184 105 / 0.5);
+  }
+  html[data-season="christmas"] .admin-shell .phx-chrome-edge > header :is(.bg-\[\#0B0B0B\], .bg-\[\#111111\], .bg-\[\#050505\], .hover\:bg-\[\#111111\]:hover, .hover\:bg-\[\#1a1a1a\]:hover) {
+    background-color: var(--xm-crimson-well);
+  }
+  html[data-season="christmas"] .admin-shell .phx-chrome-edge > header .border-\[\#333333\] {
+    border-color: rgb(227 184 105 / 0.38);
+  }
+  html[data-season="christmas"] .admin-shell .phx-chrome-edge > header {
+    --phx-pale-on-dark: #e6cdbf;
+    --phx-accent: #e3b869;
+    --color-orange-400: #e3b869;
+    --color-orange-500: #e3b869;
+  }
+
+  /* ── The portal's top bar, rail and heading ────────────────────────────────────────────────────── */
+  html[data-season="christmas"] .employee-portal-shell :is(.from-sky-500.to-emerald-500) {
+    background-image: linear-gradient(90deg, #a01b27 0%, #c8953f 50%, #17573d 100%);
+  }
+  html[data-season="christmas"] .employee-portal-shell .bg-\[\#101a31\] {
+    background-color: var(--xm-fir-deep);
+  }
+  html[data-season="christmas"] .employee-portal-command-header {
+    border-color: #7d1a25;
+    background-color: var(--xm-crimson-deep);
+  }
+  html[data-season="christmas"] .employee-portal-command-header::before {
+    border-top-color: #c8953f;
+  }
+
+  /* ── The identity banner: his wave is fir, his line crimson, and the light that runs on it stays gold ─ */
+  html[data-season="christmas"]:not(.dark) :is(.phx-sigcard-wave, main path[fill="#231e18" i]) { fill: var(--xm-fir-well); }
+  html[data-season="christmas"]:not(.dark) .phx-sigcard-name { color: #143c2c !important; }
+  html[data-season="christmas"]:not(.dark) main :is([style^="color:#f47b20" i], [style^="color: rgb(244, 123, 32)"]) { color: var(--xm-crimson) !important; }
+  html[data-season="christmas"] :is([style*="background:#f47b20" i], [style*="background: rgb(244, 123, 32)"]) { background: #b8242f !important; }
+  html[data-season="christmas"]:not(.dark) main :is([style*="background:#231e18" i], [style*="background: rgb(35, 30, 24)"], [style*="background-color: rgb(35, 30, 24)"]) { background-color: var(--xm-fir-well) !important; }
+  html[data-season="christmas"] main :is([style*="solid #f47b20" i], [style*="solid rgb(244, 123, 32)"]) { border-color: #c8953f !important; }
+
+  /* ── The gold balls in a row, along the edge of every top bar ──────────────────────────────────── */
+  html[data-season="christmas"] .phx-chrome-edge::after {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 18px;
+    background: url("/brand/season/beads.webp") 50% 0 / 56px 18px repeat-x;
+    content: "";
+    pointer-events: none;
+  }
+
+  /* The snow has settled on the phone's bar. */
+  html[data-season="christmas"] .phx-phone-bar::before {
+    position: absolute;
+    right: -6px;
+    bottom: calc(100% - 6px);
+    left: -6px;
+    height: 15px;
+    background: url("/brand/season/drift.webp") 50% 100% / 100% 100% no-repeat;
+    content: "";
+    pointer-events: none;
+  }
+
+  /* ── The tree, standing in the snow at the foot of every menu ───────────────────────────────────────────────────────── */
+  html[data-season="christmas"] .phx-side-menu::after,
+  html[data-season="christmas"] .phx-side-foot::after {
+    position: relative;
+    z-index: 10;
+    flex: none;
+    width: 100%;
+    height: 160px;
+    background: url("/brand/season/drift.webp") 50% 100% / 108% 26px no-repeat, url("/brand/season/tree-small.webp") 50% 8px / auto 138px no-repeat;
+    content: "";
+    pointer-events: none;
+  }
+  html[data-season="christmas"] .phx-side-menu::after {
+    border-top: 1px solid rgb(227 184 105 / 0.28);
+  }
+  html[data-season="christmas"] .phx-side-foot::after {
+    height: 90px;
+    background-position: 30% 100%, 50% 0;
+    background-size: 190px 15px, auto 82px;
+  }
+  /* A short window keeps its rows. */
+  @media (max-height: 640px) {
+    html[data-season="christmas"] .phx-side-menu::after,
+    html[data-season="christmas"] .phx-side-foot::after {
+      display: none;
+    }
+  }
+
+  /* ── A little snow ─────────────────────────────────────────────────────────────────────────────── */
+  .phx-snow {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;
+  }
+  /* The name of a flake is its place in the row (`--n`); everything else about it comes from that. */
+  .phx-snow > i {
+    position: absolute;
+    top: -26px;
+    left: var(--x);
+    width: var(--s);
+    height: var(--s);
+    background-color: #9db6c9;
+    -webkit-mask: url("/brand/season/flake.svg") 50% 50% / 100% 100% no-repeat;
+    mask: url("/brand/season/flake.svg") 50% 50% / 100% 100% no-repeat;
+    opacity: 0;
+    animation: phx-snow-fall var(--t) linear var(--d) infinite;
+    will-change: transform;
+  }
+  html.dark .phx-snow > i {
+    background-color: #d8cfc4;
+  }
+  /* A phone and a tablet carry eight, which fall for about a minute and rest: a rep's battery has a day's work to do. */
+  @media (max-width: 1023px) {
+    .phx-snow > i {
+      animation-iteration-count: 2;
+    }
+    .phx-snow > i:nth-child(n + 9) {
+      display: none;
+    }
+  }
+}
+
+/* transform and opacity only, the two a browser moves without painting again: people keep these pages open all day. */
+@keyframes phx-snow-fall {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
+  6% { opacity: var(--o); }
+  30% { transform: translate3d(calc(var(--w) * 1), 32vh, 0) rotate(100deg); }
+  60% { transform: translate3d(calc(var(--w) * -0.6), 64vh, 0) rotate(190deg); }
+  88% { opacity: var(--o); }
+  100% { opacity: 0; transform: translate3d(calc(var(--w) * 0.5), 106vh, 0) rotate(330deg); }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .phx-snow {
+    display: none;
+  }
+}

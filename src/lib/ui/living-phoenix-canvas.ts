@@ -1,10 +1,12 @@
 // Draws the living phoenix: the owner's picture laid on a fine net, and the net bent by `posePhoenix`, once for each of his
 // three layers. One picture on the graphics chip, so an old tablet carries it; a browser that cannot keeps the still one.
 import { HEADS, partOf, PARTS, type PhoenixFigure } from "@/lib/ui/living-phoenix-figures";
-import { faceOf, type PhoenixGaze, type PhoenixMood, posePhoenix, stepPhoenix, stillPhoenix } from "@/lib/ui/living-phoenix-pose";
+import { faceOf, type PhoenixGaze, type PhoenixMood, posePhoenix, poseWorn, stepPhoenix, stillPhoenix } from "@/lib/ui/living-phoenix-pose";
 
 const COLUMNS = 56;
 const ROWS = 66;
+/** The net of a piece he wears, each way. */
+const FOLDS = 14;
 
 const fieldOf = ({ picture, room }: PhoenixFigure) => ({ height: picture.height + room.top + room.bottom, width: picture.width + room.left + room.right });
 
@@ -34,11 +36,15 @@ const chipLine = (name: string, line: readonly (readonly [number, number])[]) =>
   return p[${line.length - 1}].y;
 }`;
 
-const fragmentOf = ({ headBox, neckLine, picture, wingLine, wingRight }: PhoenixFigure) => `#version 300 es
+/** Dressed, the head that is eye to eye has a paper in the row too: the still picture has his hat and beard on. */
+const headsInRow = (worn: PhoenixFigure["worn"]) => (worn ? HEADS : HEADS - 1);
+
+const fragmentOf = ({ headBox, neckLine, picture, wingLine, wingRight, worn }: PhoenixFigure) => `#version 300 es
 precision highp float;
 in vec2 on; out vec4 ink;
 uniform sampler2D bird; uniform sampler2D heads; uniform int part; uniform int head;
 uniform vec4 ends[2]; uniform vec2 depth[2]; uniform vec2 lids; uniform vec2 glow;
+uniform sampler2D wear; uniform vec3 paper; uniform bool dressed;
 const vec2 SIZE = vec2(${picture.width.toFixed(1)}, ${picture.height.toFixed(1)});
 const vec4 PAPER = vec4(${[headBox.left, headBox.top, headBox.right - headBox.left, headBox.bottom - headBox.top].map((side) => side.toFixed(1)).join(", ")});
 ${chipLine("neckLine", neckLine)}
@@ -49,10 +55,13 @@ vec2 across, below; // how fast the picture passes under one dot: taken before a
 
 // a shade sharper than the chip would choose, or small feathers blur
 vec4 worn(vec2 at) {
-  if (part < 2 || head == 0) return textureGrad(bird, at / SIZE, across / SIZE, below / SIZE);
   vec2 spot = (at - PAPER.xy) / PAPER.zw;
-  vec2 row = vec2(${(HEADS - 1).toFixed(1)}, 1.0) * PAPER.zw;
-  return textureGrad(heads, vec2((clamp(spot.x, 0.002, 0.998) + float(head - 1)) / ${(HEADS - 1).toFixed(1)}, spot.y), across / row, below / row);
+${worn
+    // the still picture has what he wears on it; the heads' row has not, and his collar is on the first of its papers
+    ? "  if (!dressed || part == 0 || (part == 1 && (spot.x < 0.002 || spot.x > 0.998 || spot.y > 0.998))) return textureGrad(bird, at / SIZE, across / SIZE, below / SIZE);\n  int place = part == 2 ? head : 0;"
+    : "  if (part < 2 || head == 0) return textureGrad(bird, at / SIZE, across / SIZE, below / SIZE);\n  int place = head - 1;"}
+  vec2 row = vec2(${headsInRow(worn).toFixed(1)}, 1.0) * PAPER.zw;
+  return textureGrad(heads, vec2((clamp(spot.x, 0.002, 0.998) + float(place)) / ${headsInRow(worn).toFixed(1)}, spot.y), across / row, below / row);
 }
 
 // a lid is no patch of colour: the feathers over the eye and the dark line under them slide down, the lower lid comes up
@@ -101,6 +110,14 @@ vec4 burn(vec4 feather, vec4 ends, vec2 depth, float glow) {
 void main() {
   across = dFdx(on) * 0.66;
   below = dFdy(on) * 0.66;
+${worn
+    ? `  if (part == 3) {
+    const vec2 CELL = vec2(${worn.size.width.toFixed(1)}, ${worn.size.height.toFixed(1)});
+    const vec2 ALL = CELL * vec2(${HEADS.toFixed(1)}, ${worn.pieces.length.toFixed(1)});
+    ink = textureGrad(wear, (on - paper.xy + CELL * vec2(float(head), paper.z)) / ALL, across / ALL, below / ALL);
+    return;
+  }`
+    : ""}
   vec4 feather = worn(on);
   // the wing runs a little under the body and the body under the head, so no seam opens where they meet
   float neck = neckLine(on.x) - on.y;
@@ -131,8 +148,8 @@ function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
 
 export type LivingPhoenix = {
   draw: (seconds: number, mood: PhoenixMood, gaze?: PhoenixGaze | null) => void;
-  /** Hands him the three turned heads. Until they come he looks at the person. */
-  wear: (heads: HTMLImageElement) => void;
+  /** Hands him the three turned heads, and what he wears if he wears anything. Until they come he looks at the person. */
+  wear: (heads: HTMLImageElement, worn?: HTMLImageElement) => void;
 };
 
 /** The bird on a canvas, one `draw` a frame. Null where the browser cannot draw it, and the still picture stays. */
@@ -180,6 +197,27 @@ export function wakePhoenix(figure: PhoenixFigure, canvas: HTMLCanvasElement, st
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, net, gl.STATIC_DRAW);
 
+  // What he wears has a net of its own, a small one, moved to the paper of the head he has on.
+  const worn = figure.worn;
+  const folds = new Float32Array((FOLDS + 1) ** 2 * 2);
+  const hung = new Float32Array(folds.length);
+  const pieceShape = gl.createVertexArray();
+  const pieceNet = Array.from({ length: FOLDS * FOLDS }, (_, cell) => {
+    const corner = Math.floor(cell / FOLDS) * (FOLDS + 1) + (cell % FOLDS);
+    return [corner, corner + 1, corner + FOLDS + 1, corner + 1, corner + FOLDS + 2, corner + FOLDS + 1];
+  }).flat();
+  const pieceBuffers = { at: gl.createBuffer(), rest: gl.createBuffer() };
+  if (worn) {
+    gl.bindVertexArray(pieceShape);
+    for (const name of ["at", "rest"] as const) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, pieceBuffers[name]);
+      gl.bufferData(gl.ARRAY_BUFFER, folds.byteLength, gl.DYNAMIC_DRAW);
+      input(name);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pieceNet), gl.STATIC_DRAW);
+  }
+
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   const lay = (from: HTMLImageElement, unit: number) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -196,11 +234,12 @@ export function wakePhoenix(figure: PhoenixFigure, canvas: HTMLCanvasElement, st
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const slot = (name: string) => gl.getUniformLocation(bird, name);
-  const uniform = { bird: slot("bird"), depth: slot("depth"), ends: slot("ends"), glow: slot("glow"), head: slot("head"), heads: slot("heads"), lids: slot("lids"), part: slot("part") };
+  const uniform = { bird: slot("bird"), depth: slot("depth"), ends: slot("ends"), glow: slot("glow"), head: slot("head"), heads: slot("heads"), lids: slot("lids"), part: slot("part"), ...(worn ? { dressed: slot("dressed"), paper: slot("paper"), wear: slot("wear") } : null) };
   let state = stillPhoenix();
   return {
-    wear(heads) {
+    wear(heads, clothes) {
       lay(heads, 1);
+      if (clothes) lay(clothes, 2);
       wears = HEADS - 1;
     },
     draw(seconds, mood, gaze = null) {
@@ -214,8 +253,6 @@ export function wakePhoenix(figure: PhoenixFigure, canvas: HTMLCanvasElement, st
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(bird);
-      gl.bindVertexArray(birdShape);
-      gl.bindBuffer(gl.ARRAY_BUFFER, moved);
       const face = faceOf(state);
       const head = Math.min(face.head, wears);
       const [near, far] = figure.eyes[head];
@@ -226,13 +263,41 @@ export function wakePhoenix(figure: PhoenixFigure, canvas: HTMLCanvasElement, st
       gl.uniform2fv(uniform.depth, [near.top, near.bottom, far?.top ?? 0, far?.bottom ?? 0]);
       gl.uniform2fv(uniform.lids, face.lids);
       gl.uniform2fv(uniform.glow, face.glow);
+      const hang = (behind: boolean) => {
+        if (!worn || !wears) return;
+        gl.bindVertexArray(pieceShape);
+        gl.uniform1i(uniform.part, PARTS.length);
+        for (const [row, piece] of worn.pieces.entries()) {
+          if (piece.behind[head] !== behind) continue;
+          const paper = piece.papers[head];
+          for (let at = 0; at < folds.length; at += 2) {
+            folds[at] = paper.x + (((at / 2) % (FOLDS + 1)) / FOLDS) * worn.size.width;
+            folds[at + 1] = paper.y + (Math.floor(at / 2 / (FOLDS + 1)) / FOLDS) * worn.size.height;
+          }
+          poseWorn(figure, state, piece, head, folds, hung);
+          gl.bindBuffer(gl.ARRAY_BUFFER, pieceBuffers.rest);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, folds);
+          gl.bindBuffer(gl.ARRAY_BUFFER, pieceBuffers.at);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, hung);
+          gl.uniform3f(uniform.paper ?? null, paper.x, paper.y, row);
+          gl.drawElements(gl.TRIANGLES, pieceNet.length, gl.UNSIGNED_SHORT, 0);
+        }
+      };
+      if (worn) {
+        gl.uniform1i(uniform.wear ?? null, wears ? 2 : 0);
+        gl.uniform1i(uniform.dressed ?? null, wears ? 1 : 0);
+      }
       PARTS.reduce((from, part, index) => {
+        if (part === "head") hang(true);
         posePhoenix(figure, state, part, points, posed);
+        gl.bindVertexArray(birdShape);
+        gl.bindBuffer(gl.ARRAY_BUFFER, moved);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, posed);
         gl.uniform1i(uniform.part, index);
         gl.drawElements(gl.TRIANGLES, nets[part].length, gl.UNSIGNED_SHORT, from * 2);
         return from + nets[part].length;
       }, 0);
+      hang(false);
     },
   };
 }

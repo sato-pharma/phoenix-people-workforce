@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { HallPicture } from "@/components/auth/hall-picture";
+import { useSeason } from "@/components/layout/season-provider";
 import { canvasBox, wakePhoenix } from "@/lib/ui/living-phoenix-canvas";
-import { AWAY, HALL_PHOENIX, PHONE, PHONE_PHOENIX, type PhoenixFigure } from "@/lib/ui/living-phoenix-figures";
+import { AWAY, HALL_PHOENIX, PHONE, PHONE_PHOENIX, type PhoenixFigure, wearing } from "@/lib/ui/living-phoenix-figures";
 import type { PhoenixGaze, PhoenixMood } from "@/lib/ui/living-phoenix-pose";
 
 /** How long he keeps looking at a pointer that has stopped, in milliseconds. */
@@ -28,6 +29,7 @@ function boxInUse(): "name" | "password" | null {
  * picture is what the server sends and what stays where the movement is not wanted or cannot be drawn.
  */
 export function LivingPhoenix({ leaving = false, peeking = false, refused = false }: { leaving?: boolean; peeking?: boolean; refused?: boolean }) {
+  const season = useSeason();
   const canvas = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLImageElement>(null);
   const mood = useRef<PhoenixMood>("rest");
@@ -62,7 +64,7 @@ export function LivingPhoenix({ leaving = false, peeking = false, refused = fals
     if (!onto || !picture || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const live = (figure: PhoenixFigure) => {
-      const { eye, files, picture: size } = figure;
+      const { eye, files, picture: size, worn } = figure;
       let frame = 0;
       let bird: ReturnType<typeof wakePhoenix> = null;
       let gone = false;
@@ -102,11 +104,15 @@ export function LivingPhoenix({ leaving = false, peeking = false, refused = fals
         bird = wakePhoenix(figure, onto, picture);
         if (!bird) return;
         bird.draw(0, "rest");
-        const heads = new window.Image();
-        heads.addEventListener("load", () => {
-          if (!gone) bird?.wear(heads);
+        // His turned heads, and what he wears in a season: they are put on together, or the hat would come off for a moment.
+        const wardrobe = [files.heads, ...(worn ? [worn.file] : [])].map((file) => {
+          const picture = new window.Image();
+          picture.addEventListener("load", () => {
+            if (!gone && wardrobe.every((one) => one.naturalWidth)) bird?.wear(wardrobe[0], wardrobe[1]);
+          });
+          picture.src = file;
+          return picture;
         });
-        heads.src = files.heads;
         onto.addEventListener("webglcontextlost", lost);
         window.addEventListener("pointermove", follow, { passive: true });
         seen.observe(onto);
@@ -126,22 +132,23 @@ export function LivingPhoenix({ leaving = false, peeking = false, refused = fals
     };
 
     const phone = window.matchMedia(PHONE);
-    let rest = live(phone.matches ? PHONE_PHOENIX : HALL_PHOENIX);
+    const himself = () => wearing(phone.matches ? PHONE_PHOENIX : HALL_PHOENIX, season);
+    let rest = live(himself());
     const change = () => {
       rest();
       setAwake(null);
-      rest = live(phone.matches ? PHONE_PHOENIX : HALL_PHOENIX);
+      rest = live(himself());
     };
     phone.addEventListener("change", change);
     return () => {
       phone.removeEventListener("change", change);
       rest();
     };
-  }, []);
+  }, [season]);
 
   return (
     <div aria-hidden="true" className="pointer-events-none relative h-full w-full select-none">
-      <HallPicture className={`h-full w-full ${awake ? "invisible" : ""}`} fetchPriority="high" height={HALL_PHOENIX.picture.height} onto={still} phone={PHONE_PHOENIX.files.still} wide={HALL_PHOENIX.files.still} width={HALL_PHOENIX.picture.width} />
+      <HallPicture className={`h-full w-full ${awake ? "invisible" : ""}`} fetchPriority="high" height={HALL_PHOENIX.picture.height} onto={still} phone={wearing(PHONE_PHOENIX, season).files.still} wide={wearing(HALL_PHOENIX, season).files.still} width={HALL_PHOENIX.picture.width} />
       <canvas className={`absolute max-w-none ${awake ? "" : "invisible"}`} ref={canvas} style={canvasBox(awake ?? HALL_PHOENIX)} />
     </div>
   );

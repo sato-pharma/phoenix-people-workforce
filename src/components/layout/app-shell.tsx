@@ -247,7 +247,7 @@ export async function AppShell({
               personalLayout={personalLayout}
             >
               <div className="phx-navrow-scope flex min-w-0 flex-1 flex-col">
-                <div className="sticky top-0 z-30">
+                <div className="phx-chrome-edge sticky top-0 z-30">
                   {/* VIEW AS SEAT (src/lib/auth/seat-view.ts): on every page of a view, above the
                       seat's own chrome, so a read-only view is never taken for the real seat. */}
                   {access.seatView ? (

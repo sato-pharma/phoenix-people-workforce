@@ -12,6 +12,8 @@
 /* The glow and the running light on the identity banner's orange line. */
 @import "../src/styles/portal-banner-ember.css";
 @import "../src/styles/portal-rep-rank.css";
+/* The Christmas dress, until 10 January 2027: src/lib/theme/season.ts. LAST, so it changes what the others set. */
+@import "../src/styles/season-christmas.css";
 @config "../tailwind.config.ts";
 
 @custom-variant dark (&:where(.dark, .dark *));
