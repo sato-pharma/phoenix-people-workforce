@@ -57,11 +57,15 @@ export function hasNewPage(pages: ReadonlySet<string>, items: ReadonlyArray<{ hr
  * here", red on "overdue" and amber on "locked". A screen reader hears "New".
  *
  * Always out of the flow: it takes no width, so no name is cut or broken to make room for it.
+ *
+ * THE WRAPPER HAS A SIZE OF ITS OWN, AND IT MUST. Every <svg> is capped at 100% of its box, and a box placed after
+ * the end of its parent has no room to grow into, so without one the dot is drawn 0px wide: the first version was in
+ * the page on every new row and nobody could see it (found on the live sidebar, 25 Dec 2026).
  */
 export function NewPageDot({ className, dark = false }: { className?: string; dark?: boolean }) {
   return (
     <span
-      className={cn("pointer-events-none absolute", dark ? "text-emerald-400" : "text-emerald-600", className)}
+      className={cn("pointer-events-none absolute h-1.5 w-1.5", dark ? "text-emerald-400" : "text-emerald-600", className)}
       data-new-page-dot=""
     >
       <svg aria-hidden="true" className="block h-1.5 w-1.5" viewBox="0 0 6 6">
