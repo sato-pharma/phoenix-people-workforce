@@ -24,7 +24,7 @@ import {
 } from "@/lib/coaching/landing-insights";
 import { getCompanyLineTopAchievers } from "@/lib/employee-portal/service";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
-import { getEmployeePhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
+import { getShownPhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import { getPortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
 import { readHomeNotices } from "@/lib/notifications/home-notices";
@@ -104,7 +104,7 @@ export default async function TrainingManagerOverviewPage() {
   // A rep who has since resigned is skipped and the next score fills the slot (owner, 2026-10-24),
   // so the directory is read WITH inactive rows — the default read drops exactly those people.
   const [photoMap, fullDirectory] = await Promise.all([
-    getEmployeePhotoMap(),
+    getShownPhotoMap(),
     getEmployeeDirectoryRows({ includeInactive: true }).catch(() => []),
   ]);
   const departedHrIds = new Set(

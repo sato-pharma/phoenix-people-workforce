@@ -32,6 +32,8 @@ import {
   formatEgp,
 } from "@/components/sales/target-visuals";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { useSeason } from "@/components/layout/season-provider";
+import { wornPhoto } from "@/lib/employees/season-photos";
 import { cn } from "@/lib/utils";
 import { windowCaption } from "@/lib/business-review/period-format";
 import type { RankingEntry, RankingWindowMode } from "@/lib/sales/rankings";
@@ -58,6 +60,7 @@ function initialsOf(name: string): string {
 
 function Avatar({ entry, size = "sm" }: { entry: Pick<RankingEntry, "hrId" | "name" | "hasPhoto">; size?: "sm" | "md" }) {
   const [failed, setFailed] = useState(false);
+  const season = useSeason();
   const box = size === "md" ? "h-12 w-12 text-sm" : "h-9 w-9 text-phx-sm";
   if (!entry.hasPhoto || failed) {
     return (
@@ -75,7 +78,7 @@ function Avatar({ entry, size = "sm" }: { entry: Pick<RankingEntry, "hrId" | "na
       alt=""
       className={cn("shrink-0 border border-slate-200 object-cover", box)}
       onError={() => setFailed(true)}
-      src={`/api/employees/${encodeURIComponent(entry.hrId)}/photo`}
+      src={wornPhoto(`/api/employees/${encodeURIComponent(entry.hrId)}/photo`, season)}
     />
   );
 }

@@ -4,11 +4,14 @@ import { assertPermission, canSeeEmployee, type AccessContext } from "@/lib/auth
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import {
   clearEmployeePhoto,
+  dressedEmployeePhoto,
   employeePhotoEtag,
   readImagePayload,
+  streamDressedPhoto,
   streamEmployeePhoto,
   uploadEmployeePhoto,
 } from "@/lib/employees/employee-photo";
+import { WEAR_PARAM } from "@/lib/employees/season-photos";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -91,6 +94,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ hrId
       throw new Error("Not authenticated.");
     }
     const { hrId } = await params;
+    const asked = new URL(request.url).searchParams;
+    // The same person in the season's clothes, when the address asks and one was made (season-photos.ts). A photo that
+    // ships with the app is already open to whoever is signed in, so its dressed copy is too; an uploaded one is held
+    // to the same rule as the photo it was made from. With none, the address answers with the photo itself.
+    const dressed = asked.has(WEAR_PARAM) ? await dressedEmployeePhoto(hrId) : null;
+    if (dressed) {
+      if (!dressed.bundled) await assertCanViewTargetPhoto(access, hrId);
+      const headers = { "Cache-Control": asked.has("v") ? "private, max-age=86400, must-revalidate" : "private, no-cache", ETag: dressed.etag };
+      if (request.headers.get("if-none-match") === dressed.etag) return new NextResponse(null, { status: 304, headers });
+      const picture = await streamDressedPhoto(dressed.path);
+      if (picture) return new NextResponse(new Uint8Array(picture), { status: 200, headers: { "Content-Type": "image/jpeg", ...headers } });
+    }
     await assertCanViewTargetPhoto(access, hrId);
     // HOW LONG THE BROWSER KEEPS IT (cache audit, 2026-10-26). A link carrying `?v=` (photoRouteFor,
     // versioned by the photo's own update time) names one picture for good, so it keeps a day. A BARE

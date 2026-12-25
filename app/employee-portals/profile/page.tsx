@@ -30,6 +30,7 @@ import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { formatDateOnly } from "@/lib/date-only";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { getEmployeePortalShellData } from "@/lib/employee-portal/service";
+import { storedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
@@ -117,7 +118,8 @@ export default async function EmployeePortalProfilePage() {
 
   const { employee, hrContract } = data;
   const displayHrId = formatHrIdForDisplay(employee.hrId) ?? employee.hrId;
-  const uploadedPhoto = employee.photoUrl ?? null;
+  // Where a photo is changed it is shown as it is on file, never in the season's clothes.
+  const uploadedPhoto = await storedEmployeePhotoUrl(employee.hrId).catch(() => null);
   const currentPhotoUrl = uploadedPhoto ?? employeeProfileImageForHrId(employee.hrId);
   const photoInitials = employee.fullName
     .split(/\s+/)

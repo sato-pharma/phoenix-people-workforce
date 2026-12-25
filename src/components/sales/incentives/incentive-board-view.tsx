@@ -48,6 +48,8 @@ import {
   type ClosingSummary,
   type IncentiveBoardData,
 } from "@/lib/incentives/incentive-board";
+import { useSeason } from "@/components/layout/season-provider";
+import { wornPhoto } from "@/lib/employees/season-photos";
 import { cn } from "@/lib/utils";
 
 const SHOW_LABELS: Record<BoardShow, string> = {
@@ -64,6 +66,7 @@ function initialsOf(name: string): string {
 
 function Avatar({ rep }: { rep: Pick<BoardRep, "hasPhoto" | "hrId" | "name"> }) {
   const [failed, setFailed] = useState(false);
+  const season = useSeason();
   if (!rep.hasPhoto || failed) {
     return (
       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center border border-slate-200 bg-slate-100 text-phx-sm font-black text-slate-500">
@@ -78,7 +81,7 @@ function Avatar({ rep }: { rep: Pick<BoardRep, "hasPhoto" | "hrId" | "name"> }) 
       className="h-9 w-9 shrink-0 border border-slate-200 object-cover"
       loading="lazy"
       onError={() => setFailed(true)}
-      src={`/api/employees/${encodeURIComponent(rep.hrId)}/photo`}
+      src={wornPhoto(`/api/employees/${encodeURIComponent(rep.hrId)}/photo`, season)}
     />
   );
 }
