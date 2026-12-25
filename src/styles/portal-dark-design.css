@@ -283,6 +283,11 @@
     background-image: linear-gradient(0deg, var(--phx-shade-taupe));
   }
 
+  /* A bar that brings its colour inline is shaded the same way, over whatever feather it wears. */
+  html.dark .employee-portal-shell [style*="width"][style*="background-color"]:empty:not(.phx-light-island, .phx-light-island *) {
+    background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 68%, rgba(255, 236, 220, 0.16));
+  }
+
   /* ── The big figure is a figure ─────────────────────────────────────────────────────────────────
      A card's headline number is the page's cream ink; the bar under it says how it stands. Yellow, green
      and orange numbers in a row were the noise he pointed at. A word or a small count keeps its feather. */

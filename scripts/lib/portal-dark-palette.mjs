@@ -724,7 +724,7 @@ export function buildPortalDarkCss(root) {
   // render, so the attribute is matched in both forms. A thin rule in a decorative hue takes the
   // orange; its tinted icon chip (the same hue at a low alpha) becomes a grey chip with an orange
   // icon. A green or a red chip (New this closing, Stopped buying) keeps its meaning in its feather.
-  // An EMPTY element filled inline with a cold or a green colour is a chart's swatch or bar, and turns
+  // An EMPTY element filled inline with a vivid colour is a chart's swatch or bar, and turns
   // into the same feather the chart's own shapes do. A MAP's legend wears phx-light-island on each
   // swatch, because a map's pins keep their real colours.
   const inlineRules = [];
@@ -752,12 +752,13 @@ export function buildPortalDarkCss(root) {
     });
     const chips = vivid.filter((hex) => isMeaningHue(hex) && ["green", "red"].includes(hueFamily(hex)));
     for (const [feather, hexes] of byFeather(chips, "word")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => ["0", "1", "2"].flatMap((d) => [`[style*="${h}${d}" i]`, `[style*="rgba(${rgb(h)}, 0.${d}"]`])).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${feather} !important; }`);
-    const cold = vivid.filter((hex) => ["green", "teal", "blue", "violet", "pink"].includes(hueFamily(hex)));
-    for (const [feather, hexes] of byFeather(cold, "shape")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`]).join(", ")}):empty${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    const drawn = vivid.filter((hex) => hueFamily(hex) !== "amber");
+    for (const [feather, hexes] of byFeather(drawn, "shape")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`]).join(", ")}):empty${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
     // A filled badge (a rank number) carries white words, so it takes the deep feather.
     const ground = (h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`];
     const strong = vivid.filter((hex) => luminance(parseColor(hex)) < 0.6 && ["green", "teal", "blue", "violet", "pink", "red"].includes(hueFamily(hex)));
-    for (const [feather, hexes] of byFeather(strong, "deep")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(ground).join(", ")}):not(:empty)${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    const badges = [...strong, ...vivid.filter((hex) => hueFamily(hex) === "orange" && luminance(parseColor(hex)) < 0.4)];
+    for (const [feather, hexes] of byFeather(badges, "deep")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(ground).join(", ")}):not(:empty)${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
     // A word coloured inline (an achievement in green or red) on a ground that is not its own. The browser
     // writes "color:" first or after a semicolon, which is what keeps "background-color:" out of these.
     const words = new Map();
