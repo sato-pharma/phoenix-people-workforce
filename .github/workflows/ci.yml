@@ -454,7 +454,9 @@ jobs:
           build_heartbeat &
           heartbeat_pid=$!
           # Its `sleep` first: a killed sleep ends the `while`, and no orphan keeps the step's output open.
-          trap 'pkill -P "$heartbeat_pid" 2>/dev/null; kill "$heartbeat_pid" 2>/dev/null; true' EXIT
+          # 🔴 EACH HALF ANSWERS FOR ITSELF WITH `|| true` (25 Dec 2026). The step runs under `bash -e`, inside a trap
+          # too: when the heartbeat had already gone, its `kill` failed and a finished build was reported red (#1602).
+          trap 'pkill -P "$heartbeat_pid" 2>/dev/null || true; kill "$heartbeat_pid" 2>/dev/null || true' EXIT
           build_once() {
             date +%s > "$RUNNER_TEMP/phx-attempt-start"
             timeout --kill-after=30s 10m bash -eo pipefail -c '
