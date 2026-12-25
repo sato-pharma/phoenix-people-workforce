@@ -10,6 +10,8 @@ import {
 import { writeAuditLog, writeRequiredAuditLog, type AuditEntityType } from "@/lib/admin/audit";
 import {
   canManageExcuseRecordsFor,
+  EXCUSE_ADMIN_STATUS_OPTIONS,
+  excuseAdminChangeNow,
   excuseAdminDecisionColumns,
   excuseAdminEditRefusal,
   parseExcuseAdminStatus,
@@ -966,7 +968,16 @@ function assertExcuseAdmin(access: AccessContext) {
 
 export async function updateExcuseRequestAsAdmin(
   access: AccessContext,
-  input: { excuseDate?: unknown; excuseType?: unknown; reply?: unknown; requestId: string; status?: unknown },
+  input: {
+    excuseDate?: unknown;
+    excuseType?: unknown;
+    /** The reply and the status the edit form was opened on (excuseAdminChangeNow). */
+    openedReply?: unknown;
+    openedStatus?: unknown;
+    reply?: unknown;
+    requestId: string;
+    status?: unknown;
+  },
 ): Promise<EmployeeExcuseRequest> {
   assertExcuseAdmin(access);
   const existing = await fetchRequestById(input.requestId);
@@ -976,18 +987,25 @@ export async function updateExcuseRequestAsAdmin(
   if (!excuseType) throw new Error("Excuse type must be morning or afternoon.");
   const status = parseExcuseAdminStatus(input.status);
   if (!status) throw new Error("Choose a valid status.");
-  const next: ExcuseAdminChange = {
-    excuseDate: validateDateOnly(input.excuseDate),
-    excuseType,
-    reply: typeof input.reply === "string" ? cleanText(input.reply) : null,
-    status,
-  };
+  const replyText = (value: unknown) => (typeof value === "string" ? cleanText(value) : null);
+  const openedStatus = parseExcuseAdminStatus(input.openedStatus);
   const current = {
     excuseDate: existing.excuse_date,
     excuseType: existing.excuse_type,
     managerDecisionComment: existing.manager_decision_comment,
     status: existing.status,
   };
+  const next = excuseAdminChangeNow({
+    current,
+    next: { excuseDate: validateDateOnly(input.excuseDate), excuseType, reply: replyText(input.reply), status },
+    opened: openedStatus ? { reply: replyText(input.openedReply), status: openedStatus } : null,
+  });
+  if (!next) {
+    const now = EXCUSE_ADMIN_STATUS_OPTIONS.find((option) => option.value === current.status)?.label ?? current.status;
+    throw conflictError(
+      `This request changed while the form was open: it is now "${now}". Nothing was saved. Reload the page and check it before changing its status.`,
+    );
+  }
   const actorHrId = resolveEmployeeIdentityId(access);
   const refusal = excuseAdminEditRefusal({
     current,
