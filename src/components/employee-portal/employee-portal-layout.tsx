@@ -37,6 +37,7 @@ import {
   Award,
   Trophy,
   X,
+  UserSearch,
   Users,
   BriefcaseBusiness,
   ClipboardCheck,
@@ -521,6 +522,9 @@ function buildEmployeePortalSections({
         // in their own colours (owner, 2026-10-27). `canReadMyMap` through `phoenixCrmSidebarEntries`; the page
         // gates again. `MapIcon`, never `Map`: this file builds `new Map` lookups. No `highlight`.
         ...(showMyMapTab ? [{ href: "/employee-portals/my-map", label: "My map", icon: MapIcon }] : []),
+        // Prospection — the hospitals, clinics and doctors of his area on none of our reps' lists (owner, 25 Dec 2026).
+        // My map's gate, so My map's flag; the page gates again.
+        ...(showMyMapTab ? [{ href: "/employee-portals/prospection", label: "Prospection", icon: UserSearch }] : []),
         // Far-visit week — each rep's week, clean or rejected day by day, with the map behind a rejected visit
         // (owner, 28 Nov 2026). `canReadFarVisitWeekReport` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showFarVisitWeekTab ? [{ href: "/employee-portals/far-visit-week", label: "Far-visit week", icon: CalendarRange }] : []),

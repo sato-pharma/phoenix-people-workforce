@@ -98,6 +98,72 @@ export function groupPins<T extends GeoPoint>(
   return groups;
 }
 
+/** Rounds of moving touching tiles apart; past it a crowded country view is as clear as it gets. */
+const SPREAD_ROUNDS = 24;
+
+/**
+ * The count tiles moved apart just enough to be read, each with where it is drawn (`atLat`, `atLon`).
+ *
+ * A town's AM, PM and pharmacy tiles are three groups whose means fall on nearly the same spot, so on a wide map one
+ * of the three covered the other two and the reader saw one count for a town that has three (25 Dec 2026). Tiles
+ * sharing a spot start in one row about it, in the order they came, and any two that still touch are pushed apart
+ * the shorter way. A tile standing clear is not moved, a pin on its own never is, and no count changes.
+ */
+export function spreadTiles<T>(groups: ReadonlyArray<MapGroup<T>>, zoom: number, stepPx: number): Array<MapGroup<T> & { atLat: number; atLon: number }> {
+  const spots = groups.map((group) => project(group.lon, group.lat, zoom));
+  const tiles = groups.flatMap((group, index) => (group.members.length > 1 ? [index] : []));
+  const at = spots.map((spot) => ({ ...spot }));
+  const rows: number[][] = [];
+  for (const tile of tiles) {
+    const row = rows.find((members) => Math.abs(spots[members[0]].x - spots[tile].x) < stepPx / 2 && Math.abs(spots[members[0]].y - spots[tile].y) < stepPx / 2);
+    if (row) row.push(tile);
+    else rows.push([tile]);
+  }
+  for (const row of rows) {
+    if (row.length < 2) continue;
+    const x = row.reduce((sum, tile) => sum + spots[tile].x, 0) / row.length;
+    const y = row.reduce((sum, tile) => sum + spots[tile].y, 0) / row.length;
+    row.forEach((tile, place) => {
+      at[tile] = { x: x + (place - (row.length - 1) / 2) * stepPx, y };
+    });
+  }
+  for (let round = 0; round < SPREAD_ROUNDS; round += 1) {
+    let moved = false;
+    for (let left = 0; left < tiles.length; left += 1) {
+      for (let right = left + 1; right < tiles.length; right += 1) {
+        const one = at[tiles[left]];
+        const two = at[tiles[right]];
+        const overX = stepPx - Math.abs(two.x - one.x);
+        const overY = stepPx - Math.abs(two.y - one.y);
+        // Half a pixel of overlap is the outline touching the outline: left alone, or the rounds never settle.
+        if (overX <= 0.5 || overY <= 0.5) continue;
+        moved = true;
+        if (overX < overY) {
+          const push = (two.x >= one.x ? overX : -overX) / 2;
+          one.x -= push;
+          two.x += push;
+        } else {
+          const push = (two.y >= one.y ? overY : -overY) / 2;
+          one.y -= push;
+          two.y += push;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return groups.map((group, index) => {
+    if (at[index].x === spots[index].x && at[index].y === spots[index].y) return { ...group, atLat: group.lat, atLon: group.lon };
+    return { ...group, ...unproject(at[index], zoom) };
+  });
+}
+
+/** `project`, undone. */
+function unproject(spot: { x: number; y: number }, zoom: number): { atLat: number; atLon: number } {
+  const size = TILE_SIZE * 2 ** zoom;
+  const turn = Math.PI * (1 - (2 * spot.y) / size);
+  return { atLat: (Math.atan(Math.sinh(turn)) * 180) / Math.PI, atLon: (spot.x / size) * 360 - 180 };
+}
+
 /**
  * Where each point lands in a drawn picture `width` × `height`, the territory filling it with `padding` to
  * spare. A fractional scale, so a district fills the card as well as the country does; one point, or points

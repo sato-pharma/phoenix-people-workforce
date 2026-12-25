@@ -3,6 +3,7 @@
 // This is the DM's evidence page as much as his decision page: rejecting the top-ranked rep has to
 // be justifiable to that rep, so the runners-up and the deterministic reasons are on screen next to
 // the buttons, and every earlier rejection is shown as a chain rather than as a mystery.
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { EmployeePortalEmptyState, EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { DecisionActions } from "@/components/approvals-hub/decision-actions";
 import { PersonPhoto } from "@/components/people/person-photo";
@@ -23,7 +24,9 @@ export default async function EarlyBirdApprovalsPage() {
       description="Confirm the fortnight's Early Bird, or reject down to the next candidate."
       title="Early Bird"
     >
-      {children}
+      <ApprovalTabs chart="early_bird" label="Recommendations">
+        {children}
+      </ApprovalTabs>
     </EmployeePortalPageShell>
   );
 
