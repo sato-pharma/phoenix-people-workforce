@@ -1715,6 +1715,36 @@ A new outside service gets its entry in the pull request that adds it.
 
 Pinned by `tests/integrations-registry.test.ts`.
 
+## The saved-key message (25 December 2026)
+
+The owner asked for one Telegram when a key he saved is in use on both the website and the background worker ("Add
+that message"). A key saved on Railway restarts the two services one by one, minutes later, and a restart can fail
+while the old copy keeps answering, which is what happened to one of the worker's two rebuilds that day.
+
+1. Each of the two services writes its own row in `public.service_key_fingerprints` when it starts: its start time and
+   a fingerprint of every key it holds. A variable is a key when the Integrations page's registry lists it or its name
+   says so (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PIN`); `RAILWAY_*` never is.
+2. The worker looks once a minute. While nothing has changed that is one read of two small rows. When a fingerprint
+   differs from what he was last told (`announced`), it asks both public addresses for `/api/healthz` `startedAt`, so
+   a container that started and never took traffic is not counted.
+3. It sends once, then stores `announced`. The idempotency key is the two start times and the names.
+
+| What it finds | What he gets |
+| --- | --- |
+| Both services answering with the new key | "the website and the background worker have both been using it since 12:54" |
+| Only one of them ever had this key | The same for that one, and "the background worker does not have this key" |
+| One still without it fifteen minutes after the last restart | "A saved key is not on both services", naming which |
+| An ordinary deploy, a key taken away, the very first record | Nothing |
+
+🔴 **No key is stored.** A fingerprint is eight characters of an HMAC-SHA256 under `PHOENIX_AUTH_SECRET`, over the name
+and the value. It shows that a key changed and leads nowhere else. When `PHOENIX_AUTH_SECRET` itself changes, every
+fingerprint does, so only that one key is named; a second key saved in the same restart is not reported.
+
+"In use" means the service has loaded the key. It does not mean the provider accepts it, and no message says so. A
+key saved on the mailbox robot's own service alone is not watched. Rules and wording: `saved-key-notice-rules.ts`; IO:
+`saved-key-notice.ts`, started from `instrumentation.ts` in production only. Telegram only, on the System health alerts
+audience. Pinned by `tests/saved-key-notice.test.ts`.
+
 ## The off-site copy of the evidence photos (14 December 2026)
 
 The owner's words: "Cloudflare R2. An off-site copy of the evidence photos. The Drive backup covers only the
