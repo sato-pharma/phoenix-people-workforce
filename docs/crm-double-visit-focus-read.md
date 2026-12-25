@@ -157,3 +157,24 @@ The first open is not what this changes: it reads the settled weeks, about fifty
 - **Never move either read below the first `await`.** `tests/portal-home-card-reads.test.ts` delays the probe and the
   roster and fails if a visit read waits for either.
 - **The recent days are never kept.** A visit saved a minute ago is on the next open, as before.
+
+## The older weeks come back together, and no page waits (25 Dec 2026, "Fix Training Manager")
+
+The Training Manager's page took 3.6 to 4.6 s on a first open, because it waited for this panel, and the panel alone
+took 3.1 s. The Training Manager and the eight probationers it shows had double visits in most weeks of the year, so
+about 24 settled weeks went to the database one request each, four at a time. The database itself needs 0.1 to 0.4 s
+for a quarter of the year.
+
+- `phx_crm_double_visit_rows` answers a stretch of days in one json array, so no row cap applies. It holds the visits
+  door's own rows under the door's own filters; the app still collapses repeat saves and credits the visits.
+- `settledWeekReader` gathers every week asked for in the same moment and reads them in stretches of 13 weeks. Each week
+  is still kept for the hour, and shared, on its own. A week between two asked-for ones comes along and is dropped.
+- `queryVisits` sends a read there only when `fitsOneDoubleVisitStatement` accepts every option it carries, and only the
+  panel's settled weeks ask (`inOneStatement`). A database without the function gets the week-by-week read.
+- The Training Manager's page streams the panel, as the landings do.
+
+Measured on production data from the spare laptop: eight managers' panels were identical, their first opens went from
+1.8 to 6.9 s to 1.4 to 3.4 s, and the Training Manager's page from 3.4 to 4.1 s to 1.6 to 2.0 s.
+
+- **Do not raise `pageSize` instead.** A server with a row cap answers a short page with no error, and the read would end
+  there.

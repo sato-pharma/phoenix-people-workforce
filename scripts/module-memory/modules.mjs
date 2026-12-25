@@ -1529,6 +1529,7 @@ const HAND_MODULES = [
     globs: [
       "src/lib/double-visit-analytics/service.ts",
       "tests/private-calendar-double-visit-days*",
+      "tests/double-visit-weeks-in-one-request*",
     ],
     keywords: ["double-visit focus", "focus panel", "double visit panel", "settled weeks", "withoutVisitDetail", "shareSettledWeeks", "getDoubleVisitPortalFocus", "double_visit_focus"],
     tables: [],

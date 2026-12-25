@@ -618,14 +618,14 @@ export type PortalHomeSnapshot = {
    */
   roleCards?: Promise<PortalHomeRoleExtras> | null;
   /**
-   * District, Regional and National Sales Manager, Product Manager and Group Product Manager only,
+   * District, Regional and National Sales Manager, Product, Group Product and Training Manager only,
    * and only when the page asked for it (`streamDvFocus`): the double-visit focus — the trend, the
    * scope coverage and the probation watchlist at the foot of the landing — handed over STILL
    * RUNNING. It walks every double visit in the company since the trend's first month, and the whole
    * landing used to wait for that walk before it could draw its identity band. While this is set,
    * `dvFocus` on the snapshot itself is null and must be read from here. It never rejects (a failed
    * read resolves null, the same as the awaited field). Absent everywhere else, so the home API route
-   * and the Training Manager page still get `dvFocus` whole.
+   * still gets `dvFocus` whole.
    */
   dvFocusCard?: Promise<DoubleVisitPortalFocus | null> | null;
 };
@@ -677,9 +677,10 @@ const STREAM_ROLE_EXTRAS_ROLES = new Set([
 ]);
 
 /**
- * The roles whose landing streams the double-visit focus: exactly the PortalCommandCenter layouts
- * that draw it through `StreamedDoubleVisitFocus`. The Training Manager holds a focus too but is left
- * awaited: her landing never draws it, and her own page reads `dvFocus` off a whole snapshot.
+ * The roles whose page streams the double-visit focus: exactly the PortalCommandCenter layouts that draw
+ * it through `StreamedDoubleVisitFocus`, and the Training Manager's own page (25 Dec 2026, "Fix Training
+ * Manager": the whole page waited 2.5 s for it). The Training Manager's landing never draws it, so it is
+ * not read there at all (`landingSkips`).
  */
 const STREAM_DV_FOCUS_ROLES = new Set([
   "District Manager",
@@ -687,6 +688,7 @@ const STREAM_DV_FOCUS_ROLES = new Set([
   "Regional Manager",
   "Product Manager",
   "Group Product Manager",
+  "Training Manager",
 ]);
 
 /**
@@ -718,7 +720,7 @@ export function landingSkips(role: string): LandingSkips {
     planCount: LANDING_WITHOUT_PLAN_COUNT.has(role),
     leaveLeft: LANDING_WITHOUT_LEAVE_LEFT.has(role),
     earlyBirds: !LANDING_WITH_EARLY_BIRDS.has(role),
-    dvFocus: DV_FOCUS_ROLES.has(role) && !STREAM_DV_FOCUS_ROLES.has(role),
+    dvFocus: role === "Training Manager",
   };
 }
 
@@ -1238,7 +1240,7 @@ export async function getPortalHomeSnapshot(
      */
     streamRoleExtras?: boolean;
     /**
-     * The landing's double-visit managers only (see STREAM_DV_FOCUS_ROLES): hand the double-visit
+     * The double-visit managers' own pages only (see STREAM_DV_FOCUS_ROLES): hand the double-visit
      * focus back unawaited, on `dvFocusCard`. The same rule as `streamRepCards` — only a caller that
      * renders the promise through Suspense may ask; the JSON home route must not.
      */

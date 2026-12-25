@@ -17,6 +17,7 @@ const PEOPLE_IDS_RPC = "phx_crm_people_ids";
 const PEOPLE_VISITS_RPC = "phx_crm_people_visits";
 const PEOPLE_CHECKINS_RPC = "phx_crm_people_checkins";
 const PEOPLE_PLANS_RPC = "phx_crm_people_plans";
+const DOUBLE_VISITS_RPC = "phx_crm_double_visit_rows";
 
 /** The columns of one tuple, in the function's order. Change one, change the migration. */
 export const PEOPLE_VISIT_TUPLE_COLUMNS = [
@@ -38,6 +39,30 @@ export const PEOPLE_VISIT_TUPLE_COLUMNS = [
   "visit_type",
   "visit_type_description",
   "phoenix_customer_validated",
+] as const;
+
+export const DOUBLE_VISIT_TUPLE_COLUMNS = [
+  "id",
+  "crm_visit_id",
+  "visit_date",
+  "agent_crm_id",
+  "agent_hr_id",
+  "agent_name",
+  "contact_crm_id",
+  "contact_name",
+  "customer_name",
+  "crm_save_date",
+  "double_crm_id",
+  "double_hr_id",
+  "double_name",
+  "double2_crm_id",
+  "double2_hr_id",
+  "double2_name",
+  "companion_hr_ids",
+  "ampm",
+  "visit_type",
+  "visit_type_description",
+  "speciality",
 ] as const;
 
 export const PEOPLE_CHECKIN_TUPLE_COLUMNS = ["id", "agent_crm_id", "agent_hr_id", "contact_crm_id", "check_date"] as const;
@@ -78,10 +103,10 @@ async function readTuples<Row>(rpc: string, args: Record<string, unknown>, place
   const { data, error } = await getSupabaseAdmin().rpc(rpc, args);
   if (error) {
     if (isMissingRpcError(error)) return null;
-    throw new Error(`Could not read the ${what} of these people: ${error.message}`);
+    throw new Error(`Could not read the ${what}: ${error.message}`);
   }
   // Anything but an array is a broken answer, never "they did nothing": that sentence accuses people.
-  if (!Array.isArray(data)) throw new Error(`Could not read the ${what} of these people: the answer was not a list.`);
+  if (!Array.isArray(data)) throw new Error(`Could not read the ${what}: the answer was not a list.`);
   return (data as unknown[][]).map((tuple) => {
     const row: Record<string, unknown> = {};
     for (const [column, place] of places) row[column] = tuple[place];
@@ -136,7 +161,35 @@ export async function readPeopleVisitRows<Row>(input: {
       p_visit_types: input.visitTypes ? [...input.visitTypes] : null,
     },
     places,
-    "visits",
+    "visits of these people",
+  );
+}
+
+/**
+ * The company's double visits of a stretch of days, in the visits door's id order (25 Dec 2026, "Fix Training
+ * Manager"): a week was a request of its own, and the double-visit panel reads most of the year.
+ */
+export async function readDoubleVisitRows<Row>(input: {
+  from: string;
+  to: string;
+  excludedCrmIds: readonly number[];
+  projection: string;
+  visitTypes: readonly number[];
+  kpiOnly: boolean;
+}): Promise<Row[] | null> {
+  const places = tuplePlacesOf(input.projection, DOUBLE_VISIT_TUPLE_COLUMNS);
+  if (!places) return null;
+  return readTuples<Row>(
+    DOUBLE_VISITS_RPC,
+    {
+      p_excluded_crm_ids: [...input.excludedCrmIds],
+      p_from: input.from,
+      p_kpi_only: input.kpiOnly,
+      p_to: input.to,
+      p_visit_types: [...input.visitTypes],
+    },
+    places,
+    "double visits",
   );
 }
 
@@ -160,7 +213,7 @@ export async function readPeopleCheckinRows<Row>(input: {
       p_to: `${input.to}T23:59:59Z`,
     },
     places,
-    "check-ins",
+    "check-ins of these people",
   );
 }
 
@@ -172,6 +225,6 @@ export async function readPeoplePlanRows<Row>(input: { from: string; to: string;
     PEOPLE_PLANS_RPC,
     { p_crm_ids: [...input.people.crmIds], p_from: input.from, p_hr_ids: [...input.people.hrIds], p_to: input.to },
     places,
-    "plans",
+    "plans of these people",
   );
 }

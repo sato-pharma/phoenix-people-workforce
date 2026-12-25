@@ -214,7 +214,7 @@ fold splits off is in its parent's group by itself.
 | `crm` — Field CRM analytics (iReports360) — visits, KPIs, reps lists and plans | `src/lib/{crm,crm-integrity,customer-360,customer-identity,customer-master,double-visit-analytics,visits-report,field-activity,weekly-planning}/**` and 10 more |
 | `crm-board-reads` — Field CRM — how a board reads: the shared minute-old copies and the one-statement functions | `src/lib/crm/{shared-windows,reps-list,reps-list-board,reps-weekly-plans-board,plan-board,contact-trade,rep-kpi-reports-data,region-brick,people-rows}.ts` and 5 more |
 | `crm-doctor-lists` — Doctor lists — the contact master, its refresh and the list changes | `src/lib/crm/contact-lists/**` and 8 more |
-| `crm-double-visit-focus` — Field CRM — the double-visit focus panel on a manager's home | `src/lib/double-visit-analytics/service.ts` and 1 more |
+| `crm-double-visit-focus` — Field CRM — the double-visit focus panel on a manager's home | `src/lib/double-visit-analytics/service.ts` and 2 more |
 | `crm-field-reports` — Field reports — the Visits Report and Younis | `src/lib/{visits-list,younis}/**` and 3 more |
 | `crm-kpis` — KPIs — the board, its three reports and the manager rows | `src/lib/crm/kpis*` and 5 more |
 | `crm-sync` — Field CRM sync — the retired iReports360 sync's record, the cutover switch and the housekeeping timer | `src/lib/crm/{sync-run-groups,cutover,housekeeping-scheduler,vendor-row-types}.ts` and 2 more |

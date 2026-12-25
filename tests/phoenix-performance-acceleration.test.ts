@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DV_FOCUS_ROLES, landingSkips } from "../src/lib/employee-portal/home-snapshot.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -355,12 +356,16 @@ function testCommandCenterDoubleVisitFocusStreams() {
   const stream = read("src/components/employee-portal/dashboards/double-visit-focus-stream.tsx");
   assert.match(stream, /if \(snapshot\.dvFocusCard\) return snapshot\.dvFocusCard;\s*return Promise\.resolve\(snapshot\.dvFocus\);/, "a whole snapshot still draws its own focus");
   assert.match(stream, /<Suspense fallback=\{<MmSectionSkeleton title="Your Double-Visit Trend" \/>\}>/, "the panel shows a visible loading state while it runs");
-  // Her landing never draws the focus and her own page reads a whole snapshot: never streamed away.
-  assert.doesNotMatch(
-    snapshot.slice(snapshot.indexOf("const STREAM_DV_FOCUS_ROLES"), snapshot.indexOf("const emptyRoleExtras")),
-    /Training Manager/,
-    "the Training Manager keeps her focus awaited",
-  );
+  // The Training Manager's landing never draws the focus, and their own page streams it (25 Dec 2026, "Fix Training
+  // Manager"): the whole page waited for it.
+  const training = read("app/employee-portals/training-manager/page.tsx");
+  assert.match(training, /getPortalHomeSnapshot\(access, \{ streamDvFocus: true \}\)/, "RED the Training Manager's page asks for the focus streamed, and for nothing else");
+  assert.match(training, /<StreamedDoubleVisitFocus snapshot=\{snapshot\} \/>/, "RED and draws it under its own Suspense");
+  assert.doesNotMatch(training, /snapshot\.dvFocus\b/, "RED never from the (now null) streamed field");
+  for (const role of DV_FOCUS_ROLES) {
+    assert.equal(landingSkips(role).dvFocus, role === "Training Manager", `RED ${role}: only the landing that never draws the focus leaves it unread`);
+    assert.ok(snapshot.split("const STREAM_DV_FOCUS_ROLES")[1].split("]);")[0].includes(`"${role}"`), `RED ${role} streams it wherever it is drawn`);
+  }
 }
 
 // "fix the portal home slow opens" (2026-11-01): plan adherence, the interviews, the CV folders and the Early

@@ -13,7 +13,7 @@ import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
 import { indexCheckinsByAgentContactDay, pickCheckinForVisit } from "@/lib/crm/checkin-match";
-import { readPeopleCheckinRows, readPeopleCrmIds, readPeopleVisitRows, type PeopleIds } from "@/lib/crm/people-rows";
+import { readDoubleVisitRows, readPeopleCheckinRows, readPeopleCrmIds, readPeopleVisitRows, type PeopleIds } from "@/lib/crm/people-rows";
 // The doors read the UNIFIED VIEWS: iReports360 rows, and — for a team that works in Phoenix CRM, from
 // its start — that team's own Phoenix visits instead of its reps' vendor rows (phoenix-team-starts.ts).
 // CRM_VISITS_TABLE stays for the two IDENTITY reads only — who a CRM id belonged to is a fact about the
@@ -1104,6 +1104,26 @@ export function fitsOneStatement(options: Record<string, unknown>, door: "visits
   return Object.entries(options).every(([name, value]) => value === undefined || value === false || known.has(name));
 }
 
+/** What a one-statement read of the company's double visits may carry. Any other filter walks the pages. */
+const ONE_STATEMENT_DOUBLE_VISIT_FILTERS: ReadonlySet<string> = new Set([
+  "dateFrom",
+  "dateTo",
+  "doubleOnly",
+  "visitTypes",
+  "kpiOnly",
+  "columns",
+  "pageSize",
+  "sliceDays",
+  "inOneStatement",
+]);
+
+/** The company twin of {@link fitsOneStatement}: a window of double visits naming nobody. Pure, exported for its unit test. */
+export function fitsOneDoubleVisitStatement(options: Record<string, unknown>): boolean {
+  if (options.inOneStatement !== true || options.doubleOnly !== true || !options.dateFrom || !options.dateTo) return false;
+  if (!Array.isArray(options.visitTypes) || options.visitTypes.length === 0) return false;
+  return Object.entries(options).every(([name, value]) => value === undefined || value === false || ONE_STATEMENT_DOUBLE_VISIT_FILTERS.has(name));
+}
+
 /**
  * Every CRM id these people's own visits and plans carry between two days, ascending, in one request. `null` when the
  * database has not got the function yet. Departed agents are left out of the visits, as in every read here.
@@ -1409,7 +1429,8 @@ export async function queryVisits<T = CrmVisitRow>(
     reuseRecentWindow?: boolean;
     /** Opt-in, for an `agentCrmOrHrIds` read of a window: the people travel as a parameter and every row comes back
      * in one request (people-rows.ts), so a whole line can be named. The same rows in the same order; a filter or a
-     * column the function does not carry, or a database without it, walks the pages. */
+     * column the function does not carry, or a database without it, walks the pages. A `doubleOnly` window that
+     * names nobody comes back the same way. */
     inOneStatement?: boolean;
   },
 ): Promise<T[]> {
@@ -1436,6 +1457,17 @@ export async function queryVisits<T = CrmVisitRow>(
         ? (collapseDuplicateVisitSubmissions(rows as unknown as DuplicateVisitDetectionRow[]) as unknown as T[])
         : rows;
     }
+  }
+  if (fitsOneDoubleVisitStatement(options)) {
+    const rows = await readDoubleVisitRows<T>({
+      excludedCrmIds: await getEffectiveExcludedAgentCrmIds(),
+      from: options.dateFrom as string,
+      kpiOnly: options.kpiOnly === true,
+      projection: withIdColumn(options.columns ?? "*"),
+      to: options.dateTo as string,
+      visitTypes: options.visitTypes ?? [],
+    });
+    if (rows) return rows;
   }
   const supabase = getSupabaseAdmin();
   // Started beside the exclusion reads below, so it adds no wait of its own.
@@ -1612,10 +1644,11 @@ export const DOUBLE_VISIT_SLICE_DAYS = 7;
  * same contact-day stop counts once here everywhere this door is used, instead of each consumer
  * re-deriving its own dedup rule.
  *
- * A company window is read a WEEK per request ({@link DOUBLE_VISIT_SLICE_DAYS}), not a day.
+ * A company window is read a WEEK per request ({@link DOUBLE_VISIT_SLICE_DAYS}), not a day, or whole in one
+ * (`inOneStatement`).
  */
 export async function getDoubleVisitRows<T = CrmVisitRow>(
-  options: Omit<CrmVisitFilter, "doubleOnly"> & { columns?: string; includeResignedAgents?: boolean; pageSize?: number; sliceDays?: number },
+  options: Omit<CrmVisitFilter, "doubleOnly"> & { columns?: string; includeResignedAgents?: boolean; inOneStatement?: boolean; pageSize?: number; sliceDays?: number },
 ): Promise<T[]> {
   const rows = await queryVisits<T & DuplicateVisitDetectionRow>({
     ...options,
