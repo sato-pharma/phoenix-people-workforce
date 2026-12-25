@@ -44,6 +44,20 @@ function MergeVerdict({ group }: { group: DuplicateCustomerGroup }) {
   );
 }
 
+/**
+ * Why a pair whose names are not spelled alike is here (owner, 25 Dec 2026: "Make the page list them"), and
+ * what to look at before anybody acts on it. The two signs answer it; the names alone do not.
+ */
+function SameDoor({ door }: { door: NonNullable<DuplicateCustomerGroup["door"]> }) {
+  return (
+    <p className="mt-2 break-words text-xs font-semibold text-sky-800">
+      {door.meters === 0 ? "At the same door" : `At the same door, ${door.meters} m apart`}
+      {door.sameName ? ", with the same name" : ", and one name is the short form of the other"}
+      {door.specialitiesDiffer ? ", but two specialities" : ""}. Read the sign in both photos first.
+    </p>
+  );
+}
+
 function GroupNames({ group }: { group: DuplicateCustomerGroup }) {
   return (
     <ul className="space-y-1">
@@ -82,7 +96,7 @@ export default async function PhoenixCrmDuplicateCustomersPage() {
       <AdminPageHero
         eyebrow="CRM"
         title="One doctor, two rows"
-        description="Where one rep's own list holds the same customer twice — the same name spelled one way or two, on one seat. It is housekeeping, not a flag: nobody is accused of anything, and the rep is never shown it. Removing one is still the district manager's and SFE's two-step request."
+        description="Where one rep's own list holds the same customer twice — the same name spelled one way or two, or a short name beside the full one at the same door. It is housekeeping, not a flag: nobody is accused of anything, and the rep is never shown it. Removing one is still the district manager's and SFE's two-step request."
         icon={<CopyCheck className="h-3.5 w-3.5" />}
       />
 
@@ -91,7 +105,7 @@ export default async function PhoenixCrmDuplicateCustomersPage() {
           icon={<CopyCheck className="h-5 w-5" />}
           label="Customers held twice"
           value={view.groups.length}
-          description="Each one is a name on a single rep's list"
+          description="Each one is a doctor on a single rep's list"
           tone="orange"
           size="compact"
         />
@@ -116,14 +130,14 @@ export default async function PhoenixCrmDuplicateCustomersPage() {
       {view.groups.length === 0 ? (
         <AdminCallout tone="success">
           <span>
-            No rep&rsquo;s list holds the same customer twice. The check reads every list in the company, and a name is only counted when the
-            spelling matches and the specialities do not disagree.
+            No rep&rsquo;s list holds the same customer twice. The check reads every list in the company, and counts a name when the
+            spelling matches and the specialities do not disagree, or when a short name stands at the same door as the full one.
           </span>
         </AdminCallout>
       ) : (
         <AdminTableShell
           title="The same customer, twice on one list"
-          description="Two rows a rep cannot be asked to visit separately. Each group is one seat and one name; the spellings are shown exactly as they were typed, because the difference between them is usually the whole story."
+          description="Two rows a rep cannot be asked to visit separately. Each group is one seat and one doctor; the spellings are shown exactly as they were typed, because the difference between them is usually the whole story."
         >
           {/* Desktop: the full table. `table-fixed` with a colgroup, never a min-width in a scroller. */}
           <div className="hidden lg:block">
@@ -147,6 +161,7 @@ export default async function PhoenixCrmDuplicateCustomersPage() {
                     <td className="break-words px-5 py-4 text-sm text-slate-700">{group.territoryName ?? "—"}</td>
                     <td className="px-5 py-4">
                       <GroupNames group={group} />
+                      {group.door ? <SameDoor door={group.door} /> : null}
                       <MergeVerdict group={group} />
                     </td>
                   </tr>
@@ -163,6 +178,7 @@ export default async function PhoenixCrmDuplicateCustomersPage() {
                 <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">{group.territoryName ?? "—"}</p>
                 <div className="mt-2">
                   <GroupNames group={group} />
+                  {group.door ? <SameDoor door={group.door} /> : null}
                   <MergeVerdict group={group} />
                 </div>
               </div>
