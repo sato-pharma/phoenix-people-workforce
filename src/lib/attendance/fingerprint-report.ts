@@ -564,6 +564,25 @@ function statusFromFlexibleHours(input: {
 // ceiling cut it, and the rest of the month would vanish without a word.
 const PUNCH_PAGE = 1000;
 
+/** What a day's punches say about one person: present, and whether late or short. Carries no money. */
+export type FingerprintDayStatus = Pick<FingerprintReportRow, "dateIso" | "employeeHrId" | "lateMinutes" | "status">;
+
+/**
+ * The report's days for a screen that shows attendance only, without the CRM.
+ *
+ * The CRM explains a day and cancels its DEDUCTION; it never changes the four fields handed back here.
+ * Reading it costs every visit of every medical rep in the range (30,500 rows for eight weeks), which the
+ * /admin attendance trend waited 16 seconds for and showed nowhere (25 Dec 2026). The money and the labels
+ * are left out on purpose: without the CRM they would charge a day a real visit excuses.
+ */
+export async function getFingerprintDayStatuses(range: { dateFrom: string; dateTo: string }): Promise<{ rows: FingerprintDayStatus[]; truncated: boolean }> {
+  const report = await getFingerprintAttendanceReport(range, async () => ({ detailMap: new Map(), fieldVisitMap: new Map(), leaveMap: new Map() }));
+  return {
+    rows: report.rows.map(({ dateIso, employeeHrId, lateMinutes, status }) => ({ dateIso, employeeHrId, lateMinutes, status })),
+    truncated: report.truncated,
+  };
+}
+
 export async function getFingerprintAttendanceReport(input: {
   dateFrom?: string;
   dateTo?: string;
@@ -580,7 +599,7 @@ export async function getFingerprintAttendanceReport(input: {
   jobTitle?: string;
   search?: string;
   status?: string;
-} = {}): Promise<FingerprintReportData> {
+} = {}, readCrmActivity: typeof getCrmActivityDayMaps = getCrmActivityDayMaps): Promise<FingerprintReportData> {
   const hasDateRange = isDateInput(input.dateFrom) && isDateInput(input.dateTo);
   const dateFrom = normalizeDateInput(input.dateFrom, "");
   const dateTo = normalizeDateInput(input.dateTo, "");
@@ -763,7 +782,7 @@ export async function getFingerprintAttendanceReport(input: {
     loadApprovedHalfDayVacationMap(employeeHrIds, dateFrom, dateTo),
     getApprovedLeaveDayMap({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
     getApprovedExcuseDayMap({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
-    getCrmActivityDayMaps({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
+    readCrmActivity({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
     getPlanOfficeDayDetailMap({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
   ]);
 
