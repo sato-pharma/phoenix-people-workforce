@@ -30397,6 +30397,37 @@ ALTER FUNCTION public.phx_crm_rep_list_summary_groups() OWNER TO postgres;
 COMMENT ON FUNCTION public.phx_crm_rep_list_summary_groups() IS 'The open crm_contact_assignments rows grouped by (agent_hr_id, agent_crm_id, list_type), as one jsonb array of [first_id, agent_crm_id, agent_hr_id, list_type, rows, synced_at] ordered by first_id. Read by getRepListSummaries (src/lib/crm/contact-lists.ts). See supabase/migrations/20261123160756_crm_rep_contact_list_summaries_in_one_statement.sql.';
 
 --
+-- Name: phx_crm_visit_rows(date, date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_crm_visit_rows(p_from date, p_to date) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(
+        v.agent_crm_id, v.agent_hr_id, v.agent_name, v.ampm, v.contact_crm_id, v.crm_save_date, v.crm_visit_id,
+        v.double_crm_id, v.double_hr_id, v.double_name, v.double2_hr_id, v.double2_name, v.is_unplanned,
+        v.speciality, v.visit_date, v.visit_type, case when v.visit_type = -30 then v.comment end
+      )
+      order by v.id
+    ),
+    '[]'::jsonb
+  )
+  from public.crm_visits_unified v
+  where v.visit_date between p_from and p_to;
+$$;
+
+ALTER FUNCTION public.phx_crm_visit_rows(p_from date, p_to date) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_crm_visit_rows(p_from date, p_to date); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_crm_visit_rows(p_from date, p_to date) IS 'Every crm_visits_unified row of a stretch of days, departed agents included, one tuple per visit in id order: [agent_crm_id, agent_hr_id, agent_name, ampm, contact_crm_id, crm_save_date, crm_visit_id, double_crm_id, double_hr_id, double_name, double2_hr_id, double2_name, is_unplanned, speciality, visit_date, visit_type, comment of a type -30 visit]. Read by readCompanyVisitRows (src/lib/crm/company-visit-rows.ts) for the Business Review. See supabase/migrations/20261225131119_phx_crm_visit_rows_in_one_statement.sql.';
+
+--
 -- Name: phx_crm_week_plans(date, date, integer, text[]); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -114206,6 +114237,13 @@ GRANT ALL ON FUNCTION public.phx_crm_open_assignments() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() TO service_role;
+
+--
+-- Name: FUNCTION phx_crm_visit_rows(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_crm_visit_rows(p_from date, p_to date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_crm_visit_rows(p_from date, p_to date) TO service_role;
 
 --
 -- Name: FUNCTION phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]); Type: ACL; Schema: public; Owner: postgres
