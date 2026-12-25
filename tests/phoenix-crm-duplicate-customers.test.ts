@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { customerIdSlices, groupSameRepDuplicates, oneRowPerDoctor } from "../src/lib/phoenix-crm/server/duplicate-customers.ts";
+import { customerIdSlices, groupSameRepDuplicates, nearestDoorMeters, oneRowPerDoctor, pairShortForms, SAME_DOOR_METERS } from "../src/lib/phoenix-crm/server/duplicate-customers.ts";
 import { customerKindForMatching } from "../src/lib/phoenix-crm/speciality-list.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -94,6 +94,34 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   // A lone row is not a duplicate, however it is spelled.
   assert.equal(groupSameRepDuplicates([row("احمد زغبي", "1")]).size, 0, "one row is not a duplicate");
 
+  // ── A short name beside the full one, at one door (owner, 25 Dec 2026: "Make the page list them") ──
+  // The spelling rule cannot see these: 24 such pairs were found by reading photographs, and every one was
+  // one doctor. The names below are invented; the shapes are the ones production held.
+  const shortForms = (...names: string[]) => pairShortForms(names.map((name, index) => row(name, String(index + 1)))).map(([shorter, longer]) => [shorter.name, longer.name]);
+  assert.deepEqual(shortForms("سامي علي فريد", "سامي فريد"), [["سامي فريد", "سامي علي فريد"]], "a middle name left out, the shorter one first whatever the order read");
+  assert.equal(shortForms("سامي فريد", "سامي فريد منصور").length, 1, "a last name left out");
+  assert.equal(shortForms("دكتور سامي فريد", "سامي فريد منصور").length, 1, "a title is not a word of the name");
+  assert.equal(shortForms("سامي عبد الله فريد", "سامي عبدالله فريد").length, 1, "عبد الله and عبدالله are one word, which the spelling rule reads as two names");
+  assert.equal(shortForms("نبيل حسن حسن", "نبيل سعيد حسن").length, 1, "a word written twice to fill the third box is that word once");
+  assert.equal(shortForms("سامي زغبى", "سامي علي زغبي").length, 1, "the spellings the board folds are folded here too");
+  assert.equal(shortForms("علي حسن علي", "علي حسن الصاوي").length, 0, "every word is counted: two doctors in one building shared two words of three");
+  assert.equal(shortForms("سامي منصور فريد", "سامي فريد").length, 1, "in order");
+  assert.equal(shortForms("سامي فريد منصور", "سامي منصور فريد").length, 0, "the same words in another order are another name");
+  assert.equal(shortForms("فريد منصور", "سامي فريد منصور").length, 0, "the first name must be the same — the son is not the father");
+  assert.equal(shortForms("سامي", "سامي فريد").length, 0, "a one-word name is never evidence, at any door");
+  assert.equal(
+    pairShortForms([{ ...row("مستشفى العياط", "1"), kind: "AM" as const }, { ...row("مستشفى صدر العياط", "2"), kind: "AM" as const }]).length,
+    0,
+    "doctors only: an account is named after its town, and these are two hospitals",
+  );
+  const near = { lat: 26.55, lon: 31.69 };
+  assert.equal(nearestDoorMeters([near], []), null, "a doctor with no clinic on file stands at no door");
+  assert.equal(nearestDoorMeters([near], [near]), 0);
+  assert.equal(nearestDoorMeters([{ lat: 30, lon: 31 }, near], [near]), 0, "the nearest of a doctor's clinics decides");
+  const metersNorth = (meters: number) => nearestDoorMeters([near], [{ lat: near.lat + meters / 111_195, lon: near.lon }])!;
+  assert.ok(metersNorth(84) <= SAME_DOOR_METERS, "the widest true pair measured, 84 m, is one door");
+  assert.ok(metersNorth(400) > SAME_DOOR_METERS, "and the next one, 400 m away, is not");
+
   // ── It is housekeeping, and it never reaches the rep ─────────────────────────────────────────
   const service = stripComments(readFileSync("src/lib/phoenix-crm/server/duplicate-customers.ts", "utf8"));
   // 🔴 ITS OWN PREDICATE SINCE 2026-10-02. It borrowed the integrity board's until the owner split the
@@ -114,6 +142,13 @@ export function runPhoenixCrmDuplicateCustomerTests() {
     /speciality: customerKindForMatching\(text\(row\.customer_type\), text\(row\.speciality\)\)/,
     "the merge script reads the set the page shows",
   );
+  // 🔴 THE SAME-DOOR PAIRS ARE FOR A PERSON TO READ. The merge script takes a whole set without looking, and
+  //    the manager's picker hides a row, so neither may ever read them.
+  const script = stripComments(readFileSync("scripts/phoenix-crm-merge-same-seat-duplicates.ts", "utf8"));
+  assert.doesNotMatch(script, /pairShortForms|nearestDoorMeters/, "the merge script never merges a pair found at one door");
+  assert.equal(service.match(/pairShortForms\(/g)?.length, 1, "one caller, the page's own loader; the manager's picker never hides a row on a short name");
+  assert.match(service, /\.eq\("status", "active"\)\.is\("shared_place_id", null\)/, "a doctor's own clinic only: in a shared building every doctor stands at one door");
+  assert.match(service, /meters === null \|\| meters > SAME_DOOR_METERS/, "and no door on file, or a far one, is never listed");
   assert.doesNotMatch(
     service,
     /identityNameKey/,
@@ -122,6 +157,8 @@ export function runPhoenixCrmDuplicateCustomerTests() {
 
   const page = stripComments(readFileSync("app/(admin)/admin/phoenix-crm/duplicates/page.tsx", "utf8"));
   assert.match(page, /canReadDuplicateCustomers\(viewer\)/, "the page gates on the same predicate as the service");
+  assert.equal(page.match(/group\.door \? <SameDoor door=\{group\.door\} \/> : null/g)?.length, 2, "the table and the phone cards both say why a same-door pair is listed");
+  assert.match(page, /Read the sign in both photos first/, "and what to look at before anybody acts on it");
   assert.match(page, /redirect\("\/admin"\)/, "and refuses by redirect, so the page never describes itself to someone who may not read it");
   // 🔴 NOTHING ON IT ACTS. Removing a duplicate is the district manager's then SFE's two-step
   //    request; a button here would be a third way into a decision the owner gave to those seats.
