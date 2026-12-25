@@ -1,0 +1,6 @@
+// One fixed line, one hour, positions far apart: impossible for a line that does not move. No evening rule needed.
+import { readFileSync } from "node:fs"; const dir = process.argv[2]; const M = JSON.parse(readFileSync(`${dir}/matched.json`, "utf8"));
+const fixed = ip => /^(156\.(19[2-9]|2\d\d)|197\.(3[2-9]|4\d|5\d|6[0-3])|41\.(3[2-9]|4\d|23[2-9]))\./.test(ip); const km = (x, y) => 111.32 * Math.hypot(x.lat - y.lat, (x.lon - y.lon) * Math.cos(x.lat * Math.PI / 180));
+const g = {}; for (const v of M) if (v.lat && fixed(v.ip) && Number(v.accuracy_meters) < 100) (g[v.rep_hr_id + "|" + v.ip] ??= []).push(v);
+const out = {}; for (const [k, a] of Object.entries(g)) { let sp = 0; for (const x of a) for (const y of a) sp = Math.max(sp, km(x, y)); if (sp > 0.4) { const r = k.split("|")[0]; const o = (out[r] ??= { lines: 0, visits: 0, doctors: new Set(), days: new Set(), km: 0, joint: 0, tool: 0 }); o.lines++; o.visits += a.length; for (const v of a) { o.doctors.add(v.customer_id); o.days.add(v.visit_date); o.joint += v.kind !== "single"; o.tool += [0, 1].includes(+v.accuracy_meters); } o.km = Math.max(o.km, +sp.toFixed(1)); } }
+console.table(Object.entries(out).sort((a, b) => b[1].visits - a[1].visits).map(([r, o]) => ({ r, ...o, doctors: o.doctors.size, days: o.days.size })));

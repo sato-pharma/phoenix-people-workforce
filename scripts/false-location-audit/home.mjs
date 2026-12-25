@@ -1,0 +1,16 @@
+// For each rep: is the save's address one the same rep's own sign-ins used at night (22:00-08:00 Cairo) within 7 days? Which fixed line, how many doctors, how far apart.
+import { readFileSync } from "node:fs";
+const [dir] = process.argv.slice(2); const J = f => JSON.parse(readFileSync(`${dir}/${f}`, "utf8"));
+const M = J("matched.json"), S = J("sess.json");
+const hr = t => +new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hourCycle: "h23" }).format(t);
+const fmt = t => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(t).replace(",", "");
+const fixed = ip => /^(156\.(19[2-9]|2\d\d)|197\.(3[2-9]|4\d|5\d|6[0-3])|41\.(3[2-9]|4\d|23[2-9]))\./.test(ip);
+const dist = (a, b) => 111320 * Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180));
+const odd = v => [0, 1].includes(Number(v.accuracy_meters));
+const nights = {}; for (const s of S) { const r = (s.hr_id ?? "").toUpperCase(); if (!r || !s.ip) continue; const ip = s.ip.split(",")[0].trim(); for (const t of [Date.parse(s.created_at)]) { const h = hr(t); const w = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", weekday: "short" }).format(t); if (h >= 20 || h < 8 || w === "Fri") ((nights[r] ??= {})[ip] ??= []).push(t); } }
+const reps = [...new Set(M.map(v => v.rep_hr_id))].filter(Boolean); const rows = [];
+for (const r of reps) for (const k of [true, false]) { const s = M.filter(v => v.rep_hr_id === r && odd(v) === k && v.lat); if (!s.length) continue; const home = s.filter(v => nights[r]?.[v.ip]?.some(t => Math.abs(t - v.t) < 7 * 864e5 && Math.abs(t - v.t) > 36e5)); const homeFixed = home.filter(v => fixed(v.ip)); let far = 0; const seen = {}; for (const v of homeFixed) (seen[v.ip] ??= []).push(v); for (const a of Object.values(seen)) { let m = 0; for (const x of a) for (const y of a) m = Math.max(m, dist(x, y)); if (m > far) far = m; } rows.push({ r, k: k ? "ODD" : "normal", n: s.length, fixed: s.filter(v => fixed(v.ip)).length, home: homeFixed.length, doctors: new Set(homeFixed.map(v => v.customer_id)).size, spreadKm: +(far / 1000).toFixed(1) }); }
+const T = ["B-124", "B-141", "B-170", "B-132", "B-145", "AI-0029", "B-139", "B-143"];
+console.table(rows.filter(x => T.includes(x.r)).sort((a, b) => T.indexOf(a.r) - T.indexOf(b.r)));
+const o = rows.filter(x => !T.includes(x.r)); const tot = o.reduce((a, x) => ({ n: a.n + x.n, f: a.f + x.fixed, h: a.h + x.home }), { n: 0, f: 0, h: 0 }); console.log("all others", o.length, tot, "fixed", (100 * tot.f / tot.n).toFixed(1) + "%", "own night line", (100 * tot.h / tot.n).toFixed(1) + "%"); console.log("others highest own-night-line", o.filter(x => x.n >= 40).sort((a, b) => b.home / b.n - a.home / a.n).slice(0, 8).map(x => `${x.r} ${x.k} ${x.home}/${x.n} doctors ${x.doctors} spread ${x.spreadKm}km`));
+if (process.argv[3]) for (const v of M.filter(v => v.rep_hr_id === process.argv[3] && nights[v.rep_hr_id]?.[v.ip]?.some(t => Math.abs(t - v.t) < 7 * 864e5 && Math.abs(t - v.t) > 36e5) && fixed(v.ip))) console.log(fmt(v.t), v.ip, "acc", v.accuracy_meters, "d", v.distance_meters, v.list_type, v.lat.toFixed(4), v.lon.toFixed(4));

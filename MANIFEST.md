@@ -79,6 +79,13 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/doctor-apply.mjs` | 2344 | `0391509ebf846c4b` |
 | `scripts/facebook-hiring-keys.ps1` | 5343 | `37e7bddc1e1500f4` |
 | `scripts/fair-queue-office-test.sh` | 2491 | `0c52878e719563ee` |
+| `scripts/false-location-audit/analyse.mjs` | 3118 | `6f8a0eeacea07db5` |
+| `scripts/false-location-audit/home.mjs` | 3216 | `f1dd45d49bb81176` |
+| `scripts/false-location-audit/joint.mjs` | 1905 | `3aed656228aa790e` |
+| `scripts/false-location-audit/list.mjs` | 1031 | `7fd685097a1c1720` |
+| `scripts/false-location-audit/logs.mjs` | 2051 | `816065e81f939133` |
+| `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
+| `scripts/false-location-audit/startcheck.mjs` | 2203 | `723ffa0643f4b588` |
 | `scripts/ff-primary-when-free-detached.sh` | 2569 | `0ed193a11dd4fe96` |
 | `scripts/field-day-nightly.mjs` | 6525 | `0abe551cf78b101f` |
 | `scripts/firefox-user.js-backup-20260913-prememory.js` | 886 | `a2f95371f8d50e95` |

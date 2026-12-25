@@ -1,0 +1,14 @@
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+const [dir, depFile, repo] = process.argv.slice(2);
+const visits = JSON.parse(readFileSync(`${dir}/visits.json`, "utf8")).filter(v => ["B-124","B-141","B-170","B-132","B-145","AI-0029"].includes(v.rep_hr_id)).map(v => Date.parse(v.created_at)).sort((a, b) => a - b);
+const deps = JSON.parse(readFileSync(depFile, "utf8")).filter(d => d.status !== "FAILED").sort((a, b) => a.createdAt < b.createdAt ? -1 : 1);
+const jobs = [];
+deps.forEach((d, i) => { const from = Date.parse(d.createdAt); const to = (deps[i + 1] ? Date.parse(deps[i + 1].createdAt) : Date.now()) + 25 * 60e3; if (visits.some(t => t >= from && t <= to)) jobs.push({ id: d.id, from: new Date(from).toISOString(), to: new Date(to).toISOString() }); });
+console.log("jobs", jobs.length);
+const out = `${dir}/http`; let done = 0, bad = [], capped = [];
+const run = j => new Promise(res => execFile("C:/Users/satoh/AppData/Roaming/npm/node_modules/@railway/cli/bin/railway.exe", ["logs", j.id, "--http", "--json", "--since", j.from, "--until", j.to, "--lines", "5000", "--filter", "@path:/api/phoenix-crm/visits"], { cwd: repo, timeout: 90000, maxBuffer: 1e9, shell: false, windowsHide: true }, (e, so, se) => res({ e, so, se })));
+const worker = async () => { while (jobs.length) { const j = jobs.shift(); const f = `${out}/${j.id}.jsonl`; if (existsSync(f)) { done++; continue; } let r; for (let k = 0; k < 3; k++) { r = await run(j); if (!r.e) break; } if (r.e) bad.push([j.id, String(r.se || r.e).slice(0, 120)]); else { writeFileSync(f, r.so); const n = r.so.split("\n").length; if (n >= 4990) capped.push([j.id, n]); } if (++done % 50 === 0) console.log(new Date().toISOString(), "done", done, "bad", bad.length); } };
+const { mkdirSync } = await import("node:fs"); mkdirSync(out, { recursive: true });
+await Promise.all(Array.from({ length: 5 }, worker));
+console.log("finished", done, "bad", bad.length, bad.slice(0, 5), "capped", capped.length, capped.slice(0, 10));
