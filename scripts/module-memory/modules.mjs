@@ -156,6 +156,7 @@ const HAND_MODULES = [
     title: "Sales — how the closing's database functions are written",
     scope: "The shapes every sales and closing database function keeps: the advisory lock before a per-batch rollup rebuild deletes, phx_factory_price hoisted into one period_price CTE, and p_exclude_codes tested against an ARRAY() built once.",
     globs: [
+      "src/lib/sales/customer-count-loader.ts",
       "supabase/migrations/*{closing,store_split,rollup,factory_price,exclude_codes,exec_customers,customer_sales}*",
       "tests/{sos-rollup-refresh-batch-lock,sales-reads-price-each-pair-once,closing-functions-price-once,sales-reads-exclude-codes-once}*",
     ],
