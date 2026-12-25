@@ -969,7 +969,7 @@ function RecipientRow({
           }
           if (event.key === "Backspace" && input.length === 0 && chips.length > 0) onRemove(chips.length - 1);
         }}
-        placeholder={chips.length === 0 ? "Name, HR ID, group or email" : ""}
+        placeholder={chips.length === 0 ? "Name, group or email" : ""}
         role="combobox"
         value={input}
       />

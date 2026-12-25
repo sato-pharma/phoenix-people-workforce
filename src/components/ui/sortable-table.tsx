@@ -162,6 +162,8 @@ export function TableSearchInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        // Where the row leaves the width to the box, it opens as wide as its own hint: a hint cannot wrap.
+        size={Math.max(20, placeholder.length)}
         className={cn(
           phxFieldClassName,
           "pl-8 pr-7",

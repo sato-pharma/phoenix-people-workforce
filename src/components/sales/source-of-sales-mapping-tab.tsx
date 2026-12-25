@@ -971,7 +971,7 @@ export function ProductAddForm({
       <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Or add one by field</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Alias (item code or name)">
-          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setAlias(event.target.value); setAiConfidence(null); }} placeholder="distributor's item code or name" value={alias} />
+          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setAlias(event.target.value); setAiConfidence(null); }} placeholder="Distributor's code or name" value={alias} />
         </Field>
         <Field label="Phoenix product">
           <div className="w-64">

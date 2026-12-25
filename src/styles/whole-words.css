@@ -233,6 +233,17 @@
 }
 
 /*
+   A LABEL OR A BUTTON IN AN ADMIN ROW KEEPS ITS LONGEST WORD. app/globals.css lets every child of an admin row shrink to
+   nothing, so that a long cell never drags the page sideways. A status label is squeezed by it too: beside a long name
+   on a phone, "Connected" read "Connecte / d". A `span` or a `button` stops at its longest word again, and the name
+   beside it wraps. One that names its own `min-w-*` keeps it, and so does one told to stay on one line: its longest
+   "word" is the whole line, which would push it out of its row.
+*/
+.admin-shell :where(.flex, .grid) > :is(span, button):not([class*="min-w-"], .whitespace-nowrap) {
+  min-width: auto;
+}
+
+/*
    A DROPDOWN SHOWS ITS WHOLE CHOICE. The browser draws a closed dropdown on one line and cuts the rest: on a phone
    "Choose a rep, a manager or a district" read "…or a distric". Drawn by the page instead, the choice takes the lines
    it needs and the box grows with it. The list it opens is still the phone's or the browser's own.

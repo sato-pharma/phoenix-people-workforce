@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import {
   WHATSAPP_BODY_MAX,
   WHATSAPP_LIST_BUTTON_MAX,
@@ -548,10 +549,10 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
                     {row.options.map((option, optionIndex) => (
                       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" key={optionIndex}>
                         <div>
-                          <Input
+                          <WrappingInput
                             aria-label={`Option ${optionIndex + 1} title`}
                             maxLength={WHATSAPP_ROW_TITLE_MAX + 20}
-                            onChange={(event) => updateOption(row.clientKey, optionIndex, { title: event.target.value })}
+                            onValueChange={(title) => updateOption(row.clientKey, optionIndex, { title })}
                             placeholder="Option text"
                             value={option.title}
                           />
@@ -560,10 +561,10 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
                           </span>
                         </div>
                         <div>
-                          <Input
+                          <WrappingInput
                             aria-label={`Option ${optionIndex + 1} description`}
                             maxLength={WHATSAPP_ROW_DESCRIPTION_MAX + 20}
-                            onChange={(event) => updateOption(row.clientKey, optionIndex, { description: event.target.value })}
+                            onValueChange={(description) => updateOption(row.clientKey, optionIndex, { description })}
                             placeholder="Description (optional)"
                             value={option.description}
                           />

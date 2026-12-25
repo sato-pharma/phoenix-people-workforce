@@ -225,7 +225,7 @@ export function DirectOrderCollectionControl({
                     inputMode="decimal"
                     aria-label="This payment, in EGP — added to the total already recorded"
                     placeholder="This payment (EGP)"
-                    className={cn(phxFieldClassName, "w-40 tabular-nums")}
+                    className={cn(phxFieldClassName, "w-48 tabular-nums")}
                     value={payment}
                     onChange={(event) => setPayment(event.target.value)}
                     disabled={busy}
@@ -277,7 +277,7 @@ export function DirectOrderCollectionControl({
                     inputMode="decimal"
                     aria-label="Total collected to date, in EGP — replaces any amount already recorded"
                     placeholder="Total collected (EGP)"
-                    className={cn(phxFieldClassName, "w-40 tabular-nums")}
+                    className={cn(phxFieldClassName, "w-48 tabular-nums")}
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
                     disabled={busy}

@@ -159,7 +159,7 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
               className={phxFieldClassName}
               defaultValue={nameFilter}
               name="name"
-              placeholder="Search name, nickname or HR ID"
+              placeholder="Name or nickname"
               type="text"
             />
           </div>
