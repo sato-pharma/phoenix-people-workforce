@@ -29,11 +29,12 @@ import sharp from "sharp";
 //      watermark, the notification icon and the Excel exports' embedded mark;
 //   4. that the retired drawings are gone from `public/` and no code path points at them.
 //
-// THE BROWSER TAB AND THE PHONE ICONS WEAR THE PHOENIX IN FLIGHT (owner, 25 Dec 2026, evening: "make this
-// the favicon"). The whole bird, wings open and tail below: `app/icon.png`, `app/apple-icon.png` and
-// `app/favicon.ico`. It replaced the flame-crested face he had chosen that afternoon. Measured: every size
-// sits 0 to 4 bits from the reference; the flame face sits 29 to 32 bits away, the ringed emblem and his
-// wings 20 to 34. Every other surface below keeps the ringed emblem until he names it.
+// THE BROWSER TAB AND THE PHONE ICONS WEAR THE FIRE-CRESTED HEAD, FROM THE SIDE (owner, 25 Dec 2026,
+// evening: "FAVICON"). The head and chest looking right, his crest burning at its tips: `app/icon.png`,
+// `app/apple-icon.png` and `app/favicon.ico`. It replaced the face looking straight out that he had chosen
+// that afternoon, and the whole bird in flight he tried in between. Measured: every size sits 0 to 6 bits
+// from the reference; that face, the bird in flight, the ringed emblem and his wings sit 25 to 32 bits away.
+// Every other surface below keeps the ringed emblem until he names it.
 //
 // THE ADMIN MENU WEARS HIS FIRE OVER THE NAME (owner, 25 Dec 2026: "3, his fire over the name", from six).
 // `adminSidebarLockup` is that drawing. FOLDED, the menu wears his wings (`adminRailMark`), as the portal's
@@ -50,9 +51,9 @@ const OFFICIAL_EMBLEM = "public/brand/identity-strip-emblem.png";
 /** Difference hash of the official emblem flattened on white and on black, measured 2026-09-11. */
 const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879" } as const;
 
-/** The owner's phoenix in flight: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
+/** The owner's fire-crested head, from the side: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
 const TAB_ICON = "app/icon.png";
-const TAB_ICON_HASH = { onInk: "6c6d571fb46a3434", onWhite: "b392d6e08a8c88c8" } as const;
+const TAB_ICON_HASH = { onInk: "8e13214d0e232121", onWhite: "d1b860ccece0f0f0" } as const;
 
 /** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
 const MENU_LOGO_HASH = "305c666575514f4a";
@@ -70,10 +71,11 @@ const REFERENCE_DRIFT_BITS = 4;
 const SAME_MARK_BITS = 10;
 
 /**
- * How much of its icon the bird fills, across and down ("make it a bit bigger", said of an earlier icon). One
- * faint row at 16px is 6%. The first wings icon filled 63 to 70% of the height, and was sent back for it.
+ * How much of its icon the head fills ("make it a bit bigger", said of an earlier icon). His picture is taller
+ * than it is wide, 1027 by 1246, and is never cut or stretched: it fills the height, and four fifths of the
+ * width. The first wings icon filled 63 to 70% of its height, and was sent back for it.
  */
-const ICON_FILL = 0.9;
+const ICON_FILL = { across: 0.78, down: 0.9 } as const;
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
@@ -174,24 +176,24 @@ export async function runPhoenixOfficialLogoTests() {
     );
   };
 
-  // The browser tab, the installed app and the iPhone home screen: the owner's phoenix in flight, never the ringed emblem.
+  // The browser tab, the installed app and the iPhone home screen: the owner's fire-crested head, never the ringed emblem.
   const tabOnWhite = await differenceHash(TAB_ICON, WHITE);
   const tabOnInk = await differenceHash(TAB_ICON, INK);
   assert.ok(
     hammingBits(tabOnWhite, TAB_ICON_HASH.onWhite) <= REFERENCE_DRIFT_BITS
       && hammingBits(tabOnInk, TAB_ICON_HASH.onInk) <= REFERENCE_DRIFT_BITS,
-    `${TAB_ICON} is no longer the phoenix in flight the owner chose for the browser tab`,
+    `${TAB_ICON} is no longer the fire-crested head the owner chose for the browser tab`,
   );
   const ringedBits = hammingBits(tabOnWhite, referenceOnWhite);
   assert.ok(
     ringedBits > SAME_MARK_BITS + 4,
-    `the comparator reads the phoenix in flight and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
+    `the comparator reads the fire-crested head and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
   );
   const sameTabMark = async (label: string, input: string | Buffer, background: string) => {
     const bits = hammingBits(await differenceHash(input, background), background === INK ? tabOnInk : tabOnWhite);
     assert.ok(
       bits <= SAME_MARK_BITS,
-      `${label} is not the owner's phoenix in flight (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
+      `${label} is not the owner's fire-crested head (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
     );
   };
   // "transparent background" (owner, the same day): the corners of every icon are see-through.
@@ -211,7 +213,7 @@ export async function runPhoenixOfficialLogoTests() {
     const across = info.width / (width ?? 1);
     const down = info.height / (height ?? 1);
     assert.ok(
-      across >= ICON_FILL && down >= ICON_FILL,
+      across >= ICON_FILL.across && down >= ICON_FILL.down,
       `${label} draws the logo over ${Math.round(across * 100)}% of its width and ${Math.round(down * 100)}% of its height: the owner asked for it bigger, so it fills the icon`,
     );
   };
