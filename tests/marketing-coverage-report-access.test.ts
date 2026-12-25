@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { createAccessContext, resolveNavigationMode } from "../src/lib/auth/permissions.ts";
 import {
+  canOpenEmployeePortalCoverageTab,
   canUseEmployeePortalMarketingCoverageReport,
 } from "../src/lib/employee-portal/navigation.ts";
 import {
@@ -35,6 +37,18 @@ export function runMarketingCoverageReportAccessTests() {
   }
   assert.equal(canViewMarketingCoverageReport("Employee"), false, "an unlisted role must not view the report");
   assert.equal(canViewMarketingCoverageReport(null), false, "a null role must not view the report");
+
+  // ── The ROI Tracker's Coverage TAB is every viewer's but the Medical Rep's (owner, 2026-12-26: "Hide it
+  //    for reps"). The report counts requests a person raised and reps raise none, so it was a page of zeros.
+  for (const role of expectedViewerRoles) {
+    assert.equal(canOpenEmployeePortalCoverageTab(role), role !== "Medical Rep", `${role}: the Coverage tab`);
+  }
+  assert.equal(canOpenEmployeePortalCoverageTab("Employee"), false, "hiding it from reps opens it to nobody new");
+  assert.match(
+    readFileSync("app/employee-portals/roi-tracker/page.tsx", "utf8"),
+    /const canSeeCoverage = canOpenEmployeePortalCoverageTab\(access\.role\);/,
+    "the page asks the tab's own rule, or a rep gets the empty tab back",
+  );
 
   // ── Pin the exact 6-role unrestricted (company-wide) set — the SAME roles as
   //    ROI Tracking's companyMarketingRoles (owner, 2026-10-09). The Finance

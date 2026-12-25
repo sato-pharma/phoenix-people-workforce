@@ -200,7 +200,7 @@ export function MarketingManagerScorecard() {
             <tr className="border-b border-slate-200 bg-slate-50 text-left">
               <Th>Manager</Th>
               <Th>Requests</Th>
-              <Th numeric>Requested value</Th>
+              <Th numeric>Approved value</Th>
               <Th numeric>Forecast ROI</Th>
               <Th numeric>Actual collected</Th>
             </tr>
