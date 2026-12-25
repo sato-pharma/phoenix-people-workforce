@@ -1566,8 +1566,8 @@ export function AccessControlManager({
               </div>
 
               <div className="border-b border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 p-4">
-                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_170px_140px_170px]">
-                  <div className="relative group">
+                <div className="grid gap-3 lg:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_170px_140px_170px]">
+                  <div className="relative group lg:col-span-3 2xl:col-span-1">
                     <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400 transition-colors duration-160 ease-out group-focus-within:text-orange-500" />
                     <Input
                       className="h-9 pl-9"

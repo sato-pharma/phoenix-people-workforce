@@ -14,7 +14,7 @@
 // did not answer is the amber "Missing · add", edited in place.
 //
 // IT FITS ITS OWN WIDTH, NOT THE WINDOW'S. With a CV open the table is half the page, so it switches on
-// its container (`@container`), never on a viewport breakpoint: from 1180px of its own width the ten
+// its container (`@container`), never on a viewport breakpoint: from 1440px of its own width the ten
 // columns; under that the six fold into two stacked columns and Region · Area into the candidate cell.
 // Below `md` (a phone) the rows are the two-line cards, `CandidateRow`.
 //
@@ -58,13 +58,13 @@ import { cn } from "@/lib/utils";
 const FIRST_STACK = ["role", "background", "experience"] as const;
 const SECOND_STACK = ["salary", "oc_start_date", "field_age_band"] as const;
 
-// The literal 1180px is `TABLE_WIDE_MIN_PX` (pinned equal by the test): Tailwind reads class names
+// The literal 1440px is `TABLE_WIDE_MIN_PX` (pinned equal by the test): Tailwind reads class names
 // from the source, so the breakpoint cannot be built from the constant.
-const WIDE_ONLY = "hidden @min-[1180px]:table-cell";
-const COMPACT_ONLY = "@min-[1180px]:hidden";
-const COL_WIDTH = "w-[var(--ws-compact)] @min-[1180px]:w-[var(--ws-wide)]";
+const WIDE_ONLY = "hidden @min-[1440px]:table-cell";
+const COMPACT_ONLY = "@min-[1440px]:hidden";
+const COL_WIDTH = "w-[var(--ws-compact)] @min-[1440px]:w-[var(--ws-wide)]";
 // The rightmost column in view carries no rule of its own — the frame draws that edge.
-const LAST_WIDE = "@min-[1180px]:border-r-0";
+const LAST_WIDE = "@min-[1440px]:border-r-0";
 const LAST_COMPACT = "border-r-0";
 const headCell =
   "sticky top-[var(--ws-head-top,0px)] z-20 border-r border-white/10 px-3 py-2.5 text-left align-bottom text-phx-xs font-black uppercase tracking-[0.1em] text-slate-100";

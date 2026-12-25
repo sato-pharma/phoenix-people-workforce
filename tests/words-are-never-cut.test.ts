@@ -174,6 +174,7 @@ export function runWordsAreNeverCutTests() {
 
   // The words in a row that wraps, and the browser's own dropdown (both were cut on a phone, 25 Dec 2026).
   assert.match(sheet, /\.flex-wrap > \.flex-1\.min-w-0:not\(\[class\*="basis-"\]\) \{\s*flex-basis: min\(100%, 10rem\);/, "words beside buttons keep 10rem, so the button wraps and not the year");
+  assert.match(sheet, /\.flex-wrap > \.flex-1\.whitespace-nowrap:not\(\[class\*="basis-"\]\) \{\s*flex-basis: auto;/, "buttons that share a row start from their own words, so the last ones wrap");
   const dropdown = sheet.slice(sheet.indexOf("select:is("), sheet.indexOf("@media screen and (width < 80rem)"));
   const block = (query: string) => dropdown.split(`\n${query} {\n`)[1]?.split("\n}\n")[0] ?? "";
   const everyAge = dropdown.slice(0, dropdown.indexOf("\n@supports"));
@@ -189,7 +190,7 @@ export function runWordsAreNeverCutTests() {
   for (const height of heights) assert.ok(everyAge.includes(`select${height} {\n  min-height: `), `a ${height} dropdown keeps that height for one line`);
 
   // An admin row lets every child shrink to nothing; a status label beside a long name read "Connecte / d" (25 Dec 2026).
-  assert.match(sheet, /\n\.admin-shell :where\(\.flex, \.grid\) > :is\(span, button\):not\(\[class\*="min-w-"\], \.whitespace-nowrap\) \{\s*min-width: auto;/, "a label or a button in an admin row keeps its longest word");
+  assert.match(sheet, /\n\.admin-shell :where\(\.flex, \.grid\) > :is\(span, button\):not\(\[class\*="min-w-"\], \.flex-1\.whitespace-nowrap\) \{\s*min-width: auto;/, "a label or a button in an admin row keeps its longest word");
   assert.match(readFileSync("src/components/ui/sortable-table.tsx", "utf8"), /size=\{Math\.max\(20, placeholder\.length\)\}/, "a table's search box opens as wide as its own hint");
 
   // ── 2. No new row of tiles chooses its columns from the window ───────────────────────────────────────────────

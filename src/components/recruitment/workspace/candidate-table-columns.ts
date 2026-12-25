@@ -17,23 +17,23 @@ export const TABLE_LEAD_LABELS: Record<(typeof TABLE_LEAD_KEYS)[number], string>
 /** The answers the Region · Area column already shows; everything else is "Other answers". */
 export const TABLE_PLACE_KEYS: readonly string[] = ["region", "area"];
 
-/** The table switches to ten columns from this much of its OWN width. */
-export const TABLE_WIDE_MIN_PX = 1180;
+/** The table switches to ten columns from this much of its OWN width: under it "Representative" does not fit its column. */
+export const TABLE_WIDE_MIN_PX = 1440;
 
 export type TableColumn = { key: string; percent: number };
 
-/** Ten columns, ≥ 1180px of the table's own width. Percentages sum to 100 (pinned by the test). */
+/** Ten columns, ≥ 1440px of the table's own width. Percentages sum to 100 (pinned by the test). */
 export const WIDE_COLUMNS: readonly TableColumn[] = [
   { key: "tick", percent: 3 },
-  { key: "candidate", percent: 21 },
-  { key: "role", percent: 9 },
-  { key: "background", percent: 9 },
-  { key: "experience", percent: 8 },
+  { key: "candidate", percent: 18 },
+  { key: "role", percent: 10 },
+  { key: "background", percent: 11 },
+  { key: "experience", percent: 9 },
   { key: "salary", percent: 8 },
-  { key: "oc_start_date", percent: 8 },
-  { key: "field_age_band", percent: 7 },
+  { key: "oc_start_date", percent: 9 },
+  { key: "field_age_band", percent: 6 },
   { key: "place", percent: 10 },
-  { key: "other", percent: 17 },
+  { key: "other", percent: 16 },
 ];
 
 /** The half page: the six in two stacked columns, the place inside the candidate cell. Sums to 100. */
