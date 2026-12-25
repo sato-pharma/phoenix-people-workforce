@@ -119,10 +119,17 @@ export function runPhoenixCrmCustomerPhoneTests(): void {
       ["+20219700", "+20219700"],
       ["08001234567", "08001234567"],
       ["+966501234567", "+966501234567"],
-      // The two slips only one number can be meant by are put right.
+      // The slips only one number can be meant by are put right.
       ["1012345678", "01012345678"],
       ["201012345678", "+201012345678"],
       ["+20 010 1234 5678", "+201012345678"],
+      ["403354533", "0403354533"],
+      ["223456789", "0223456789"],
+      ["20223456789", "+20223456789"],
+      ["2035613187", "+2035613187"],
+      // Eight digits starting with 3 is a Cairo number without its code as much as an Alexandria one
+      // without its 0, so it is kept as typed.
+      ["35613187", "35613187"],
     ];
     for (const [typed, saved] of kept) {
       assert.deepEqual(parseCustomerPhone(typed), { ok: true, value: saved }, `${typed} is a phone and saves as ${saved}`);
@@ -190,6 +197,13 @@ export function runPhoenixCrmCustomerPhoneTests(): void {
     assert.match(details, /<CustomerPhoneField/, "and offers it beside the name and speciality");
     assert.match(details, /isSavedCustomerPhone\(phone, customer\.phone\) \? \{ ok: true as const, value: customer\.phone \} : parseCustomerPhone\(phone\)/, "an old number he did not touch never holds the screen up");
     assert.match(source("src/components/phoenix-crm/manager-customer-form.tsx"), /phoneRead\.ok \? null : phoneRead\.error/, "a manager reads the reason too, never one fixed sentence");
+  }
+
+  // ── 4b. The Phoenix camera's new customer is held to it too, and never blocks the approval ───────
+  {
+    const camera = source("src/lib/phoenix-crm/server/camera-items.ts");
+    assert.match(camera, /const phone = parseCustomerPhone\(proposed\.phone\);/, "the phone he typed in the camera is read by the one rule");
+    assert.match(camera, /phone: phone\.ok \? phone\.value : null,/, "a refused one is left off the customer, and the approval goes on");
   }
 
   // ── 5. Every validation asks for it, the same way ───────────────────────────────────────────────

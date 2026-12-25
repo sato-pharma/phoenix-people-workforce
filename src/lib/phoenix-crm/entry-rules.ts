@@ -923,8 +923,9 @@ const EGYPT_HOTLINE = /^(?:0(?:2|3|[4-9][0-9])1[5-9][0-9]{3}|0800[0-9]{7})$/;
 /** What is wrong with a number that has a phone's shape, or null when somebody could answer it. */
 function undiallablePhoneError(phone: string): string | null {
   const national = phone.startsWith("+20") ? `0${phone.slice(3)}` : phone;
-  // 01000000000, 0222222222: everything after the prefix is one digit. A real "easy" number such as
-  // 0100 111 1111 is not: it still changes digit after its prefix.
+  // 01000000000, 0222222222: everything after the prefix is one digit. A network could sell such a
+  // number, but every one the lists ever held was typed to fill the box. An "easy" number such as
+  // 0100 111 1111 passes: it still changes digit after its prefix.
   if (/^\+?[0-9]{0,3}?([0-9])\1{6,}$/.test(national)) return CUSTOMER_PHONE_REPEATED_ERROR;
   // Another country's number is left to that country's rules.
   if (national.startsWith("+")) return null;
@@ -939,16 +940,18 @@ function undiallablePhoneError(phone: string): string | null {
  * 0100000000 or a mobile with a digit missing, typed only to fill a box that was always optional; of the
  * 3,407 numbers saved that day the rule refuses 13, all of them wrong.
  *
- * Two slips are put right instead of refused, because only one number can be meant: a mobile that lost
- * its first 0 (Excel drops it, and 55 numbers had arrived so), and 0 written again after +20.
+ * Three slips are put right instead of refused, because only one number can be meant: a mobile or a
+ * landline that lost its first 0 (Excel drops it, and 55 mobiles had arrived so), a country code that
+ * lost its "+", and 0 written again after +20. An Alexandria number without its 0 (35613187) is also a
+ * Cairo number without its code, so it is kept as typed.
  */
 export function parseCustomerPhone(value: unknown): EntryRuleResult<string | null> {
   const read = readPhoneDigits(value);
   if (!read.ok || read.value === null) return read;
   const phone = read.value
     .replace(/^\+200(?=[1-9])/, "+20")
-    .replace(/^20(?=1[0125][0-9]{8}$)/, "+20")
-    .replace(/^(?=1[0125][0-9]{8}$)/, "0");
+    .replace(/^20(?=(?:1[0125][0-9]{8}|2[0-9]{8}|3[0-9]{7}|[4-9][0-9]{8}|13[0-9]{7})$)/, "+20")
+    .replace(/^(?=(?:1[0125][0-9]{8}|[24-9][0-9]{8}|13[0-9]{7})$)/, "0");
   const error = undiallablePhoneError(phone);
   return error ? { ok: false, error } : { ok: true, value: phone };
 }
