@@ -182,9 +182,16 @@ export function runCiBuildRiskTests(): void {
   assert.match(build, /\n {14}\} \|\| true\n {12}done\n/, "no read in the heartbeat may fail or stop the build");
   assert.match(
     build,
-    /trap 'pkill -P "\$heartbeat_pid" 2>\/dev\/null; kill "\$heartbeat_pid" 2>\/dev\/null; true' EXIT\n/,
+    /trap 'pkill -P "\$heartbeat_pid" 2>\/dev\/null \|\| true; kill "\$heartbeat_pid" 2>\/dev\/null \|\| true' EXIT\n/,
     "the heartbeat's sleep is killed first on every exit, so nothing outlives the step",
   );
+  // THE CLEAN-UP NEVER DECIDES THE STEP (25 Dec 2026, #1602: a build that had finished was reported red). The step's
+  // own trap, under its own `bash -e`, with a heartbeat that has already gone.
+  const trap = /^ +(trap .* EXIT)$/m.exec(build)?.[1] ?? "";
+  for (const status of [0, 3]) {
+    const step = spawnSync("bash", ["-e", "-c", `true & heartbeat_pid=$!\nwait "$heartbeat_pid"\n${trap}\n[ ${status} -eq 0 ] || exit ${status}\n`], { encoding: "utf8", timeout: 20000 });
+    assert.equal(step.status, status, `a build that ends ${status} leaves the step at ${status}: ${step.error ?? step.stderr}`);
+  }
   const dmesgReads = build.match(/^.*dmesg.*$/gm) ?? [];
   assert.equal(dmesgReads.length, 2, "the kernel log is read in the heartbeat and once after a timeout");
   for (const line of dmesgReads) {
