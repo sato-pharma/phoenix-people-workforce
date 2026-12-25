@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { ApiError } from "../src/lib/http/api-errors.ts";
 import { POST as decisionRoutePost } from "../app/api/vacations/requests/[id]/decision/route.ts";
+import { PATCH as adminEditRoutePatch } from "../app/api/vacations/requests/[id]/route.ts";
 import { decideVacationRequest } from "../src/lib/vacation/service.ts";
 import {
   DEV_AUTH_ENV,
@@ -36,6 +37,7 @@ import {
 //   5. Sick leave's final HR approval is final: its finality reads the step as it will be once the
 //      call commits, so the request moves to approved with its balance in that call.
 //   6. The decision ROUTE answers a lost race 409 with the conflict's own code, and a decision 200.
+//   7. An admin edit form opened before a decision never undoes it (VAC-0930, 25 Dec 2026).
 
 const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
 const MANAGER_STEP = "22222222-2222-4222-8222-222222222222";
@@ -147,7 +149,69 @@ const refusal = (code: string, message: string) => () => ({ body: { code, detail
 
 const isConflict = (error: unknown) => error instanceof ApiError && error.status === 409 && error.code === "vacation_decision_conflict";
 
+/**
+ * An edit form sends back the status it was opened on. VAC-0930: approved at 15:36:31, a form opened before
+ * that saved a new type at 15:36:39, and the request went back to "pending HR" with every step decided.
+ */
+async function runAdminEditKeepsDecisionCases(): Promise<void> {
+  const HR_DECIDED = { hr_decision: "approved", hr_decision_at: "2026-12-04T13:36:31+00:00", hr_decision_by_hr_id: "B-10", hr_decision_comment: null };
+  const MANAGER_DECIDED = { manager_decision: "approved", manager_decision_at: "2026-12-03T12:18:28+00:00", manager_decision_by_hr_id: "DM-7", manager_decision_comment: null };
+  const decisionOf = (row: Row) => Object.fromEntries(Object.keys({ ...HR_DECIDED, ...MANAGER_DECIDED }).map((key) => [key, row[key] ?? null]));
+  const formOf = (row: Row) => ({ dayPart: row.day_part, employeeHrId: row.employee_hr_id, endDate: row.end_date, notes: "At the dentist", startDate: row.start_date, vacationType: "annual" });
+
+  /** The admin presses Save; what the request holds after, and what came back. */
+  async function save(request: Row, form: Row) {
+    const seeded = tables(request);
+    seeded.employees = [{ employment_status: "active", full_name: "Stand-in Rep", hire_date: "2024-01-15", hr_id: "MR-41", id: "55555555-5555-4555-8555-555555555555", job_title: "Medical Representative" }];
+    seeded.workflow_registry_modules = [registryModuleRow("leave_requests", [{ from: ["pending_manager", "pending_hr", "approved", "rejected"], key: "admin_update", roles: ["Super Admin"], to: "unchanged" }])];
+    const standIn: StandIn = { rpc: { ...RATE_LIMIT_ALLOWS }, tables: seeded };
+    let answer = { body: {} as { message?: string }, status: 0 };
+    let requestWrites = 0;
+    await withPostgrestStandIn(standIn, async (seen) => {
+      const response = await adminEditRoutePatch(
+        devAuthRequest("PATCH", `/api/vacations/requests/${REQUEST_ID}`, { hrId: "B-10", role: "Super Admin" }, { ...formOf(request), ...form }),
+        { params: Promise.resolve({ id: REQUEST_ID }) },
+      );
+      answer = { body: (await response.json()) as { message?: string }, status: response.status };
+      requestWrites = writesTo(seen, "v2_vacation_requests").length;
+    }, { env: DEV_AUTH_ENV });
+    return { answer, requestWrites, row: standIn.tables.v2_vacation_requests[0] };
+  }
+
+  const approved = requestRow({ ...HR_DECIDED, ...MANAGER_DECIDED, notes: "At the dentist", status: "approved", vacation_type: "other" });
+  const late = await save(approved, { openedStatus: "pending_hr", status: "pending_hr" });
+  assert.equal(late.answer.status, 200, `the type change is saved — got ${late.answer.status} ${JSON.stringify(late.answer.body)}`);
+  assert.equal(late.row.vacation_type, "annual", "what the admin did change is saved");
+  assert.equal(late.row.status, "approved", "HEADLINE (VAC-0930): a form opened before the approval never puts the request back to waiting");
+  assert.deepEqual(decisionOf(late.row), { ...HR_DECIDED, ...MANAGER_DECIDED }, "and who approved it, and when, stays as it was");
+
+  const clash = await save(approved, { openedStatus: "pending_hr", status: "rejected" });
+  assert.notEqual(clash.answer.status, 200, "a status chosen over one the admin never saw is refused");
+  assert.match(String(clash.answer.body.message), /it is now "Approved"\. Nothing was saved/, "in words that name what the request is now");
+  assert.equal(clash.requestWrites, 0);
+  assert.equal(clash.row.status, "approved");
+
+  // A request edited while it waits: the manager's approval stays the manager's.
+  const waiting = requestRow({ ...MANAGER_DECIDED, notes: "At the dentist", status: "pending_hr", vacation_type: "other" });
+  const edited = await save(waiting, { openedStatus: "pending_hr", status: "pending_hr" });
+  assert.equal(edited.row.status, "pending_hr");
+  assert.equal(edited.row.manager_decision_by_hr_id, "DM-7", "an edit of the type never signs the manager's approval with the admin's name");
+  assert.equal(edited.row.manager_decision_at, MANAGER_DECIDED.manager_decision_at);
+
+  // A status the admin did choose is saved as his, from the form and from a script that names no opened status.
+  for (const form of [{ openedStatus: "pending_hr", status: "approved" }, { status: "approved" }]) {
+    const chosen = await save(waiting, form);
+    assert.equal(chosen.row.status, "approved", `a chosen status is saved: ${JSON.stringify(chosen.answer)}`);
+    assert.equal(chosen.row.hr_decision_by_hr_id, "B-10");
+  }
+  const undone = await save(approved, { openedStatus: "approved", status: "returned" });
+  assert.equal(undone.row.status, "returned", "he can still take an approval back on purpose");
+  assert.equal(undone.row.hr_decision, null);
+}
+
 export async function runLeaveDecisionBehaviourTests(): Promise<void> {
+  await runAdminEditKeepsDecisionCases();
+
   // ── 1. The manager's approval: the step and the request move in ONE call ───────────────────────
   {
     const standIn: StandIn = { rpc: { phx_apply_vacation_step_decision: (args, self) => applyStepDecision(self, args) }, tables: tables() };

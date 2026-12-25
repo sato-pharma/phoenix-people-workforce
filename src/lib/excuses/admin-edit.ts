@@ -54,6 +54,30 @@ export type ExcuseAdminChange = {
   status: ExcuseAdminStatus;
 };
 
+/** The decision the edit form showed when it was opened. */
+export type ExcuseAdminOpened = { reply: string | null; status: ExcuseAdminStatus };
+
+/**
+ * The change as the request stands NOW, or null when it clashes with a decision the admin never saw.
+ *
+ * The form always sends back the status and the reply it was opened on. One he did not touch is not a
+ * choice: the request keeps what it holds now, so a form opened before the manager decided never undoes
+ * the decision or wipes his reply. A status he did change is saved only over the one he was looking at.
+ * The leave form has the same rule (adminEditStatus; VAC-0930, 25 Dec 2026).
+ */
+export function excuseAdminChangeNow(input: {
+  current: ExcuseAdminCurrent;
+  next: ExcuseAdminChange;
+  /** Null from a caller that shows no form: it means what it sends. */
+  opened: ExcuseAdminOpened | null;
+}): ExcuseAdminChange | null {
+  const { current, next, opened } = input;
+  if (!opened) return next;
+  const reply = next.reply === opened.reply ? current.managerDecisionComment : next.reply;
+  if (opened.status === current.status || next.status === current.status) return { ...next, reply };
+  return next.status === opened.status ? { ...next, reply, status: current.status } : null;
+}
+
 /**
  * The columns an admin edit writes, beside the type and the date.
  *

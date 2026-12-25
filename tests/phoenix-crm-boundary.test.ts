@@ -1304,6 +1304,9 @@ const LATER_MIGRATIONS = [
   // A second clinic reaches the other lines (owner, 24 Dec 2026: "Fix it"): one NEW function,
   // phoenix_crm_copy_line_clinics. It writes copies of places and their events, and replaces nothing.
   "supabase/migrations/20261224002343_phoenix_crm_copy_line_clinics.sql",
+  // The Customer potential summary in one read (owner, 25 Dec 2026: "Fix Customer Potential"): one NEW read-only
+  // function, phoenix_crm_potential_summary_rows. It replaces nothing; the three separate reads are its fallback.
+  "supabase/migrations/20261225025834_phoenix_crm_potential_summary_rows.sql",
 ];
 
 /**

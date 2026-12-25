@@ -564,6 +564,9 @@ function statusFromFlexibleHours(input: {
 // ceiling cut it, and the rest of the month would vanish without a word.
 const PUNCH_PAGE = 1000;
 
+/** The CRM left unread. Only for a reader that hands back no money and no explanation of a day. */
+const noCrmActivity: typeof getCrmActivityDayMaps = async () => ({ detailMap: new Map(), fieldVisitMap: new Map(), leaveMap: new Map() });
+
 /** What a day's punches say about one person: present, and whether late or short. Carries no money. */
 export type FingerprintDayStatus = Pick<FingerprintReportRow, "dateIso" | "employeeHrId" | "lateMinutes" | "status">;
 
@@ -576,11 +579,31 @@ export type FingerprintDayStatus = Pick<FingerprintReportRow, "dateIso" | "emplo
  * are left out on purpose: without the CRM they would charge a day a real visit excuses.
  */
 export async function getFingerprintDayStatuses(range: { dateFrom: string; dateTo: string }): Promise<{ rows: FingerprintDayStatus[]; truncated: boolean }> {
-  const report = await getFingerprintAttendanceReport(range, async () => ({ detailMap: new Map(), fieldVisitMap: new Map(), leaveMap: new Map() }));
+  const report = await getFingerprintAttendanceReport(range, noCrmActivity);
   return {
     rows: report.rows.map(({ dateIso, employeeHrId, lateMinutes, status }) => ({ dateIso, employeeHrId, lateMinutes, status })),
     truncated: report.truncated,
   };
+}
+
+/**
+ * One person's recorded days and approved exceptions in a range, for a screen that shows those two numbers alone.
+ *
+ * A recorded day is a day with a punch and an exception is an approved one, so the CRM decides neither. The HR
+ * landing page read the whole report for them, and with it every rep's visits of the month (2.5 MB, 15 requests one
+ * after another), which was the last thing the page waited for (25 Dec 2026). Two counts leave here and no row, so
+ * nobody can read a deduction the CRM did not get to cancel.
+ */
+export async function getFingerprintDayCounts(input: {
+  dateFrom: string;
+  dateTo: string;
+  hrId: string;
+}): Promise<{ exceptions: number; recordedDays: number }> {
+  const report = await getFingerprintAttendanceReport(
+    { dateFrom: input.dateFrom, dateTo: input.dateTo, exactEmployeeHrId: input.hrId },
+    noCrmActivity,
+  );
+  return { exceptions: report.rows.filter((row) => row.hasException).length, recordedDays: report.rows.length };
 }
 
 export async function getFingerprintAttendanceReport(input: {

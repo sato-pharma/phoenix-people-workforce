@@ -60,35 +60,76 @@ export function cairoDay(value: unknown): string | null {
   return savedAt ? currentCairoDateOnlyIso(new Date(savedAt)) : null;
 }
 
-/** Every customer's state from the three reads: the one place the stages are decided. Pure. */
+/** A product's prescriptions saved on a customer, and pharmacies put on him: one row each, or one day's rows added up. */
+type PotentialFact = { customerId: string; day: string | null; family: string; rx: number };
+type LinkFact = { customerId: string; day: string | null; linked: boolean; byHand: boolean; count: number };
+
+/** Every customer's state from the three reads. Pure. */
 export function customerStates(rows: { customers: ReadonlyArray<Row>; potentials: ReadonlyArray<Row>; links: ReadonlyArray<Row> }): Map<string, CustomerState> {
+  return foldStates(
+    rows.customers.map((row) => [String(row.id), String(row.seat_id)] as const),
+    rows.potentials.map((row) => ({ customerId: String(row.customer_id), day: cairoDay(row.entered_at), family: String(row.product_family), rx: numberOrNull(row.rx_per_month) ?? 0 })),
+    rows.links.map((row) => ({
+      customerId: String(row.customer_id),
+      day: cairoDay(row.linked_at),
+      linked: isPharmacyLinked({ directOrder: row.direct_order === true, satoCode: textOrNull(row.sato_code) }),
+      byHand: isAddedByHand(row.origin),
+      count: 1,
+    })),
+  );
+}
+
+/** One customer as `phoenix_crm_potential_summary_rows` returns him: his rows added up per Cairo day, nothing decided. */
+export type PotentialSummaryTuple = [
+  customerId: string,
+  seatId: string,
+  potentials: Array<[day: string | null, family: string, rx: number]>,
+  links: Array<[day: string | null, directOrder: boolean, hasSatoCode: boolean, origin: string, count: number]>,
+];
+
+/** The same states from the summary's one read: the same rules over the same fold. Pure. */
+export function customerStatesFromSummary(tuples: ReadonlyArray<PotentialSummaryTuple>): Map<string, CustomerState> {
+  return foldStates(
+    tuples.map(([customerId, seatId]) => [customerId, seatId] as const),
+    tuples.flatMap(([customerId, , potentials]) => potentials.map(([day, family, rx]) => ({ customerId, day, family, rx: Number(rx) }))),
+    tuples.flatMap(([customerId, , , links]) =>
+      links.map(([day, directOrder, hasSatoCode, origin, count]) => ({
+        customerId,
+        day,
+        linked: isPharmacyLinked({ directOrder, satoCode: hasSatoCode ? "on it" : null }),
+        byHand: isAddedByHand(origin),
+        count: Number(count),
+      })),
+    ),
+  );
+}
+
+/** The one place the stages' figures and the days are decided. */
+function foldStates(customers: ReadonlyArray<readonly [string, string]>, potentials: ReadonlyArray<PotentialFact>, links: ReadonlyArray<LinkFact>): Map<string, CustomerState> {
   const states = new Map<string, CustomerState>();
   const on = (state: CustomerState, day: string): PotentialProgress => (state.days[day] ??= emptyProgress());
-  for (const row of rows.customers) states.set(String(row.id), { customerId: String(row.id), seatId: String(row.seat_id), filled: false, linked: 0, pharmacies: 0, filledOn: null, potential: {}, days: {} });
-  for (const row of rows.potentials) {
-    const state = states.get(String(row.customer_id));
+  for (const [customerId, seatId] of customers) states.set(customerId, { customerId, seatId, filled: false, linked: 0, pharmacies: 0, filledOn: null, potential: {}, days: {} });
+  for (const { customerId, day, family, rx } of potentials) {
+    const state = states.get(customerId);
     if (!state) continue;
     state.filled = true;
-    const family = String(row.product_family);
-    const rx = numberOrNull(row.rx_per_month) ?? 0;
     state.potential[family] = (state.potential[family] ?? 0) + rx;
-    const day = cairoDay(row.entered_at);
     if (!day) continue;
     const progress = on(state, day);
     progress.potential[family] = (progress.potential[family] ?? 0) + rx;
     progress.totalRx += rx;
     if (state.filledOn === null || day < state.filledOn) state.filledOn = day;
   }
-  for (const row of rows.links) {
-    const state = states.get(String(row.customer_id));
+  for (const { byHand, count, customerId, day, linked } of links) {
+    const state = states.get(customerId);
     if (!state) continue;
-    state.pharmacies += 1;
-    const day = cairoDay(row.linked_at);
-    if (isPharmacyLinked({ directOrder: row.direct_order === true, satoCode: textOrNull(row.sato_code) })) {
-      state.linked += 1;
-      if (day) on(state, day).links += 1;
-    } else if (day) on(state, day).waiting += 1;
-    if (day && isAddedByHand(row.origin)) on(state, day).byHand += 1;
+    state.pharmacies += count;
+    if (linked) state.linked += count;
+    if (!day) continue;
+    const progress = on(state, day);
+    if (linked) progress.links += count;
+    else progress.waiting += count;
+    if (byHand) progress.byHand += count;
   }
   // Each customer once: filled on the day of the first figure, given pharmacies on the day of the first linked one.
   for (const state of states.values()) {

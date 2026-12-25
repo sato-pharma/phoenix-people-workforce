@@ -25,6 +25,9 @@ import { saveFailureMessage } from "@/lib/http/connection-words";
 type FormState = {
   excuseDate: string;
   excuseType: string;
+  /** What the form showed when it opened, so the save can tell a choice from an old copy. */
+  openedReply: string;
+  openedStatus: string;
   reply: string;
   status: string;
 };
@@ -33,6 +36,8 @@ function formFromRow(row: EmployeeExcuseRequest): FormState {
   return {
     excuseDate: row.excuseDate,
     excuseType: row.excuseType,
+    openedReply: row.managerDecisionComment ?? "",
+    openedStatus: row.status,
     reply: row.managerDecisionComment ?? "",
     status: row.status,
   };

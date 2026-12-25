@@ -91,11 +91,6 @@ export function launchNoticeSince(now: number): string {
   return new Date(now - LAUNCH_NOTICE_DAYS * 24 * HOUR_MS).toISOString();
 }
 
-/** Is this bell row a launch notice? It is news: it opens a page, and nobody has to act on it. */
-export function isLaunchNotice(notification: { module?: string | null }): boolean {
-  return notification.module === "module_launch";
-}
-
 export type LaunchNotice = { href: string; key: string; message: string; title: string };
 
 /**

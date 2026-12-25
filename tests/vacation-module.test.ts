@@ -496,6 +496,7 @@ export function runVacationModuleTests() {
   );
   assert.match(vacationAdminControlsSource, /method: "PATCH"/, "the hub edits a request through the PATCH route");
   assert.match(vacationAdminControlsSource, /method: "DELETE"/, "the hub deletes a request through the DELETE route");
+  assert.match(vacationAdminControlsSource, /openedStatus: row\.status,/, "the form names the status it was opened on, or an old form undoes an approval (VAC-0930)");
   assert.match(
     vacationRequestDetailSource,
     /detail\.canAdminManage \? <VacationAdminControls/,
