@@ -149,7 +149,7 @@ waited for the slowest answer of the one before, and beside the home's other car
 | From the spare laptop, production data, middle of the opens | Before | After |
 | --- | --- | --- |
 | A usual open, three district managers and a national sales manager (12 each) | 1.8 s | 1.1 s |
-| The first open after a release, one district manager (9 and 8) | 5.4 s | 4.9 s, inside the noise of the connection |
+| The first open after a release, one district manager (13 and 12) | 5.5 s | 5.5 s; both ran to 14 s on a slow minute |
 | The answers, all four people | | byte-identical |
 
 The first open is not what this changes: it reads the settled weeks, about fifty requests, four at a time.
