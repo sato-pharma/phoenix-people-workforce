@@ -97,7 +97,7 @@ export async function getHrOperationsOverview(
   const [joinersData, personal, { calendar, failedMonthWeeks, today }] = await Promise.all([
     joinersPromise,
     loadPersonalRecord(access),
-    loadCalendar(access, undefined, {
+    loadCalendar(access, {
       joiners: joinersPromise.then((data) => (data ? joinerMarks(data.joiners) : [])),
       month: options.month ?? null,
       now,

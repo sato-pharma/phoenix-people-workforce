@@ -299,7 +299,7 @@ async function testHerCalendarStartsWithThePage() {
   await withPostgrestStandIn(reportsDatabase(), async (seen) => {
     let give: (joiners: { dateKey: string; href: string; id: string; name: string; title: string }[]) => void = () => undefined;
     const joiners = new Promise<Parameters<typeof give>[0]>((resolve) => { give = resolve; });
-    const loading = loadCalendar(HER, undefined, { joiners, now: NOW });
+    const loading = loadCalendar(HER, { joiners, now: NOW });
     const weeksAsked = () => new Set(seen.filter((entry) => entry.table === "ats_interview_bookings").map((entry) => entry.params.getAll("starts_at").join())).size;
     for (let turn = 0; turn < 400 && weeksAsked() < 7; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
     assert.ok(weeksAsked() >= 7, `every week of the month is asked before the joiners are known, saw ${weeksAsked()}`);

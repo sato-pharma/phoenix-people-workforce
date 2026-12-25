@@ -109,7 +109,6 @@ import { openVacancyReadFailed } from "@/lib/employees/vacancy-closer";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import { listOffers } from "@/lib/offers/service";
-import type { OfferRecord } from "@/lib/offers/types";
 import {
   getRecruitmentDashboard,
   resolveHiredWindow,
@@ -228,16 +227,14 @@ async function listMonthInterviews(caller: InterviewCalendarCaller, access: Acce
  */
 export async function loadCalendar(
   access: AccessContext,
-  offers: readonly OfferRecord[] | undefined,
   options: {
-    hireDates?: ReadonlyMap<string, string>;
     /**
-     * The joining days, already read. For the salary-blind seat: `listOffers` selects the letter's
-     * money with `*`, so her page reads Hiring Documents' narrow joiners and hands them in here.
-     * A promise is waited for at the very end, where the marks are drawn, so the calendar's own reads
-     * start with the page.
+     * The joining days, of any month: from the accepted offers on the Talent Acquisition page, and from
+     * Hiring Documents' narrow joiners for the salary-blind seat, because `listOffers` selects the letter's
+     * money with `*`. A promise is waited for at the very end, where the marks are drawn, so the calendar's
+     * own reads start with the page.
      */
-    joiners?: readonly TalentJoiner[] | Promise<readonly TalentJoiner[]>;
+    joiners: readonly TalentJoiner[] | Promise<readonly TalentJoiner[]>;
     month?: { month: number; year: number } | null;
     now: Date;
     week?: string | null;
@@ -300,9 +297,7 @@ export async function loadCalendar(
   const joiners = await options.joiners;
   const gridFrom = gridDates[0] ?? `${year}-${String(month).padStart(2, "0")}-01`;
   const gridTo = gridDates[gridDates.length - 1] ?? gridDates[0] ?? "";
-  const monthJoiners = joiners
-    ? joiners.filter((joiner) => joiner.dateKey >= gridFrom && joiner.dateKey <= gridTo)
-    : joinersBetween(offers ?? [], gridFrom, gridTo, options.hireDates);
+  const monthJoiners = joiners.filter((joiner) => joiner.dateKey >= gridFrom && joiner.dateKey <= gridTo);
   const calendar: TalentCalendar = {
     interviewCalendar: role
       ? { abilities, canReadRequests: readsInterviewRequestInbox(access), canRequest, role, zoomConnected: isZoomConfigured() }
@@ -336,6 +331,9 @@ export async function loadCalendar(
   };
 }
 
+/** Every joining day there is; the calendar keeps the ones on its own grid. */
+const ANY_DAY = { from: "0000-01-01", to: "9999-12-31" } as const;
+
 export async function getTalentAcquisitionOverview(
   access: AccessContext,
   options: {
@@ -358,47 +356,6 @@ export async function getTalentAcquisitionOverview(
   const failures: SourceKey[] = [];
   const loaded: HrCommandSources = {};
 
-  const personalPromise = loadPersonalRecord(access);
-
-  await Promise.all([
-    needed.has("recruitment")
-      ? safe(
-          "recruitment",
-          () => getRecruitmentDashboard(access, { awaitingReviewLimit: ITEM_PREVIEW_LIMIT, hiredWindow }),
-          failures,
-        ).then(
-          (value) => {
-            loaded.recruitment = value;
-          },
-        )
-      : null,
-    needed.has("offers")
-      ? safe("offers", () => listOffers(), failures).then((value) => {
-          loaded.offers = value;
-        })
-      : null,
-    needed.has("directory")
-      ? safe("directory", () => getEmployeeDirectory(), failures).then((value) => {
-          loaded.directory = value;
-        })
-      : null,
-    needed.has("vacationsToday")
-      ? safe("vacationsToday", () => listOnVacationToday(), failures).then((value) => {
-          loaded.vacationsToday = value;
-        })
-      : null,
-  ]);
-
-  // The Talent Acquisition fence (owner, 2026-10-20), before any task, tile or calendar names a
-  // person. A fence that cannot read takes the named sources away (said at the foot of the page),
-  // never hands them over unfenced. Free for every other seat.
-  await fenceHrDashboardSources(access, loaded).catch(() => {
-    if (loaded.recruitment) failures.push("recruitment");
-    if (loaded.offers) failures.push("offers");
-    loaded.recruitment = undefined;
-    loaded.offers = undefined;
-  });
-
   /**
    * The reads this page owns outright, named in the words a person reads.
    *
@@ -411,26 +368,72 @@ export async function getTalentAcquisitionOverview(
    */
   const pageUnavailable: string[] = [];
 
-  // An offer that already has an employee record joins on THAT record's hire date (HR can move it
-  // after the letter went out). Keyed by canonical hr id, so a mixed-case id still matches.
-  const hireDates = new Map<string, string>();
-  for (const employee of loaded.directory?.employees ?? []) {
-    const key = canonicalHrIdKey(employee.hrId);
-    const hired = (employee.hireDate ?? "").slice(0, 10);
-    if (key && hired) hireDates.set(key, hired);
-  }
+  // The offers, the recruitment figures and the staff list, fenced. Only the joining days and the interview counts wait
+  // for these. The calendar and the CVs received used to wait too, for nothing they read (25 Dec 2026).
+  const named = (async () => {
+    await Promise.all([
+      needed.has("recruitment")
+        ? safe(
+            "recruitment",
+            () => getRecruitmentDashboard(access, { awaitingReviewLimit: ITEM_PREVIEW_LIMIT, hiredWindow }),
+            failures,
+          ).then(
+            (value) => {
+              loaded.recruitment = value;
+            },
+          )
+        : null,
+      needed.has("offers")
+        ? safe("offers", () => listOffers(), failures).then((value) => {
+            loaded.offers = value;
+          })
+        : null,
+      needed.has("directory")
+        ? safe("directory", () => getEmployeeDirectory(), failures).then((value) => {
+            loaded.directory = value;
+          })
+        : null,
+      needed.has("vacationsToday")
+        ? safe("vacationsToday", () => listOnVacationToday(), failures).then((value) => {
+            loaded.vacationsToday = value;
+          })
+        : null,
+    ]);
 
-  // The calendar waits for the offers, because the joining days on it come from the accepted ones.
-  const [volume, personal, { calendar, failedMonthWeeks, today }, cvToday, cvsReceived] = await Promise.all([
+    // The Talent Acquisition fence (owner, 2026-10-20), before any task, tile or calendar names a
+    // person. A fence that cannot read takes the named sources away (said at the foot of the page),
+    // never hands them over unfenced. Free for every other seat.
+    await fenceHrDashboardSources(access, loaded).catch(() => {
+      if (loaded.recruitment) failures.push("recruitment");
+      if (loaded.offers) failures.push("offers");
+      loaded.recruitment = undefined;
+      loaded.offers = undefined;
+    });
+
+    // An offer that already has an employee record joins on THAT record's hire date (HR can move it
+    // after the letter went out). Keyed by canonical hr id, so a mixed-case id still matches.
+    const hireDates = new Map<string, string>();
+    for (const employee of loaded.directory?.employees ?? []) {
+      const key = canonicalHrIdKey(employee.hrId);
+      const hired = (employee.hireDate ?? "").slice(0, 10);
+      if (key && hired) hireDates.set(key, hired);
+    }
+    return hireDates;
+  })();
+
+  const [hireDates, volume, personal, { calendar, failedMonthWeeks, today }, cvToday, cvsReceived] = await Promise.all([
+    named,
     // The letters ride along so the top half of Interview to offer is counted among the SAME people
     // the bottom half names. No offers loaded means no matched count, and the card is left out.
-    countInterviewVolume(KPI_WINDOW_DAYS, now, loaded.offers ? liveLetterKeys(loaded.offers) : undefined).catch(() => {
-      pageUnavailable.push("Interviews held");
-      return null;
-    }),
-    personalPromise,
-    loadCalendar(access, loaded.offers, {
-      hireDates,
+    named.then(() =>
+      countInterviewVolume(KPI_WINDOW_DAYS, now, loaded.offers ? liveLetterKeys(loaded.offers) : undefined).catch(() => {
+        pageUnavailable.push("Interviews held");
+        return null;
+      }),
+    ),
+    loadPersonalRecord(access),
+    loadCalendar(access, {
+      joiners: named.then((hireDates) => joinersBetween(loaded.offers ?? [], ANY_DAY.from, ANY_DAY.to, hireDates)),
       month: options.month ?? null,
       now,
       week: options.week ?? null,
