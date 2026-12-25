@@ -8,8 +8,8 @@
  *
  * 🔴 A REFUSAL NEEDS MORE PROOF THAN A FLAG. A flag costs a rep a question; a refusal costs him a visit he made,
  * at the customer's door. So a sign is here only if no honest phone gives it, measured on production before it
- * was written: 36,570 visits by 109 people, 1 October to 25 December 2026. The signs refuse 1,104 of them,
- * and every one belongs to the seven people whose false positions were already proven or carry the same mark.
+ * was written: 36,570 visits by 109 people, 1 October to 25 December 2026. The signs refuse 1,117 of them, and every
+ * one belongs to eight people whose false positions were already proven or carry a fake app's own mark.
  * `tests/phoenix-crm-fake-location.test.ts` pins each line and the honest readings that sit just beside it.
  *
  *   1. `mock_reported`    — the phone itself said the position came from a mock provider.
@@ -19,8 +19,9 @@
  *   4. `one_metre_habit`  — an error of EXACTLY 1 m, for the sixth customer visit in two weeks (one customer on one day
  *                           counts once). One such reading can be real (nine honest ones stand on record), a
  *                           habit of them is not.
- *   5. `fake_app_marks`   — altitude, heading and speed carry the three constants one fake-location app puts on
- *                           every position it makes up (reading-marks.ts), read off that app on 25 Dec 2026.
+ *   5. `app_fake_traveler`, `app_fake_gps`, `app_gps_emulator` — the figures are the ones that app writes on every
+ *                           position it makes up, read off the app itself on a phone (reading-marks.ts). Each is a
+ *                           sign of its own, so the refusal names the app. One reading is enough.
  *   6. `repeated_points`  — the reading is, to its last digit, one this person already sent on another day, and
  *                           at least three different points of theirs came back that way. A phone never measures
  *                           the same point twice to the last digit; a list of saved favourites does nothing else.
@@ -31,9 +32,18 @@
  */
 
 import { type LocationReaderAnswer } from "@/lib/phoenix-crm/location-reader-probe";
-import { carriesFakeAppMarks, type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { fakeAppOf, type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 
-export const FAKE_LOCATION_SIGNS = ["mock_reported", "reader_replaced", "zero_accuracy", "one_metre_habit", "fake_app_marks", "repeated_points"] as const;
+export const FAKE_LOCATION_SIGNS = [
+  "mock_reported",
+  "reader_replaced",
+  "app_fake_traveler",
+  "app_fake_gps",
+  "app_gps_emulator",
+  "zero_accuracy",
+  "one_metre_habit",
+  "repeated_points",
+] as const;
 export type FakeLocationSign = (typeof FAKE_LOCATION_SIGNS)[number];
 
 /** Different customer-days already read at exactly 1 m, inside the look-back, before the next one is refused. */
@@ -116,8 +126,9 @@ export function judgeFakeLocation(reading: FakeLocationReading, today: string, e
   const signs: FakeLocationSign[] = [];
   if (reading.deviceMocked === true) signs.push("mock_reported");
   if (reading.readerReplaced === true) signs.push("reader_replaced");
+  const app = fakeAppOf(reading, reading.marks);
+  if (app) signs.push(`app_${app}`);
   if (reading.accuracyMeters === 0) signs.push("zero_accuracy");
-  if (carriesFakeAppMarks(reading.marks)) signs.push("fake_app_marks");
 
   const past = earlier.filter((entry) => {
     const age = daysBetween(entry.day, today);
@@ -161,9 +172,11 @@ export const LOCATION_NOT_USABLE_AT_THE_PLACE =
 export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   mock_reported: "The phone itself said this position came from a fake-location app.",
   reader_replaced: "The browser's own location reader had been replaced on the page, so the position did not come from the phone.",
+  app_fake_traveler: "The app is FakeTraveler: the altitude, heading and speed are the exact figures it puts on every position it makes up.",
+  app_fake_gps: "The app is Fake GPS, by ByteRev: the error, altitude and heading are the exact figures it puts on every position it makes up.",
+  app_gps_emulator: "The app is GPS Emulator: both coordinates are written in a number format that only this app uses. A real phone's never are.",
   zero_accuracy: "The phone claimed an error of exactly 0 metres. A real phone never does; a fake-location app does.",
   one_metre_habit: "The phone claims an error of exactly 1 metre again and again, at different customers. A real phone's error changes every time.",
-  fake_app_marks: "The altitude, heading and speed are the exact figures the FakeTraveler app puts on every position it makes up.",
   repeated_points: "This is exactly the same point, to the last digit, that this phone sent on another day, and it keeps doing so at several customers. A real phone never measures the same point twice.",
 };
 

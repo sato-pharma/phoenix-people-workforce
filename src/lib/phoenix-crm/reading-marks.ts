@@ -2,18 +2,18 @@
  * Phoenix CRM — what a phone says beside its position: altitude, heading, speed, and how many different points it
  * gave. Pure: no I/O, no clock, no browser.
  *
- * WHY. On 25 Dec 2026 the owner had three fake-location apps tried on a phone, and every visit saved. The position
- * and its accuracy could not tell them apart from an honest phone: two claimed 3 m and one 3.9 m, and 3 m is the
- * figure Chrome gives most often on honest phones. The other figures did differ, and the page never sent them:
+ * WHY. On 25 and 26 Dec 2026 the owner had the fake-location apps tried on a phone, one by one, and what each hands
+ * Chrome was read. Three of them write figures no receiver gives (`fakeAppOf`), and are refused on the first try:
  *
- *   FakeTraveler 2.3.2      altitude exactly 3, heading exactly 1, speed exactly 0.01, whatever the place
- *   GeoJoystick 0.1.5       the altitude its user typed, heading 0 and speed 0 while still
- *   Mock Location 0.2.3     the altitude in its file, no heading, speed 0
+ *   FakeTraveler 2.3.2           altitude exactly 3, heading exactly 1, speed exactly 0.01, whatever the place
+ *   Fake GPS 5.8.2, 5.9.1, 5.10  error exactly 1, altitude exactly 65, heading exactly 0, speed 0 or none
+ *   GPS Emulator 3.01            BOTH coordinates are 32-bit figures; a browser's own are 64-bit
  *
- * 🔴 ONLY THE FIRST IS A REFUSAL (`carriesFakeAppMarks`): three constants together that no receiver gives. The other
- * two are what a phone lying on a desk may also say, and nobody has measured that yet. They are stored beside
- * every visit (`phoenix_crm_visit_capture_provenance.reading_marks`) so that honest phones can be counted first,
- * and a second sign written on the count. Never on a guess.
+ * 🔴 THE REST ARE NOT A SIGN. They give what a phone lying on a desk may also say, and nobody has measured that yet:
+ * GeoJoystick, Mock Location, Fake GPS Location (Lexa), GPS JoyStick, Fly GPS, Fake GPS Location Professional and
+ * Mock Locations (docs/phoenix-crm-fake-location.md holds the table). Their figures are stored beside every visit
+ * (`phoenix_crm_visit_capture_provenance.reading_marks`) so that honest phones can be counted first, and the next
+ * sign written on the count. Never on a guess.
  *
  * 🔴 SILENT. Nothing here is shown to the rep or can cost him a save by being missing: null is NOT ASKED.
  */
@@ -108,11 +108,30 @@ export function parseReadingMarks(raw: unknown): ReadingMarks | null {
   return Object.values(marks).some((value) => value !== null) ? marks : null;
 }
 
+/** The fake-location apps whose own figures give them away. */
+export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator";
+
 /** FakeTraveler's 0.01 as a phone stores it: a 32-bit figure, handed to the page as 0.009999999776482582. */
 const FAKE_TRAVELER_SPEED = Math.fround(0.01);
 
-/** The three constants FakeTraveler puts on every position it makes up. All three, exactly, or nothing. */
-export function carriesFakeAppMarks(marks: ReadingMarks | null | undefined): boolean {
-  if (!marks) return false;
-  return marks.altitude === 3 && marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED;
+/**
+ * A browser hands over a 64-bit coordinate. GPS Emulator keeps its point as a 32-bit one, so what arrives is
+ * 29.30810546875 and never the 29.3081055 a receiver gives. Replayed on 26 Dec 2026 over every position on record,
+ * about 80,000 of them: 587 carry it, from three people, each at an error of exactly 1 m, and no honest one does.
+ * A short figure such as 30.5 is the same number in both sizes and says nothing, so it is never judged.
+ */
+function isThirtyTwoBitPoint(point: { lat: number; lon: number }): boolean {
+  const { lat, lon } = point;
+  if (Math.fround(lat) !== lat || Math.fround(lon) !== lon) return false;
+  return Number(lat.toFixed(7)) !== lat || Number(lon.toFixed(7)) !== lon;
+}
+
+/** The app that made this position up, or null. Every constant an app writes must be there, exactly. */
+export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMarks | null | undefined): FakeApp | null {
+  if (isThirtyTwoBitPoint(point)) return "gps_emulator";
+  if (!marks) return null;
+  if (marks.altitude === 3 && marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED) return "fake_traveler";
+  // The version of November leaves the speed out and the one of December writes 0.
+  if (marks.accuracy === 1 && marks.altitude === 65 && marks.heading === 0 && (marks.speed === null || marks.speed === 0)) return "fake_gps";
+  return null;
 }
