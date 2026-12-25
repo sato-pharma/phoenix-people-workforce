@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { GET } from "../app/api/attendance/employee-attendance/route.ts";
 import { dayDisputeState } from "../src/lib/attendance/attendance-day-display.ts";
 import { compactDeductionsHrId } from "../src/lib/deductions/candidate-key.ts";
 import { getEmployeeAttendanceData } from "../src/lib/attendance/employee-attendance.ts";
@@ -67,6 +68,44 @@ async function offered(exceptions: Row[]) {
   });
   const { pendingDisputes, rows } = pages[0]!;
   return { pendingDisputes, states: Object.fromEntries(rows.map((row) => [row.rawDate, dayDisputeState(row, false)]).sort()) };
+}
+
+/** HR's note on a dispute it did not accept reaches the employee who raised it, and nobody else (owner, 25 Dec 2026: "Show my note"). */
+export async function runAttendanceDisputeNoteTests(): Promise<void> {
+  const [first, second, third] = DAYS as [string, string, string];
+  const note = "Bring the signed visit form";
+  const answered = [
+    { ...exception(first, "rejected", 1), notes: `  ${note} `, reviewed_by: "B-10" },
+    { ...exception(second, "approved", 2), notes: "Seen the form", reviewed_by: "B-10" },
+    { ...exception(third, "rejected", 3), notes: "For HR's own file", requested_by: "B-10", reviewed_by: "B-10" },
+  ];
+  const notesFor = async (hrId: string, role: string, exceptions: Row[]) => {
+    const answers: unknown[] = [];
+    await withPostgrestStandIn(database(exceptions), async () => {
+      const response = await GET(new Request(`http://localhost:3000/api/attendance/employee-attendance?hrId=T-1&dateFrom=${first}&dateTo=${third}`, {
+        headers: { host: "localhost:3000", "x-phoenix-hr-id": hrId, "x-phoenix-role": role },
+      }));
+      assert.equal(response.status, 200);
+      const { rows } = (await response.json()) as { rows: Array<{ hrNote?: string | null; rawDate: string }> };
+      answers.push(Object.fromEntries(rows.map((row) => [row.rawDate, row.hrNote]).sort()));
+    }, { env: { NODE_ENV: "development", PHOENIX_ENABLE_DEV_AUTH_HEADERS: "true" } });
+    return answers[0];
+  };
+
+  assert.deepEqual(
+    await notesFor("T-1", "Finance Manager", answered),
+    { [first]: note, [second]: null, [third]: null },
+    "🔴 HEADLINE: the employee reads why, on the refused day alone; HR's note on a day HR added itself stays HR's",
+  );
+  assert.deepEqual(await notesFor("B-10", "Super Admin", answered), { [first]: undefined, [second]: undefined, [third]: undefined }, "somebody else reading this person's days is not sent it");
+  assert.deepEqual(await notesFor("T-1", "Finance Manager", [{ ...exception(first, "rejected", 1), notes: "   " }]), { [first]: null, [second]: null, [third]: null }, "an empty note says nothing");
+
+  // Both layouts draw it, and never on a day waiting for a new answer. HR is told who reads what it types.
+  const page = stripComments(readFileSync("src/components/employee-portal/attendance-overview.tsx", "utf8"));
+  assert.equal(page.match(/const hrNote = state === "waiting" \? null : row\.hrNote;/g)?.length, 2);
+  assert.equal(page.match(/\{hrNote && <HrNote /g)?.length, 2);
+  assert.match(readFileSync("app/employee-portals/attendance/page.tsx", "utf8"), /getEmployeeAttendanceData\(hrId, dateFrom, dateTo, \{ includeHrNotes: true \}\)/);
+  assert.match(readFileSync("src/components/attendance/attendance-exceptions-manager.tsx", "utf8"), /hrIdsMatch\(exc\.requestedBy, exc\.employeeHrId\) \? \(\s*<p[^>]*>If you reject, the employee reads this note\.<\/p>/);
 }
 
 export async function runAttendanceSeveralDisputesTests(): Promise<void> {

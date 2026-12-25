@@ -1,4 +1,4 @@
-import { countLateOrEarlyDays, noRecordWorkingDays } from "@/lib/attendance/attendance-day-display";
+import { countLateOrEarlyDays, noRecordWorkingDays, refusedDisputeNote } from "@/lib/attendance/attendance-day-display";
 import {
   getFingerprintAttendanceReport,
   type FingerprintPolicyDetailRow,
@@ -61,6 +61,8 @@ export type EmployeeAttendanceData = {
     deductionDays: string;
     /** This day's own dispute is waiting for HR. */
     disputePending: boolean;
+    /** HR's note on this day's refused dispute. Filled only for the employee's own page (includeHrNotes). */
+    hrNote?: string | null;
     firstPunch: string;
     hasException: boolean;
     lastPunch: string;
@@ -134,11 +136,11 @@ export async function getEmployeeAttendanceData(
   hrId: string,
   dateFrom: string,
   dateTo: string,
-  options: { includeNoRecordDays?: boolean } = {},
+  options: { includeHrNotes?: boolean; includeNoRecordDays?: boolean } = {},
 ): Promise<EmployeeAttendanceData> {
-  const [reportData, disputesData, confirmedDates] = await Promise.all([
+  const [reportData, exceptions, confirmedDates] = await Promise.all([
     getFingerprintAttendanceReport({ dateFrom, dateTo, exactEmployeeHrId: hrId }),
-    getAttendanceExceptions({ dateFrom, dateTo, employeeHrId: hrId, status: "pending" }),
+    getAttendanceExceptions({ dateFrom, dateTo, employeeHrId: hrId }),
     getHrConfirmedDeductionDates(hrId),
   ]);
 
@@ -152,7 +154,9 @@ export async function getEmployeeAttendanceData(
     totalRows: reportData.rows.length,
   };
 
-  const disputedDates = new Set(disputesData.map((dispute) => dispute.exceptionDate));
+  const waiting = exceptions.filter((exception) => exception.status === "pending");
+  const disputedDates = new Set(waiting.map((dispute) => dispute.exceptionDate));
+  const hrNotes = new Map<string, string | null>(options.includeHrNotes ? exceptions.map((exception) => [exception.exceptionDate, refusedDisputeNote(exception)]) : []);
 
   const rows = reportData.rows.map((row) => {
     const s = row.status;
@@ -181,6 +185,7 @@ export async function getEmployeeAttendanceData(
       graceMinutes: row.graceMinutes,
       halfDayVacationPart: row.halfDayVacationPart,
       hasException: row.hasException ?? false,
+      ...(options.includeHrNotes ? { hrNote: hrNotes.get(rawDate) ?? null } : {}),
       lastPunch: row.actualLastPunch,
       lateMinutes: row.lateMinutes,
       rawDate,
@@ -204,7 +209,7 @@ export async function getEmployeeAttendanceData(
     dateFrom,
     dateTo,
     ...(noRecordDates ? { noRecordDates } : {}),
-    pendingDisputes: disputesData.length,
+    pendingDisputes: waiting.length,
     policyDetails: reportData.policyDetails ?? [],
     rows,
     summary,

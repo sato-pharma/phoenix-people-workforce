@@ -14,6 +14,7 @@
  */
 
 import { raiseApproval } from "@/lib/approvals/raise-approval";
+import { refusedDisputeNote } from "@/lib/attendance/attendance-day-display";
 import { formatLongDay, formatShortDay } from "@/lib/attendance/digest-rules.ts";
 import type { AttendanceException, AttendanceExceptionDecisionState } from "@/lib/attendance/exceptions";
 import { hrIdsMatch } from "@/lib/hr-id";
@@ -92,7 +93,7 @@ export async function notifyAttendanceExceptionDecided(
           eventType: "attendance_day_dispute_decided",
           message: accepted
             ? `HR accepted your dispute for ${day}. The day is now excused.`
-            : `HR did not accept your dispute for ${day}. The day stays as it was recorded.`,
+            : `HR did not accept your dispute for ${day}. The day stays as it was recorded.${refusedDisputeNote(exception) ? " HR left you a note on your attendance page." : ""}`,
           metadata: {
             attendanceExceptionId: exception.id,
             employeeHrId: exception.employeeHrId,

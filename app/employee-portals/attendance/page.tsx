@@ -29,7 +29,7 @@ export default async function EmployeeAttendancePage() {
   let initialData = null;
   let initialError: string | null = null;
   try {
-    initialData = await getEmployeeAttendanceData(hrId, dateFrom, dateTo);
+    initialData = await getEmployeeAttendanceData(hrId, dateFrom, dateTo, { includeHrNotes: true });
   } catch (error) {
     initialError = error instanceof Error ? error.message : "Attendance data failed to load.";
   }
