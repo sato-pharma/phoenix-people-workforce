@@ -1677,15 +1677,18 @@ export function AccessControlManager({
                 </div>
               )}
 
-              <div className="hidden lg:block">
+              {/* The list sits beside the account form, so it is far narrower than the window: it shows the table
+                  when ITS OWN width holds every badge whole (672px), and the cards below that. */}
+              <div className="@container">
+              <div className="hidden @2xl:block">
                 <table className="w-full table-fixed border-collapse text-left">
                   <colgroup>
                     {canManageUsers ? <col className="w-[4%]" /> : null}
-                    <col className={canManageUsers ? "w-[24%]" : "w-[28%]"} />
-                    <col className="w-[18%]" />
-                    <col className="w-[14%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[24%]" />
+                    <col className={canManageUsers ? "w-[22%]" : "w-[26%]"} />
+                    <col className="w-[21%]" />
+                    <col className="w-[17.5%]" />
+                    <col className="w-[14.5%]" />
+                    <col className="w-[21%]" />
                   </colgroup>
                   <thead className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-600">
                     <tr>
@@ -1784,7 +1787,7 @@ export function AccessControlManager({
                 </table>
               </div>
 
-              <div className="grid gap-3 p-4 lg:hidden">
+              <div className="grid gap-3 p-4 @2xl:hidden">
                 {hasUsers ? (
                   visibleUsers.map((user) => (
                     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={user.loginId}>
@@ -1837,6 +1840,7 @@ export function AccessControlManager({
                 ) : (
                   renderEmptyUsers()
                 )}
+              </div>
               </div>
 
               <div className="flex items-center justify-between border-t border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 px-5 py-4 text-sm">
