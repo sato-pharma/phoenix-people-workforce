@@ -300,7 +300,8 @@ async function loadAttendanceItems(employeeHrIds: string[], start: string, end: 
       getFingerprintAttendanceReport(
         employeeHrIds.length === 1
           ? { dateFrom: start, dateTo: end, exactEmployeeHrId: employeeHrIds[0] }
-          : { dateFrom: start, dateTo: end },
+          : // A TEAM → ITS OWN REPORT (25 Dec 2026, "fix the Team Calendar"): the same boundary for several people.
+            { dateFrom: start, dateTo: end, employeeHrIds },
       ),
       getAttendanceExceptionMap(employeeHrIds, start, end),
     ]);
