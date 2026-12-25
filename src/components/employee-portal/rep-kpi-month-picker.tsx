@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { ChevronDown } from "lucide-react";
-import { REP_FIELD_LABEL, REP_FIELD_VALUE } from "@/components/employee-portal/rep-identity-field";
+import { REP_FIELD_LINE_LABEL, REP_FIELD_VALUE } from "@/components/employee-portal/rep-identity-field";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 
@@ -66,11 +66,11 @@ export function RepKpiMonthPicker({
   const shown = options.find((option) => option.value === month)?.label ?? month;
   return (
     <label className={cn("relative has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-orange-500", className)}>
-      <span className={cn(REP_FIELD_LABEL, "whitespace-nowrap")}>KPI month</span>
-      <span aria-hidden="true" className={cn(REP_FIELD_VALUE, "flex w-full items-center justify-between gap-1 @[40rem]:justify-start @[40rem]:gap-2", pending && "opacity-50")}>
+      <span className={REP_FIELD_LINE_LABEL}>KPI month</span>
+      <span aria-hidden="true" className={cn(REP_FIELD_VALUE, "flex grow items-center justify-between gap-1 @[40rem]:justify-start @[40rem]:gap-2", pending && "opacity-50")}>
         <span className="min-w-0">{shown}</span>
         {/* Pulled out by the glyph's own empty side, so its ink ends where the rows' lines end. */}
-        <ChevronDown className="-mr-[3px] h-3.5 w-3.5 shrink-0 @[78rem]:h-4 @[78rem]:w-4" strokeWidth={2.5} />
+        <ChevronDown className="-mr-[3px] h-3.5 w-3.5 shrink-0 @[82rem]:h-4 @[82rem]:w-4" strokeWidth={2.5} />
       </span>
       <select
         className={cn(phxSelectClassName, "absolute inset-x-0 top-1/2 h-12 w-full -translate-y-1/2 text-base opacity-0")}

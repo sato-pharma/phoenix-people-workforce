@@ -462,15 +462,24 @@ export function runRepRankBadgesTests() {
   assert.match(panel, /\{main\.label\}/, `${PANEL}: and it says whose rank it is`);
   assert.equal((panel.match(/\{standing\.windowLabel\}/g) ?? []).length, 1, `${PANEL}: a rank with no period on it is a fact about nothing`);
   {
-    const order = ['<Line label="Line">', '<Line label="Line rank">', '<Line label="Joined">', '<Line label="Reports to">', "<RepKpiMonthPicker className={REP_FIELD_LINE}"].map((part) => panel.indexOf(part));
+    const order = ['<Line label="Line">', '<Line label="Line rank">', '<Line label="Joined">', '<Line className="@[82rem]:shrink" label="Reports to">', "<RepKpiMonthPicker className={REP_FIELD_LINE}"].map((part) => panel.indexOf(part));
     assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > (order[i - 1] ?? 0))), `${PANEL}: Line, then Line rank right after it, Joined, Reports to and the KPI month, in that order (${order.join(", ")})`);
   }
   // "Make the number smaller. You don't have to make it this big." The box is cut to the figure's own ink, so the
   // distances he asked for ("always take care of the distances") are the ones he sees.
-  assert.match(panel, /phx-rank-figure relative top-\[-0\.05em\] text-\[60px\] font-bold leading-\[0\.73\] [^"]*@\[78rem\]:text-\[84px\]/, `${PANEL}: the figure is 60px on a phone and 84px on a laptop, no bigger`);
-  assert.match(field, /REP_FIELD_LINE = "grid min-h-\[34px\] grid-cols-\[72px_minmax\(0,1fr\)\]/, `${FIELD}: every row beside the rank is the same 34px`);
+  assert.match(panel, /phx-rank-figure relative top-\[-0\.05em\] text-\[60px\] font-bold leading-\[0\.73\] [^"]*@\[82rem\]:text-\[84px\]/, `${PANEL}: the figure is 60px on a phone and 84px on a laptop, no bigger`);
+  assert.match(field, /REP_FIELD_LINE = "flex min-h-\[34px\] flex-wrap content-center items-center gap-y-1\.5 py-1\.5 /, `${FIELD}: every row beside the rank is the same 34px, and a value too long to sit beside its label goes under it whole`);
+  // "Mobile view: fix reports to be never truncated, in one sentence" (owner, 25 Dec 2026). The label keeps one width, so the
+  // short names still start on one edge; the values are free to move, never told to break.
+  assert.match(field, /REP_FIELD_LINE_LABEL = `\$\{REP_FIELD_LABEL\} w-16 shrink-0 whitespace-nowrap /, `${FIELD}: every value beside the rank starts on one edge`);
+  assert.match(panel, /<span className=\{REP_FIELD_LINE_LABEL\}>/, `${PANEL}: and his details wear that label`);
+  assert.ok(!/w-full items-center/.test(picker), `${PICKER}: the month sits beside its label, or under it, but is never made as wide as the row`);
+  assert.match(field, /REP_FIELD_LINE = "[^"]*@\[82rem\]:shrink-0 /, `${FIELD}: on a laptop no date or line breaks onto two lines`);
+  assert.match(panel, /<Line className="@\[82rem\]:shrink" label="Reports to">/, `${PANEL}: only a long manager's name gives way`);
+  assert.match(panel, /border-r border-slate-100 px-1\.5 /, `${PANEL}: the rank's column keeps its words off its two edges`);
+  assert.match(panel, /flex flex-wrap items-center justify-center gap-x-1\.5 gap-y-2 whitespace-nowrap [^"]*"> \{standing\.windowLabel\}/, `${PANEL}: on the smallest phones the share glyph goes under the period, and the period itself never breaks`);
   // His first column is the first keycard's width, so the two edges are one edge.
-  assert.match(panel, /@\[78rem\]:grid-cols-\[calc\(\(100%-1\.5rem\)\/4\)_minmax\(0,1fr\)\]/, `${PANEL}: the rank's column is one keycard wide`);
+  assert.match(panel, /@\[82rem\]:grid-cols-\[calc\(\(100%-1\.5rem\)\/4\)_minmax\(0,1fr\)\]/, `${PANEL}: the rank's column is one keycard wide`);
   assert.match(center, /grid grid-cols-2 gap-2 @3xl:grid-cols-4/, `${CENTER}: four keycards with three 0.5rem gaps, which is what that 1.5rem is`);
   // "Don't make it noisy. Make it classy."
   assert.ok(!/lucide-react|gradient|animate-|drop-shadow|blur/.test(panel), `${PANEL}: no icon, gradient, movement or glow beside the figure`);
@@ -483,9 +492,9 @@ export function runRepRankBadgesTests() {
     assert.ok(!/netSalary|payslip/i.test(source), `${name}: no payslip on a landing surface`);
   }
   assert.equal((panel.match(/className="@container"/g) ?? []).length, 2, `${PANEL}: with a rank and without one, the panel measures itself`);
-  // A rep with no rank keeps his details on ONE row at every width (his word, 2026-10-03), and the name gives way first.
-  assert.match(field, /REP_FIELD_OPEN_CELL = "flex min-w-min flex-col/, `${FIELD}: a cell never goes narrower than its longest word`);
-  assert.match(panel, /<OpenCell className="shrink-\[999\] grow" label="Reports to">/, `${PANEL}: a long manager's name wraps before his line or his date does`);
+  // A rep with no rank keeps his details on ONE row (his word, 2026-10-03); a long manager's name takes the next one.
+  assert.match(field, /REP_FIELD_OPEN_CELL = "-ml-px -mt-px flex min-w-min grow flex-col border-l border-t /, `${FIELD}: a cell never goes narrower than its longest word, and draws its own two lines wherever it lands`);
+  assert.match(panel, /<div className="flex flex-wrap overflow-hidden border-b border-slate-100 [^"]*"> \{employee\.line \?/, `${PANEL}: with no rank, a manager's name too long to share the row takes the next one whole, never broken in two`);
 
   // The figure's own face, from our own server.
   const css = readFileSync("src/styles/portal-rep-rank.css", "utf8");

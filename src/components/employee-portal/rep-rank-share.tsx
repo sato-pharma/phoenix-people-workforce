@@ -191,7 +191,7 @@ export function RepRankShare({ standing }: { standing: RepRankStanding }) {
       </button>
       {open ? (
         <span
-          className={`absolute left-2 top-full z-30 mt-1 block w-[236px] @[78rem]:left-auto @[78rem]:right-2 border border-slate-200 bg-white p-3 text-left ${adminSoftDepthClassName}`}
+          className={`absolute left-2 top-full z-30 mt-1 block w-[236px] @[82rem]:left-auto @[82rem]:right-2 border border-slate-200 bg-white p-3 text-left ${adminSoftDepthClassName}`}
         >
           <span className="block text-phx-sm font-semibold leading-none text-slate-500">Save the card</span>
           <span className="mt-2 grid grid-cols-2 gap-2">
