@@ -145,6 +145,16 @@ export async function register() {
       } catch (error) {
         console.error("[films] failed to start:", error);
       }
+
+      // The saved-key message: the website and the worker each record which keys they started with (short
+      // fingerprints, never a value), and the worker tells the owner once both are using a key he saved.
+      try {
+        const { startSavedKeyNotice } = await import("@/lib/observability/saved-key-notice");
+        const result = startSavedKeyNotice();
+        console.log(result.started ? "[saved-keys] recorded and watching" : `[saved-keys] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[saved-keys] failed to start:", error);
+      }
     } else {
       console.log("[schedulers] not started: not a production build (next dev does not compile them)");
     }

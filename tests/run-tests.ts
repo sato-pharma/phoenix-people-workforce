@@ -1599,6 +1599,7 @@ import { runOutboundDeadlinesTests } from "./outbound-deadlines.test.ts";
 import { runCandidateListSlimCallersTests } from "./candidate-list-slim-callers.test.ts";
 import { runProcessHealthTests } from "./process-health.test.ts";
 import { runDbHostMetricsTests } from "./db-host-metrics.test.ts";
+import { runSavedKeyNoticeTests } from "./saved-key-notice.test.ts";
 import { runChromiumSlotLimiterTests } from "./chromium-slot-limiter.test.ts";
 import { runDataBackupExclusiveTests } from "./data-backup-exclusive.test.ts";
 import { runVacationRowsCachePackedTests } from "./vacation-rows-cache-packed.test.ts";
@@ -7047,6 +7048,10 @@ await runTest(
 );
 await runTest("the six list-shaped candidate reads skip the repeating CV blocks (59% of the pool's bytes)", runCandidateListSlimCallersTests);
 await runTest("process health: per-minute event-loop, heap and timing line, started once, production only", runProcessHealthTests);
+await runTest(
+  "saved keys: he is told once when the website and the worker are both answering with a key he saved, told which one was left behind after fifteen minutes, told nothing on an ordinary deploy, and no value is ever recorded",
+  runSavedKeyNoticeTests,
+);
 await runTest(
   "database host: Supabase's metrics read into one sample, per-minute rates, five minutes under 100 MB or a root disk under 500 MB alarms once a Cairo day, the worker alone samples, production only",
   runDbHostMetricsTests,

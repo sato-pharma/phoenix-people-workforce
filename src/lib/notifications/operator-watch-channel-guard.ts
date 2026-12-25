@@ -26,6 +26,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "employee_mailbox_missing",
   // Built for him on 24 Dec 2026: the leavers' mailboxes that are due for deletion.
   "mailboxes_due_for_deletion",
+  // Built for him on 25 Dec 2026: a key he saved is in use on the website and the worker. Telegram only.
+  "saved_key_in_use",
   "tablet_fleet_watch",
   "whatsapp_handset_echoes_off",
   "whatsapp_handset_open_reminder",
