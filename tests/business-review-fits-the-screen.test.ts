@@ -36,7 +36,11 @@ const ROLLUPS = "src/components/business-review/rollups.client.tsx";
 const PORTAL = "src/components/business-review/portal-review.client.tsx";
 const PANELS = "src/components/business-review/concentration.client.tsx";
 const PICKER = "src/components/business-review/pack-picker.client.tsx";
-const SURFACES = [DASHBOARD, COVERAGE, ROLLUPS, PORTAL, PANELS, PICKER];
+// The portal page's own pieces since its rebuild (25 Dec 2026).
+const PORTAL_PARTS = ["review-parts", "review-hero", "review-bar.client", "team-board.client", "product-board.client", "field-board.client", "rep-review.client"].map(
+  (name) => `src/components/business-review/${name}.tsx`,
+);
+const SURFACES = [DASHBOARD, COVERAGE, ROLLUPS, PORTAL, PANELS, PICKER, ...PORTAL_PARTS];
 
 /**
  * Every class a file actually APPLIES. Scoped deliberately, and read from comment-stripped source:
@@ -90,7 +94,7 @@ export function runBusinessReviewFitsTheScreenTests() {
   // ── 2. No bare <table> survives on either admin surface ─────────────────────────────────────
   // A bare <table> is what triggers the admin shell's own `:has(> table)` overflow rule, so this
   // is not a style preference: it is the difference between "cannot scroll" and "does not today".
-  for (const file of [DASHBOARD, COVERAGE]) {
+  for (const file of [DASHBOARD, COVERAGE, PORTAL, ...PORTAL_PARTS]) {
     const bare = [...(sources.get(file) ?? "").matchAll(/<table[\s>]/g)];
     assert.equal(
       bare.length,
