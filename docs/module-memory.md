@@ -103,7 +103,7 @@ fold splits off is in its parent's group by itself.
 | `probation` — Probation and employee milestones | `src/lib/{probation,milestones}/**` and 4 more |
 | `resignations` — Resignations — completing an exit and the seat it frees | `src/lib/resignations/**` and 4 more |
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**` and 4 more |
-| `approvals` — Approvals and workflow | `src/lib/{approvals-hub,workflow-control,workflow-registry,approvals}/**` and 6 more |
+| `approvals` — Approvals and workflow | `src/lib/{approvals-hub,workflow-control,workflow-registry,approvals,approval-charts}/**` and 6 more |
 | `medical-insurance` — Medical Insurance (Libano-Suisse group policy, who is in and out, bill against plan) | `src/lib/medical-insurance/**` and 4 more |
 
 ### 2. Time off, attendance and calendars (5)
@@ -287,7 +287,7 @@ fold splits off is in its parent's group by itself.
 | `report-it` — Report It (pharmacovigilance — patient data) | `src/lib/report-it/**` and 3 more |
 | `clinical-trials` — Clinical Trials — competitor trials from ClinicalTrials.gov | `src/lib/clinical-trials/**` and 4 more |
 | `market-watch` — Market Watch — Drug Authority notices and medicine news | `src/lib/market-watch/**` and 4 more |
-| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 10 more |
+| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 14 more |
 | `production-planning` — Production Planner (toll manufacturing — Ivyronc and Guamusin) | `src/lib/production-planning/**` and 5 more |
 | `production-planning-products` — Production Planner — Guamusin and Royanoxicam | `src/lib/production-planning/**` and 5 more |
 | `production-planning-later-products` — Production Planner — Carvibradine, Saginkgo and Royafloxacin | `src/lib/production-planning/**` and 5 more |
