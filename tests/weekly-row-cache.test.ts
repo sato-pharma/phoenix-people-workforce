@@ -22,6 +22,15 @@ import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in
  * another order, a cut that outlives the rows it came from, or a cut taken from a different read.
  */
 async function testShortLanesAndCuts() {
+  // Never assert.deepEqual on a whole dashboard: when it FAILS, Node draws the difference line by line, and that
+  // takes memory with the square of the rows. 1,050 rows took 22 GB and restarted the spare (25 Dec 2026).
+  const identical = (got: unknown, wanted: unknown, message: string) => {
+    const [left, right] = [JSON.stringify(got), JSON.stringify(wanted)];
+    if (left === right) return;
+    let at = 0;
+    while (left[at] === right[at]) at += 1;
+    assert.fail(`${message}: got …${left.slice(Math.max(0, at - 60), at + 60)}… for …${right.slice(Math.max(0, at - 60), at + 60)}…`);
+  };
   const ids = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `u${from + i}`);
 
   // Every upload is in one lane, once, and a lane holds about WEEKLY_READ_LANE_ROWS.
@@ -155,11 +164,11 @@ async function testShortLanesAndCuts() {
         assert.equal(pages(), 0, "a month the history already holds is not read again");
 
         _resetWeeklyRowCache();
-        assert.deepEqual(await month(), cut, "read alone, the month is identical, row for row");
+        identical(await month(), cut, "read alone, the month is identical, row for row");
         assert.ok(pages() > 0);
         _resetWeeklyRowCache();
         for (const upload of uploads) upload.total_rows = null;
-        assert.deepEqual(await everything(), full, "other lanes, the same rows in the same order: every figure is identical");
+        identical(await everything(), full, "other lanes, the same rows in the same order: every figure is identical");
       },
       { resets: [_resetWeeklyRowCache] },
     );
