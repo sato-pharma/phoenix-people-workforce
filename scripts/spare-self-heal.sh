@@ -16,7 +16,9 @@
 #  1. earlyoom - stops the freeze BEFORE it happens: when free memory AND free swap both fall under their floor, it ends
 #     the biggest node process (the dev server; systemd and the 10-minute follower start it again) instead of letting the
 #     whole spare thrash. sshd, systemd and journald are never chosen.
-#  2. sshd is protected - OOMScoreAdjust=-1000 and MemoryMin on ssh.service, so the one door in is the last thing to go.
+#  2. sshd is protected - it takes -1000 for itself and gives every command back the score it was STARTED with, so its
+#     unit must never carry OOMScoreAdjust=-1000: with it, every command sent over ssh was beyond the guard, and on
+#     25 Dec 2026 a 22 GB test took the whole spare down while earlyoom found nothing to end. MemoryMin stays.
 #  3. phoenix-ssh-heal, every minute - reads SSH's own greeting from 127.0.0.1:22. No greeting: restart ssh at once; still
 #     none 5 minutes in a row: restart the spare, at most once an hour and never in its first 15 minutes (the hourly
 #     limit is SHARED with the Wi-Fi self-repair's restart, so the two never restart it twice). Every miss logs the
@@ -42,7 +44,7 @@ if ! command -v earlyoom >/dev/null 2>&1; then
     || { timeout 300 apt-get update -q >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive timeout 300 apt-get install -y -q earlyoom >/dev/null 2>&1; }
 fi
 if command -v earlyoom >/dev/null 2>&1; then
-  WANT='EARLYOOM_ARGS="-m 6 -s 10 -r 3600 --prefer ^(node|next-server.*)$ --avoid ^(sshd|systemd|systemd-.*|journald|init|earlyoom)$"'
+  WANT='EARLYOOM_ARGS="-m 6 -s 10 -r 3600 --prefer ^(node|MainThread|next-server.*)$ --avoid ^(sshd|sshd-session|systemd|systemd-.*|journald|init|earlyoom)$"'
   if [ "$(grep '^EARLYOOM_ARGS=' /etc/default/earlyoom 2>/dev/null)" != "$WANT" ]; then
     printf '# Phoenix self-heal (2026-12-18): end the biggest node process before the spare thrashes.\n%s\n' "$WANT" > /etc/default/earlyoom
     systemctl restart earlyoom
@@ -56,7 +58,7 @@ fi
 # 2. Protect sshd
 SSHU=ssh.service; systemctl cat ssh.service >/dev/null 2>&1 || SSHU=sshd.service
 mkdir -p "/etc/systemd/system/$SSHU.d"
-printf '# Phoenix self-heal (2026-12-18): the one door in is the last thing a memory squeeze takes.\n[Service]\nOOMScoreAdjust=-1000\nMemoryMin=64M\nRestart=always\nRestartSec=3\n' > "/etc/systemd/system/$SSHU.d/phoenix-protect.conf"
+printf '# Phoenix self-heal (2026-12-18): the one door in is the last thing a memory squeeze takes.\n[Service]\nMemoryMin=64M\nRestart=always\nRestartSec=3\n' > "/etc/systemd/system/$SSHU.d/phoenix-protect.conf"
 
 # 3a. Telegram (owner, 18 Dec 2026: "make the spare's self-heal ping my Telegram when it acts"). Found the way
 # spare-disk-health.sh finds him: the standing admin email -> hr_id -> a CONNECTED telegram_connections row, with the
@@ -200,7 +202,7 @@ systemctl daemon-reload
 systemctl daemon-reexec   # picks up the watchdog setting without a restart
 systemctl restart "$SSHU" 2>/dev/null
 systemctl enable --now phoenix-ssh-heal.timer >/dev/null 2>&1
-say "ssh protected ($SSHU, OOMScoreAdjust $(systemctl show -p OOMScoreAdjust --value "$SSHU"))"
+say "ssh protected ($SSHU, its own score $(cat "/proc/$(systemctl show -p MainPID --value "$SSHU")/oom_score_adj" 2>/dev/null))"
 say "heal timer $(systemctl is-active phoenix-ssh-heal.timer); SSH greets: $(timeout 8 bash -c 'exec 3<>/dev/tcp/127.0.0.1/22 && head -c 7 <&3' 2>/dev/null || echo NO)"
 say "$WD; kernel.panic=$(sysctl -n kernel.panic) softlockup_panic=$(sysctl -n kernel.softlockup_panic)"
 say "INSTALLED $(sha256sum "$D/install.sh" | cut -d' ' -f1)"

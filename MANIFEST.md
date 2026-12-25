@@ -225,7 +225,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-run-limited.ps1` | 2204 | `3a8280f2db66d158` |
 | `scripts/spare-screen-stream.mjs` | 3929 | `cdeb283945002b63` |
 | `scripts/spare-self-heal-ensure.ps1` | 3170 | `153bba5c42ebacba` |
-| `scripts/spare-self-heal.sh` | 14951 | `bf1b3a34af61e6ed` |
+| `scripts/spare-self-heal.sh` | 15211 | `76d9fd3fd7fa1732` |
 | `scripts/spare-shots.mjs` | 3122 | `42a38285765b8e88` |
 | `scripts/spare-shots.ps1` | 8181 | `5638640d2fe1c6bb` |
 | `scripts/spare-speed-report.mjs` | 9228 | `6bbe3962da5667e2` |
