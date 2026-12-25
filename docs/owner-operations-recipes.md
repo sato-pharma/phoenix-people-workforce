@@ -208,6 +208,27 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   printed pin row.
 - **Proof:** the pin row, then the linked employees' workspaces.
 
+### Put a brick's map point in the right town
+
+Not a runner job yet. First used 25 Dec 2026 on six bricks.
+
+- **Where it is:** `geo_locations`, `source_type = 'brick_centroid'`, `source_key` = the brick id. Every page that
+  names a brick from a location reads it (CRM Master, a rep's capture, direct orders, outstation, Territory
+  Management).
+- **Find the right town from the company's own data first:** the addresses in `source_of_sales_customer_map` under
+  that brick, the other bricks of its block, and Ibn Sina's own territory and governorate in
+  `source_of_sales_import_rows.raw_row`. Then ask Google for the name WITH the district ("المعصرة بلقاس"), never the
+  bare name: the bare name is what went wrong. A master name can be a misspelling (تكلا is نكلا).
+- **When no place of that name is in the brick's area, the area is wrong, not the point.** Leave the point, say so, and
+  let the owner decide the move: it re-stamps every unlocked month's sales.
+- **Check before writing:** `standsInAnotherArea` (`src/lib/sales/normalizer/brick-centroids.ts`) must say false for the
+  new point, and no other brick may hold the exact same coordinate, or both leave the Territory map.
+- **Write:** save the whole old rows to a file, then `saveBrickPin({ brickId, lat, lng, placedByHrId: null })`
+  (`src/lib/territory-management/service.ts`). It is stored as a hand-placed point, which no job replaces, and
+  Territory Management reads it as "Confirmed by a person".
+- **What it does not do:** a customer already filed under the brick stays there. List them, never move them.
+- **Proof:** read the rows back, then `loadBricksInForce()` for those ids. Other pages follow within ten minutes.
+
 ## Direct Orders
 
 ### Change a venue's distributor code ("exchange the EGD code with 1559824")
