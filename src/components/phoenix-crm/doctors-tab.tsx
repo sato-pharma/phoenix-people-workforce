@@ -167,7 +167,7 @@ export function DoctorsTab({
       <CrmBlock>
         {/* AM and PM side by side, AM first, never added together (the AM · PM golden rule). Three
             tiles, so three columns from `md` — a fourth track would sit empty. */}
-        <CrmStatGrid className="md:grid-cols-3">
+        <CrmStatGrid across={3}>
           <CrmStat label="AM" value={countText(counts.AM)} />
           <CrmStat label="PM" value={countText(counts.PM)} />
           <CrmStat label="Territories" note="Open lines only" value={countText(view.territoryCount)} />

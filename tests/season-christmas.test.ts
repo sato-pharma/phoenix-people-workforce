@@ -30,7 +30,8 @@ function outsidersSeePhoenixPlain() {
 
 /** Every rule hangs on the attribute, so with it gone Phoenix is what it was; and paper keeps its own colours. */
 function nothingWithoutTheAttribute() {
-  const sheet = read("src/styles/season-christmas.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  // A ";" inside quotes ends a colour in a style, not a rule.
+  const sheet = read("src/styles/season-christmas.css").replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"]*"/g, (quoted) => quoted.replaceAll(";", ""));
   const selectors = [...sheet.matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)].map(([, one]) => one.trim()).filter((one) => !/^(from|to|[\d.]+%)$/.test(one));
   assert.ok(selectors.length > 60, `the sheet was really read (${selectors.length} rules)`);
   for (const selector of selectors) {
@@ -43,6 +44,14 @@ function nothingWithoutTheAttribute() {
   for (const [, selector] of own.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)) {
     assert.ok(/data-season="christmas"|phx-snow|^\.balls,\s*\.tree$/.test(selector.trim()), `${selector.trim()} would stay in the hall after the season`);
   }
+}
+
+/** #F973161A is a tenth of the orange: matched by its first seven characters it was painted solid, and hid the icon on it. */
+function wholeColoursOnly() {
+  const sheet = read("src/styles/season-christmas.css");
+  const byStyle = [...sheet.matchAll(/\[style([*^$]?)="([^"]*#[0-9a-f]{6})(;?)" i\]/gi)];
+  assert.ok(byStyle.length >= 10, `the colours matched inside a style were found (${byStyle.length})`);
+  for (const [whole, how, , end] of byStyle) assert.ok(end === ";" || how === "$" || how === "", `${whole} also takes a fainter shade of that colour`);
 }
 
 /** A picture named and not there is a hole in the sign-in page: the phone's bird was one on the evening it was made. */
@@ -76,11 +85,19 @@ function staysReadable() {
     ["crimson words on white", colour("--color-orange-600"), "#ffffff"],
     ["crimson words on the ivory", colour("--color-orange-700"), colour("--xm-ivory")],
     ["gold words in the green menu", colour("--xm-gold"), colour("--xm-fir-deep")],
+    ["gold words in a table's head", colour("--xm-gold"), colour("--xm-fir-well")],
+    ["the pale second line in a table's head", /thead th \{[^}]*--phx-pale-on-dark: (#[0-9a-f]{6});/.exec(sheet)?.[1] ?? assert.fail("a head has its own pale grey"), colour("--xm-fir-well")],
+    ["gold words on a black panel", colour("--xm-gold"), "#0b0b0b"],
     ["the bar's pale words on crimson", "#e6cdbf", colour("--xm-crimson-deep")],
   ] as const;
   for (const [what, ink, ground] of pairs) assert.ok(contrast(ink, ground) >= 4.5, `${what}: ${contrast(ink, ground).toFixed(1)} to 1`);
   const buttons = /:is\(button, a, label, summary, \[role="button"\]\):is\([^{]*\{\s*background-color: var\(--xm-(\w+)\);/.exec(sheet);
   assert.equal(buttons?.[1], "fir", "an orange button turns green, never red");
+  assert.match(sheet, /thead th :is\(\.text-orange-500, \.text-orange-600, \.text-orange-700\)[^{]*\{\s*color: var\(--xm-gold\);/, "the heading a table is sorted by is gold, never crimson on green");
+  // Every table and every closing card stands in a white card: only a white box INSIDE the dark ground is left alone.
+  for (const path of ["src/styles/season-christmas.css", "app/globals.css"]) assert.doesNotMatch(read(path), /(?:\(|, )\.bg-white \*/, `${path}: a rule that skips all that stands in a white card colours nothing`);
+  const onBlack = /:is\(\.admin-shell, \.employee-portal-shell\) :is\(\.bg-\\\[\\#0B0B0B[^{]*\.text-\\\[\\#F97316[^{]*\.text-orange-600[^{]*\{\s*color: var\(--xm-(\w+)\);/.exec(sheet);
+  assert.equal(onBlack?.[1], "gold", "an orange word on a black panel turns gold, never crimson");
   assert.doesNotMatch(sheet, /\.bg-(rose|red|emerald|amber)-/, "delete, approve and every status keep their own colours");
 }
 
@@ -101,6 +118,7 @@ export function runSeasonChristmasTests() {
   endsByItself();
   outsidersSeePhoenixPlain();
   nothingWithoutTheAttribute();
+  wholeColoursOnly();
   picturesAreThere();
   staysReadable();
   snowIsLight();
