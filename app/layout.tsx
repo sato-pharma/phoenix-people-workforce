@@ -119,10 +119,9 @@ export default async function RootLayout({
   // This request's script nonce, minted by proxy.ts (src/lib/security/content-security-policy.ts).
   // The page policy allows no inline script without it, so every <script> below carries it. Reading
   // a request header makes every page render per request — which a per-request nonce needs anyway.
-  const requestHeaders = await headers();
-  const nonce = requestHeaders.get(CSP_NONCE_HEADER) ?? undefined;
+  const nonce = (await headers()).get(CSP_NONCE_HEADER) ?? undefined;
   // Christmas until 10 January 2027, then nothing at all: src/lib/theme/season.ts.
-  const season = seasonNow(requestHeaders.get(PATH_HEADER));
+  const season = seasonNow((await headers()).get(PATH_HEADER));
   /*
     NO translate="no" HERE, AND THAT IS A DECISION — do not re-add it without reading this.
 

@@ -18,7 +18,7 @@ function endsByItself() {
   const provider = read("src/components/layout/season-provider.tsx");
   assert.match(provider, /delete document\.documentElement\.dataset\.season;\s*setOver\(true\);/, "an open page takes the attribute and the pictures off together");
   assert.match(provider, /Math\.max\(0, endsAt - Date\.now\(\)\)/, "at the moment the server named");
-  assert.match(read("app/layout.tsx"), /const season = seasonNow\(requestHeaders\.get\(PATH_HEADER\)\);/, "the server asks on every page");
+  assert.match(read("app/layout.tsx"), /const season = seasonNow\(\(await headers\(\)\)\.get\(PATH_HEADER\)\);/, "the server asks on every page");
   assert.match(read("app/layout.tsx"), /<html [^>]*data-season=\{season \?\? undefined\}/, "and says it in one attribute");
 }
 
