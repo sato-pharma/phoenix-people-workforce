@@ -879,6 +879,12 @@ export const CUSTOMER_PHONE_PATTERN = /^\+?[0-9]{7,15}$/;
 /** What the box accepts while he types — room for the spaces and dashes people write a number with. */
 export const CUSTOMER_PHONE_INPUT_MAX = 24;
 export const CUSTOMER_PHONE_ERROR = "Write the phone as digits — 7 to 15 of them — or leave it empty.";
+/** The three ways a number has the right shape and still cannot be dialled (owner, 2026-12-26). */
+export const CUSTOMER_MOBILE_ERROR =
+  "A mobile number has 11 digits and starts with 010, 011, 012 or 015. Check it, or leave the phone empty.";
+export const CUSTOMER_LANDLINE_ERROR =
+  "A landline is its area code and its number, like 02 2345 6789 or 03 543 2109. Check it, or leave the phone empty.";
+export const CUSTOMER_PHONE_REPEATED_ERROR = "That is one digit repeated, not a phone number. Write the real one, or leave the phone empty.";
 
 const ARABIC_INDIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -891,7 +897,7 @@ const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
  * are dropped with them; "00" before a country code is the "+" it stands for. Empty is no phone at all,
  * never a refusal: it is optional.
  */
-export function parseCustomerPhone(value: unknown): EntryRuleResult<string | null> {
+function readPhoneDigits(value: unknown): EntryRuleResult<string | null> {
   if (value === undefined || value === null) return { ok: true, value: null };
   if (typeof value !== "string") return { ok: false, error: CUSTOMER_PHONE_ERROR };
   let digits = "";
@@ -904,6 +910,56 @@ export function parseCustomerPhone(value: unknown): EntryRuleResult<string | nul
   if (phone === "") return { ok: true, value: null };
   if (phone.startsWith("00")) phone = `+${phone.slice(2)}`;
   return CUSTOMER_PHONE_PATTERN.test(phone) ? { ok: true, value: phone } : { ok: false, error: CUSTOMER_PHONE_ERROR };
+}
+
+const EGYPT_MOBILE = /^01[0125][0-9]{8}$/;
+/** Cairo and Giza take 8 digits after 02; Alexandria 7 after 03; everywhere else 7 after a three-digit code (013 is Qalyubia). */
+const EGYPT_LANDLINE = /^(?:02[0-9]{8}|03[0-9]{7}|0[4-9][0-9]{8}|013[0-9]{7})$/;
+/** Written without its area code, as people of the same governorate do. */
+const EGYPT_LANDLINE_NO_CODE = /^[2-9][0-9]{6,7}$/;
+/** A hospital's or a bank's five-digit hotline behind an area code (0216781), and a free 0800 line. */
+const EGYPT_HOTLINE = /^(?:0(?:2|3|[4-9][0-9])1[5-9][0-9]{3}|0800[0-9]{7})$/;
+
+/** What is wrong with a number that has a phone's shape, or null when somebody could answer it. */
+function undiallablePhoneError(phone: string): string | null {
+  const national = phone.startsWith("+20") ? `0${phone.slice(3)}` : phone;
+  // 01000000000, 0222222222: everything after the prefix is one digit. A real "easy" number such as
+  // 0100 111 1111 is not: it still changes digit after its prefix.
+  if (/^\+?[0-9]{0,3}?([0-9])\1{6,}$/.test(national)) return CUSTOMER_PHONE_REPEATED_ERROR;
+  // Another country's number is left to that country's rules.
+  if (national.startsWith("+")) return null;
+  if (EGYPT_MOBILE.test(national) || EGYPT_LANDLINE.test(national)) return null;
+  if (EGYPT_LANDLINE_NO_CODE.test(national) || EGYPT_HOTLINE.test(national)) return null;
+  return /^0?1/.test(national) ? CUSTOMER_MOBILE_ERROR : CUSTOMER_LANDLINE_ERROR;
+}
+
+/**
+ * The customer's phone, as every box and every sheet reads it: the digits he typed, refused when nobody
+ * could ever answer them (owner, 2026-12-26: "Refuse fake phones"). 39 doctors carried a number like
+ * 0100000000 or a mobile with a digit missing, typed only to fill a box that was always optional; of the
+ * 3,407 numbers saved that day the rule refuses 13, all of them wrong.
+ *
+ * Two slips are put right instead of refused, because only one number can be meant: a mobile that lost
+ * its first 0 (Excel drops it, and 55 numbers had arrived so), and 0 written again after +20.
+ */
+export function parseCustomerPhone(value: unknown): EntryRuleResult<string | null> {
+  const read = readPhoneDigits(value);
+  if (!read.ok || read.value === null) return read;
+  const phone = read.value
+    .replace(/^\+200(?=[1-9])/, "+20")
+    .replace(/^20(?=1[0125][0-9]{8}$)/, "+20")
+    .replace(/^(?=1[0125][0-9]{8}$)/, "0");
+  const error = undiallablePhoneError(phone);
+  return error ? { ok: false, error } : { ok: true, value: phone };
+}
+
+/**
+ * Whether the box still holds the number already on file. A number saved before the rule above must never
+ * stop him changing something else on the same screen, so a phone he did not touch is let through as it is.
+ */
+export function isSavedCustomerPhone(typed: unknown, saved: string | null | undefined): saved is string {
+  const read = readPhoneDigits(typed);
+  return Boolean(saved) && read.ok && read.value === saved;
 }
 
 // ── A pharmacy's own location (owner, 2026-10-09) ───────────────────────────────────────────────
