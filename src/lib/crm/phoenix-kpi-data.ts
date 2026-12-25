@@ -148,8 +148,7 @@ export async function loadPhoenixRepKpis(input: {
    * board hands its read over unawaited and this half's CRM reads never wait for it. */
   employees: readonly PhoenixEmployeeDates[] | PromiseLike<readonly PhoenixEmployeeDates[]>;
   standards?: RepKpiStandards;
-  /** Read only the scope's reps when it is a few people (see above). The KPIs board passes false for
-   * its Coverage tab, which keeps the company-wide read exactly as its doctor-list half does. */
+  /** Read only the scope's reps when it is a few people (see above). The KPIs board always asks for it. */
   narrowToScope?: boolean;
   /** Opt-in, DISPLAY readers only: the company-wide visits and check-ins may come from the shared copy up
    * to a minute old (crm/reads.ts, "A dashboard may reuse a company window"). Defaults OFF, so the system
