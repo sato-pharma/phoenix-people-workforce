@@ -1,4 +1,5 @@
 import { addressBrick } from "@/lib/sales/normalizer/address-brick";
+import { namesakeInRegions } from "@/lib/sales/normalizer/branch-regions";
 import { foldArabicDigits } from "@/lib/sales/normalizer/header-normalize";
 import type { BrickRef, Crosswalks } from "@/lib/sales/normalizer/types";
 
@@ -81,7 +82,8 @@ export type BrickResolution = { areaCode: string; brickId: string; regionCode: s
 //  2. an OWNER RULING — a stored mapping at confidence 100 — which nothing below overrides; his ruling on
 //     this customer itself first, then on the same pharmacy in another of Ibn Sina's lists,
 //  3. a brick named in the customer's ADDRESS (address-brick.ts), when it disagrees with 4–6,
-//  4. a territory text (brick name / district) via the territory alias,
+//  4. a territory text (brick name / district) via the territory alias — unless the distributor's own
+//     branch says the place is in another region (branch-regions.ts),
 //  5. an area text via the area alias (gives area+region, brick stays empty),
 //  6. a customer code already mapped to a brick — when the sheet gave no BRICK-level signal.
 // The label naming a BRICK still wins over an unruled stored mapping. An AREA-only label is coarser
@@ -92,6 +94,8 @@ export type BrickResolution = { areaCode: string; brickId: string; regionCode: s
 export function resolveBrick(
   input: {
     addressValues?: (string | null | undefined)[];
+    // The regions the branch that delivered serves (regionsOfBranch). A label pointing outside them is a namesake.
+    branchRegions?: ReadonlySet<string> | null;
     brickIdValues?: (string | null | undefined)[];
     customerCanonicalKey?: string | null;
     // The customer is the distributor's own branch (DistributorProfile.branchNamePrefixes): only an
@@ -132,8 +136,10 @@ export function resolveBrick(
   }
   // 4–6 give the baseline; 3) the address replaces it only when it names a different brick.
   const baseline = resolveFromLabelOrMap(input, maps);
+  // Only a refused label lets the branch stand in for the governorate a lone address must state.
+  const regions = !baseline && labelIsElsewhere(input, maps) ? input.branchRegions ?? undefined : undefined;
   const fromAddress = input.addressValues?.length
-    ? addressBrick({ addressValues: input.addressValues, baseline, distributorCode: input.distributorCode ?? "" }, maps)
+    ? addressBrick({ addressValues: input.addressValues, baseline, distributorCode: input.distributorCode ?? "", regions }, maps)
     : null;
   if (fromAddress) {
     return { areaCode: fromAddress.areaCode, brickId: fromAddress.brickId, regionCode: fromAddress.regionCode, source: "address" };
@@ -141,10 +147,27 @@ export function resolveBrick(
   return baseline;
 }
 
+type LabelInput = { branchRegions?: ReadonlySet<string> | null; territoryValues?: (string | null | undefined)[] };
+
+/** The label is known, but the branch that delivered says its place is in another region: it is never the thing to map. */
+export function labelIsElsewhere(input: LabelInput, maps: Crosswalks): boolean {
+  const regions = input.branchRegions;
+  if (!regions) return false;
+  return (input.territoryValues ?? []).some((raw) => {
+    const key = normalizeAliasKey(raw);
+    const hit = key ? maps.territoryAliasByKey.get(key) : undefined;
+    const at = hit?.targetType === "brick" ? maps.brickById.get(normalizeCodeKey(hit.targetCode))
+      : hit?.targetType === "area" ? maps.areaByCode.get(normalizeCodeKey(hit.targetCode)) : undefined;
+    const region = at?.regionCode ?? (key ? normalizeCodeKey(maps.areaAliasByKey.get(key)?.regionCode) : "");
+    return !!region && !regions.has(region);
+  });
+}
+
 function resolveFromLabelOrMap(
-  input: { customerIsBranch?: boolean; customerKey?: string | null; customerCanonicalKey?: string | null; territoryValues?: (string | null | undefined)[] },
+  input: LabelInput & { customerIsBranch?: boolean; customerKey?: string | null; customerCanonicalKey?: string | null },
   maps: Crosswalks,
 ): BrickResolution {
+  const served = (regionCode: string) => !input.branchRegions || input.branchRegions.has(normalizeCodeKey(regionCode));
   // 4) territory text -> brick / area (via the territory alias)
   //
   // An AREA-only hit is remembered, NOT returned. The sheet naming a brick outranks a stored
@@ -156,6 +179,8 @@ function resolveFromLabelOrMap(
   // smallest brick available.
   // First area signal wins, preserving the old column-order behaviour.
   let areaOnly: NonNullable<BrickResolution> | null = null;
+  // The brick a refused label means inside the branch's own zone.
+  let namesake: BrickRef | null = null;
 
   for (const raw of input.territoryValues ?? []) {
     const key = normalizeAliasKey(raw);
@@ -163,18 +188,25 @@ function resolveFromLabelOrMap(
     const hit = maps.territoryAliasByKey.get(key);
     if (hit) {
       if (hit.targetType === "brick") {
-        const b = maps.brickById.get(normalizeCodeKey(hit.targetCode));
-        if (b) return { areaCode: b.areaCode, brickId: b.brickId, regionCode: b.regionCode, source: "territory" };
+        const named = maps.brickById.get(normalizeCodeKey(hit.targetCode));
+        if (named && served(named.regionCode)) {
+          return { areaCode: named.areaCode, brickId: named.brickId, regionCode: named.regionCode, source: "territory" };
+        }
+        // "رشدي 1" is Down town's label and "رشدى" is Alexandria's: the label without its number may be the zone's own.
+        const plain = maps.territoryAliasByKey.get(key.replace(/ ?\d+$/, ""));
+        const plainBrick = plain?.targetType === "brick" ? maps.brickById.get(normalizeCodeKey(plain.targetCode)) : undefined;
+        if (named) namesake ??= namesakeInRegions(String(raw), named, input.branchRegions!, maps)
+          ?? (plainBrick && served(plainBrick.regionCode) ? plainBrick : null);
       } else if (hit.targetType === "area") {
         const a = maps.areaByCode.get(normalizeCodeKey(hit.targetCode));
-        if (a && !areaOnly) {
+        if (a && !areaOnly && served(a.regionCode)) {
           areaOnly = { areaCode: a.areaCode, brickId: "", regionCode: a.regionCode, source: "territory-area" };
         }
       }
     }
     // 5) area alias
     const areaHit = maps.areaAliasByKey.get(key);
-    if (areaHit && !areaOnly) {
+    if (areaHit && !areaOnly && served(areaHit.regionCode)) {
       areaOnly = {
         areaCode: normalizeCodeKey(areaHit.areaCode),
         brickId: "",
@@ -195,12 +227,13 @@ function resolveFromLabelOrMap(
       // the sheet wins and we keep the area — moving a sale across areas on an UNVERIFIED stored
       // mapping is exactly the cross-area auto-apply that is never allowed (it would silently shift a
       // rep's numbers).
-      if (!areaOnly || areaOnly.areaCode === b.areaCode) {
+      if (namesake ? served(b.regionCode) : !areaOnly || areaOnly.areaCode === b.areaCode) {
         return { areaCode: b.areaCode, brickId, regionCode: b.regionCode, source: "customer" };
       }
     }
   }
 
+  if (namesake) return { areaCode: namesake.areaCode, brickId: namesake.brickId, regionCode: namesake.regionCode, source: "territory" };
   // The sheet's area, used only once the customer map had nothing better to offer inside it.
   return areaOnly;
 }
