@@ -73,10 +73,10 @@ export const metadata: Metadata = {
   title: systemIdentity.appName,
   description: systemIdentity.description,
   icons: {
-    apple: [{ type: "image/png", sizes: "180x180", url: "/apple-icon.png?v=phoenix-fire-1" }],
+    apple: [{ type: "image/png", sizes: "180x180", url: "/apple-icon.png?v=phoenix-fire-2" }],
     icon: [
-      { sizes: "16x16 32x32 48x48 64x64", url: "/favicon.ico?v=phoenix-fire-1" },
-      { type: "image/png", sizes: "512x512", url: "/icon.png?v=phoenix-fire-1" },
+      { sizes: "16x16 32x32 48x48 64x64", url: "/favicon.ico?v=phoenix-fire-2" },
+      { type: "image/png", sizes: "512x512", url: "/icon.png?v=phoenix-fire-2" },
     ],
   },
   // manifest.json + appleWebApp: iOS Safari only supports Web Push (16.4+) for a site
