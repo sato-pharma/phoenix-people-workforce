@@ -135,7 +135,7 @@ function testHistoryStaysReadable(): void {
   assert.match(workspace, /loadOwnPlanRows\(employee\.hrId\)/, "each person sees every plan he filed here");
 
   const plansPage = source("app/employee-portals/plans/page.tsx");
-  assert.match(plansPage, /if \(workspace\.plansInPhoenixCrm && !reviewsSomeoneElse\) \{[\s\S]*<PlansHistory/, "the portal page opens the read-only history");
+  assert.match(plansPage, /if \(ownPlans && \(!selectedPlanId \|\| ownPlans\.some\([\s\S]*?return <OwnPlanHistory/, "the portal page opens the read-only history");
 }
 
 function testTheDeductionReadsPhoenixCrm(): void {
