@@ -7,6 +7,8 @@
 @import "../src/styles/portal-dark.css";
 /* …and the parts designed by hand (the identity banner, the photo frame, the Sato marks, thin rules). */
 @import "../src/styles/portal-dark-design.css";
+/* The glow and the running light on the identity banner's orange line. */
+@import "../src/styles/portal-banner-ember.css";
 @config "../tailwind.config.ts";
 
 @custom-variant dark (&:where(.dark, .dark *));
