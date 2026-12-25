@@ -90,6 +90,9 @@ export type DistributorProfile = {
   // brick of its own: the row waits, listed under the pharmacy's name. An owner ruling on the branch
   // still places it, and so does the branch when the sheet names no pharmacy at all.
   branchNamePrefixes?: string[];
+  // Ramco only (owner, 25 Dec 2026: "Read Ramco's branch"): the column naming the branch that delivered. It
+  // settles which city a shared district name means (branch-regions.ts), and never places a pharmacy itself.
+  deliveryBranchColumns?: string[];
   customerAddressColumns?: string[];
   // When set, bypasses detectDayFirst() entirely. All Egyptian distributors use DD-MM-YYYY.
   // ISO dates (YYYY-MM-*) and real Excel Date objects are unaffected regardless of this setting.
