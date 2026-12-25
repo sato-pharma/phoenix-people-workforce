@@ -328,6 +328,31 @@ upgrade is the owner's, on the Supabase dashboard; the database host's memory di
 (lowest free 229 MB of 1,932, swap 871 MB). `domInteractive` tracks a streamed page arriving, not tapping, so the
 beacon's "ready to tap" reads later than a person could really tap (reasoned from the code, not tested).
 
+### The frame before the cards (25 Dec 2026, "fix the portal home page")
+
+**What production read**, `page_timings`, 18 to 24 Dec: from the request to the first byte the home waited 2.4 s at the
+median (1,354 loads) and the other portal pages 1.4 s (3,790), nearly the same on 3G and 4G and at every hour.
+
+**Why it was slow.** Nothing reaches the phone until the layout (sidebar and topbar) has its data, and Next.js renders
+the page beside the layout, so the cards' reads started at the same instant and the layout's reads waited among them.
+One rep, production data, from the spare laptop, alternating: the frame alone took 1.1 to 1.8 s, with the cards beside
+it 2.0 to 3.5 s. Answering the largest read, 2.3 MB of leave requests, from memory did not help: it was all of them together.
+
+**What changed.** Each streamed card starts once the layout has its data (`src/lib/employee-portal/frame-first.ts`), or
+after 2 s at most. The page body's own light reads still start at once, and a tap from another portal page, which draws
+no layout, waits for nothing.
+
+| From the spare laptop, production data, middle of alternating opens | Before | After |
+| --- | --- | --- |
+| A rep: the frame has its data (6 each) | 2.8 s | 1.1 s |
+| A rep: the last card | 3.0 s | 3.5 s |
+| A District Manager: the frame has its data (9 each, two runs) | 2.9 and 3.5 s | 1.0 and 0.9 s |
+| A District Manager: the last card | 3.6 and 3.9 s | 4.6 and 4.0 s |
+| The figures, both people | | identical, but for the "last read" clock stamp, which changes on every open |
+
+**The price, on purpose:** the last card lands up to a second later, so that the page shows over a second sooner. The live
+gain is read from `page_timings`, metric `wait`, path `/employee-portals`.
+
 ### The rep's KPI tile, again (30 Nov 2026, "speed up the field KPIs card on the portal home")
 
 **What production read**, the `home.card.field_kpis` timer, 29 to 30 Nov: a median of 2.5 s and a worst of 25 s.
