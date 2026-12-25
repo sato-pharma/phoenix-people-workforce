@@ -211,6 +211,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
 | `scripts/spare-follow-production.ps1` | 12662 | `1f2a6275f09aa190` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
+| `scripts/spare-line-log.py` | 8242 | `d94f7697b862f81c` |
+| `scripts/spare-line-log.sh` | 1538 | `16e8227b45d654aa` |
 | `scripts/spare-netfix.sh` | 8438 | `c8e34e53595a71fb` |
 | `scripts/spare-page-check.sh` | 8045 | `46b17757436257b9` |
 | `scripts/spare-power-key.sh` | 916 | `4a690712d99f6f47` |
