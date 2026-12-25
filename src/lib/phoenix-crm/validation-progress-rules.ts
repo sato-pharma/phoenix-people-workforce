@@ -127,6 +127,8 @@ export type ValidationProgressReport = {
 /** Every reason phoenix_crm_refused_readings allows for a place, in words a manager reads. */
 export const VALIDATION_REFUSAL_REASONS: Record<string, string> = {
   blocked: "Location or camera blocked on the phone",
+  // Read by the Super Admin alone: the loader asks the database for these rows only for him.
+  fake_location: "A fake location, refused",
   far_from_place: "Too far from the place",
   impossible_travel: "Impossible travel between readings",
   no_fix: "The phone gave no location",

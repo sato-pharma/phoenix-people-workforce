@@ -131,6 +131,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     double_visit_days_changed: LEAVES,
     double_visit_waiting: LEAVES,
     drop_request_waiting: LIST_REQUEST,
+    fake_location_refused: UNTIL_OPENED,
     far_visit_stuck: UNTIL_OPENED,
     focus_list_waiting: LEAVES,
     grade_request_waiting: LIST_REQUEST,

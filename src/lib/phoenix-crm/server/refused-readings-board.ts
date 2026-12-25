@@ -23,6 +23,7 @@
 
 import { buildCaseMap, type CaseMap } from "@/lib/crm-integrity/integrity-case-map";
 import { notFoundError } from "@/lib/http/api-errors";
+import { parseFakeLocationSigns } from "@/lib/phoenix-crm/fake-location-rules";
 import {
   attemptOutcome,
   parseBlockedPermission,
@@ -246,18 +247,21 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
   // validated photo (owner, 2026-10-20) the metres ARE the refusal, and both readers act on them.
   // `lat`, `lon` and `place_id` are asked for EVERYONE: where the phone was, set beside the customer's
   // saved place on a small map, for both readers (owner, 2026-11-10, asked and answered "both").
-  const columns = `id, subject_kind, reason, blocked_permission, rep_hr_id, customer_id, refused_at, accuracy_meters, photo_accuracy_meters, max_accuracy_meters, distance_meters, photo_path, lat, lon, place_id${mock ? ", device_mocked" : ""}`;
+  const columns = `id, subject_kind, reason, blocked_permission, rep_hr_id, customer_id, refused_at, accuracy_meters, photo_accuracy_meters, max_accuracy_meters, distance_meters, photo_path, lat, lon, place_id${mock ? ", device_mocked, fake_signs" : ""}`;
   // Paged to the last row (a window of two weeks can hold more than a thousand), newest first with the id as
   // the tie-break. A refusal written while the walk runs shifts a seam, so a repeated row is dropped by its id.
   const read = await fetchAllRows<Row>(
-    () =>
-      supabase
+    () => {
+      const query = supabase
         .from("phoenix_crm_refused_readings")
         .select(columns)
         .gte("refused_at", since)
         // The Super Admin's own trial entries never belong on the SFE's worklist, nor on his own.
-        .eq("is_test", false)
-        .order("refused_at", { ascending: false }),
+        .eq("is_test", false);
+      // 🔴 A FAKE LOCATION IS THE SUPER ADMIN'S ALONE (owner, 25 Dec 2026: "SENT ME"): for the SFE Manager the
+      // row is never read, exactly as the phone's mock answer never is.
+      return (mock ? query : query.neq("reason", "fake_location")).order("refused_at", { ascending: false });
+    },
     "id",
   );
   const seenIds = new Set<string>();
@@ -282,6 +286,7 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
     maxAccuracyMeters: numberOrNull(row.max_accuracy_meters),
     blockedPermission: parseBlockedPermission(row.blocked_permission),
     distanceMeters: numberOrNull(row.distance_meters),
+    fakeSigns: parseFakeLocationSigns(row.fake_signs),
   }));
   if (attempts.length === 0) {
     return { windowDays: REFUSED_READINGS_WINDOW_DAYS, total: 0, truncated: false, reps: [], stuckReps: 0, latest: [] };

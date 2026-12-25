@@ -22,6 +22,7 @@
  * attempt prints both readings and why the summary leads with whether he got through afterwards.
  */
 
+import { FAKE_LOCATION_SIGN_TEXT, type FakeLocationSign } from "@/lib/phoenix-crm/fake-location-rules";
 import { distanceMeters } from "@/lib/phoenix-crm/geo";
 
 /**
@@ -87,6 +88,11 @@ import { distanceMeters } from "@/lib/phoenix-crm/geo";
  * the door. `lat`/`lon` hold the pin, `photo_lat`/`photo_lon` the photo's reading, and `distance_meters`
  * the gap between the two. Never `place_id`.
  */
+/**
+ * 🔴 `fake_location` (owner, 25 Dec 2026, fake-location-rules.ts) is a capture refused because no phone can
+ * measure the position it sent. The signs that said so are in `fake_signs`. 🔴 IT IS THE ONE REASON ONLY THE
+ * SUPER ADMIN READS: the board and Validation progress leave these rows out for the SFE Manager.
+ */
 export type RefusedReason =
   | "no_fix"
   | "rough"
@@ -98,7 +104,8 @@ export type RefusedReason =
   | "signboard_no_plate"
   | "far_from_place"
   | "impossible_travel"
-  | "readings_apart";
+  | "readings_apart"
+  | "fake_location";
 export type RefusedSubject = "visit" | "place";
 /** Which permission the browser blocked. Only these two are capable of ending a capture. */
 export type BlockedPermission = "location" | "camera";
@@ -116,6 +123,7 @@ const REFUSED_REASONS: readonly RefusedReason[] = [
   "far_from_place",
   "impossible_travel",
   "readings_apart",
+  "fake_location",
 ];
 
 /**
@@ -202,6 +210,8 @@ export type RefusedAttempt = {
    * capture's own two readings): the metres from the reading to the customer's validated photograph. Absent or null for every other reason, and never printed as 0 m when unknown.
    */
   distanceMeters?: number | null;
+  /** For `fake_location` only: which signs refused it. */
+  fakeSigns?: readonly FakeLocationSign[];
 };
 
 /** A capture of the same kind that LATER saved, which is how a refusal reads as resolved. */
@@ -242,8 +252,13 @@ function metres(value: number | null): string {
  * send reads "not reported" and is never printed as 0 m, which is a rep standing exactly on the pin.
  */
 export function refusalSentence(
-  attempt: Pick<RefusedAttempt, "subjectKind" | "reason" | "accuracyMeters" | "photoAccuracyMeters" | "maxAccuracyMeters" | "blockedPermission" | "distanceMeters">,
+  attempt: Pick<RefusedAttempt, "subjectKind" | "reason" | "accuracyMeters" | "photoAccuracyMeters" | "maxAccuracyMeters" | "blockedPermission" | "distanceMeters" | "fakeSigns">,
 ): string {
+  if (attempt.reason === "fake_location") {
+    // The Super Admin's own words, never "too rough": the reading claimed to be perfect, and that is the trouble.
+    const reasons = (attempt.fakeSigns ?? []).map((sign) => FAKE_LOCATION_SIGN_TEXT[sign]).join(" ");
+    return `The phone sent a fake location, so the ${attempt.subjectKind === "place" ? "validation" : "visit"} was not saved.${reasons ? ` ${reasons}` : ""}`;
+  }
   if (attempt.reason === "impossible_travel") {
     // Never "too rough": the reading claimed to be sharp, and that is the trouble — an indoor Wi-Fi guess
     // claims 46 m while sitting kilometres off (owner, 10 Nov 2026, far-visit-safeguards.ts). The SFE

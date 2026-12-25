@@ -236,6 +236,7 @@ import type {
 } from "@/lib/phoenix-crm/types";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
+import { photoReadingOf, refuseFakeLocation } from "@/lib/phoenix-crm/server/fake-location";
 import { guardPlaceReadings, refuseReadingsApart } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
@@ -2770,6 +2771,24 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
     };
     // 🔴 TWO READINGS THAT CANNOT BOTH BE THE DOOR ARE NOBODY'S PLACE (owner, 2026-11-11): a manager's
     // capture is asked that too — it is about the phone. Only the travel check stays the rep's alone.
+    // 🔴 A FAKE LOCATION IS NEVER A CUSTOMER'S PLACE EITHER (owner, 25 Dec 2026, fake-location-rules.ts): every
+    // later visit is measured against this point, so one fake here would make a year of visits read as right.
+    if (!checksWaived) {
+      await refuseFakeLocation({
+        subjectKind: "place",
+        raw: record(body.place),
+        fix: parsed.value,
+        photoReading: photoReadingOf(parsed.value),
+        isTest,
+        org: viewer.org,
+        seat,
+        senderHrId: viewer.hrId,
+        customerId: captured.customerId,
+        customerName: typeof body.name === "string" ? body.name : null,
+        photoPath: parsed.value.photoPath,
+        deviceCapturedAt: parsed.value.deviceCapturedAt,
+      });
+    }
     if (checksWaived) place = parsed.value;
     else if (validatedAs === "rep") place = await guardPlaceReadings(captured);
     else {
@@ -3483,6 +3502,21 @@ export async function addPlace(
       throw validationError(parsed.error);
     }
     // A second clinic is judged exactly as the first one is (`guardPlaceReadings`, owner, 2026-11-10).
+    if (!checksWaived) {
+      await refuseFakeLocation({
+        subjectKind: "place",
+        raw: record(body.place),
+        fix: parsed.value,
+        photoReading: photoReadingOf(parsed.value),
+        isTest,
+        org: viewer.org,
+        seat,
+        senderHrId: viewer.hrId,
+        customerId,
+        photoPath: parsed.value.photoPath,
+        deviceCapturedAt: parsed.value.deviceCapturedAt,
+      });
+    }
     place = checksWaived ? parsed.value : await guardPlaceReadings({ place: parsed.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId, isTest });
   }
   // The place row is built while the checks run, as `validateCustomer` builds it — see the note there.
