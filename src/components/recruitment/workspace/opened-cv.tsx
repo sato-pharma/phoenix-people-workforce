@@ -32,6 +32,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Eye, FileText, GitMerge, Mail, Phone
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { adminChipDepthClassName, adminPanelHeaderClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { CvDocumentView } from "@/components/recruitment/cv-preview-modal";
 import { getJson } from "@/components/recruitment/recruitment-fetch";
@@ -406,9 +407,9 @@ export function OpenedCv({
               </a>
             ) : null}
             {hr && row.email ? (
-              <a className="inline-flex items-center gap-1 break-all font-bold text-white hover:text-orange-300" href={`mailto:${row.email}`}>
+              <a className="inline-flex min-w-0 items-center gap-1 font-bold text-white hover:text-orange-300" href={`mailto:${row.email}`}>
                 <Mail aria-hidden className="h-3.5 w-3.5 text-orange-300" />
-                {row.email}
+                <span className="min-w-0 break-words"><BreakableCode value={row.email} /></span>
               </a>
             ) : null}
             {row.placements.length > 0 ? (
@@ -702,9 +703,9 @@ export function OpenedCv({
               </a>
             ) : null}
             {row.email ? (
-              <a className="inline-flex items-center gap-1 break-all font-bold text-slate-800 hover:text-orange-700" href={`mailto:${row.email}`}>
+              <a className="inline-flex min-w-0 items-center gap-1 font-bold text-slate-800 hover:text-orange-700" href={`mailto:${row.email}`}>
                 <Mail aria-hidden className="h-3.5 w-3.5 text-slate-400" />
-                {row.email}
+                <span className="min-w-0 break-words"><BreakableCode value={row.email} /></span>
               </a>
             ) : null}
             {row.placements.map((placement) => (

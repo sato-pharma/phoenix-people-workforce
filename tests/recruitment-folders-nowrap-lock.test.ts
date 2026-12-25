@@ -88,7 +88,6 @@ const PINNED_NOWRAP = new Set<string>([
   // "They told us where they belong" lost its class in the 2026-10-19 premium sweep: it is now the
   // title on a panel's dark band, set in spaced capitals, where held at `whitespace-nowrap` it would
   // take about the full width of a phone with nothing left beside it. A heading that wraps is the fix.
-  "candidate-folders-tab.tsx ::  :: group.label",
   'candidate-folders-tab.tsx ::  :: group.names.length | group.names.length === 1 ? "CV" : "CVs"',
   "candidate-folders-tab.tsx ::  :: candidateDisplayName(row.fullName)",
   "candidate-folders-tab.tsx ::  :: folder.candidates.length",

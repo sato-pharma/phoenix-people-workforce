@@ -12,7 +12,7 @@ import {
   planApprovalHref,
   planApprovalsBasePath,
 } from "../src/lib/approvals-hub/service.ts";
-import { slaTone, APPROVALS_SLA_THRESHOLDS } from "../src/components/approvals-hub/sla-thresholds.ts";
+import { slaTone, overdueWaitLabel, APPROVALS_SLA_THRESHOLDS } from "../src/components/approvals-hub/sla-thresholds.ts";
 import { viewedPersonCanApproveOutstation } from "../src/lib/outstation/admin-access.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -169,6 +169,18 @@ export function runApprovalsHubTests() {
   assert.equal(slaTone(2, 3), "due", "leave request 1 day from threshold is flagged 'due'");
   assert.equal(slaTone(3, 3), "overdue", "leave request at the threshold is overdue");
   assert.equal(slaTone(5, 3), "overdue", "leave request past the threshold stays overdue");
+  // On a phone the tags drop under the name instead of leaving it 38px and breaking it mid-word (25 Dec 2026).
+  for (const list of ["approvals-workspace", "company-requests-list", "history-list"]) {
+    const source = readFileSync(`src/components/approvals-hub/${list}.tsx`, "utf8");
+    assert.match(source, /flex flex-wrap items-center justify-between[^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<div className="min-w-0 flex-1 basis-40">/, `${list}: a request's name keeps 160px before its tags`);
+  }
+  // The number beside "Overdue" is the wait. "Overdue 5d" was read as five days LATE (25 Dec 2026).
+  assert.equal(overdueWaitLabel(5, true), "Overdue, waiting 5 working days", "leave says it counts working days");
+  assert.equal(overdueWaitLabel(2), "Overdue, waiting 2 days", "an excuse counts calendar days");
+  assert.equal(overdueWaitLabel(1), "Overdue, waiting 1 day", "one day is singular");
+  for (const file of ["src/components/approvals-hub/sla-badge.tsx", "src/components/action-center/action-center-hub.tsx"]) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /Overdue \{/, `${file} writes its own overdue tag; use overdueWaitLabel`);
+  }
   assert.equal(slaTone(1, 2), "due", "excuse request 1 day from its 2-day threshold is flagged 'due'");
   assert.equal(slaTone(2, 2), "overdue", "excuse request at its 2-day threshold is overdue");
 

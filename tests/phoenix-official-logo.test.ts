@@ -29,6 +29,14 @@ import sharp from "sharp";
 //      watermark, the notification icon and the Excel exports' embedded mark;
 //   4. that the retired drawings are gone from `public/` and no code path points at them.
 //
+// THE BROWSER TAB AND THE PHONE ICONS WEAR THE FLAME HEAD (owner, 25 Dec 2026: "make this the
+// favicon"). The phoenix's face looking straight at you, his crest a flame: `app/icon.png`,
+// `app/apple-icon.png` and `app/favicon.ico`. It replaced the ringed emblem, and the wings logo he had
+// tried in the tab first. He asked for it bigger twice, so in the icons the flame's long tip and the
+// point of the chest are shorter and the face fills the square. Measured: every size sits 0 to 8 bits
+// from the reference; the ringed emblem and both wings icons sit 22 to 38 bits away. Every other
+// surface below keeps the ringed emblem until he names it.
+//
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
 // only when the owner changes the logo.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,14 +46,26 @@ const OFFICIAL_EMBLEM = "public/brand/identity-strip-emblem.png";
 /** Difference hash of the official emblem flattened on white and on black, measured 2026-09-11. */
 const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879" } as const;
 
+/** The owner's flame head: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
+const TAB_ICON = "app/icon.png";
+const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" } as const;
+
 /** Slack for a resampler or libvips upgrade re-rounding the reference itself. */
 const REFERENCE_DRIFT_BITS = 4;
 
 /** At most this many bits apart is the same mark. Correct surfaces measured 0–5, wrong ones 17–30. */
 const SAME_MARK_BITS = 10;
 
+/**
+ * How much of its icon the head fills, across and down ("make it a bit bigger"). One faint row at 16px is
+ * 6%. The first wings icon filled 63 to 70% of the height, and the first flame head 74 to 80% of the width.
+ */
+const ICON_FILL = 0.9;
+
 const WHITE = "#ffffff";
 const BLACK = "#000000";
+/** Near-black, for reading a clear icon the way an iPhone shows it: the phone paints its own black behind. */
+const INK = "#15100e";
 
 /** Drawings that are NOT the logo, removed 2026-09-11. None may come back, and nothing may point at one. */
 const RETIRED = [
@@ -141,9 +161,50 @@ export async function runPhoenixOfficialLogoTests() {
     );
   };
 
-  // The browser tab, the installed app and the iPhone home screen.
-  await sameMark("app/icon.png, the browser-tab and installed-app icon", "app/icon.png", WHITE);
-  await sameMark("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", WHITE);
+  // The browser tab, the installed app and the iPhone home screen: the owner's flame head, never the ringed emblem.
+  const tabOnWhite = await differenceHash(TAB_ICON, WHITE);
+  const tabOnInk = await differenceHash(TAB_ICON, INK);
+  assert.ok(
+    hammingBits(tabOnWhite, TAB_ICON_HASH.onWhite) <= REFERENCE_DRIFT_BITS
+      && hammingBits(tabOnInk, TAB_ICON_HASH.onInk) <= REFERENCE_DRIFT_BITS,
+    `${TAB_ICON} is no longer the flame-crested phoenix head the owner chose for the browser tab`,
+  );
+  const ringedBits = hammingBits(tabOnWhite, referenceOnWhite);
+  assert.ok(
+    ringedBits > SAME_MARK_BITS + 4,
+    `the comparator reads the flame head and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
+  );
+  const sameTabMark = async (label: string, input: string | Buffer, background: string) => {
+    const bits = hammingBits(await differenceHash(input, background), background === INK ? tabOnInk : tabOnWhite);
+    assert.ok(
+      bits <= SAME_MARK_BITS,
+      `${label} is not the owner's flame-crested phoenix head (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
+    );
+  };
+  // "transparent background" (owner, the same day): the corners of every icon are see-through.
+  const isClearAround = async (label: string, input: string | Buffer) => {
+    const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (const [x, y] of [[0, 0], [0, info.height - 1], [info.width - 1, info.height - 1]] as const) {
+      const alpha = data[(y * info.width + x) * info.channels + 3];
+      assert.equal(alpha, 0, `${label} has a painted background at ${x},${y}: the owner asked for a transparent one`);
+    }
+  };
+  await isClearAround(TAB_ICON, TAB_ICON);
+  await isClearAround("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png");
+  const fillsItsIcon = async (label: string, input: string | Buffer, background: string) => {
+    const { height, width } = await sharp(input).metadata();
+    const flat = await sharp(input).flatten({ background }).png().toBuffer();
+    const { info } = await sharp(flat).trim({ background, threshold: 24 }).toBuffer({ resolveWithObject: true });
+    const across = info.width / (width ?? 1);
+    const down = info.height / (height ?? 1);
+    assert.ok(
+      across >= ICON_FILL && down >= ICON_FILL,
+      `${label} draws the logo over ${Math.round(across * 100)}% of its width and ${Math.round(down * 100)}% of its height: the owner asked for it bigger, so it fills the icon`,
+    );
+  };
+  await fillsItsIcon(TAB_ICON, TAB_ICON, WHITE);
+  await fillsItsIcon("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK);
+  await sameTabMark("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK);
   const favicon = icoEntries("app/favicon.ico");
   assert.deepEqual(
     favicon.map((entry) => entry.size).sort((a, b) => a - b),
@@ -151,9 +212,10 @@ export async function runPhoenixOfficialLogoTests() {
     "favicon.ico carries exactly the 16/32/48/64 sizes app/layout.tsx declares for it",
   );
   for (const entry of favicon) {
-    // Sixteen pixels cannot hold the ring and the bars apart, so below 32 the hash measures noise
-    // (the correct 16 px entry reads 14 bits). That entry is held to its size above, not its picture.
-    if (entry.size >= 32) await sameMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
+    // Every size is held to its picture and its size, 16px included.
+    await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
+    await isClearAround(`app/favicon.ico at ${entry.size}px`, entry.png);
+    await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK);
   }
 
   // The marks the app shell draws — read from the brand config, so a repointed key is checked too.

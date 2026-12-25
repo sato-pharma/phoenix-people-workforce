@@ -99,14 +99,16 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
       href={card.href}
       className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${adminSoftPanelClassName} px-4 py-3 transition-colors hover:border-orange-400 hover:bg-orange-50/40`}
     >
-      <div className="min-w-0 flex-1">
+      {/* `basis-40`: with a basis of zero the row never wraps, so on a phone the tags took what they
+          wanted and left the name 38px. Now they drop under it when it has less than 160px. */}
+      <div className="min-w-0 flex-1 basis-40">
         {/* Wraps, never ellipsises. The name is now the employee RECORD name, which runs to four
             and five parts here, and the owner's rule puts wrapping ahead of a truncation. The row
-            grows taller, never wider: this column is min-w-0 beside a shrink-0 one. */}
+            grows taller, never wider: this column is min-w-0. */}
         <p className="break-words text-sm font-bold text-slate-900">{card.employeeName}</p>
         <p className="break-words text-xs text-slate-600">{card.title}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex max-w-full flex-wrap items-center gap-2">
         {/* Overdue framing only applies to items actually awaiting this viewer's action —
             not "Coming to you" or "Your own requests" (readOnly sections). */}
         {!readOnly && typeof card.ageDays === "number" ? <SlaAgeChip ageDays={card.ageDays} module={slaModule} /> : null}

@@ -1,7 +1,7 @@
 // Reuses the exact SLA thresholds and color language already established in
 // src/components/action-center/action-center-hub.tsx (SLA_THRESHOLDS / SlaBadge) — leave and
 // excuse have different pending-response windows, so the overdue/approaching cutoff must match.
-import { APPROVALS_SLA_THRESHOLDS, slaTone, type ApprovalsSlaModule } from "@/components/approvals-hub/sla-thresholds";
+import { APPROVALS_SLA_THRESHOLDS, overdueWaitLabel, slaTone, type ApprovalsSlaModule } from "@/components/approvals-hub/sla-thresholds";
 
 export { APPROVALS_SLA_THRESHOLDS, type ApprovalsSlaModule };
 
@@ -17,7 +17,7 @@ export function SlaAgeChip({ ageDays, module }: { ageDays: number; module: Appro
     return (
       <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-phx-danger-line/80 bg-phx-danger-bg px-1.5 py-0.5 text-phx-2xs font-bold text-phx-danger">
         <span className="h-1 w-1 rounded-full bg-rose-500" />
-        Overdue {ageDays}d
+        {overdueWaitLabel(ageDays, module === "leave")}
       </span>
     );
   }
@@ -37,7 +37,8 @@ export function SlaAgeBadge({ ageDays, module }: { ageDays: number; module: Appr
   if (ageDays <= 0) return null;
   const threshold = APPROVALS_SLA_THRESHOLDS[module];
   const tone = slaTone(ageDays, threshold);
-  const label = `${ageDays} business day${ageDays === 1 ? "" : "s"} waiting`;
+  // Leave is counted in working days; an excuse or a plan in calendar days.
+  const label = `${ageDays} ${module === "leave" ? "working " : ""}${ageDays === 1 ? "day" : "days"} waiting`;
 
   const toneClass =
     tone === "overdue"

@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 
 import { assertSystemAdministratorWorkspaceAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { ALL_BACKUP_TABLES, MODULE_META } from "@/lib/admin/data-backup";
+import { ALL_BACKUP_TABLES } from "@/lib/admin/data-backup";
+import { MODULE_META } from "@/lib/admin/data-backup-modules";
 import { DataBackupResetSection } from "@/components/admin/data-backup-reset-section";
 import { AsyncBackupDownload } from "@/components/admin/async-backup-download";
 

@@ -210,21 +210,23 @@ function ChronicLateTable({ rows }: { rows: ChronicLateRow[] }) {
           className="h-8 shrink-0"
         />
       </div>
-      <div>
+      {/* Its own width decides: a phone card is 261px, where a fifth of it broke "Late Days" and "Rate"
+          into single letters. */}
+      <div className="@container">
         <table className="w-full table-fixed border-collapse text-xs">
           <colgroup>
-            <col className="w-[60%]" />
-            <col className="w-[20%]" />
-            <col className="w-[20%]" />
+            <col className="w-[40%] @md:w-[60%]" />
+            <col className="w-[32%] @md:w-[20%]" />
+            <col className="w-[28%] @md:w-[20%]" />
           </colgroup>
           <thead>
             <tr className="bg-slate-900 text-left">
               <SortableTh label="Name" sortKey="name" sort={table.sort} onSort={table.toggleSort}
                 className="px-3 py-2 text-phx-sm font-black uppercase tracking-[0.12em] text-white" />
               <SortableTh label="Late Days" sortKey="lateDays" sort={table.sort} onSort={table.toggleSort} align="right"
-                className="px-3 py-2 text-phx-sm font-black uppercase tracking-[0.12em] text-white" />
+                className="px-2 py-2 @md:px-3 text-phx-sm font-black uppercase tracking-[0.12em] text-white" />
               <SortableTh label="Rate" sortKey="lateRate" sort={table.sort} onSort={table.toggleSort} align="right"
-                className="px-3 py-2 text-phx-sm font-black uppercase tracking-[0.12em] text-white" />
+                className="px-2 py-2 @md:px-3 text-phx-sm font-black uppercase tracking-[0.12em] text-white" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { MODULE_META } from "@/lib/admin/data-backup";
+import { MODULE_META } from "@/lib/admin/data-backup-modules";
 import {
   RESET_GROUPS,
   RESET_SWITCHED_OFF_REASON,

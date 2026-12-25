@@ -56,6 +56,11 @@ const EXTENSIONS = [".ts", ".tsx", ".mts"];
  * handler for the scheme, so the module fails to build and takes the dev server with it. That is
  * the exact defect this test was written for, and the tree is clean of it.
  *
+ * EVERY builtin, not only the ones listed. The list stood alone until 25 Dec 2026, and the Data
+ * Backup page reached `node:events` and `node:stream`, which were not on it: the test stayed green
+ * and opening that page took the shared dev server down for forty minutes. The entries below only
+ * give a better sentence; `nodeBuiltinReason` refuses the rest.
+ *
  * `@/lib/supabase/server` is NOT in this set, and that is a measured decision rather than an
  * oversight. 236 client-reachable chains end there today (permissions.ts alone accounts for most
  * of them, because half the client components import a value from it). None of them breaks a
@@ -87,6 +92,14 @@ const SERVER_ONLY_SPECIFIERS = new Map<string, string>([
  * behind.
  */
 const KNOWN_LEAKS = new Set<string>([]);
+
+function nodeBuiltinReason(specifier: string): string | undefined {
+  const named = SERVER_ONLY_SPECIFIERS.get(specifier);
+  if (named) return named;
+  return specifier.startsWith("node:")
+    ? "Node builtin — webpack refuses the scheme in a client bundle (UnhandledSchemeError)"
+    : undefined;
+}
 
 type SourceFile = { path: string; text: string };
 
@@ -237,7 +250,7 @@ export async function runClientBundleServerLeakTests(): Promise<void> {
       const next = queue.shift();
       if (!next) break;
       for (const specifier of specifiersFor(next.path)) {
-        const reason = SERVER_ONLY_SPECIFIERS.get(specifier);
+        const reason = nodeBuiltinReason(specifier);
         if (reason) {
           const existing = violationsByEntry.get(entry) ?? [];
           existing.push(
@@ -285,6 +298,11 @@ export async function runClientBundleServerLeakTests(): Promise<void> {
     "product-family.ts must NOT import @/lib/sales/access-scope — it is reached from a client component; " +
       "take RESTRICTED_PRODUCT_CODES / isHeadOfficeLine from @/lib/sales/confidential-products instead",
   );
+
+  for (const builtin of ["node:events", "node:stream", "node:crypto", "node:util"]) {
+    assert.ok(nodeBuiltinReason(builtin), `${builtin} is refused, whether or not the list names it`);
+  }
+  assert.equal(nodeBuiltinReason("react"), undefined, "a browser package is not refused");
 
   // access-scope must keep re-exporting them, or its existing server callers break.
   const accessScope = byPath.get("src/lib/sales/access-scope.ts");

@@ -29,6 +29,7 @@ import {
   type MarketingConfirmDecision,
 } from "@/lib/marketing-requests/decision-confirm-prompt";
 import { approvalActionClassName, type ApprovalTone } from "@/components/approvals-hub/approval-action-kit";
+import { overdueWaitLabel } from "@/components/approvals-hub/sla-thresholds";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { cn } from "@/lib/utils";
@@ -167,7 +168,7 @@ function SlaBadge({ item }: { item: ActionHubItem }) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-phx-danger-line/80 bg-phx-danger-bg px-1.5 py-0.5 text-phx-2xs font-bold text-phx-danger">
         <span className="h-1 w-1 rounded-full bg-rose-500" />
-        Overdue {age}d
+        {overdueWaitLabel(age, item.module === "leave" && item.slaAgeDays != null)}
       </span>
     );
   }
@@ -237,7 +238,7 @@ function LeaveDetailView({ detail }: { detail: LeaveDetail }) {
         {detail.slaAgeDays > 0 && (
           <div className="col-span-2">
             <span className={`inline-flex rounded-full border px-2 py-0.5 text-phx-2xs font-bold ${detail.slaAgeDays >= 3 ? "border-rose-300 bg-rose-100 text-rose-800" : "border-amber-300 bg-amber-100 text-amber-900"}`}>
-              {detail.slaAgeDays} day{detail.slaAgeDays === 1 ? "" : "s"} since submission
+              {detail.slaAgeDays} working day{detail.slaAgeDays === 1 ? "" : "s"} since submission
             </span>
           </div>
         )}

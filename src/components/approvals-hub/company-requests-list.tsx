@@ -176,9 +176,9 @@ export function CompanyRequestsList({ items, emptyLabel, exportTitle, exportShee
           filtered.map((item) => (
             <div
               key={item.id}
-              className={`flex items-center justify-between gap-3 ${adminSoftPanelClassName} px-4 py-3`}
+              className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${adminSoftPanelClassName} px-4 py-3`}
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1 basis-40">
                 {/* Wraps, never ellipsises — see the note on the same line in approvals-workspace.
                     This line carries the job title too, so it was the first to overflow. */}
                 <p className="break-words text-sm font-bold text-slate-900">
@@ -190,7 +190,7 @@ export function CompanyRequestsList({ items, emptyLabel, exportTitle, exportShee
                   {item.requestDate ? ` · ${cairoDate(item.requestDate)}` : ""}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex max-w-full flex-wrap items-center gap-2">
                 <span
                   className={`rounded-full px-2 py-0.5 text-phx-2xs font-black uppercase tracking-wide ${TONE_CLASSES[item.statusTone]}`}
                 >
