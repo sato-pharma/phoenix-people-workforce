@@ -456,16 +456,18 @@ function everyEvidenceReadIsPaged(): void {
   );
   assert.doesNotMatch(body, /fetchAllRows<T>\(buildQuery, "id"\)/, "REGRESSION: the OFFSET walk re-reads every earlier row on each page");
   assert.match(body, /cursorOf: \(row\) => \{[\s\S]*?throw new Error\(/, "a row without its id throws rather than ending the walk short");
-  for (const column of ['"id,visit_date,', '"id,activity_date,', '"id,started_on,']) {
+  for (const column of ["(`id,visit_date,", '("id,activity_date,', '("id,started_on,']) {
     assert.ok(body.includes(column), `every evidence read selects its id for the cursor (${column})`);
   }
   for (const table of ["PHOENIX_CRM_VISITS_TABLE", "PHOENIX_CRM_DAY_ACTIVITIES_TABLE", "PHOENIX_CRM_DAY_STARTS_TABLE"]) {
-    assert.match(
-      body,
-      new RegExp(String.raw`read<\w+>\("[^"]+", \(\) =>\s*supabase\s*\.from\(${table}\)`),
-      `REGRESSION: ${table} must be read through the pager — an unpaged read keeps the first 1,000 rows and charges the worked days it drops`,
-    );
+    assert.equal(body.split(`.from(${table})`).length - 1, 1, `${table} is asked for in one place`);
   }
+  // Every query is built inside the pager. That it walks past 1,000 rows is run for real, by name and company-wide,
+  // in tests/phoenix-work-evidence-named-people.test.ts.
+  assert.equal([...body.matchAll(/read<VisitRow>\("visits", \(\) => visitsWith\(/g)].length, 3, "REGRESSION: each visits read goes through the pager — an unpaged read keeps the first 1,000 rows and charges the worked days it drops");
+  assert.equal([...body.matchAll(/visitsWith\(/g)].length, 3, "and no other place builds one");
+  assert.match(body, /read<ActivityRow>\("day activities", \(\) => \{/, "REGRESSION: the day activities are read through the pager");
+  assert.match(body, /read<StartRow>\("day starts", \(\) => \{/, "REGRESSION: the day starts are read through the pager");
   assert.doesNotMatch(body, /\.data \?\? \[\]/, "no read in the loader takes a single unpaged response's data");
 }
 

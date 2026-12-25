@@ -219,6 +219,7 @@ import { runReadyPayrollTemplateFormulaTests } from "./ready-payroll-template-fo
 import { runPhoenixHrReplyTemplateTests } from "./phoenix-hr-reply-template.test.ts";
 import { runPlatformMetricsTests } from "./platform-metrics.test.ts";
 import { runAdminLandingSlimReadsTests } from "./admin-landing-slim-reads.test.ts";
+import { runAttendanceReportScopedPeopleTests } from "./attendance-report-scoped-people.test.ts";
 import { runCeoAccountContractTests } from "./ceo-account-contract.test.ts";
 import { runExpenseMetricsTests } from "./expense-metrics.test.ts";
 import { runPayrollMoneyTests } from "./payroll-money.test.ts";
@@ -524,6 +525,7 @@ import { runDeductionsOutstationTripDaysTests } from "./deductions-outstation-tr
 import { runDeductionsAcceptedReviewDaysTests } from "./deductions-accepted-review-days.test.ts";
 import { runDeductionsCurrentSourceWordingTests } from "./deductions-current-source-wording.test.ts";
 import { runDeductionsPhoenixWorkEvidenceTests } from "./deductions-phoenix-work-evidence.test.ts";
+import { runPhoenixWorkEvidenceNamedPeopleTests } from "./phoenix-work-evidence-named-people.test.ts";
 import { runDeductionsWorkEvidenceGapsTests } from "./deductions-work-evidence-gaps.test.ts";
 import { runDeductionsModulePortalTests } from "./deductions-module-portal.test.ts";
 import { runDeductionsModuleSafetyTests } from "./deductions-module-safety.test.ts";
@@ -4305,6 +4307,7 @@ await runTest("payroll engine hardening", runPayrollEngineHardeningTests);
 await runTest("phoenix hr reply template", runPhoenixHrReplyTemplateTests);
 await runTest("platform metrics", runPlatformMetricsTests);
 await runTest("/admin reads only what it shows (platform sections, no geocoding of non-places)", runAdminLandingSlimReadsTests);
+await runTest("the attendance report given a team reads that team alone, and holds the company report's own rows", runAttendanceReportScopedPeopleTests);
 await runTest("expense metrics", runExpenseMetricsTests);
 await runTest("payroll money rounding", runPayrollMoneyTests);
 await runTest("sales money rounding", runSalesMoneyRoundingTests);
@@ -4919,6 +4922,7 @@ await runTest("deductions module foundation (unified module — candidate key, c
 await runTest("deductions module publish eligibility (mandatory-vs-approval-gated selection rule)", runDeductionsModulePublishTests);
 await runTest("deductions module CRM guards (suspect-date sync-gap detection + exclusion)", runDeductionsModuleCrmGuardsTests);
 await runTest("deductions Phoenix CRM work evidence (no day the rep provably worked is charged, started team or not)", runDeductionsPhoenixWorkEvidenceTests);
+await runTest("Phoenix CRM work evidence for named people (one person's calendar reads his own visits, and gives the same days)", runPhoenixWorkEvidenceNamedPeopleTests);
 await runTest("deductions work-evidence gaps (named on another manager's visit, a manager's Thursday, leave on a worked day, a name in a note)", runDeductionsWorkEvidenceGapsTests);
 await runTest("deductions outstation trip days (any trip not rejected spares the day; a rejected one does not)", runDeductionsOutstationTripDaysTests);
 await runTest("deductions accepted review days (a day the Super Admin accepted a review request for is never charged)", runDeductionsAcceptedReviewDaysTests);

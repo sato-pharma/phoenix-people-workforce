@@ -15,9 +15,10 @@ import { useMemo, useState } from "react";
 
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
 import { Badge } from "@/components/ui/badge";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SortableTh, useSortableTable } from "@/components/ui/sortable-table";
+import { SortableTh, SortButton, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
@@ -344,6 +345,11 @@ export function SourceOfSalesProductsTab({
     initialSort: null,
   });
   const thProps = { sort: table.sort, onSort: table.toggleSort, variant: "light" as const, className: "break-words px-2 text-xs" };
+  const mergedThClassName =
+    "hidden px-2 py-3 text-left text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft lg:table-cell";
+  /** A merged heading holds two sort controls, so the cell itself says which way either of them sorts. */
+  const sortedBy = (...keys: string[]) =>
+    table.sort && keys.includes(table.sort.key) ? (table.sort.dir === "asc" ? "ascending" : "descending") : "none";
 
   async function reloadProducts() {
     setRefreshing(true);
@@ -504,28 +510,35 @@ export function SourceOfSalesProductsTab({
           <div className="overflow-hidden rounded-[16px] border border-phx-line">
             {/* Sixteen columns cannot divide a screen. Each name now carries its own code or
                 normalized form beneath it, the three source columns read as one, and Created +
-                Updated share a cell — nine columns, none of the data dropped. Below `lg` the six
-                detail columns fold away and reappear as sub-lines under the product. */}
+                Updated share a cell. Family sits with Line, and Source with its file, each still sorting on
+                its own: seven columns, none of the data dropped. Below `lg` the three detail columns
+                fold away and reappear as sub-lines under the product. */}
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
-                <col className="w-[34%] lg:w-[13%]" />
+                <col className="w-[34%] lg:w-[17.5%]" />
                 <col className="w-[16%] lg:w-[11%]" />
-                <col className="hidden lg:table-column lg:w-[11.5%]" />
-                <col className="hidden lg:table-column lg:w-[10.5%]" />
-                <col className="hidden lg:table-column lg:w-[9%]" />
-                <col className="hidden lg:table-column lg:w-[12.5%]" />
-                <col className="w-[16%] lg:w-[9%]" />
-                <col className="hidden lg:table-column lg:w-[11.7%]" />
-                <col className="w-[34%] lg:w-[11.8%]" />
+                <col className="hidden lg:table-column lg:w-[15%]" />
+                <col className="hidden lg:table-column lg:w-[14.5%]" />
+                <col className="w-[16%] lg:w-[13.3%]" />
+                <col className="hidden lg:table-column lg:w-[13.5%]" />
+                <col className="w-[34%] lg:w-[15.2%]" />
               </colgroup>
               <thead className="bg-phx-paper">
                 <tr>
                   <SortableTh label="Product" sortKey="productName" {...thProps} />
                   <SortableTh label="Factory Price" sortKey="factoryPrice" {...thProps} />
-                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Family" sortKey="family" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Source" sortKey="source" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Line" sortKey="line" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Source File" sortKey="sourceFile" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <th aria-sort={sortedBy("family", "line")} className={mergedThClassName} scope="col">
+                    <span className="flex flex-wrap justify-center gap-3">
+                      <SortButton label="Family" onSort={table.toggleSort} sort={table.sort} sortKey="family" />
+                      <SortButton label="Line" onSort={table.toggleSort} sort={table.sort} sortKey="line" />
+                    </span>
+                  </th>
+                  <th aria-sort={sortedBy("source", "sourceFile")} className={mergedThClassName} scope="col">
+                    <span className="flex flex-wrap justify-center gap-3">
+                      <SortButton label="Source" onSort={table.toggleSort} sort={table.sort} sortKey="source" />
+                      <SortButton label="Source File" onSort={table.toggleSort} sort={table.sort} sortKey="sourceFile" />
+                    </span>
+                  </th>
                   <SortableTh label="Active" sortKey="active" {...thProps} />
                   <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Created · Updated" sortKey="updatedAt" sort={table.sort} onSort={table.toggleSort} variant="light" />
                   <SortableTh label="Action" {...thProps} />
@@ -560,14 +573,12 @@ export function SourceOfSalesProductsTab({
                       <td className={`${tableCellClassName} hidden lg:table-cell`}>
                         <span className="block">{product.family}</span>
                         <span className="block text-xs text-phx-ink-faint">{product.familyCode}</span>
-                      </td>
-                      <td className={`${tableCellClassName} hidden lg:table-cell`}>{product.source}</td>
-                      <td className={`${tableCellClassName} hidden lg:table-cell`}>
-                        <span className="block">{product.line}</span>
+                        <span className="mt-1 block">{product.line}</span>
                         <span className="block text-xs text-phx-ink-faint">{product.normalizedLine}</span>
                       </td>
                       <td className={`${tableCellClassName} hidden lg:table-cell`}>
-                        <span className="block break-words">{product.sourceFile}</span>
+                        <span className="block">{product.source}</span>
+                        <span className="mt-1 block"><BreakableCode value={product.sourceFile} /></span>
                         <span className="block break-words text-xs text-phx-ink-faint">
                           {[product.sourceSheet, product.sourceRowNumber ? `row ${formatNumber(product.sourceRowNumber)}` : null]
                             .filter(Boolean)
@@ -629,7 +640,7 @@ export function SourceOfSalesProductsTab({
                 })}
                 {table.rows.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-8 text-center text-sm font-semibold text-phx-ink-soft" colSpan={9}>
+                    <td className="px-4 py-8 text-center text-sm font-semibold text-phx-ink-soft" colSpan={7}>
                       No products found.
                     </td>
                   </tr>

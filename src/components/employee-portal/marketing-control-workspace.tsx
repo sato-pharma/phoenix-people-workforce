@@ -421,9 +421,9 @@ export function MarketingControlWorkspace() {
                         value={draft.description ?? ""}
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3">
                       <Input
-                        className="w-20"
+                        className="max-w-20 px-2"
                         min={0}
                         onChange={(event) => setRequestTypeDrafts((current) => ({
                           ...current,
@@ -643,9 +643,9 @@ export function MarketingControlWorkspace() {
                 const draft = workflowDrafts[step.id] ?? step;
                 return (
                   <tr key={step.id}>
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3">
                       <Input
-                        className="w-20"
+                        className="max-w-20 px-2"
                         min={1}
                         onChange={(event) => setWorkflowDrafts((current) => ({
                           ...current,
@@ -687,9 +687,9 @@ export function MarketingControlWorkspace() {
                         value={draft.assignedRole}
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3">
                       <Input
-                        className="w-24"
+                        className="max-w-24 px-2"
                         min={0}
                         onChange={(event) => setWorkflowDrafts((current) => ({
                           ...current,
