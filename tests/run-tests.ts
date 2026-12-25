@@ -1608,6 +1608,7 @@ import { runActivityKeysetPagingTests } from "./activity-keyset-paging.test.ts";
 import { runCrmTtlSingleFlightTests } from "./crm-ttl-single-flight.test.ts";
 import { runBusinessReviewClosingDetailBoundedFanoutTests } from "./business-review-closing-detail-bounded-fanout.test.ts";
 import { runClosingPerformanceReviewSeriesReuseTests } from "./closing-performance-review-series-reuse.test.ts";
+import { runClosingPerformanceReviewListsOnceTests } from "./closing-performance-review-lists-once.test.ts";
 import { runMrKeycardSalesFloorTests } from "./mr-keycard-sales-floor.test.ts";
 import { runSosMonthPaceCachedAchievementTests } from "./sos-month-pace-cached-achievement.test.ts";
 import { runSosDashboardPackedCacheTests } from "./sos-dashboard-packed-cache.test.ts";
@@ -7087,6 +7088,10 @@ await runTest(
 await runTest(
   "performance review reads the selected month ONCE (PERF-021: the series reuses the headline's unmerged byPeriod matrix only when its own period and line match, narrows it like a fresh read, loads every other month, and a fallback or failed load is still null — never the folded multi-month matrix)",
   runClosingPerformanceReviewSeriesReuseTests,
+);
+await runTest(
+  "the performance review reads no sales row for the Office grid it never prints, starts its months together, and asks each shared list once per page (the lighter closing read is never handed to a screen that shows the Office grid)",
+  runClosingPerformanceReviewListsOnceTests,
 );
 await runTest(
   "the rep's landing keycard reads sales from the publication floor (PERF-022: nothing before July 2026 can be published, so reading from SALES_VS_TARGET_FLOOR gives exactly the published points the January floor gave)",

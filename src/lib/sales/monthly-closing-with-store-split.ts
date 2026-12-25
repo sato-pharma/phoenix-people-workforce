@@ -19,7 +19,7 @@ import {
 } from "@/lib/sales/monthly-distributor-import";
 import { loadClosingStoreSplit } from "@/lib/sales/closing-store-split-net";
 import { applyStoreSplitToMatrix } from "@/lib/sales/store-split-matrix";
-import { closingLoadConcurrency, createClosingLoadGate } from "@/lib/sales/closing-load-gate";
+import { closingLoadConcurrency, createClosingLoadGate, type ClosingLoadOptions } from "@/lib/sales/closing-load-gate";
 
 /** The pair a store split is read for, trimmed exactly as loadClosingStoreSplit trims its arguments. */
 function storeSplitPairKey(line: string | null | undefined, period: string | null | undefined): string {
@@ -32,10 +32,13 @@ function storeSplitPairKey(line: string | null | undefined, period: string | nul
  */
 const NO_EPDA_TAB = { epdaUnits: false } as const;
 
-async function readMonthlyClosingPartsWithStoreSplit(input?: {
-  line?: string | null;
-  period?: string | null;
-}): Promise<MonthlyClosingParts> {
+/** Reads one closing month. `officeGrid: false` leaves the Office grid out: `office` comes back null, never un-respread. */
+async function readMonthlyClosingPartsWithStoreSplit(
+  input?: { line?: string | null; period?: string | null },
+  options?: { officeGrid: boolean },
+): Promise<MonthlyClosingParts> {
+  const officeGrid = options?.officeGrid !== false;
+  const splitOptions = { ...NO_EPDA_TAB, officeShare: officeGrid };
   // STARTED TOGETHER (2026-10-01, "slow to transfer between page and page"): when the caller names
   // both the line and the month, the store split is read for that pair beside the closing parts
   // instead of after them. The parts can still land on another pair — a line or month that is not
@@ -44,14 +47,15 @@ async function readMonthlyClosingPartsWithStoreSplit(input?: {
   // pair, exactly as before. The guard keeps an early read nobody uses from surfacing unhandled.
   const requestedLine = input?.line;
   const requestedPeriod = input?.period;
-  const earlySplit = requestedLine && requestedPeriod ? loadClosingStoreSplit(requestedLine, requestedPeriod, NO_EPDA_TAB) : null;
+  const earlySplit = requestedLine && requestedPeriod ? loadClosingStoreSplit(requestedLine, requestedPeriod, splitOptions) : null;
   earlySplit?.catch(() => {});
-  const parts = await loadMonthlyClosingParts(input);
+  const read = await loadMonthlyClosingParts(input);
+  const parts = officeGrid ? read : { ...read, office: null };
   const earlySplitFits =
     storeSplitPairKey(requestedLine, requestedPeriod) === storeSplitPairKey(parts.combined.line, parts.combined.period);
   const split = earlySplit && earlySplitFits
     ? await earlySplit
-    : await loadClosingStoreSplit(parts.combined.line, parts.combined.period, NO_EPDA_TAB);
+    : await loadClosingStoreSplit(parts.combined.line, parts.combined.period, splitOptions);
   const { net, officeNet } = split;
   if (net.size === 0) return parts;
   const combined = applyStoreSplitToMatrix(parts.combined, net);
@@ -117,7 +121,7 @@ const closingLoadGate = /* @__PURE__ */ createClosingLoadGate<MonthlyClosingPart
 
 export function loadMonthlyClosingPartsWithStoreSplit(
   input?: { line?: string | null; period?: string | null },
-  options?: { reuseMs?: number },
+  options?: ClosingLoadOptions,
 ): Promise<MonthlyClosingParts> {
   return closingLoadGate.load(input, options);
 }
