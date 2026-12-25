@@ -390,6 +390,8 @@ type AdminVacationRequestInput = {
   employeeHrId?: unknown;
   endDate: unknown;
   notes?: unknown;
+  /** The status the edit form showed when it was opened (adminEditStatus). */
+  openedStatus?: unknown;
   startDate: unknown;
   status?: unknown;
   vacationType: unknown;
@@ -1532,6 +1534,29 @@ export function normalizeAdminVacationStatus(value: unknown): VacationRequestSta
   const status = normalizeVacationRequestStatus(normalized);
   if (status !== normalized) throw new Error("Vacation status is invalid.");
   return status;
+}
+
+/**
+ * The status an admin edit leaves on the request.
+ *
+ * The edit form shows the status the request had when it was OPENED and always sends one back. Until
+ * 25 Dec 2026 the save took it as a choice: a request approved while the form was open went back to
+ * "pending HR" with every step already decided, so nobody had anything left to press (VAC-0930). A
+ * status the admin did not touch is not a choice: the request keeps the one it has now. One he did
+ * change is saved only over the status he was looking at.
+ */
+export function adminEditStatus(input: { chosen: unknown; current: VacationRequestStatus; opened: unknown }): VacationRequestStatus {
+  if (!text(input.chosen)) return input.current;
+  const chosen = normalizeAdminVacationStatus(input.chosen);
+  // A caller that names no opened status (a script) means the status it sends.
+  const opened = text(input.opened) ? normalizeAdminVacationStatus(input.opened) : input.current;
+  if (opened === input.current || chosen === input.current) return chosen;
+  if (chosen === opened) return input.current;
+  const now = VACATION_STATUSES.find((option) => option.value === input.current)?.label ?? input.current;
+  throw conflictError(
+    `This request changed while the form was open: it is now "${now}". Nothing was saved. Reload the page and check it before changing its status.`,
+    "vacation_decision_conflict",
+  );
 }
 
 export function adminDecisionPayload(input: {
@@ -4103,7 +4128,9 @@ async function buildAdminVacationMutationPayload(input: {
   const dayPart = normalizeVacationDayPart(input.form.dayPart);
   const startDate = toDateOnlyString(String(input.form.startDate ?? ""));
   const endDate = toDateOnlyString(String(input.form.endDate ?? ""));
-  const status = normalizeAdminVacationStatus(input.form.status);
+  const status = input.existing
+    ? adminEditStatus({ chosen: input.form.status, current: input.existing.status, opened: input.form.openedStatus })
+    : normalizeAdminVacationStatus(input.form.status);
   const notes = nullableText(input.form.notes);
 
   if (!vacationType) throw new Error("Vacation type is invalid.");
@@ -4155,7 +4182,8 @@ async function buildAdminVacationMutationPayload(input: {
 
   return {
     payload: {
-      ...decisionPayload,
+      // An edit that leaves the status alone leaves who decided, and when, alone too.
+      ...(input.existing?.status === status ? {} : decisionPayload),
       balance_after_days: balance.balanceAfterDays,
       balance_before_days: balance.balanceBeforeDays,
       day_part: dayPart,

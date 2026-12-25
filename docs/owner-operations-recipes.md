@@ -297,6 +297,17 @@ VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to an
 - **Proof:** the request reads `status` rejected/approved and `hr_decision_by_hr_id` B-10, with one
   `approval_hr_rejected` or `admin_updated` event. Emails are skipped on a local run.
 
+### Free a leave that is stuck although every step is approved ("fix the stuck leave")
+
+First run 25 Dec 2026: VAC-0930 had all three steps approved and still read `pending_hr`, because an edit form opened
+before the approval saved its old status over it. The form cannot do that any more (`adminEditStatus`).
+
+- **Find:** `v2_vacation_requests` with `status like 'pending%'` and no `v2_vacation_approval_steps` row still
+  `pending`. Read `v2_vacation_request_events` and `audit_logs` first: they name what moved it.
+- **Run:** `updateVacationRequestAsAdmin(access, { requestId, status: "approved", … })` as B-10, with the request's own
+  type, day part, dates and notes, dry run first. Only when HR's own step is already approved.
+- **Proof:** the request reads `approved`, one `admin_updated` event, no new notice, and the search above finds none.
+
 ## Hiring documents
 
 ### File a joiner's papers ("put them in her records")
