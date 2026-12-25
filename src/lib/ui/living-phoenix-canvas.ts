@@ -38,7 +38,7 @@ const fragmentOf = ({ headBox, neckLine, picture, wingLine, wingRight }: Phoenix
 precision highp float;
 in vec2 on; out vec4 ink;
 uniform sampler2D bird; uniform sampler2D heads; uniform int part; uniform int head;
-uniform vec4 ends[2]; uniform vec2 depth[2]; uniform vec2 lids;
+uniform vec4 ends[2]; uniform vec2 depth[2]; uniform vec2 lids; uniform vec2 glow;
 const vec2 SIZE = vec2(${picture.width.toFixed(1)}, ${picture.height.toFixed(1)});
 const vec4 PAPER = vec4(${[headBox.left, headBox.top, headBox.right - headBox.left, headBox.bottom - headBox.top].map((side) => side.toFixed(1)).join(", ")});
 ${chipLine("neckLine", neckLine)}
@@ -79,6 +79,25 @@ vec4 shut(vec4 feather, vec4 ends, vec2 depth, float lid) {
   return mix(moved, feather, smoothstep(upper - 0.4, upper + 0.4, down) * (1.0 - smoothstep(lower - 0.4, lower + 0.4, down)) * (1.0 - smoothstep(0.9, 1.0, lid)));
 }
 
+// an eye that burns: its own gold goes bright and the pupil stays dark in it, the feathers round it take its light, those
+// further off go darker for it, and a little of it hangs in the air. Drawn small, as on a phone, the light reaches further
+vec4 burn(vec4 feather, vec4 ends, vec2 depth, float glow) {
+  vec2 along = normalize(ends.zw - ends.xy);
+  vec2 reach = vec2(length(ends.zw - ends.xy), depth.x + depth.y) * 0.5;
+  vec2 from = on - (ends.xy + ends.zw) * 0.5;
+  vec2 at = vec2(dot(from, along), dot(from, vec2(-along.y, along.x)) - (depth.y - depth.x) * 0.5);
+  float inside = 1.0 - smoothstep(0.85, 1.15, length(at / reach));
+  float gold = smoothstep(0.3, 0.6, (feather.r - feather.b) / max(feather.r, 0.01)) * smoothstep(0.25, 0.5, feather.r);
+  float far = length(at) / max(reach.x, length(across) * 9.0);
+  float light = min(1.0, 0.85 * exp(-far * far * 0.42) + 0.4 * exp(-far * 0.7)) * (1.0 - inside);
+  float shade = dot(feather.rgb, vec3(0.3, 0.59, 0.11));
+  vec3 lit = vec3(1.0, 0.61, 0.13) * (0.3 * feather.a + shade);
+  vec3 ink = feather.rgb * mix(vec3(1.0), vec3(0.93, 0.85, 0.76), glow * exp(-far * far * 0.022) * (1.0 - inside));
+  ink = mix(ink, lit, light * glow);
+  ink = mix(ink, min(vec3(1.0), feather.rgb * 1.2 + vec3(0.34, 0.36, 0.16)), inside * gold * glow);
+  return vec4(ink + vec3(1.0, 0.47, 0.07) * (0.34 * exp(-far * far * 0.4) + 0.12 * exp(-far * 0.55)) * glow, feather.a);
+}
+
 void main() {
   across = dFdx(on) * 0.66;
   below = dFdy(on) * 0.66;
@@ -90,7 +109,10 @@ void main() {
   float wing = within(wingLine(on.x) - on.y + under) * within(${wingRight.toFixed(1)} - on.x + under);
   float shown = part == 2 ? within(neck) * paper : (part == 0 ? wing : 1.0 - wing) * (1.0 - within(neck - 6.0) * paper);
   if (shown < 0.004) discard;
-  if (part == 2) for (int eye = 0; eye < 2; eye++) if (ends[eye].z > 0.0) feather = shut(feather, ends[eye], depth[eye], lids[eye]);
+  if (part == 2) for (int eye = 0; eye < 2; eye++) if (ends[eye].z > 0.0) {
+    feather = shut(feather, ends[eye], depth[eye], lids[eye]);
+    if (glow[eye] > 0.004) feather = burn(feather, ends[eye], depth[eye], glow[eye]);
+  }
   ink = feather * shown;
 }`;
 
@@ -174,7 +196,7 @@ export function wakePhoenix(figure: PhoenixFigure, canvas: HTMLCanvasElement, st
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const slot = (name: string) => gl.getUniformLocation(bird, name);
-  const uniform = { bird: slot("bird"), depth: slot("depth"), ends: slot("ends"), head: slot("head"), heads: slot("heads"), lids: slot("lids"), part: slot("part") };
+  const uniform = { bird: slot("bird"), depth: slot("depth"), ends: slot("ends"), glow: slot("glow"), head: slot("head"), heads: slot("heads"), lids: slot("lids"), part: slot("part") };
   let state = stillPhoenix();
   return {
     wear(heads) {
@@ -203,6 +225,7 @@ export function wakePhoenix(figure: PhoenixFigure, canvas: HTMLCanvasElement, st
       gl.uniform4fv(uniform.ends, [...near.ends, ...(far?.ends ?? [0, 0, 0, 0])]);
       gl.uniform2fv(uniform.depth, [near.top, near.bottom, far?.top ?? 0, far?.bottom ?? 0]);
       gl.uniform2fv(uniform.lids, face.lids);
+      gl.uniform2fv(uniform.glow, face.glow);
       PARTS.reduce((from, part, index) => {
         posePhoenix(figure, state, part, points, posed);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, posed);

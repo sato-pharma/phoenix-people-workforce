@@ -2923,7 +2923,7 @@ const HAND_MODULES = [
     globs: [
       "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*",
       "src/lib/ui/empty-picture.ts",
-      "src/components/auth/{premium-login-page,living-phoenix,hall-torches,auth-poster,password-setup-form,password-reset-request-page}.tsx",
+      "src/components/auth/{premium-login-page,living-phoenix,hall-torches,hall-picture,auth-poster,password-setup-form,password-reset-request-page}.tsx",
       "src/components/auth/auth-poster.module.css",
       "src/lib/ui/{living-phoenix,hall-fire}*",
       "src/components/admin/admin-design-tokens.ts",

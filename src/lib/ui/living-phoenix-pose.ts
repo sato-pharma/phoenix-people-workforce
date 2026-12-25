@@ -41,12 +41,15 @@ export const MOODS: Record<PhoenixMood, Aim> = {
 /** Where the pointer draws his look: how far his head bows to it, and how far he turns from the person to see it. */
 export type PhoenixGaze = Pick<Aim, "bow" | "turn">;
 
-/** `wink`, 0 to 1, is how far the second eye is shut on its own. No mood holds it: an eye that stays shut looks like a fault. */
-export type PhoenixState = Aim & { mood: PhoenixMood; phase: number; shake: number; time: number; wink: number };
+/**
+ * `wink`, 0 to 1, is how far the second eye is shut on its own. No mood holds it: an eye that stays shut looks like a fault.
+ * `met` is how long he has been eye to eye with the person, in seconds, and `glow`, 0 to 1, how bright his eyes burn.
+ */
+export type PhoenixState = Aim & { glow: number; met: number; mood: PhoenixMood; phase: number; shake: number; time: number; wink: number };
 
 /** The first moment is the still picture itself, so the living bird takes its place unseen. */
 export function stillPhoenix(): PhoenixState {
-  return { bow: 0, depth: 0, lean: 0, lid: 0, mood: "rest", open: 0, pace: 0, phase: 0, shake: 0, time: 0, turn: 0, wink: 0 };
+  return { bow: 0, depth: 0, glow: 0, lean: 0, lid: 0, met: 0, mood: "rest", open: 0, pace: 0, phase: 0, shake: 0, time: 0, turn: 0, wink: 0 };
 }
 
 /** With nothing to follow he keeps his eyes on the person, and now and then looks to the form and back. */
@@ -66,6 +69,17 @@ export function blinkAt(time: number): number {
   return Math.max(shut(3.1), Math.floor(time / BLINK_SECONDS) % 3 === 2 ? shut(3.4) : 0);
 }
 
+const GLOW_SECONDS = 3.2;
+
+/**
+ * "when the Phoenix is looking to you, his eyes to glow bright … and go and come" (owner, 25 Dec 2026): from the moment their
+ * eyes meet the light wells up, holds, dies down and comes again. 0 dark to 1 bright.
+ */
+export function glowAt(met: number): number {
+  const within = met % GLOW_SECONDS;
+  return ease(within / 0.8) * (1 - ease((within - 1.7) / 1.1));
+}
+
 /**
  * One step of time. Each part follows its mood at its own pace: the head is quick, the wings are heavy. `gaze` is where
  * the pointer is: at rest he looks at what moves, and at the person when nothing does.
@@ -80,12 +94,15 @@ export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: num
   const winks = mood === "rest" && !gaze && glance.wink && within > 0.6 && within < 1;
   const near = (from: number, to: number, speed: number) => from + (to - from) * (1 - Math.exp(-step * speed));
   const pace = near(state.pace, aim.pace, 2.2);
+  const met = state.turn < 0.5 ? state.met + step : 0;
   const facing = aim.turn + look.turn + (mood === "refused" ? Math.sin(time * 17) : 0);
   return {
     bow: near(state.bow, aim.bow + look.bow, 9),
     depth: near(state.depth, aim.depth, 1.8),
+    glow: near(state.glow, glowAt(met), 12),
     lean: near(state.lean, aim.lean, 6),
     lid: near(state.lid, aim.lid, 14),
+    met,
     mood,
     open: near(state.open, aim.open, aim.open > state.open ? 3.4 : 2.2),
     pace,
@@ -97,10 +114,11 @@ export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: num
   };
 }
 
-/** Which head is worn now, and how far each of its eyes is shut. */
-export function faceOf(state: PhoenixState): { head: number; lids: readonly [number, number] } {
-  const lid = Math.max(state.lid, blinkAt(state.time));
-  return { head: Math.min(AWAY, Math.max(0, Math.round(state.turn))), lids: [lid, Math.max(lid, state.wink)] };
+/** Which head is worn now, how far each of its eyes is shut, and how bright it burns: a shut eye gives no light. */
+export function faceOf(state: PhoenixState): { glow: readonly [number, number]; head: number; lids: readonly [number, number] } {
+  const near = Math.max(state.lid, blinkAt(state.time));
+  const far = Math.max(near, state.wink);
+  return { glow: [state.glow * (1 - near), state.glow * (1 - far)], head: Math.min(AWAY, Math.max(0, Math.round(state.turn))), lids: [near, far] };
 }
 
 /** The point being placed. One object for all of them: thousands a frame, and an old tablet pays for each new one. */

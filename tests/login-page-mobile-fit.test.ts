@@ -28,6 +28,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
+import sharp from "sharp";
+
 import { systemUiText } from "../src/config/system-settings.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -40,7 +42,7 @@ const RULE = "FITS-THE-SCREEN GOLDEN RULE (AGENTS.md §4)";
 const read = (relativePath: string) =>
   readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
 
-export function runLoginPageMobileFitTests() {
+export async function runLoginPageMobileFitTests() {
   const source = read(LOGIN_PAGE);
   const hall = read(HALL);
   const css = stripComments(read(POSTER));
@@ -200,7 +202,9 @@ export function runLoginPageMobileFitTests() {
   // His boxes are clear: the wall is seen through them, also when the browser fills in a saved name, which paints a pale box.
   assert.deepEqual(paints(".input"), ["transparent"], "a filled box is not the box he drew");
   assert.deepEqual(paints(".quiet"), ["transparent"], "nor is a filled biometrics button");
-  assert.match(css, /\.input:-webkit-autofill:focus \{[^}]*transition: background-color \d{5,}s;/, "the browser's own pale box never arrives");
+  const saved = /\.input:-webkit-autofill,[^{]*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.ok(/-webkit-text-fill-color: var\(--cream\);/.test(saved) && /(^|\s)background-clip: text;/.test(saved), "the browser's own pale box lies under the letters alone, however early it fills them in");
+  assert.ok(css.indexOf(".input:-webkit-autofill,") > css.indexOf(".input:hover {"), "and it is said after the hover, which clears it");
   // The lettering is his drawing's: the page asks for no weight it has no file for, or the browser smears one of its own.
   const files = [...css.matchAll(/url\("(\/fonts\/montserrat-latin-(\d+)\.woff2)"\)[^}]*font-weight: (\d+);/g)];
   assert.ok(files.length === 3 && files.every(([, file, inName, weight]) => inName === weight && existsSync(new URL(`../public${file}`, import.meta.url))), "every weight has its own file");
@@ -217,6 +221,10 @@ export function runLoginPageMobileFitTests() {
   // 6 · The name is the owner's own gold letters (25 Dec 2026, of the flat letters before them: "awful 1 out 10"). On a laptop
   // the line under it is inlaid in the picture, so words changed in the settings alone would say one thing to a screen reader
   // and on a phone, and another on the stone.
-  assert.match(hall, /<source media=\{PHONE\} srcSet="\/brand\/phoenix-bird\/name-phone\.webp" \/>\s*<img alt=\{systemIdentity\.brandName\}[^>]*src="\/brand\/phoenix-bird\/name\.webp"/, "the name is his picture, with the name in words for who cannot see it");
+  assert.match(hall, /<HallPicture alt=\{systemIdentity\.brandName\}[^>]*phone="\/brand\/phoenix-bird\/name-phone\.webp" wide="\/brand\/phoenix-bird\/name\.webp"/, "the name is his picture, with the name in words for who cannot see it");
+  // Each window keeps the room of its own letters: with the other's shape the line under them, or the whole form, jumped when they came.
+  const shapes = [...css.matchAll(/\.name img \{[^}]*aspect-ratio: (\d+) \/ (\d+);/g)].map(([, across, down]) => [Number(across), Number(down)]);
+  const letters = await Promise.all(["name-phone", "name"].map((file) => sharp(`public/brand/phoenix-bird/${file}.webp`).metadata()));
+  assert.deepEqual(shapes, letters.map(({ height, width }) => [width, height]), "the room kept for the name is the picture's own shape");
   assert.equal(systemUiText.login.tagline, "CRM - Sales - HR and more", "these words are inlaid in name.webp: a new line needs a new picture of it (name.py), then change this check");
 }

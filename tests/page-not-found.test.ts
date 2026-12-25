@@ -12,5 +12,6 @@ export function runPageNotFoundTests() {
   const screen = readFileSync("src/components/ui/page-not-found.tsx", "utf8");
   const drawn = screen.slice(screen.indexOf("return ("));
   assert.doesNotMatch(drawn, /access|permission|allowed|role|administrator|denied/i, "the screen never tells a declined viewer that a page is there");
+  assert.match(drawn, /loading="eager"/, "its picture is the top of the screen: told to wait its turn, it left an empty space there on a slow line");
   assert.match(drawn, /href="\/"/, "and it offers the way back: / sends each role to its own home page");
 }

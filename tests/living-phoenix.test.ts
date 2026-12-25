@@ -160,6 +160,31 @@ function eyeToEye() {
   }
 }
 
+/** "when the Phoenix is looking to you, his eyes to glow bright … and go and come" (owner, 25 Dec 2026). */
+function eyesBurn() {
+  assert.deepEqual(faceOf(stillPhoenix()).glow, [0, 0], "his first moment is the still picture, with no light in it");
+  let state = stillPhoenix();
+  let away = 0;
+  let bright = 0;
+  let wells = 0;
+  let dark = true;
+  for (let frame = 0; frame < 20 * 60; frame += 1) {
+    state = stepPhoenix(state, "rest", 1 / 60);
+    const { glow, head, lids } = faceOf(state);
+    away = head === 0 ? 0 : away + 1;
+    if (frame === 60) assert.ok(glow[0] > 0.85, "his eyes burn within a second of meeting the person's");
+    if (away > 25) assert.ok(Math.max(...glow) < 0.03, "and he takes the light with him when he looks away");
+    glow.forEach((light, eye) => assert.ok(light <= 1.001 - lids[eye], "a shut eye gives no light"));
+    if (glow[0] > 0.9) bright += 1;
+    if (glow[0] > 0.9 && dark) wells += 1;
+    if (glow[0] > 0.9) dark = false;
+    if (glow[0] < 0.1 && lids[0] < 0.1) dark = true;
+  }
+  assert.ok(wells >= 4 && bright > 3 * 60, `the light comes and goes while he looks (${wells} times, ${(bright / 60).toFixed(1)} seconds bright in 20)`);
+  assert.ok(Math.max(...[...Array(300).keys()].slice(60).map((tick) => faceOf(after(tick / 60, "private")).glow[0])) < 0.02, "never while a password is typed");
+  assert.match(readFileSync("src/lib/ui/living-phoenix-canvas.ts", "utf8"), /uniform2fv\(uniform\.glow, face\.glow\)/, "and the drawing is told how bright");
+}
+
 /** A lid closes where the figure says the eye is. Said wrong, the eye stays open for a password and the feathers beside it crease. */
 async function eyesAreWhereTheySay({ figure, name }: Bird) {
   const { eyes, files, headBox, picture } = figure;
@@ -198,7 +223,15 @@ async function eyesAreWhereTheySay({ figure, name }: Bird) {
 /** The movement is an extra: the server sends the still picture, a phone gets its own, and who asked for less movement keeps it. */
 function stillIsEnough() {
   const source = readFileSync("src/components/auth/living-phoenix.tsx", "utf8");
-  assert.match(source, /<source media=\{PHONE\} srcSet=\{PHONE_PHOENIX\.files\.still\} \/>\s*<img [^>]*src=\{HALL_PHOENIX\.files\.still\}/, "the still picture is in the page the server sends, and a phone never loads the large one");
+  assert.match(source, /<HallPicture [^>]*phone=\{PHONE_PHOENIX\.files\.still\} wide=\{HALL_PHOENIX\.files\.still\}/, "each window has a still picture of its own");
+  const picture = readFileSync("src/components/auth/hall-picture.tsx", "utf8");
+  assert.match(picture, /<source media=\{PHONE\} srcSet=\{phone\} \/>\s*<img [^>]*src=\{wide\}/, "it is in the page the server sends, and a phone never loads the large one");
+  // A window made wide on 25 Dec 2026 had the phone's bird in the air beside the hall's stone until the other picture came.
+  assert.match(picture, /change = \(\) => setInPlace\(shown === small\.matches\)[\s\S]*addEventListener\("load", come\)[\s\S]*addEventListener\("change", change\)/, "a picture that belongs to the other window is known the moment the window changes");
+  assert.match(picture, /inPlace \? "" : "opacity-0"/, "and is not shown until the right one has come");
+  for (const file of ["living-phoenix", "auth-poster", "hall-torches"]) {
+    assert.doesNotMatch(readFileSync(`src/components/auth/${file}.tsx`, "utf8"), /<source/, `${file}: a picture with two windows goes through HallPicture, or it stands in the wrong place for a moment`);
+  }
   assert.match(source, /prefers-reduced-motion: reduce/, "a person who asked for less movement gets the still picture");
   assert.match(source, /aria-hidden="true"/, "and a screen reader is told nothing by either");
   const wide = /@media (\(min-width: \d+px\)[^{]*?) \{/.exec(readFileSync("src/components/auth/auth-poster.module.css", "utf8"))?.[1];
@@ -219,5 +252,6 @@ export async function runLivingPhoenixTests() {
   }
   moods();
   eyeToEye();
+  eyesBurn();
   stillIsEnough();
 }
