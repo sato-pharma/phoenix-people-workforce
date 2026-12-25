@@ -146,7 +146,7 @@ function portraitHtml(data: PerformanceCardData): string {
 
 /** The identity banner — `PhoenixSignatureCard`'s devices, restated for print. */
 function bannerHtml(data: PerformanceCardData): string {
-  const watermark = assetDataUri("brand/identity-watermark.png", "image/png");
+  const watermark = assetDataUri("brand/identity-wings-watermark.webp", "image/webp");
   return `<header class="banner">
   <span class="banner-glow"></span>
   ${watermark ? `<img class="banner-wm" src="${watermark}" alt="" />` : ""}
@@ -284,7 +284,7 @@ export function performanceCardHtml(data: PerformanceCardData): string {
      the string — a backtick in a comment here broke the build once, 2026-10-03.) */
   .banner-glow { position: absolute; inset: 0; z-index: 0;
     background: radial-gradient(ellipse at 70% 40%, rgba(255,255,255,0.55) 0%, transparent 60%), radial-gradient(ellipse at 10% 60%, rgba(244,123,32,0.06) 0%, transparent 40%); }
-  .banner-wm { position: absolute; z-index: 1; right: -2%; top: -15%; height: 145%; width: auto; }
+  .banner-wm { position: absolute; z-index: 1; right: -7%; top: -15%; height: 145%; width: auto; }
   .wave { position: absolute; z-index: 2; left: 0; bottom: 0; display: block; width: 100%; height: 28%; }
   /* 🔴 THE DIVIDER FADES BETWEEN SOLID COLOURS, NOT THROUGH TRANSPARENCY. The component fades a 1px
      line out through alpha; on screen that is invisible at its ends, but in the PDF the same alpha
