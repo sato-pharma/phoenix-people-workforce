@@ -31,6 +31,7 @@ function loadComponent() {
   let slots: unknown[] = [];
   let cursor = 0;
   let dirty = false;
+  let afterLayout: () => void = () => undefined;
   const react = {
     useState(initial: unknown) {
       const index = cursor++;
@@ -45,8 +46,16 @@ function loadComponent() {
         },
       ];
     },
-    useRef: () => ({ current: null }),
+    useRef(initial: unknown) {
+      const index = cursor++;
+      if (index === slots.length) slots.push({ current: initial });
+      return slots[index];
+    },
     useEffect: () => undefined,
+    /** Run by the test once the page has moved, as React does before the browser paints. */
+    useLayoutEffect(effect: () => void) {
+      afterLayout = effect;
+    },
   };
   const realRequire = createRequire(import.meta.url);
   const { outputText } = ts.transpileModule(readFileSync("src/components/phoenix-crm/other-days-question.tsx", "utf8"), {
@@ -64,6 +73,7 @@ function loadComponent() {
   new Function("require", "exports", outputText)(shim, exported);
   return {
     exported,
+    layout: () => afterLayout(),
     /** A mounted hook or component: every call renders it again, as React does until its state settles. */
     mount<Result>(render: () => Result): () => Result {
       const own: unknown[] = [];
@@ -124,7 +134,7 @@ export function runPhoenixCrmOtherDaysTests() {
   assert.deepEqual(withDayToggled(withDayToggled(mondayRamadan, SAT, MON), SAT, MON), mondayRamadan, "and the day's Ramadan hours stay");
 
   // ── Asked once, and never in the way ───────────────────────────────────────────────────────────
-  const { exported, mount } = loadComponent();
+  const { exported, mount, layout } = loadComponent();
   let timings: PhoenixCrmTiming[] = [EVENING];
   let form = mount(() => exported.useOtherDaysQuestion(timings));
   assert.equal(form().day, null, "nothing is asked before he goes on");
@@ -184,6 +194,29 @@ export function runPhoenixCrmOtherDaysTests() {
   assert.ok(!/check|suspicious|wrong|missing|incomplete|manager|visited/i.test(textOf(question())), "golden rule #1: it never says why it asks");
   press(question(), "Wed");
   assert.deepEqual(timings, [EVENING], "a second tap takes it off");
+
+  // ── The box holds still under his thumb while the list above it grows ──────────────────────────
+  const host = globalThis as { window?: unknown };
+  const realWindow = host.window;
+  let boxTop = 400;
+  let scrolled = 0;
+  host.window = { scrollBy: ({ top }: { top: number }) => (scrolled += top) };
+  try {
+    const tree = question();
+    (tree.props.ref as { current: unknown }).current = { getBoundingClientRect: () => ({ top: boxTop }) };
+    press(tree, "Tue");
+    boxTop = 463;
+    question();
+    layout();
+    assert.equal(scrolled, 63, "the page moves by the row the new day added, so his next tap lands on the day he sees");
+    boxTop = 500;
+    question();
+    layout();
+    assert.equal(scrolled, 63, "and by nothing when it was not his tap that moved it");
+  } finally {
+    if (realWindow === undefined) delete host.window;
+    else host.window = realWindow;
+  }
 
   // ── Every door a rep saves a clinic's days through asks before the save is sent ────────────────
   const screens = stripComments(readFileSync("src/components/phoenix-crm/list-screens.tsx", "utf8"));

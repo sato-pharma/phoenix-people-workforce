@@ -16,7 +16,7 @@
  * second press of Next or Save goes on without an answer, and it never says why it asks.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
 import {
@@ -76,6 +76,8 @@ export function OtherDaysQuestion({
   timings: ReadonlyArray<PhoenixCrmTiming>;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  /** Where the box stood on the screen when he tapped a day. */
+  const tappedTop = useRef<number | null>(null);
   const dayName = PHOENIX_CRM_WEEKDAY_NAMES[day];
   const hours = timings
     .filter((timing) => timing.season === "normal" && timing.weekday === day)
@@ -87,6 +89,21 @@ export function OtherDaysQuestion({
   useEffect(() => {
     boxRef.current?.scrollIntoView({ block: "center" });
   }, []);
+
+  // A day added is a row more in the list above, which pushed the box 63px down under his thumb and put
+  // his next tap on another day. The page moves with it instead, before anything is painted.
+  useLayoutEffect(() => {
+    const before = tappedTop.current;
+    tappedTop.current = null;
+    if (before === null || !boxRef.current) return;
+    const moved = boxRef.current.getBoundingClientRect().top - before;
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
+  }, [timings]);
+
+  function tapDay(weekday: number) {
+    tappedTop.current = boxRef.current?.getBoundingClientRect().top ?? null;
+    onChange(withDayToggled(timings, day, weekday));
+  }
 
   return (
     <div className={className} ref={boxRef}>
@@ -107,7 +124,7 @@ export function OtherDaysQuestion({
                 )}
                 disabled={disabled}
                 key={weekday}
-                onClick={() => onChange(withDayToggled(timings, day, weekday))}
+                onClick={() => tapDay(weekday)}
                 type="button"
               >
                 {PHOENIX_CRM_WEEKDAY_SHORT[weekday]}
