@@ -184,7 +184,7 @@ function testTheRestartTellsTheDoor() {
 /** The real launcher, over a `next` that forks start-server.js and brings it back on exit code 77, as Next does. */
 async function testTheLauncherThroughARestart() {
   const root = mkdtempSync(join(tmpdir(), "phx dev door ")); // a space, as in this checkout's own path
-  const files = ["dev-server.mjs", "dev-server-heap-cap.mjs", "dev-server-exit-reason.mjs", "dev-server-lean.mjs", "dev-server-door.mjs", "dev-server-door-child.mjs", "dev-server-open-pages.mjs"];
+  const files = ["dev-server.mjs", "dev-server-heap-cap.mjs", "dev-server-exit-reason.mjs", "dev-server-lean.mjs", "dev-server-door.mjs", "dev-server-door-child.mjs", "dev-server-open-pages.mjs", "dev-server-page-parts.mjs"];
   mkdirSync(join(root, "scripts"));
   for (const file of files) copyFileSync(resolve("scripts", file), join(root, "scripts", file));
   const bin = join(root, "node_modules", "next", "dist", "bin");
@@ -204,6 +204,10 @@ start();
     `const http = require("node:http");
 const port = Number(process.argv[2]);
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith("/page/")) {
+    globalThis.__next_require__ = () => req.url;
+    return setTimeout(() => res.end(globalThis.__next_require__()), req.url === "/page/slow" ? 500 : 0);
+  }
   if (req.url === "/restart") return res.end("restarting", () => setTimeout(() => process.exit(77), 30));
   res.end(JSON.stringify({ pid: process.pid, port: server.address().port, host: req.headers.host }));
 });
@@ -229,6 +233,9 @@ setTimeout(() => server.listen(port, "127.0.0.1"), 400);
     assert.match(output, /pages wait through a restart/, output);
     const first = await page();
     assert.equal(first.port, port, "Next must believe it listens on the public port, or every address it builds is wrong");
+    // Each request keeps its own page's parts (scripts/dev-server-page-parts.mjs).
+    const [slow] = await Promise.all([ask(port, "/page/slow"), sleep(150).then(() => ask(port, "/page/fast"))]);
+    assert.equal(slow.body, "/page/slow", "another page opened while it was still being drawn");
 
     for (let round = 0; round < 2; round += 1) {
       assert.equal((await ask(port, "/restart")).body, "restarting");
