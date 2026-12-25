@@ -1,6 +1,7 @@
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
+import { hrIdAliasSources, hrIdLookupKeys } from "@/lib/hr-id";
 import {
   normalizeAttendanceHrId,
   resolveActiveAttendancePolicy,
@@ -564,6 +565,9 @@ function statusFromFlexibleHours(input: {
 // ceiling cut it, and the rest of the month would vanish without a word.
 const PUNCH_PAGE = 1000;
 
+/** Above this many scoped people the punches are read company-wide and filtered here: their names would crowd the address. */
+export const SCOPED_PUNCH_READ_LIMIT = 100;
+
 /** The CRM left unread. Only for a reader that hands back no money and no explanation of a day. */
 const noCrmActivity: typeof getCrmActivityDayMaps = async () => ({ detailMap: new Map(), fieldVisitMap: new Map(), leaveMap: new Map() });
 
@@ -765,7 +769,14 @@ export async function getFingerprintAttendanceReport(input: {
   let pageOffset = 0;
   // Safety ceiling so a runaway range can't loop forever; surfaced as `truncated`.
   const MAX_PUNCHES = 200000;
-  while (true) {
+  // A SCOPED REPORT READS ITS OWN PEOPLE'S PUNCHES (25 Dec 2026, "fix the Team Calendar"). A team's calendar read
+  // everyone's, then asked leave, excuses, plans and every CRM visit for people whose rows it dropped at the end. Every
+  // spelling a punch could be stored under is asked for; `employeeMap` below is still what keeps a row.
+  const scopedSpellings =
+    scopeHrIds && scopeHrIds.size <= SCOPED_PUNCH_READ_LIMIT
+      ? [...new Set([...scopeHrIds].flatMap((hrId) => [hrId, ...hrIdAliasSources(hrId)].flatMap(hrIdLookupKeys)))]
+      : null;
+  while (scopedSpellings?.length !== 0) {
     let punchQuery = supabase
       .from("attendance_raw_punches")
       .select("device_user_id,employee_hr_id,punch_time")
@@ -774,6 +785,8 @@ export async function getFingerprintAttendanceReport(input: {
       .lt("punch_time", cairoMidnightUtcIso(dateTo, 1));
     if (filters.exactEmployeeHrId) {
       punchQuery = punchQuery.eq("employee_hr_id", filters.exactEmployeeHrId);
+    } else if (scopedSpellings) {
+      punchQuery = punchQuery.in("employee_hr_id", scopedSpellings);
     }
     // The id tiebreak keeps punches with the same time from being lost or repeated between pages.
     const { data: punchPage, error: punchError } = await punchQuery
