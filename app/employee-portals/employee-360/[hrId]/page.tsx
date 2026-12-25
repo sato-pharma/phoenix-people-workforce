@@ -13,6 +13,7 @@ import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { buildEmployee360Scope, canViewEmployee360Subject } from "@/lib/employee-360/access";
 import { getEmployee360Profile } from "@/lib/employee-360/deep-service";
 import { loadEmployee360PersonnelRecords } from "@/lib/employee-360/personnel-records";
+import { sectionValue, startSection } from "@/lib/employee-360/section-read";
 import { getEmployee360TeamHealth, type TeamHealthSummary } from "@/lib/employee-360/team-health";
 import { getEmployee360TeamLifecycle, type TeamLifecycleSummary } from "@/lib/employee-360/team-lifecycle";
 import { getTrainingManagerAnalytics, type TrainingManagerAnalytics } from "@/lib/employee-360/tm-analytics";
@@ -33,23 +34,6 @@ import { continuousServiceStartDate } from "@/lib/employees/continuous-service";
 export const dynamic = "force-dynamic";
 
 const PORTAL_BASE_PATH = "/employee-portals/employee-360";
-
-type SectionResult<T> = { ok: true; value: T } | { ok: false };
-
-// Starts one section's read and turns its failure into a value at once, so a read still in flight when
-// the profile fails (and the page returns early) is never an unhandled rejection.
-function startSection<T>(read: () => Promise<T>): Promise<SectionResult<T>> {
-  return Promise.resolve()
-    .then(read)
-    .then(
-      (value) => ({ ok: true as const, value }),
-      () => ({ ok: false as const }),
-    );
-}
-
-function sectionValue<T>(result: SectionResult<T> | null): T | null {
-  return result?.ok ? result.value : null;
-}
 
 function Shell({
   children,

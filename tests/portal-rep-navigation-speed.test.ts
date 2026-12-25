@@ -409,6 +409,12 @@ export function runPortalRepNavigationSpeedTests(): void {
     );
     assertBefore(rep, "documents: startedEarly(listEmployeeDocuments(currentHrId))", "await devSafePromiseAll(", "the documents start before the sales wave");
     assertBefore(rep, "notifications: startedEarly(fetchPortalNotifications(currentHrId))", "await devSafePromiseAll(", "the notifications start before the sales wave");
+    // The rows the semester is scored on and the manager's name (25 Dec 2026): each waited for the wave and the step after it.
+    assertBefore(rep, "startedEarly(loadPublishedClosingRowsForViewer(access,", "await devSafePromiseAll(", "a manager's closing rows start with the sales wave");
+    assertBefore(rep, "startedEarly(loadRepIncentiveSalesRows(currentEmployee.hrId))", "await devSafePromiseAll(", "a rep's own months start with the sales wave");
+    assertBefore(rep, "startedEarly(resolveDirectManagerName(currentEmployee.hrId))", "await devSafePromiseAll(", "the manager's name starts with the sales wave");
+    assert.match(rep, /const repIncentive = isRep\s*\? await \(repRowsRead \?\? loadRepIncentiveSalesRows\(employee\.hrId\)\)\.catch\(/, "and the early read is the one awaited, never a second");
+    assert.match(rep, /const closingIncentive = closingRowsRead\s*\? await closingRowsRead\.catch\(/, "for a manager too");
     assert.match(rep, /\.\.\.profileReads,/, "the started reads are handed to getEmployeePortalData, not read again there");
     assert.equal(rep.match(/fetchEmployeeSalaryStructure\(/g)?.length, 1, "the salary structure is read once on the Incentive path");
 
