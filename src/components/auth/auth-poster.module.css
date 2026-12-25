@@ -101,11 +101,11 @@
   aspect-ratio: 1050 / 1420;
 }
 
-/* --- the name, over his crest and under the light --- */
+/* --- the name: gold letters, on a phone under the lamp and over his crest --- */
 
 .title {
   position: absolute;
-  top: calc(40 * var(--k));
+  top: calc(12 * var(--k));
   right: 0;
   left: 0;
   z-index: 2;
@@ -113,42 +113,23 @@
   pointer-events: none;
 }
 
-.name svg {
+/* The capitals are 440 wide and in the middle; the feathers reach past them. */
+.name img {
   display: block;
-  width: calc(404 * var(--k));
-  height: auto;
-  margin: 0 auto;
+  width: calc(469 * var(--k));
   max-width: none;
-  overflow: visible;
-  fill: var(--cream);
-}
-
-.name .letter:last-child {
-  fill: var(--flame);
-}
-
-/* He opens his wings, and the letters ride the wind of them. */
-.stage[data-leaving="true"] .letter {
-  animation: gust 1340ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-@keyframes gust {
-  0%,
-  46%,
-  100% {
-    transform: none;
-  }
-  16% {
-    transform: translateY(-46px);
-  }
+  height: auto;
+  margin-left: calc(50% - 221 * var(--k));
 }
 
 .tagline {
-  margin-top: calc(10 * var(--k));
-  font-size: max(12.5px, 30 * var(--k));
-  font-weight: 500;
-  font-stretch: 108%;
-  line-height: 1.2;
+  margin-top: calc(6 * var(--k));
+  color: #e6bf85;
+  font-size: max(12px, 29 * var(--k));
+  font-weight: 400;
+  font-stretch: 112%;
+  line-height: 1.15;
+  letter-spacing: 0.07em;
 }
 
 /* --- the form --- */
@@ -566,30 +547,33 @@
     font-size: 15px;
   }
 
-  /* From the stone's right side to the form's right edge, with its foot on the floor. */
+  /* The step runs from his stone to the form's right edge, and its foot is on the floor 73 above the picture's end. */
   .stage > .title {
     position: relative;
     top: auto;
     z-index: 1;
     grid-area: 2 / 1;
-    display: flex;
-    flex-direction: column-reverse;
     margin-left: calc(var(--from) + 842 * var(--k));
-    padding: 0 4.2cqw calc(56 * var(--k)) 0;
+    padding-right: 4.2cqw;
     text-align: left;
   }
 
-  /* The X's feathers reach past its foot, over the margin. The floor is polished: it holds a little of what stands on it, and
-     a browser that cannot draw that has a dull floor. */
-  .name svg {
-    width: 101.57%;
-    margin: 0;
-    -webkit-box-reflect: below -2px linear-gradient(transparent 58%, rgb(0 0 0 / 26%));
+  /* All in shares of the step: the feathers reach past its end and stand beside the form's foot, and the floor under the step
+     is in the picture. */
+  .name img {
+    width: 104.26%;
+    margin: -9% 0 calc(73 * var(--k) - 9.31%);
   }
 
+  /* Here the line is inlaid in the step. */
   .tagline {
-    margin: 0 0 1.1cqw;
-    font-size: clamp(18px, 1.75cqw, 30px);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -606,9 +590,5 @@
   .go,
   .quiet {
     transition: none;
-  }
-
-  .stage[data-leaving="true"] .letter {
-    animation: none;
   }
 }

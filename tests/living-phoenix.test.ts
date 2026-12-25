@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import sharp from "sharp";
 
-import { along, AWAY, HALL_PHOENIX, HEADS, partOf, PARTS, PHONE_PHOENIX, type PhoenixFigure } from "../src/lib/ui/living-phoenix-figures.ts";
+import { along, AWAY, HALL_PHOENIX, HEADS, partOf, PARTS, PHONE, PHONE_PHOENIX, type PhoenixFigure } from "../src/lib/ui/living-phoenix-figures.ts";
 import { blinkAt, faceOf, MOODS, posePhoenix, stepPhoenix, stillPhoenix, type PhoenixMood, type PhoenixState } from "../src/lib/ui/living-phoenix-pose.ts";
 
 const COLUMNS = 38;
@@ -201,7 +201,7 @@ function stillIsEnough() {
   assert.match(source, /<source media=\{PHONE\} srcSet=\{PHONE_PHOENIX\.files\.still\} \/>\s*<img [^>]*src=\{HALL_PHOENIX\.files\.still\}/, "the still picture is in the page the server sends, and a phone never loads the large one");
   assert.match(source, /prefers-reduced-motion: reduce/, "a person who asked for less movement gets the still picture");
   assert.match(source, /aria-hidden="true"/, "and a screen reader is told nothing by either");
-  const narrow = /const PHONE = "\(max-width: (\d+)px\)"/.exec(source)?.[1];
+  const narrow = /^\(max-width: (\d+)px\)$/.exec(PHONE)?.[1];
   const wide = /@media \(min-width: (\d+)px\)/.exec(readFileSync("src/components/auth/auth-poster.module.css", "utf8"))?.[1];
   assert.equal(Number(narrow) + 1, Number(wide), "the bird and the hall change at one width, or the phone's bird sits on the hall's stone");
   // He goes by where the focus is, and pressing Show moves it to the button: without both names he looks away instead.

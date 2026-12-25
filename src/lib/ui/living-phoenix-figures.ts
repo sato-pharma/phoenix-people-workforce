@@ -11,6 +11,9 @@ export type PhoenixPart = (typeof PARTS)[number];
 export const HEADS = 4;
 export const AWAY = HEADS - 1;
 
+/** Below this width the page has the phone's hall, bird and name. The same width is in auth-poster.module.css. */
+export const PHONE = "(max-width: 1023px)";
+
 type Point = { readonly x: number; readonly y: number };
 type Line = readonly (readonly [number, number])[];
 type Box = { readonly bottom: number; readonly left: number; readonly right: number; readonly top: number };

@@ -28,6 +28,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { systemUiText } from "../src/config/system-settings.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 const LOGIN_PAGE = "src/components/auth/premium-login-page.tsx";
@@ -125,4 +126,10 @@ export function runLoginPageMobileFitTests() {
   const glossy = inFront.match(/gradient\(|blur\(|text-shadow|filter:|border-radius|box-shadow:(?! inset 0 0 0 100px var\(--cell\))/g) ?? [];
   assert.deepEqual(glossy, [], `${POSTER}: in front of the hall there are flat inks only; a fade, a glow, a blur or a soft corner is the look he refused`);
   assert.doesNotMatch(markup, /gradient|shadow-|backdrop-blur|animate-/, "and the page's own markup adds none");
+
+  // 6 · The name is the owner's own gold letters (25 Dec 2026, of the flat letters before them: "awful 1 out 10"). On a laptop
+  // the line under it is inlaid in the picture, so words changed in the settings alone would say one thing to a screen reader
+  // and on a phone, and another on the stone.
+  assert.match(hall, /<source media=\{PHONE\} srcSet="\/brand\/phoenix-bird\/name-phone\.webp" \/>\s*<img alt=\{systemIdentity\.brandName\}[^>]*src="\/brand\/phoenix-bird\/name\.webp"/, "the name is his picture, with the name in words for who cannot see it");
+  assert.equal(systemUiText.login.tagline, "CRM - Sales - HR and more", "these words are inlaid in name.webp: a new line needs a new picture of it (name.py), then change this check");
 }

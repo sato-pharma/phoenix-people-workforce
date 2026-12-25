@@ -2921,7 +2921,7 @@ const HAND_MODULES = [
       "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*",
       "src/lib/ui/empty-picture.ts",
       "src/components/auth/{premium-login-page,living-phoenix,auth-poster,password-setup-form,password-reset-request-page}.tsx",
-      "src/components/auth/{auth-poster.module.css,poster-letters.ts}",
+      "src/components/auth/auth-poster.module.css",
       "src/lib/ui/living-phoenix*",
       "src/components/admin/admin-design-tokens.ts",
       "src/styles/**",

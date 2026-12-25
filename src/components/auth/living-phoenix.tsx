@@ -3,11 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { canvasBox, wakePhoenix } from "@/lib/ui/living-phoenix-canvas";
-import { AWAY, HALL_PHOENIX, PHONE_PHOENIX, type PhoenixFigure } from "@/lib/ui/living-phoenix-figures";
+import { AWAY, HALL_PHOENIX, PHONE, PHONE_PHOENIX, type PhoenixFigure } from "@/lib/ui/living-phoenix-figures";
 import type { PhoenixGaze, PhoenixMood } from "@/lib/ui/living-phoenix-pose";
 
-/** Below this the page is a phone's and wears the phone's bird. The same width is in auth-poster.module.css. */
-const PHONE = "(max-width: 1023px)";
 /** How long he keeps looking at a pointer that has stopped, in milliseconds. */
 const LOOKS_FOR = 3200;
 /** How long he shakes his head, in milliseconds: longer than the form does, or nobody sees it. */
