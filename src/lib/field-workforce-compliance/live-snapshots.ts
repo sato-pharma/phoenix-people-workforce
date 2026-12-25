@@ -55,6 +55,8 @@ export type FieldWorkforceMirrorFreshness = {
   isStale: boolean;
   lastSyncedAt: string | null;
   latestStatus: string | null;
+  /** iReports360 is switched off: its last sync says nothing about the visits, so the page prints no sync age. */
+  syncRetired: boolean;
 };
 
 const FIELD_WORKFORCE_MIRROR_STALE_THRESHOLD_HOURS = 26;
@@ -82,7 +84,7 @@ export function summarizeFieldWorkforceMirrorFreshness(input: {
   // looking at the new one. `nowIso` itself stays a true instant — ageHours above needs it.
   const isOpenMonth = input.monthKey === cairoDateIso(new Date(input.nowIso)).slice(0, 7);
   const latestStatus = input.runs[0]?.status ?? null;
-  return { ageHours, isOpenMonth, isStale, lastSyncedAt, latestStatus };
+  return { ageHours, isOpenMonth, isStale, lastSyncedAt, latestStatus, syncRetired: Boolean(input.vendorSyncRetired) };
 }
 
 /**
