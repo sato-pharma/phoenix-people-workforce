@@ -53,6 +53,8 @@ import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
 import { SameSpotNote } from "@/components/phoenix-crm/same-spot-note";
 import { CrmCustomerKindField } from "@/components/phoenix-crm/speciality-field";
 import { customerKindProblem, defaultCustomerType } from "@/lib/phoenix-crm/speciality-list";
+import { newCustomerStart } from "@/lib/prospection/new-customer-start";
+import type { ProspectHandOff } from "@/lib/prospection/hand-off";
 import {
   emptyPlaceDraft,
   PlaceEditor,
@@ -102,7 +104,6 @@ import { useSilentFix, type SilentFix } from "@/components/phoenix-crm/use-silen
 import type { ReferenceState } from "@/lib/phoenix-crm/coverage";
 import {
   doctorFullNameProblem,
-  EMPTY_DOCTOR_NAME,
   joinDoctorName,
   splitDoctorName,
   VALIDATION_FULL_NAME_ASK,
@@ -429,7 +430,8 @@ function RequestNoteField({ disabled, id, onChange, value }: { disabled: boolean
 export type ValidateSubject =
   | { mode: "reference"; contactCrmId: number }
   | { mode: "listed"; customerId: string }
-  | { mode: "new" };
+  /** `prospect`: a place of Prospection's map, whose name and speciality the boxes open on (hand-off.ts). */
+  | { mode: "new"; prospect?: ProspectHandOff | null };
 
 /**
  * The state of a carried-over customer read from his OWN surviving row, for when iReports360 no longer
@@ -553,12 +555,14 @@ export function ValidateScreen({
   // forth never loses what he already captured on the other one.
   const [door, setDoor] = useState<PlaceDoor>("own");
   const [seated, setSeated] = useState<SeatedDraftState>(() => emptySeatedDraft(listed?.intake?.timings ?? [], seatedSessionOf(listed?.listType)));
-  const [listType, setListType] = useState<PhoenixCrmListType | null>(null);
-  const [name, setName] = useState("");
+  const prospect = subject.mode === "new" ? (subject.prospect ?? null) : null;
+  const [start] = useState(() => newCustomerStart(prospect));
+  const [listType, setListType] = useState<PhoenixCrmListType | null>(start.listType);
+  const [name, setName] = useState(start.name);
   // A clinic doctor is three names, first, middle and last (owner, 2026-11-07, pm-name-rules.ts).
-  const [nameParts, setNameParts] = useState<DoctorNameParts>(EMPTY_DOCTOR_NAME);
-  const [speciality, setSpeciality] = useState("");
-  const [customerType, setCustomerType] = useState("");
+  const [nameParts, setNameParts] = useState<DoctorNameParts>(start.nameParts);
+  const [speciality, setSpeciality] = useState(start.speciality);
+  const [customerType, setCustomerType] = useState(start.customerType);
   // Optional, and saved with the validation itself (owner, 2026-09-30).
   const [phone, setPhone] = useState("");
   const [grade, setGrade] = useState<PhoenixCrmGrade | null>(null);
@@ -995,6 +999,11 @@ export function ValidateScreen({
           ) : null}
           {subject.mode === "new" ? (
             <CrmBlock>
+              {prospect ? (
+                <CrmNote className="mb-3" title={<bdi>{prospect.name}</bdi>} tone="info">
+                  This is the name on the Prospection map. Change anything the sign shows differently.
+                </CrmNote>
+              ) : null}
               <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                 <CrmField className="sm:col-span-2" label="AM or PM">
                   <CrmChoice

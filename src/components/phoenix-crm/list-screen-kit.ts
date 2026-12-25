@@ -20,6 +20,7 @@ import type { ScheduleHeldBecause } from "@/lib/phoenix-crm/schedule-rules";
 import { receivingDaysLabel } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import type { ListCustomer, TerritoryListView } from "@/lib/phoenix-crm/view-types";
+import type { ProspectHandOff } from "@/lib/prospection/hand-off";
 
 export type ListNotice = { tone: NoteTone; title: string; message?: string | null };
 
@@ -52,7 +53,8 @@ export type ListScreen =
   | { name: "validate"; contactCrmId: number }
   /** A customer the SFE loaded from a sheet: on the list, not validated, and in iReports360 nowhere. */
   | { name: "validate-listed"; customerId: string }
-  | { name: "new" }
+  /** `prospect`: opened from a place of Prospection's map (`src/lib/prospection/hand-off.ts`). */
+  | { name: "new"; prospect?: ProspectHandOff | null }
   /** A pharmacy added by its name, with no photo and no approval (owner, 2026-10-03). */
   | { name: "add-pharmacy" }
   /** A pharmacy's own location and its responsible person's phone, both optional (owner, 2026-10-09). */
