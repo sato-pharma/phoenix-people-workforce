@@ -14,10 +14,12 @@ import {
 import { useMemo, useState } from "react";
 
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
+import { CrmCard, CrmFacts } from "@/components/phoenix-crm/ui";
 import { Badge } from "@/components/ui/badge";
 import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, SortButton, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
@@ -81,6 +83,23 @@ const emptyProductForm: ProductFormState = {
 // Tighter side padding on a phone, so the four columns that survive the fold keep enough room for
 // the Edit / Delete buttons without a sideways scroll.
 const tableCellClassName = "break-words px-2 py-3 align-top";
+
+/** The headings a phone has no room for, offered above the cards instead. */
+const PHONE_SORTS = [
+  { key: "productName", label: "Product" },
+  { key: "factoryPrice", label: "Factory price" },
+  { key: "family", label: "Family" },
+  { key: "line", label: "Line" },
+  { key: "source", label: "Source" },
+  { key: "sourceFile", label: "Source file" },
+  { key: "active", label: "Active" },
+  { key: "updatedAt", label: "Updated" },
+];
+
+/** The form a file is matched on, said only when it is more than the name in small letters. */
+function matchedAs(name: string, normalized: string) {
+  return normalized && normalized.trim().toLowerCase() !== name.trim().toLowerCase() ? normalized : null;
+}
 
 function sortProducts(products: SourceOfSalesProduct[]) {
   return [...products].sort(
@@ -466,6 +485,48 @@ export function SourceOfSalesProductsTab({
     }
   }
 
+  /** Edit and Delete, the same in the table row and on the phone card. */
+  const productActions = (product: SourceOfSalesProduct) => {
+    const deleting = deleteLoadingCode === product.productCode;
+    return deleteConfirmCode === product.productCode ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold text-red-600">Delete this product?</span>
+        <Button
+          className="h-8 gap-1 px-3 text-xs"
+          disabled={deleting}
+          onClick={() => void deleteProduct(product)}
+          variant="destructive"
+        >
+          {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+          Yes, delete
+        </Button>
+        <Button
+          className="h-8 px-3 text-xs"
+          onClick={() => setDeleteConfirmCode(null)}
+          variant="secondary"
+        >
+          Cancel
+        </Button>
+      </div>
+    ) : (
+      <div className="flex flex-wrap gap-2">
+        <Button className="h-9 gap-1 px-3" onClick={() => openEditModal(product)} variant="secondary">
+          <Edit3 className="h-3.5 w-3.5" />
+          Edit
+        </Button>
+        <Button
+          className="h-9 gap-1 px-3"
+          disabled={deleting}
+          onClick={() => setDeleteConfirmCode(product.productCode)}
+          variant="destructive"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          Delete
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-5">
       {message ? (
@@ -506,7 +567,77 @@ export function SourceOfSalesProductsTab({
             />
           </label>
         </div>
-        <div className="p-4 md:p-5">
+        {/* A phone gets one card a product: four columns left "Factory Price" one letter a line and
+            the Active tag under the buttons. The headings' sort moves above the cards. */}
+        <div className="md:hidden">
+          <div className="flex flex-wrap items-center gap-2 border-b border-phx-line bg-phx-paper px-4 py-3">
+            <span className="text-phx-sm font-bold uppercase tracking-[0.12em] text-phx-ink-soft">Sort by</span>
+            <SearchableSelect
+              aria-label="Sort products by"
+              className="h-10 px-2 text-sm"
+              onChange={(event) => (event.target.value ? table.toggleSort(event.target.value) : table.setSort(null))}
+              value={table.sort?.key ?? ""}
+            >
+              <option value="">Line, then name</option>
+              {PHONE_SORTS.map((option) => (
+                <option key={option.key} value={option.key}>{option.label}</option>
+              ))}
+            </SearchableSelect>
+            {table.sort ? (
+              <Button
+                aria-label={`Sort ${table.sort.dir === "asc" ? "descending" : "ascending"}`}
+                className="h-10 px-3 text-xs"
+                onClick={() => table.sort && table.toggleSort(table.sort.key)}
+                variant="secondary"
+              >
+                {table.sort.dir === "asc" ? "▲ Ascending" : "▼ Descending"}
+              </Button>
+            ) : null}
+          </div>
+          {table.rows.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm font-semibold text-phx-ink-soft">No products found.</p>
+          ) : (
+            <div className="divide-y divide-phx-line">
+              {table.rows.map((product) => (
+                <CrmCard
+                  accent={product.active ? "border-l-emerald-500" : "border-l-slate-300"}
+                  actions={productActions(product)}
+                  key={product.productCode}
+                  meta={[product.productCode, matchedAs(product.productName, product.normalizedProductName)].filter(Boolean).join(" · ")}
+                  status={
+                    <Badge variant={product.active ? "success" : "neutral"}>{product.active ? "Active" : "Inactive"}</Badge>
+                  }
+                  title={product.productName}
+                >
+                  <CrmFacts
+                    facts={[
+                      { label: "Factory price", value: formatCurrency(product.factoryPrice) },
+                      { label: "Family", value: [product.family, product.familyCode].filter(Boolean).join(" · ") || "—" },
+                      { label: "Line", value: [product.line, matchedAs(product.line, product.normalizedLine)].filter(Boolean).join(" · ") || "—" },
+                      { label: "Source", value: product.source || "—" },
+                      {
+                        label: "Source file",
+                        value: (
+                          <>
+                            {product.sourceFile ? <BreakableCode value={product.sourceFile} /> : "—"}
+                            <span className="block font-semibold text-phx-ink-soft">
+                              {[product.sourceSheet, product.sourceRowNumber ? `row ${formatNumber(product.sourceRowNumber)}` : null]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </>
+                        ),
+                      },
+                      { label: "Created", value: product.createdAt ? cairoDateTime(product.createdAt) : "—" },
+                      { label: "Updated", value: product.updatedAt ? cairoDateTime(product.updatedAt) : "—" },
+                    ]}
+                  />
+                </CrmCard>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="hidden p-4 md:block md:p-5">
           <div className="overflow-hidden rounded-[16px] border border-phx-line">
             {/* Sixteen columns cannot divide a screen. Each name now carries its own code or
                 normalized form beneath it, the three source columns read as one, and Created +
@@ -546,7 +677,6 @@ export function SourceOfSalesProductsTab({
               </thead>
               <tbody className="divide-y divide-phx-line">
                 {table.rows.map((product) => {
-                  const deleting = deleteLoadingCode === product.productCode;
                   return (
                     <tr className="text-phx-ink-soft" key={product.productCode}>
                       <td className={tableCellClassName}>
@@ -597,43 +727,7 @@ export function SourceOfSalesProductsTab({
                         </span>
                       </td>
                       <td className={tableCellClassName}>
-                        {deleteConfirmCode === product.productCode ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-red-600">Delete this product?</span>
-                            <Button
-                              className="h-8 gap-1 px-3 text-xs"
-                              disabled={deleting}
-                              onClick={() => void deleteProduct(product)}
-                              variant="destructive"
-                            >
-                              {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                              Yes, delete
-                            </Button>
-                            <Button
-                              className="h-8 px-3 text-xs"
-                              onClick={() => setDeleteConfirmCode(null)}
-                              variant="secondary"
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap gap-2">
-                            <Button className="h-9 gap-1 px-3" onClick={() => openEditModal(product)} variant="secondary">
-                              <Edit3 className="h-3.5 w-3.5" />
-                              Edit
-                            </Button>
-                            <Button
-                              className="h-9 gap-1 px-3"
-                              disabled={deleting}
-                              onClick={() => setDeleteConfirmCode(product.productCode)}
-                              variant="destructive"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Delete
-                            </Button>
-                          </div>
-                        )}
+                        {productActions(product)}
                       </td>
                     </tr>
                   );

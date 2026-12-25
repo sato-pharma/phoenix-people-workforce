@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache.js";
 import { writeAuditLog } from "@/lib/admin/audit";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { invalidateSalesDashboardCache } from "@/lib/dashboard/invalidation";
+import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { logError } from "@/lib/observability/log";
 import {
   isConfidentialRevealRole,
@@ -241,6 +242,8 @@ export type SourceOfSalesUploadBatch = {
   totalQty: number;
   totalValue: number;
   uploadedBy: string;
+  /** The uploader's name for the screen; absent when the id is nobody's ("system") or the names did not load. */
+  uploadedByName?: string | null;
   warningRows: number;
 };
 
@@ -2564,7 +2567,12 @@ export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUpl
     if (pageRows.length < pageSize) break;
   }
 
-  return rows.map((row) => mapSourceOfSalesBatch(row));
+  // A name is a courtesy here: a failed read leaves the id on screen and never empties the list.
+  const names = await namesByHrId(rows.map((row) => String(row.uploaded_by ?? ""))).catch(() => null);
+  return rows.map((row) => {
+    const batch = mapSourceOfSalesBatch(row);
+    return { ...batch, uploadedByName: names?.get(batch.uploadedBy) ?? null };
+  });
 }
 
 export type DistributorUploadStatus = {
