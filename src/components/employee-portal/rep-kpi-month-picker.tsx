@@ -67,7 +67,7 @@ export function RepKpiMonthPicker({
   return (
     <label className={cn("relative has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-orange-500", className)}>
       <span className={REP_FIELD_LINE_LABEL}>KPI month</span>
-      <span aria-hidden="true" className={cn(REP_FIELD_VALUE, "flex grow items-center justify-between gap-1 @[40rem]:justify-start @[40rem]:gap-2", pending && "opacity-50")}>
+      <span aria-hidden="true" className={cn(REP_FIELD_VALUE, "flex grow items-center justify-between gap-1 @[40rem]:grow-0 @[40rem]:justify-start @[40rem]:gap-2", pending && "opacity-50")}>
         <span className="min-w-0">{shown}</span>
         {/* Pulled out by the glyph's own empty side, so its ink ends where the rows' lines end. */}
         <ChevronDown className="-mr-[3px] h-3.5 w-3.5 shrink-0 @[82rem]:h-4 @[82rem]:w-4" strokeWidth={2.5} />

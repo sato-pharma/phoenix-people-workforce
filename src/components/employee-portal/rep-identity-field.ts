@@ -13,21 +13,19 @@ export const REP_FIELD_LABEL =
 export const REP_FIELD_VALUE =
   "min-w-0 text-sm font-semibold leading-tight text-[#0b1f3a] @[82rem]:text-lg @[82rem]:leading-none";
 
+/**
+ * ZEBRA (owner, 25 Dec 2026: "make it zebra table"): every second detail is tinted, as a row on a phone and as a
+ * column on a laptop. The tint replaces the thin lines between the details; the two are never drawn together.
+ */
+const REP_FIELD_ZEBRA = "even:bg-slate-100";
+
 /** The label's own width beside a rank, so every value starts on one edge. */
 export const REP_FIELD_LINE_LABEL = `${REP_FIELD_LABEL} w-16 shrink-0 whitespace-nowrap @[82rem]:w-auto`;
 
 /** Beside a rank: one row of 34px on a phone (taller when a value went under its label), a cell on a laptop. */
 export const REP_FIELD_LINE =
-  "flex min-h-[34px] flex-wrap content-center items-center gap-y-1.5 py-1.5 @[40rem]:grid @[40rem]:grid-cols-[112px_minmax(0,1fr)] @[82rem]:flex @[82rem]:min-h-0 @[82rem]:shrink-0 @[82rem]:flex-col @[82rem]:flex-nowrap @[82rem]:py-0 @[82rem]:items-start @[82rem]:gap-2.5";
+  `flex min-h-[34px] flex-wrap content-center items-center gap-y-1.5 px-4 py-1.5 @[40rem]:grid @[40rem]:grid-cols-[112px_minmax(0,1fr)] @[40rem]:px-6 @[82rem]:flex @[82rem]:shrink-0 @[82rem]:flex-col @[82rem]:flex-nowrap @[82rem]:items-start @[82rem]:justify-center @[82rem]:gap-2.5 @[82rem]:py-0 ${REP_FIELD_ZEBRA}`;
 
-/**
- * With no rank: a cell in his one row of details. A name too long to share the row takes the next one, whole.
- * Every cell draws the line on its left and above it, and the row clips the outer ones, so the lines stay right
- * wherever a cell lands.
- */
-export const REP_FIELD_OPEN_CELL =
-  "-ml-px -mt-px flex min-w-min grow flex-col border-l border-t border-slate-100 px-3 py-3 @[56rem]:m-0 @[56rem]:flex-none @[56rem]:border-0 @[56rem]:px-0";
-
-/** With no rank: the KPI month, a line under that row on a phone and its last cell on a laptop. */
+/** With no rank: the same table over the whole width on a phone, and one row of cells on a laptop. */
 export const REP_FIELD_OPEN_LINE =
-  "grid min-h-[40px] grid-cols-[84px_minmax(0,1fr)] items-center px-3 @[56rem]:flex @[56rem]:min-h-0 @[56rem]:flex-col @[56rem]:items-start @[56rem]:gap-2.5 @[56rem]:px-0";
+  `grid min-h-[34px] grid-cols-[84px_minmax(0,1fr)] items-center px-4 py-1.5 @[40rem]:grid-cols-[112px_minmax(0,1fr)] @[40rem]:px-6 @[56rem]:flex @[56rem]:shrink-0 @[56rem]:flex-col @[56rem]:items-start @[56rem]:justify-center @[56rem]:gap-2.5 @[56rem]:py-0 ${REP_FIELD_ZEBRA}`;

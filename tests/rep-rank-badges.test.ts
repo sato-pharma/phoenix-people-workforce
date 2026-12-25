@@ -468,13 +468,20 @@ export function runRepRankBadgesTests() {
   // "Make the number smaller. You don't have to make it this big." The box is cut to the figure's own ink, so the
   // distances he asked for ("always take care of the distances") are the ones he sees.
   assert.match(panel, /phx-rank-figure relative top-\[-0\.05em\] text-\[60px\] font-bold leading-\[0\.73\] [^"]*@\[82rem\]:text-\[84px\]/, `${PANEL}: the figure is 60px on a phone and 84px on a laptop, no bigger`);
-  assert.match(field, /REP_FIELD_LINE = "flex min-h-\[34px\] flex-wrap content-center items-center gap-y-1\.5 py-1\.5 /, `${FIELD}: every row beside the rank is the same 34px, and a value too long to sit beside its label goes under it whole`);
+  assert.match(field, /REP_FIELD_LINE = `flex min-h-\[34px\] flex-wrap content-center items-center gap-y-1\.5 px-4 py-1\.5 /, `${FIELD}: every row beside the rank is the same 34px, and a value too long to sit beside its label goes under it whole`);
   // "Mobile view: fix reports to be never truncated, in one sentence" (owner, 25 Dec 2026). The label keeps one width, so the
   // short names still start on one edge; the values are free to move, never told to break.
   assert.match(field, /REP_FIELD_LINE_LABEL = `\$\{REP_FIELD_LABEL\} w-16 shrink-0 whitespace-nowrap /, `${FIELD}: every value beside the rank starts on one edge`);
   assert.match(panel, /<span className=\{REP_FIELD_LINE_LABEL\}>/, `${PANEL}: and his details wear that label`);
   assert.ok(!/w-full items-center/.test(picker), `${PICKER}: the month sits beside its label, or under it, but is never made as wide as the row`);
-  assert.match(field, /REP_FIELD_LINE = "[^"]*@\[82rem\]:shrink-0 /, `${FIELD}: on a laptop no date or line breaks onto two lines`);
+  assert.match(field, /REP_FIELD_LINE = `[^`]*@\[82rem\]:shrink-0 /, `${FIELD}: on a laptop no date or line breaks onto two lines`);
+  // "Make it zebra table" (owner, 25 Dec 2026): every second detail is tinted, with a rank and without one, and the tint
+  // replaces the thin lines. :nth-child counts every sibling, so the details stand directly beside each other.
+  assert.match(field, /const REP_FIELD_ZEBRA = "even:bg-slate-100";/, `${FIELD}: every second detail is tinted`);
+  assert.equal((field.match(/ \$\{REP_FIELD_ZEBRA\}`;/g) ?? []).length, 2, `${FIELD}: beside a rank and with none`);
+  assert.ok(!/border-b|divide-|border-t /.test(field) && !/divide-|border-b/.test(panel), `${PANEL}: no thin line is drawn between two details`);
+  assert.match(panel, /<div className="grid @\[82rem\]:flex"> \{employee\.line \? <Line label="Line">/, `${PANEL}: with a rank the details are direct neighbours`);
+  assert.match(panel, /<div className=\{`\$\{PANEL\} @\[56rem\]:flex @\[56rem\]:min-h-\[76px\]`\}> \{employee\.line \? <Line label="Line" row=\{REP_FIELD_OPEN_LINE\}>/, `${PANEL}: and with none`);
   assert.match(panel, /<Line className="@\[82rem\]:shrink" label="Reports to">/, `${PANEL}: only a long manager's name gives way`);
   assert.match(panel, /border-r border-slate-100 px-1\.5 /, `${PANEL}: the rank's column keeps its words off its two edges`);
   assert.match(panel, /flex flex-wrap items-center justify-center gap-x-1\.5 gap-y-2 whitespace-nowrap [^"]*"> \{standing\.windowLabel\}/, `${PANEL}: on the smallest phones the share glyph goes under the period, and the period itself never breaks`);
@@ -492,9 +499,9 @@ export function runRepRankBadgesTests() {
     assert.ok(!/netSalary|payslip/i.test(source), `${name}: no payslip on a landing surface`);
   }
   assert.equal((panel.match(/className="@container"/g) ?? []).length, 2, `${PANEL}: with a rank and without one, the panel measures itself`);
-  // A rep with no rank keeps his details on ONE row (his word, 2026-10-03); a long manager's name takes the next one.
-  assert.match(field, /REP_FIELD_OPEN_CELL = "-ml-px -mt-px flex min-w-min grow flex-col border-l border-t /, `${FIELD}: a cell never goes narrower than its longest word, and draws its own two lines wherever it lands`);
-  assert.match(panel, /<div className="flex flex-wrap overflow-hidden border-b border-slate-100 [^"]*"> \{employee\.line \?/, `${PANEL}: with no rank, a manager's name too long to share the row takes the next one whole, never broken in two`);
+  // A rep with no rank: the same table over the whole width on a phone, one row on a laptop.
+  assert.match(field, /REP_FIELD_OPEN_LINE = `grid min-h-\[34px\] grid-cols-\[84px_minmax\(0,1fr\)\] /, `${FIELD}: the same 34px rows`);
+  assert.match(panel, /<Line className="@\[56rem\]:shrink" label="Reports to" row=\{REP_FIELD_OPEN_LINE\}>/, `${PANEL}: and only a long manager's name gives way`);
 
   // The figure's own face, from our own server.
   const css = readFileSync("src/styles/portal-rep-rank.css", "utf8");
