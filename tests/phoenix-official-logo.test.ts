@@ -32,9 +32,9 @@ import sharp from "sharp";
 // THE BROWSER TAB AND THE PHONE ICONS WEAR THE FLAME HEAD (owner, 25 Dec 2026: "make this the
 // favicon"). The phoenix's face looking straight at you, his crest a flame: `app/icon.png`,
 // `app/apple-icon.png` and `app/favicon.ico`. It replaced the ringed emblem, and the wings logo he had
-// tried in the tab that morning. In favicon.ico the flame's long tip is shorter, so his face is larger
-// in the tab, and those sizes have a reference of their own. Measured: every size sits 0 to 3 bits
-// from its reference; the ringed emblem and both wings icons sit 20 to 35 bits away. Every other
+// tried in the tab first. He asked for it bigger twice, so in the icons the flame's long tip and the
+// point of the chest are shorter and the face fills the square. Measured: every size sits 0 to 8 bits
+// from the reference; the ringed emblem and both wings icons sit 22 to 38 bits away. Every other
 // surface below keeps the ringed emblem until he names it.
 //
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
@@ -48,9 +48,7 @@ const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879"
 
 /** The owner's flame head: the 512px app icon, hashed on white and on the iPhone icon's own ground. */
 const TAB_ICON = "app/icon.png";
-const TAB_ICON_HASH = { onInk: "71831f178f170fcc", onWhite: "827cfc968e9ee871" } as const;
-/** The same head as favicon.ico draws it, with the shorter flame tip, on white. */
-const FAVICON_HASH = "7efc9496ae96e832";
+const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" } as const;
 
 /** Slack for a resampler or libvips upgrade re-rounding the reference itself. */
 const REFERENCE_DRIFT_BITS = 4;
@@ -59,12 +57,10 @@ const REFERENCE_DRIFT_BITS = 4;
 const SAME_MARK_BITS = 10;
 
 /**
- * How much of its icon the drawing fills ("make the favicon bigger", the same day): its longer side, then
- * its shorter one. One faint row at 16px is 6%. The first wings icon was a strip, 63 to 70% of the height.
+ * How much of its icon the head fills, across and down ("make it a bit bigger"). One faint row at 16px is
+ * 6%. The first wings icon filled 63 to 70% of the height, and the first flame head 74 to 80% of the width.
  */
-const TAB_ICON_FILL = { longer: 0.94, shorter: 0.78 } as const;
-/** The iPhone cuts its own corners off, so its icon keeps a little air. */
-const HOME_ICON_FILL = { longer: 0.88, shorter: 0.7 } as const;
+const ICON_FILL = 0.9;
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
@@ -178,27 +174,27 @@ export async function runPhoenixOfficialLogoTests() {
     ringedBits > SAME_MARK_BITS + 4,
     `the comparator reads the flame head and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
   );
-  const sameTabMark = async (label: string, input: string | Buffer, background: string, reference: string) => {
-    const bits = hammingBits(await differenceHash(input, background), reference);
+  const sameTabMark = async (label: string, input: string | Buffer, background: string) => {
+    const bits = hammingBits(await differenceHash(input, background), background === INK ? tabOnInk : tabOnWhite);
     assert.ok(
       bits <= SAME_MARK_BITS,
       `${label} is not the owner's flame-crested phoenix head (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
     );
   };
-  const fillsItsIcon = async (label: string, input: string | Buffer, background: string, least: { longer: number; shorter: number }) => {
+  const fillsItsIcon = async (label: string, input: string | Buffer, background: string) => {
     const { height, width } = await sharp(input).metadata();
     const flat = await sharp(input).flatten({ background }).png().toBuffer();
     const { info } = await sharp(flat).trim({ background, threshold: 24 }).toBuffer({ resolveWithObject: true });
     const across = info.width / (width ?? 1);
     const down = info.height / (height ?? 1);
     assert.ok(
-      Math.max(across, down) >= least.longer && Math.min(across, down) >= least.shorter,
+      across >= ICON_FILL && down >= ICON_FILL,
       `${label} draws the logo over ${Math.round(across * 100)}% of its width and ${Math.round(down * 100)}% of its height: the owner asked for it bigger, so it fills the icon`,
     );
   };
-  await fillsItsIcon(TAB_ICON, TAB_ICON, WHITE, TAB_ICON_FILL);
-  await fillsItsIcon("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK, HOME_ICON_FILL);
-  await sameTabMark("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK, tabOnInk);
+  await fillsItsIcon(TAB_ICON, TAB_ICON, WHITE);
+  await fillsItsIcon("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK);
+  await sameTabMark("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK);
   const favicon = icoEntries("app/favicon.ico");
   assert.deepEqual(
     favicon.map((entry) => entry.size).sort((a, b) => a - b),
@@ -207,8 +203,8 @@ export async function runPhoenixOfficialLogoTests() {
   );
   for (const entry of favicon) {
     // Every size is held to its picture and its size, 16px included.
-    await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE, FAVICON_HASH);
-    await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK, TAB_ICON_FILL);
+    await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
+    await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK);
   }
 
   // The marks the app shell draws — read from the brand config, so a repointed key is checked too.
