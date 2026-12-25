@@ -1507,7 +1507,7 @@ export function RecommendationStep({
                                 disabled={isRowLocked(row)}
                                 placeholder={
                                   definition.isHoldStep
-                                    ? "Why is this person not being paid by this run?"
+                                    ? "Why not paid by this run?"
                                     : "Reason"
                                 }
                                 onChange={(event) => setReason(row.hrId, event.target.value)}

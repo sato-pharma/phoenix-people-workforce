@@ -500,7 +500,7 @@ function HrDecisionControls({
       <Input
         className={cn("h-8 text-xs", reasonMissing && "border-rose-400")}
         onChange={(event) => onUpdate({ hrComment: event.target.value })}
-        placeholder={amountChanged ? "Reason for adjusted amount (required)" : "Reason / comment"}
+        placeholder={amountChanged ? "Reason for the change (required)" : "Reason / comment"}
         value={approval.hrComment}
       />
       {reasonMissing ? (

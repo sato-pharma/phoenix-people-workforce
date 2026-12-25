@@ -151,7 +151,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
               <FormField className="sm:col-span-2" label="Reply to the employee">
                 <Input
                   disabled={replyDisabled}
-                  placeholder={replyDisabled ? "Cleared while the request waits for the manager" : "Required when the request is returned"}
+                  placeholder={replyDisabled ? "Empty while the manager decides" : "Required when it is returned"}
                   value={replyDisabled ? "" : form.reply}
                   onChange={(event) => update("reply", event.target.value)}
                 />

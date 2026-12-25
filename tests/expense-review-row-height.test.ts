@@ -98,7 +98,7 @@ export function runExpenseReviewRowHeightTests() {
   );
   assert.match(
     source,
-    /placeholder=\{amountChanged \? "Reason for adjusted amount \(required\)" : "Reason \/ comment"\}/,
+    /placeholder=\{amountChanged \? "Reason for the change \(required\)" : "Reason \/ comment"\}/,
     "and both placeholders stay in full — no shortened labels",
   );
   // The reason field is rendered unconditionally. Hiding it when empty is the obvious way to reclaim

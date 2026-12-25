@@ -160,7 +160,7 @@ export function Customer360HubList({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={kind === "doctor" ? "Search by doctor, speciality, area or brick" : "Search by account, area or brick"}
+                placeholder={kind === "doctor" ? "Doctor, speciality or brick" : "Search by account, area or brick"}
                 className={cn(phxFieldClassName, "pl-9")}
               />
             </label>

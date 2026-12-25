@@ -80,9 +80,9 @@ export function tooManyAcross(text: string): string[] {
 /** A phone's one-line box, after its padding and its icon, holds this many letters of a hint. */
 const HINT_LETTERS = 33;
 
-/** The hints written on one-line boxes, with their line. A multi-line box wraps its own. */
+/** The hints written on one-line boxes, with their line; one chosen by a condition too. A multi-line box wraps its own. */
 function hints(source: string): { line: number; text: string }[] {
-  return [...source.matchAll(/\bplaceholder=\{?(["'`])((?:(?!\1)[\s\S])*)\1/g)].flatMap((m) => {
+  return [...source.matchAll(/\bplaceholder=(?=["'{])/g)].flatMap((m) => {
     let at = m.index;
     for (let depth = 0; at >= 0; at -= 1) {
       if (source[at] === "}") depth += 1;
@@ -90,7 +90,16 @@ function hints(source: string): { line: number; text: string }[] {
       else if (source[at] === "<" && depth <= 0 && /[A-Za-z]/.test(source[at + 1])) break;
     }
     if (/^<(?:\w*Text[aA]rea\w*|textarea)\b/.test(source.slice(at, at + 40))) return [];
-    return [{ line: source.slice(0, m.index).split("\n").length, text: m[2].replace(/\$\{[^}]*\}/g, "") }];
+    const start = m.index + m[0].length;
+    let end = start;
+    for (let depth = 0; end < source.length; end += 1) {
+      if (source[end] === "{") depth += 1;
+      else if (source[end] === "}" && (depth -= 1) === 0) break;
+      else if (depth === 0 && end > start && source[end] === source[start]) break;
+    }
+    if (/^\s*\n?\s*multiline\b/m.test(source.slice(at, start))) return [];
+    const line = source.slice(0, m.index).split("\n").length;
+    return [...source.slice(start, end + 1).matchAll(/(["'`])((?:(?!\1)[\s\S])*)\1/g)].map((q) => ({ line, text: q[2].replace(/\$\{[^}]*\}/g, "") }));
   });
 }
 
@@ -154,6 +163,7 @@ export function runWordsAreNeverCutTests() {
   assert.deepEqual(tooManyAcross("grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6"), [], "a row with room is not");
   assert.deepEqual(tooManyAcross("phx-tiles-12 gap-2"), [], "nor is a tile row");
   assert.deepEqual(hints('<label><input onChange={() => a} placeholder="Name" /></label>\n<textarea placeholder="Why" />'), [{ line: 1, text: "Name" }], "a one-line box's hint is read, a multi-line box's is not");
+  assert.deepEqual(hints('<input placeholder={mine ? "Doctor" : "Rep or doctor"} />').map((hint) => hint.text), ["Doctor", "Rep or doctor"], "a hint chosen by a condition is read both ways");
 
   const files = [...screens("src/components"), ...screens("app")];
   assert.ok(files.length > 900, `the screens were read (${files.length})`);

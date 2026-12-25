@@ -3968,7 +3968,7 @@ export function EmployeeManagement({
                     label="Team"
                     onChange={(value) => updateForm("teamId", value)}
                     options={filteredTeamOptions}
-                    placeholder={form.areaId ? "Select team" : "Select area first or choose a global team"}
+                    placeholder={form.areaId ? "Select team" : "Area first, or a global team"}
                     value={form.teamId}
                   />
                   <SelectField

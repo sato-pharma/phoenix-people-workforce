@@ -68,7 +68,7 @@ export function InboxPeoplePicker({
           className={`${phxFieldClassName} min-w-0 flex-1`}
           dir="auto"
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={candidatesOnly ? "Search candidates by name or phone" : "Search by name or phone"}
+          placeholder={candidatesOnly ? "Candidate name or phone" : "Search by name or phone"}
           value={draft}
         />
         <Action disabled={busy} tone="quiet" type="submit">

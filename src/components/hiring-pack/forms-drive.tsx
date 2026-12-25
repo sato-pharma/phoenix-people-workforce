@@ -286,8 +286,8 @@ export function FormsDrive({
                   }}
                   placeholder={
                     entry.audience === "departed"
-                      ? "Search leavers by HR ID, name, job title or the date they left"
-                      : "Search by HR ID, name or job title"
+                      ? "HR ID, name or leaving date"
+                      : "HR ID, name or job title"
                   }
                   value={pickedHrId}
                 >
