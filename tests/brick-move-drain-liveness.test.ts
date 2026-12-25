@@ -17,7 +17,9 @@ import {
   settleBrickMoveNet,
   type SettleSupabase,
 } from "../src/lib/sales/master-data/brick-move-net-settle.ts";
+import { refreshMovedBrickFiles } from "../src/lib/sales/master-data/brick-moves.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { rpcCalls, withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
 
 /**
  * A brick move must finish draining itself without a human holding a tab open.
@@ -56,7 +58,82 @@ function readSource(rel: string): string {
 
 const SLUG = "phoenix-brick-move-drain";
 
+/**
+ * One rebuild answers for every brick waiting on the file (owner, 25 Dec 2026: "Rebuild each file once").
+ * That evening 208 entries waited for 34 files, and the job rebuilt a file again for each brick that had
+ * touched it, so a move at 20:45 would have reached the totals the next morning. The real drain, over a
+ * queue held in memory whose claim and finish follow the two database functions.
+ */
+async function eachFileIsRebuiltOnce() {
+  const QUEUE = "source_of_sales_brick_move_files";
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const entry = (oldBrick: string, batch: string, movedAt: string, startedAt: string | null = null): Row =>
+    ({ batch_id: batch, moved_at: movedAt, moved_rows: 1, old_brick_id: oldBrick, refresh_started_at: startedAt, refreshed_at: null });
+  const drain = async (rows: Row[], onRebuild: (batch: string) => void = () => {}, failReads?: Record<string, { body: Row; status: number }>) => {
+    const results: Awaited<ReturnType<typeof refreshMovedBrickFiles>>[] = [];
+    const seen = await withPostgrestStandIn({
+      failReads,
+      rpc: {
+        phx_refresh_sos_fact_rollup: (args) => {
+          onRebuild(String(args.p_batch_id));
+          return null;
+        },
+        sos_claim_brick_move_file: () => {
+          const free = rows
+            .filter((row) => !row.refreshed_at && (!row.refresh_started_at || Date.parse(String(row.refresh_started_at)) < Date.now() - 300_000))
+            .sort((a, b) => String(a.moved_at).localeCompare(String(b.moved_at)))[0];
+          if (!free) return null;
+          free.refresh_started_at = new Date().toISOString();
+          return { batchId: free.batch_id, movedAt: free.moved_at, oldBrickId: free.old_brick_id };
+        },
+        sos_finish_brick_move_file: (args) => {
+          const row = rows.find((r) => r.old_brick_id === args.p_old_brick && r.batch_id === args.p_batch_id);
+          if (!row) return false;
+          if (row.moved_at === args.p_moved_at) row.refreshed_at = new Date().toISOString();
+          row.refresh_started_at = null;
+          return Boolean(row.refreshed_at);
+        },
+      },
+      tables: { [QUEUE]: rows },
+      unknownRpc: () => ({ body: null, status: 200 }),
+    }, async () => {
+      results.push(await refreshMovedBrickFiles({ budgetMs: 20_000 }));
+    });
+    return { rebuilds: rpcCalls(seen, "phx_refresh_sos_fact_rollup").map((call) => String((call.body as Row).p_batch_id)), result: results[0] };
+  };
+  const waiting = (rows: Row[]) => rows.filter((row) => !row.refreshed_at).map((row) => `${row.old_brick_id} ${row.batch_id}`).sort();
+
+  const rows = [entry("B1", "jan", at(50)), entry("B1", "feb", at(50)), entry("B2", "jan", at(40)), entry("B3", "jan", at(30)), entry("B3", "feb", at(20))];
+  const all = await drain(rows);
+  assert.deepEqual([...all.rebuilds].sort(), ["feb", "jan"], "five entries, two files: each file is rebuilt once");
+  assert.deepEqual(waiting(rows), [], "and that one rebuild finishes every brick that waited on the file");
+  assert.deepEqual([all.result.refreshed, all.result.remaining, all.result.failure], [2, 0, null]);
+  assert.deepEqual([...all.result.rebuiltBatchIds].sort(), ["feb", "jan"], "the split net is still settled for both");
+
+  // A live import holds its file by setting the claim AHEAD of now: its own tail finishes it, never the drain.
+  const held = [entry("B1", "jan", at(50)), entry("B2", "jan", at(1), at(-24)), entry("B3", "jan", at(30), at(2))];
+  await drain(held);
+  assert.deepEqual(waiting(held), ["B2 jan", "B3 jan"], "an entry somebody holds is never finished under them");
+
+  // A move that lands while the file is being rebuilt was not in that rebuild.
+  const touched = [entry("B1", "jan", at(50)), entry("B2", "jan", at(40))];
+  let times = 0;
+  const again = await drain(touched, () => {
+    times += 1;
+    if (times === 1) touched[1].moved_at = new Date().toISOString();
+  });
+  assert.equal(again.rebuilds.length, 2, "a file moved again during its rebuild is rebuilt once more");
+  assert.deepEqual(waiting(touched), []);
+
+  // Not being able to list the others costs a repeat, never the rebuild.
+  const blind = [entry("B1", "jan", at(50)), entry("B2", "jan", at(40))];
+  const unread = await drain(blind, undefined, { [QUEUE]: { body: { message: "canceling statement due to statement timeout" }, status: 500 } }).catch((error: unknown) => error);
+  assert.ok(unread, "the drain's own closing count reads the same table, so the run may still report the fault");
+  assert.deepEqual(waiting(blind), [], "with the list unreadable, each entry is rebuilt on its own, as before");
+}
+
 export async function runBrickMoveDrainLivenessTests() {
+  await eachFileIsRebuiltOnce();
   const routeRaw = readSource("../app/api/cron/brick-move-drain/route.ts");
   const route = stripComments(routeRaw);
   const drain = stripComments(readSource("../src/lib/sales/master-data/brick-moves.ts"));

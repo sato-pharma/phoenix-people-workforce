@@ -178,6 +178,13 @@ rebuilt, and the clock that does it is `phoenix-brick-move-drain` (every 20 minu
 closing the tab stranded a move with no error, no badge and no alert. The قوص and أبنود moves left 71
 files unrebuilt from 12 Oct 13:27 Cairo, and every Qena figure on every screen was a day stale.
 
+**A file is rebuilt once, however many bricks touched it (owner, 25 Dec 2026: "Rebuild each file once").** The queue
+holds one entry per brick and file, and the drain used to rebuild the file again for each. That evening's moves left
+208 entries for 34 files; at 2 to 16 entries a fire they would have taken the night. The totals are rebuilt from all of a
+file's rows, so `refreshMovedBrickFiles` lists the other free entries of the file BEFORE it rebuilds and finishes
+them with it. An entry somebody holds is left alone, because a live import holds its own file by setting the claim ahead
+of now (`import-tail-repair.ts`), and one re-stamped during the rebuild keeps waiting.
+
 **Never call a move done on the brick row.** The evidence is
 `select count(*) from public.source_of_sales_brick_move_files where refreshed_at is null` reading 0.
 
