@@ -30,7 +30,7 @@ import { isCrmSchemaMissingError, isCrmVisitsSchemaReady } from "@/lib/crm/schem
 import { CRM_VISIT_TYPE_FILTER_CODES, CRM_VISIT_TYPE_OPTIONS, resolveVisitTypeLabel } from "@/lib/crm/visit-types";
 import { getLatestVisitsSyncRuns } from "@/lib/crm/admin";
 import { addDaysIso, cairoTodayIso, hasRealVendorTime } from "@/lib/crm/dates";
-import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
+import { canonicalHrIdKey, hrIdAliasSources, hrIdLookupKeys } from "@/lib/hr-id";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { logError } from "@/lib/observability/log";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
@@ -2260,6 +2260,27 @@ export async function queryVisitsPage<T = CrmVisitRow>(options: {
   return { rows: (data ?? []) as unknown as T[], count: count ?? 0 };
 }
 
+/** The people a range scan is about: their hr ids, and the CRM ids their old rows may carry alone. */
+export type VisitScanPeople = { hrIds: readonly string[]; crmIds: readonly number[] };
+
+/** Days per request when a scan names people: a sales line logs about 200 visits a day, so a run fits a page. */
+const PEOPLE_SCAN_RUN_DAYS = 4;
+
+/**
+ * PostgREST `or` for {@link VisitScanPeople}: every visit one of them logged or joined, in either partner slot.
+ * `null` = nobody. An old-CRM row can name its person by CRM id alone (922 of July 2026's), so those ids are asked
+ * too, held to `raw_payload IS NOT NULL` for the reason {@link buildVisitAgentCrmOrHrIdOrFilter} gives: a Phoenix
+ * row always carries the hr id. Pure, exported for its unit test.
+ */
+export function buildVisitScanPeopleOrFilter(people: VisitScanPeople): string | null {
+  const hrIds = quotedInList(expandHrIdFilterValues(people.hrIds.flatMap((hrId) => [hrId, ...hrIdAliasSources(hrId)])));
+  if (!hrIds) return null;
+  const parts = ["agent_hr_id", "double_hr_id", "double2_hr_id"].map((column) => `${column}.in.(${hrIds})`);
+  const crmIds = [...new Set(people.crmIds)].filter((id) => Number.isInteger(id) && id > 0).join(",");
+  if (crmIds) parts.push(`and(raw_payload.not.is.null,or(agent_crm_id.in.(${crmIds}),double_crm_id.in.(${crmIds})))`);
+  return parts.join(",");
+}
+
 /**
  * Shared keyset-by-`id` full scan for the two range scanners below (with / without the resigned
  * exclusion). Keyset — NOT OFFSET — pagination: each page is a small bounded
@@ -2282,7 +2303,12 @@ async function keysetScanVisitsForRange<T>(options: {
   onlyExcludedCrmIds?: readonly number[] | null;
   /** Keep only rows carrying a real double-visit partner ({@link REAL_DOUBLE_PARTNER_OR_FILTER}). */
   requireRealDoublePartner?: boolean;
+  /** Only the visits these people logged or joined; unset = the whole company. */
+  people?: VisitScanPeople;
 }): Promise<T[]> {
+  const peopleOr = options.people ? buildVisitScanPeopleOrFilter(options.people) : null;
+  // Fail CLOSED: a list that names nobody is nobody's visits, never the company's.
+  if (options.people && !peopleOr) return [];
   const supabase = getSupabaseAdmin();
   const projection = withIdColumn(options.columns);
   type Row = T & { id: string };
@@ -2291,16 +2317,19 @@ async function keysetScanVisitsForRange<T>(options: {
     if (options.excludedInList) query = query.not("exclusion_crm_id", "in", options.excludedInList);
     if (options.onlyExcludedCrmIds) query = query.in("exclusion_crm_id", [...options.onlyExcludedCrmIds]);
     if (options.requireRealDoublePartner) query = query.or(REAL_DOUBLE_PARTNER_OR_FILTER);
+    // A second `or` beside the one above: PostgREST requires both.
+    if (peopleOr) query = query.or(peopleOr);
     return query.gte("visit_date", options.dateFrom).lte("visit_date", options.dateTo);
   };
-  /** One keyset scan of the window, narrowed to one `visit_date` when `day` is set. `null` when the
-   * mirror schema is missing. */
-  const scan = async (day: string | null): Promise<Row[] | null> => {
+  /** One keyset scan of the window, narrowed to one `visit_date`, or to a run of them, when `day` is set.
+   * `null` when the mirror schema is missing. */
+  const scan = async (day: string | readonly string[] | null): Promise<Row[] | null> => {
     const scanned: Row[] = [];
     let cursor: string | null = null;
     for (;;) {
       let query = windowed();
-      if (day) query = query.eq("visit_date", day);
+      if (typeof day === "string") query = query.eq("visit_date", day);
+      else if (day) query = query.gte("visit_date", day[0]).lte("visit_date", day[day.length - 1]);
       query = query.order("id", { ascending: true }).limit(DEFAULT_PAGE_SIZE);
       if (cursor) query = query.gt("id", cursor);
       const { data, error } = await query;
@@ -2317,6 +2346,11 @@ async function keysetScanVisitsForRange<T>(options: {
   };
   try {
     const days = dayScanSlices(options.dateFrom, options.dateTo);
+    if (days && peopleOr) {
+      // Named people: no probe of the company, just their days in runs, put back in id order.
+      const runs = await readDaySlices(dayScanRuns(days, PEOPLE_SCAN_RUN_DAYS), scan);
+      return runs.some((run) => run === null) ? [] : ((runs as Row[][]).flat().sort((a, b) => compareUuidText(a.id, b.id)) as unknown as T[]);
+    }
     const rows: Row[] | null = days
       ? await readCompanyWindow<Row>({
           days,
@@ -2406,20 +2440,27 @@ export async function scanVisitsForRangeCreditingPartners<T = CrmVisitRow>(optio
   dateFrom: string;
   dateTo: string;
   columns: string;
+  /** Only the visits these people logged or joined; unset = the whole company. */
+  people?: VisitScanPeople;
 }): Promise<Array<T & PartnerCreditOnlyRow>> {
   const [excludedInList, excludedCrmIds] = await Promise.all([
     getEffectiveExcludedInList(),
     getEffectiveExcludedAgentCrmIds(),
   ]);
-  const visible = await keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({ ...options, excludedInList });
-  if (excludedCrmIds.length === 0) return visible;
-  const rescued = await keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({
-    ...options,
-    columns: withExclusionCrmIdColumn(options.columns),
-    excludedInList: null,
-    onlyExcludedCrmIds: excludedCrmIds,
-    requireRealDoublePartner: true,
-  });
+  const readVisible = () => keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({ ...options, excludedInList });
+  if (excludedCrmIds.length === 0) return readVisible();
+  const readRescued = () =>
+    keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({
+      ...options,
+      columns: withExclusionCrmIdColumn(options.columns),
+      excludedInList: null,
+      onlyExcludedCrmIds: excludedCrmIds,
+      requireRealDoublePartner: true,
+    });
+  // Named people's two scans are small, so they run side by side; the company's stay one after the other.
+  const [visible, rescued] = options.people
+    ? await Promise.all([readVisible(), readRescued()])
+    : [await readVisible(), await readRescued()];
   markPartnerCreditOnlyRows(rescued, excludedCrmIds);
   if (rescued.length === 0) return visible;
   // Merged back into the single scan's `id` order. Both halves are already id-ascending, and every

@@ -412,12 +412,12 @@ export function runCrmDoubleVisitWithDepartedPartnerTests() {
   );
   assert.match(
     reads,
-    /const visible = await keysetScanVisitsForRange<T & PartnerCreditOnlyRow>\(\{ \.\.\.options, excludedInList \}\);/,
+    /const readVisible = \(\) => keysetScanVisitsForRange<T & PartnerCreditOnlyRow>\(\{ \.\.\.options, excludedInList \}\);/,
     "the visible half of the door is the plain excluded scan, unchanged — the rescue is additive, so no departed rep's solo visit becomes visible",
   );
   assert.match(
     reads,
-    /if \(excludedCrmIds\.length === 0\) return visible;/,
+    /if \(excludedCrmIds\.length === 0\) return readVisible\(\);/,
     "with nobody excluded the door is exactly scanVisitsForRange and costs one query, not two",
   );
   assert.match(

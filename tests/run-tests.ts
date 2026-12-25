@@ -221,6 +221,7 @@ import { runPhoenixHrReplyTemplateTests } from "./phoenix-hr-reply-template.test
 import { runPlatformMetricsTests } from "./platform-metrics.test.ts";
 import { runAdminLandingSlimReadsTests } from "./admin-landing-slim-reads.test.ts";
 import { runAttendanceReportScopedPeopleTests } from "./attendance-report-scoped-people.test.ts";
+import { runNsmTeamCalendarOwnLineTests } from "./nsm-team-calendar-own-line.test.ts";
 import { runCeoAccountContractTests } from "./ceo-account-contract.test.ts";
 import { runExpenseMetricsTests } from "./expense-metrics.test.ts";
 import { runPayrollMoneyTests } from "./payroll-money.test.ts";
@@ -4315,6 +4316,7 @@ await runTest("phoenix hr reply template", runPhoenixHrReplyTemplateTests);
 await runTest("platform metrics", runPlatformMetricsTests);
 await runTest("/admin reads only what it shows (platform sections, no geocoding of non-places)", runAdminLandingSlimReadsTests);
 await runTest("the attendance report given a team reads that team alone, and holds the company report's own rows", runAttendanceReportScopedPeopleTests);
+await runTest("the national sales manager's calendar reads his own line alone, and holds the company build's own rows", runNsmTeamCalendarOwnLineTests);
 await runTest("Phoenix CRM Team Calendar: the managers' days are read together, once a visit, and no planned customer is read to be counted", runPhoenixCrmTeamCalendarManagerDaysTests);
 await runTest("expense metrics", runExpenseMetricsTests);
 await runTest("payroll money rounding", runPayrollMoneyTests);
