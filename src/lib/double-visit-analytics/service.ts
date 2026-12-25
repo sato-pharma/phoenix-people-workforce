@@ -598,6 +598,8 @@ async function paginateLiveMirrorVisits(
   const read = (filter: { dateFrom: string; dateTo: string; visitDates?: readonly string[] }) =>
     getDoubleVisitRows<MirrorVisitRow>({
       ...filter,
+      // The focus panel's older weeks: a stretch of them comes back in one request.
+      inOneStatement: options?.shareSettledWeeks === true && !filter.visitDates,
       includeResignedAgents: options?.includeResignedAgents,
       // Counts visits: only the rows that count (counts_in_kpi — never a campaign, archived or uncounted copied old visit).
       // Outstation trip evidence passes kpiOnly: false — money is decided on it, so it reads every worked row.
@@ -662,6 +664,49 @@ const SETTLED_WEEK_AFTER_DAYS = 7;
 /** One hour is the owner's word (2026-11-03). The budget holds about two years of weeks: 17,897 rows in the 44 weeks to 3 Nov 2026. */
 export const SETTLED_WEEK_READ_LIMITS = { maxEntries: 120, maxRowsTotal: 40_000, ttlMs: 60 * 60 * 1000 };
 
+/** The most weeks one request brings: a quarter of double visits is 0.1 to 0.4 s of the database. */
+const SETTLED_WEEKS_PER_READ = 13;
+
+/** The Mondays of these weeks, cut into stretches one request each can bring. Pure, exported for its unit test. */
+export function settledWeekStretches(weeks: readonly string[]): string[][] {
+  const stretches: string[][] = [];
+  for (const week of [...weeks].sort()) {
+    const open = stretches.at(-1);
+    if (open && week < addDaysIso(open[0], SETTLED_WEEKS_PER_READ * 7)) open.push(week);
+    else stretches.push([week]);
+  }
+  return stretches;
+}
+
+/**
+ * Reads one settled week, together with every other week asked for in the same moment (25 Dec 2026, "Fix Training
+ * Manager"). The panel's weeks went to the database one request each, four at a time: about 24 of them, 2.4 s, on a
+ * first open. Each week is still kept, and shared, on its own.
+ */
+function settledWeekReader<Row extends { visit_date: string }>(
+  read: (filter: { dateFrom: string; dateTo: string }) => Promise<Row[]>,
+): (week: string) => Promise<Row[]> {
+  let asked: string[] = [];
+  let together: Promise<Map<string, Row[]>> | null = null;
+  const readAsked = async () => {
+    const weeks = asked;
+    asked = [];
+    together = null;
+    const byWeek = new Map(weeks.map((week): [string, Row[]] => [week, []]));
+    const parts = await mapWithConcurrency(settledWeekStretches(weeks), LISTED_DAY_RUN_CONCURRENCY, (stretch) =>
+      read({ dateFrom: stretch[0], dateTo: addDaysIso(stretch[stretch.length - 1], 6) }),
+    );
+    // A week between two asked-for ones comes along unasked, and is left out.
+    for (const row of parts.flat()) byWeek.get(isoWeekStart(row.visit_date))?.push(row);
+    return byWeek;
+  };
+  return async (week) => {
+    asked.push(week);
+    together ??= Promise.resolve().then(readAsked);
+    return (await together).get(week) ?? [];
+  };
+}
+
 /** The last day a settled week may end on, for a window ending `windowEnd`. */
 const newestSettledDayOf = (windowEnd: string) => addDaysIso(windowEnd, -SETTLED_WEEK_AFTER_DAYS - 1);
 
@@ -686,7 +731,7 @@ export function recentDoubleVisitDays(window: { end: string; start: string }): s
  * rows with no probationer's days on top, and so did every other manager. A week more than 7 days old hardly
  * changes, and the owner chose how late it may be: a correction to one may reach the panel up to an hour late.
  * So each settled week is read whole, once an hour, and everyone filters it to their own days. The last 7 days
- * are always read live.
+ * are always read live. The weeks no copy holds are asked for together (`settledWeekReader`).
  *
  * WHY THE SAME ROWS. The door's duplicate collapse works inside one day and the rows are cut to the listed
  * days after it, so each listed day holds exactly what readListedDayRuns gives it; the sort puts them back in
@@ -717,21 +762,22 @@ export async function readListedDaysSharingSettledWeeks<Row extends { id: string
     if (addDaysIso(week, 6) <= newestSettledDay) settledWeeks.add(week);
     else recentDays.push(day);
   }
+  const readWeek = settledWeekReader(read);
   const [recent, settled] = await Promise.all([
     recentRows ? recentRows.then((rows) => rows.filter((row) => listed.has(row.visit_date))) : readListedDayRuns(recentDays, window, read),
-    mapWithConcurrency([...settledWeeks], LISTED_DAY_RUN_CONCURRENCY, async (week) => {
+    Promise.all([...settledWeeks].map(async (week) => {
       const { rows } = await getOrLoadShared(
         SETTLED_DOUBLE_VISIT_WEEKS,
         `${sharedKey}|${week}`,
         async () => {
-          const weekRows = await read({ dateFrom: week, dateTo: addDaysIso(week, 6) });
+          const weekRows = await readWeek(week);
           return weekRows.length > 0 ? weekRows : null;
         },
         SETTLED_WEEK_READ_LIMITS,
         now,
       );
       return (rows ?? []).filter((row) => listed.has(row.visit_date));
-    }),
+    })),
   ]);
   return [...recent, ...settled.flat()].sort((left, right) => compareUuidText(left.id, right.id));
 }
