@@ -374,6 +374,9 @@ export type AreaSeatAssignment = {
  */
 export async function loadAreaSeatAssignments(asOf?: string | null): Promise<Map<string, AreaSeatAssignment>> {
   const assignments = new Map<string, AreaSeatAssignment>();
+  // Read beside the current tree, and applied after it.
+  const asOfReads = asOf ? readManagerAsOf() : null;
+  asOfReads?.catch(() => {});
   try {
     const [{ data, error }, directory] = await Promise.all([
       getSupabaseAdmin()
@@ -434,7 +437,7 @@ export async function loadAreaSeatAssignments(asOf?: string | null): Promise<Map
     });
   }
 
-  await applyManagerAsOf(assignments, asOf ?? null);
+  if (asOf && asOfReads) await applyManagerAsOf(assignments, asOf, asOfReads);
   return assignments;
 }
 
@@ -469,6 +472,29 @@ export function periodEndDate(period: string | null | undefined): string | null 
   return `${match[1]}-${match[2]}-${String(last).padStart(2, "0")}`;
 }
 
+/** What `applyManagerAsOf` reads, asked together. */
+function readManagerAsOf() {
+  const supabase = getSupabaseAdmin();
+  return Promise.all([
+    supabase
+      .from("au_v_line_area_map_all")
+      .select("line_code,area_code,dm_seat_id,rep_seat_id,effective_from,effective_to"),
+    // The current tree, for TWO properties of the seat itself: whether it is the organogram's
+    // catch-all, and which area it is the rep seat OF. Neither is about who sits in it, so neither
+    // carries a date.
+    supabase.from("au_v_org_tree").select("seat_id,is_other_pseudo_dm,area_code"),
+    supabase
+      .from("au_v_seat_occupancy_all")
+      .select("seat_id,occupant_hr_id,occupant_canonical_hr_id,effective_from,effective_to"),
+    // LEAVERS INCLUDED, and that is the point of asking as-of at all. Upper Egypt 2 was run through
+    // July by a manager who resigned on 2026-08-03; the active-only directory cannot name him, so
+    // his month would read "no manager seat" — losing a real person's attribution while looking like
+    // an ordinary vacancy. A past month names whoever held the seat then, whether or not they are
+    // still here.
+    getEmployeeDirectoryRows({ includeInactive: true }),
+  ]);
+}
+
 /**
  * Name the manager who held the area THEN, not the one who holds it now.
  *
@@ -500,36 +526,20 @@ export function periodEndDate(period: string | null | undefined): string | null 
  */
 async function applyManagerAsOf(
   assignments: Map<string, AreaSeatAssignment>,
-  asOf: string | null,
+  asOf: string,
+  reads: ReturnType<typeof readManagerAsOf>,
 ): Promise<void> {
-  if (!asOf) return;
   try {
     const [
       { data: mapRows, error: mapError },
       { data: seatRows, error: seatError },
       { data: occupancyRows, error: occupancyError },
-    ] = await Promise.all([
-      getSupabaseAdmin()
-        .from("au_v_line_area_map_all")
-        .select("line_code,area_code,dm_seat_id,rep_seat_id,effective_from,effective_to"),
-      // The current tree, for TWO properties of the seat itself: whether it is the organogram's
-      // catch-all, and which area it is the rep seat OF. Neither is about who sits in it, so neither
-      // carries a date.
-      getSupabaseAdmin().from("au_v_org_tree").select("seat_id,is_other_pseudo_dm,area_code"),
-      getSupabaseAdmin()
-        .from("au_v_seat_occupancy_all")
-        .select("seat_id,occupant_hr_id,occupant_canonical_hr_id,effective_from,effective_to"),
-    ]);
+      directoryRows,
+    ] = await reads;
     if (mapError) throw mapError;
     if (seatError) throw seatError;
     if (occupancyError) throw occupancyError;
 
-    // LEAVERS INCLUDED, and that is the point of asking as-of at all. Upper Egypt 2 was run through
-    // July by a manager who resigned on 2026-08-03; the active-only directory cannot name him, so
-    // his month would read "no manager seat" — losing a real person's attribution while looking like
-    // an ordinary vacancy. A past month names whoever held the seat then, whether or not they are
-    // still here.
-    const directoryRows = await getEmployeeDirectoryRows({ includeInactive: true });
     const nameByHrId = new Map<string, string>();
     for (const employee of directoryRows) {
       const key = canonicalHrIdKey(employee.hrId);
@@ -1326,13 +1336,40 @@ export async function loadClosingPerformanceReview(input?: {
   viewerScope?: PerformanceReviewViewerScope | null;
 }): Promise<ClosingPerformanceReview> {
   const selection = Array.from(new Set((input?.periods ?? []).filter(Boolean))).sort();
-  const parts = await loadMergedMonthlyClosingParts({
-    line: input?.line ?? null,
-    periods: selection.length > 0 ? selection : input?.period ? [input.period] : [],
-  });
-  const [availableLines, closingPeriods] = await Promise.all([
-    listMonthlyClosingLines(),
-    listMonthlyClosingPeriods(),
+  const requestedLine = input?.line ?? null;
+  const requested = selection.length > 0 ? selection : input?.period ? [input.period] : [];
+  const seriesLength = Math.max(2, input?.months ?? PERFORMANCE_REVIEW_MONTHS);
+  // The review prints no "of which Office" figure, so no month is asked for that grid: on CNS it read every sales row
+  // of every month, 115 pages for five months, for something never shown.
+  const readSeriesMonth = async (line: string | null, period: string) =>
+    (await loadMonthlyClosingPartsWithStoreSplit({ line, period }, { officeGrid: false })).combined;
+
+  // THE HEADLINE MONTH, THE MONTHS BESIDE IT AND THE SEATS ALL START TOGETHER (25 Dec 2026, "Fix Performance Review"):
+  // the four other months used to wait for the first. An early month is a guess at what the series will ask, taken from
+  // the line, the newest month and the month list the reader named. It is USED only for that same line and month, so a
+  // headline that lands elsewhere reads its series afresh, exactly as before; an early read nobody uses stays silent.
+  const headlineGuess = requested[requested.length - 1] ?? null;
+  const partsLoad = loadMergedMonthlyClosingParts({ line: requestedLine, officeGrid: false, periods: requested });
+  const listsLoad = Promise.all([listMonthlyClosingLines(), listMonthlyClosingPeriods()]);
+  const earlyMonths = new Map<string, Promise<MonthlyClosingMatrix>>();
+  const startEarlyMonths = (offered: string[]) => {
+    if (!requestedLine || !headlineGuess) return;
+    for (const period of selectSeriesPeriods(offered, headlineGuess, seriesLength)) {
+      if (requested.includes(period)) continue;
+      const month = readSeriesMonth(requestedLine, period);
+      month.catch(() => {});
+      earlyMonths.set(period, month);
+    }
+  };
+  if (input?.availablePeriods) startEarlyMonths(input.availablePeriods);
+  const earlySeats = headlineGuess ? loadAreaSeatAssignments(periodEndDate(headlineGuess)) : null;
+  earlySeats?.catch(() => {});
+  const [parts, [availableLines, closingPeriods]] = await Promise.all([
+    partsLoad,
+    listsLoad.then((lists) => {
+      if (!input?.availablePeriods) startEarlyMonths(lists[1]);
+      return lists;
+    }),
   ]);
   // A bounded reader's list is the one he was handed (his published months); everyone else gets the
   // closing's own, falling back to the matrix's. 🔴 An EMPTY HANDED LIST IS HONOURED AS EMPTY — it
@@ -1353,16 +1390,19 @@ export async function loadClosingPerformanceReview(input?: {
   const periods = selectSeriesPeriods(
     availablePeriods,
     parts.combined.period,
-    Math.max(2, input?.months ?? PERFORMANCE_REVIEW_MONTHS),
+    seriesLength,
   );
 
   const seriesLine = parts.combined.line;
   const [seatAssignments, seriesMatrices] = await Promise.all([
-    loadAreaSeatAssignments(periodEndDate(parts.combined.period)),
+    earlySeats && parts.combined.period === headlineGuess
+      ? earlySeats
+      : loadAreaSeatAssignments(periodEndDate(parts.combined.period)),
     loadSeriesMatrices({
       byPeriod: parts.byPeriod,
       line: seriesLine,
-      load: async (period) => (await loadMonthlyClosingPartsWithStoreSplit({ line: seriesLine, period })).combined,
+      load: (period) =>
+        (seriesLine === requestedLine ? earlyMonths.get(period) : undefined) ?? readSeriesMonth(seriesLine, period),
       narrow,
       periods,
     }),

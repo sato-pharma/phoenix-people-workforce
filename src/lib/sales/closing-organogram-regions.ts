@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
@@ -389,6 +391,15 @@ export function closingRegionsAsOfDate(period: string | null | undefined): strin
 
 const LINE_AREA_MAP_COLUMNS = "area_code,operational_region_code,effective_from,effective_to";
 
+/** One line's whole dated map and the region names, read once per page: every month resolves its own date from them. */
+const readLineAreaMapHistory = /* @__PURE__ */ cache((lineCode: string) => {
+  const supabase = getSupabaseAdmin();
+  return Promise.all([
+    supabase.from("au_v_line_area_map_all").select(LINE_AREA_MAP_COLUMNS).eq("line_code", lineCode),
+    supabase.from("au_v_regions").select("region_code,region_name"),
+  ]);
+});
+
 /**
  * The organogram's area -> region map for one line, as of the month being closed.
  *
@@ -424,10 +435,7 @@ export async function loadLineOperationalRegions(
   if (!lineCode) return null;
   try {
     const supabase = getSupabaseAdmin();
-    const [historyResult, regionResult] = await Promise.all([
-      supabase.from("au_v_line_area_map_all").select(LINE_AREA_MAP_COLUMNS).eq("line_code", lineCode),
-      supabase.from("au_v_regions").select("region_code,region_name"),
-    ]);
+    const [historyResult, regionResult] = await readLineAreaMapHistory(lineCode);
     // Only the history view's absence is worth a second round trip; a fallback that also masked a
     // real outage would hand the closing a half-built map, which is worse than no map at all.
     const mapResult = historyResult.error
@@ -666,6 +674,11 @@ export async function loadDirectRegionAllocation(
  * first and family name must not silently hand one of them the other's sales.
  */
 export async function loadRegionBySubmitter(lineCode: string | null | undefined): Promise<Map<string, string>> {
+  return new Map(await readRegionBySubmitter(lineCode));
+}
+
+/** Read once per page, however many months the page shows (no month is asked here); outside a page, every time. */
+const readRegionBySubmitter = /* @__PURE__ */ cache(async (lineCode: string | null | undefined): Promise<Map<string, string>> => {
   const resolved = new Map<string, string>();
   if (!lineCode) return resolved;
   try {
@@ -713,7 +726,7 @@ export async function loadRegionBySubmitter(lineCode: string | null | undefined)
   } catch {
     return resolved;
   }
-}
+});
 
 /**
  * The organogram region code that means "Others" — the manager territory a line parks an area in

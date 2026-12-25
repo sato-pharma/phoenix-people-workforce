@@ -240,11 +240,14 @@ const emptySplit = (): ClosingStoreSplit => ({
  *
  * `epdaUnits: false` is for a caller that shows no EPDA tab, which is every screen: a published month then never reads
  * its sales rows for figures only the downloads print (`loadClosingEpdaUnits`). Absent, they come as they always did.
+ *
+ * `officeShare: false` is for a caller that shows no "of which Office" grid (the Performance Review): a published CNS
+ * month then skips the live Office slice, some 22,000 sales rows, which touches that grid alone and never `net`.
  */
 export async function loadClosingStoreSplit(
   line: string | null | undefined,
   period: string | null | undefined,
-  options?: { epdaUnits?: boolean },
+  options?: { epdaUnits?: boolean; officeShare?: boolean },
 ): Promise<ClosingStoreSplit> {
   // The owner turned the wholesaler city split ON for every city (2026-09-04), from August 2026
   // forward — July and earlier keep the numbers they were published with. Gated here — the one
@@ -273,7 +276,8 @@ export async function loadClosingStoreSplit(
   // each caller, so the Closing tab, its reconciliation and the downloaded workbook cannot disagree.
   const epdaWanted = options?.epdaUnits !== false && epdaTabApplies(trimmedLine, trimmedPeriod);
   // Asked beside the frozen net when the month will need it either way; it never rejects.
-  const earlyStamp = officeApplies || epdaWanted ? readGeographyStamp() : null;
+  const officeShareWanted = officeApplies && options?.officeShare !== false;
+  const earlyStamp = officeShareWanted || epdaWanted ? readGeographyStamp() : null;
   const frozen = await loadFrozenStoreSplitIfPublished(trimmedLine, trimmedPeriod);
   const stamp = frozen && !earlyStamp ? "" : await (earlyStamp ?? readGeographyStamp());
   if (frozen) {
@@ -316,7 +320,7 @@ export async function loadClosingStoreSplit(
       const live = await loadClosingStoreSplitCached(trimmedLine, trimmedPeriod, stamp).catch(() => null);
       return { ...frozen, officeNet: new Map(live?.officeNet ?? []), epdaUnits: new Map(live?.epdaUnits ?? []) };
     }
-    if (!officeApplies) return frozen;
+    if (!officeShareWanted) return frozen;
     const officeNet = await loadOfficeNetCached(trimmedLine, trimmedPeriod, stamp).catch(() => []);
     return { ...frozen, officeNet: new Map(officeNet) };
   }
