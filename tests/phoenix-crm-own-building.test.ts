@@ -122,8 +122,11 @@ function checkForm(): void {
   const editor = code("src/components/phoenix-crm/shared-place-screens.tsx");
   assert.ok(editor.includes("if (!draft.ownBuilding && !draft.photo && (draft.replacingTimetable || !draft.timetableOnFile)) return SEATED_PLACE_NO_PHOTO;"), "no timetable is asked of the customer who is the building, and one still is of everybody else");
   assert.ok(editor.includes("if (!draft.ownBuilding && !draft.photo && draft.addingToTimetable &&"), "nor a further photo of it");
-  assert.equal(editor.split("ownBuilding: false").length - 1, 4, "a new draft, a new building and a changed customer each start without the answer");
+  assert.ok(editor.includes("timetableOnFile: false, ownBuilding: false, replacingTimetable: false, addingToTimetable: false"), "a new draft starts without the answer");
+  assert.ok(editor.includes("sharedPlaceId, timetableOnFile: false, ownBuilding: false, replacingTimetable: false }));") && editor.includes("ownBuilding: false, replacingTimetable: false, })) }"), "so does a building just added, and one just chosen");
+  assert.ok(editor.includes("onChange((draft) => (draft.ownBuilding ? { ...draft, ownBuilding: false } : draft)); return;"), "and an answer about somebody else never stands");
   assert.ok(editor.includes(') : value.ownBuilding ? ( <CrmNote title={OWN_BUILDING_TITLE} tone="info">'), "a note stands where the camera would be");
+  assert.ok(editor.includes('return answer === true ? { ...draft, ownBuilding: true, session: "AM" } : { ...draft, ownBuilding: false };') && editor.includes('{chosen && !value.ownBuilding ? ( <div className="mt-3"> <CrmChoice columns={2} label="Does this customer receive here in the AM or the PM?"'), "AM or PM is not a question for the customer who is the building");
   assert.ok(editor.includes("}, [buildingId, customerId, customerName, listType, seatId, test, value.timetableRetakes]);"), "a save sent back for a timetable asks again");
   assert.ok(editor.includes('if (!buildingId || listType !== "AM" || !customerName.trim()) {'), "only an AM customer is asked about");
   const screens = code("src/components/phoenix-crm/list-screens.tsx");

@@ -509,7 +509,11 @@ export function SharedPlaceEditor({
     crmPost<boolean>("/api/phoenix-crm/shared-places", { action: "own_building", customerId, customerName, listType, seatId, sharedPlaceId: buildingId, test }, "ownBuilding")
       .then((answer) => {
         if (!current) return;
-        onChange((draft) => (draft.sharedPlaceId === buildingId && draft.ownBuilding !== (answer === true) ? { ...draft, ownBuilding: answer === true } : draft));
+        onChange((draft) => {
+          if (draft.sharedPlaceId !== buildingId || draft.ownBuilding === (answer === true)) return draft;
+          // Its place is its own and follows its list, so AM or PM is not a question for it: it is an AM customer.
+          return answer === true ? { ...draft, ownBuilding: true, session: "AM" } : { ...draft, ownBuilding: false };
+        });
       })
       .catch(() => undefined);
     return () => {
@@ -602,7 +606,7 @@ export function SharedPlaceEditor({
                   It is not here — add the building
                 </CrmButton>
               </div>
-              {chosen ? (
+              {chosen && !value.ownBuilding ? (
                 <div className="mt-3">
                   <CrmChoice
                     columns={2}

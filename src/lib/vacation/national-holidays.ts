@@ -57,6 +57,11 @@ const holidayFetchTimeoutMs = 3500;
 const holidayCacheTtlMs = 10 * 60 * 1000;
 const holidayCache = new Map<string, { expiresAt: number; result: EgyptianNationalHolidayResult }>();
 
+/** Forgets every month read so far, an unreachable calendar included, so the next read asks Google again. */
+export function clearNationalHolidayCache(): void {
+  holidayCache.clear();
+}
+
 function clampMonth(value: number) {
   return Number.isInteger(value) && value >= 1 && value <= 12 ? value : null;
 }
