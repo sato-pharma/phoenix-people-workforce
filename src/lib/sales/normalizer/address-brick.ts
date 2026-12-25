@@ -109,7 +109,20 @@ const AREA_GOV: Record<string, string[]> = {
 };
 const CAPITAL_KEYS = new Set(["منصوره", "طنطا", "كفر شيخ", "بنها", "زقازيق", "دمنهور", "منيا", "اسيوط", "سوهاج", "قنا", "فيوم", "بني سويف", "اسوان", "اقصر", "دمياط", "اسماعيليه", "بور سعيد", "سويس", "شبين كوم", "اسكندريه", "قاهره", "جيزه", "محله كبري", "مطروح", "مرسي مطروح", "عريش", "غردقه"]);
 
-type Entry = { brick: BrickRef; city: boolean; street: boolean };
+// One town, two bricks: a new pharmacy is filed on the brick on the right. الرحمانية is a Beheira town, but
+// Overseas and Ibn Sina sell it under Desouk, so its address was read inside Kafr El-Sheikh's region and found
+// the brick of that name in Kafr El-Sheikh 2. All 20 pharmacies there were the Beheira town's (owner, 25 Dec
+// 2026: "Move الرحمانية", then "File them in Behira 1"). Both bricks stay, his ruling of July 2026; the left one
+// only takes a pharmacy put on it by hand. The name still answers in no other region: Qena has villages of it.
+const TOWN_FILED_ON: ReadonlyMap<string, string> = new Map([["B200-4", "B182-2"]]);
+
+/** A new pharmacy of this brick's town is filed on another brick, so neither the address nor the AI answers this one. */
+export function isFiledOnAnotherBrick(brickId: string): boolean {
+  return TOWN_FILED_ON.has(brickId);
+}
+
+/** `regions`: where the name means this brick — its own region, and that of a brick it stands in for. */
+type Entry = { brick: BrickRef; city: boolean; regions: string[]; street: boolean };
 type Gazetteer = {
   byFirst: Map<string, string[][]>;
   bricksByArea: Map<string, BrickRef[]>;
@@ -125,29 +138,36 @@ function gazetteer(maps: AddressMaps): Gazetteer {
   const keyIndex = new Map<string, Entry[]>();
   const byFirst = new Map<string, string[][]>();
   const bricksByArea = new Map<string, BrickRef[]>();
-  const addKey = (tokens: string[], brick: BrickRef, city: boolean, street: boolean) => {
+  const addKey = (tokens: string[], brick: BrickRef, region: string, city: boolean, street: boolean) => {
     if (!tokens.length) return;
     const key = tokens.join(" ");
     if (key.replace(/ /g, "").length < 3) return;
     if (tokens.length === 1 && GENERIC.has(tokens[0])) return;
     if (tokens.every((t) => /^\d+$/.test(t) || GENERIC.has(t))) return;
     const entries = keyIndex.get(key) ?? [];
-    if (!entries.some((e) => e.brick.brickId === brick.brickId)) entries.push({ brick, city, street });
+    const known = entries.find((e) => e.brick.brickId === brick.brickId);
+    if (!known) entries.push({ brick, city, regions: [region], street });
+    else if (!known.regions.includes(region)) known.regions.push(region);
     keyIndex.set(key, entries);
     const firsts = byFirst.get(tokens[0]) ?? [];
     if (!firsts.some((x) => x.join(" ") === key)) firsts.push(tokens);
     byFirst.set(tokens[0], firsts);
   };
-  for (const brick of maps.brickById.values()) {
-    if (maps.movedBrickIds?.has(brick.brickId)) continue;
-    const list = bricksByArea.get(brick.areaCode) ?? [];
-    list.push(brick);
-    bricksByArea.set(brick.areaCode, list);
+  for (const own of maps.brickById.values()) {
+    if (maps.movedBrickIds?.has(own.brickId)) continue;
+    const filedOn = TOWN_FILED_ON.get(own.brickId) ?? "";
+    // never onto a brick a later move left behind as history
+    const brick = (maps.movedBrickIds?.has(filedOn) ? undefined : maps.brickById.get(filedOn)) ?? own;
+    if (brick === own) {
+      const list = bricksByArea.get(brick.areaCode) ?? [];
+      list.push(brick);
+      bricksByArea.set(brick.areaCode, list);
+    }
     const t = toks(foldAddress(baseName(brick.brickName)));
     const street = t[0] === "ش" || t.some((x) => ["شارع", "طريق", "كوبري", "ميدان", "محور", "كورنيش", "ترعه"].includes(x));
     const city = t[0] === "مدينه" || CAPITAL_KEYS.has(t.join(" ")) || (ADMIN_PREFIX.has(t[0]) && CAPITAL_KEYS.has(t.slice(1).join(" ")));
-    addKey(t, brick, city, street);
-    if (ADMIN_PREFIX.has(t[0]) && t.length > 1) addKey(t.slice(1), brick, city, street);
+    addKey(t, brick, own.regionCode, city, street);
+    if (ADMIN_PREFIX.has(t[0]) && t.length > 1) addKey(t.slice(1), brick, own.regionCode, city, street);
   }
   for (const list of byFirst.values()) list.sort((a, b) => b.length - a.length);
   const built = { byFirst, bricksByArea, keyIndex };
@@ -283,7 +303,7 @@ export function addressBrick(
   const lastPrefix = s.truncated ? fullTokens[fullTokens.length - 1] ?? null : null;
   const baseline = input.baseline;
   const mapped = baseline?.brickId ? maps.brickById.get(baseline.brickId) : undefined;
-  if (mapped && namesPlace(fullTokens, mapped.brickName, lastPrefix, false)) return null;
+  if (mapped && !isFiledOnAnotherBrick(mapped.brickId) && namesPlace(fullTokens, mapped.brickName, lastPrefix, false)) return null;
   // Naming the current brick's BLOCK keeps the row in its area, but a brick inside it may still win.
   const blockNamed = !!mapped?.blockName && namesPlace(fullTokens, mapped.blockName, lastPrefix, false);
 
@@ -296,7 +316,7 @@ export function addressBrick(
     if (NEEDS_AL.has(h.key) && !tokensWithAl.some((t) => ["ال", "بال", "وال"].some((p) => t === p + h.key))) continue;
     // owner ruling: a منفلوط ADDRESS legitimately sits in Assuit 1 (the brick) OR Assuit 2
     if (h.key === "منفلوط" && (areaCode === "UE3" || areaCode === "UE4")) continue;
-    const inRegion = h.entries.filter((e) => !e.street && (region ? e.brick.regionCode === region : s.govs.size > 0));
+    const inRegion = h.entries.filter((e) => !e.street && (region ? e.regions.includes(region) : s.govs.size > 0));
     // governorate veto: a hit outside every governorate the address states is a namesake
     const ok = inRegion.filter((e) => !s.govs.size || (AREA_GOV[e.brick.areaCode] ?? []).some((g) => s.govs.has(g)));
     if (ok.length) evidence.push(ok);
