@@ -6,6 +6,7 @@ import {
 } from "@/lib/attendance/employee-attendance";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { hrIdsMatch } from "@/lib/hr-id";
 import { toApiError, validationError } from "@/lib/http/api-errors";
 
 export const runtime = "nodejs";
@@ -33,7 +34,9 @@ export async function GET(request: Request) {
     // Attendance Analytics asks for the working days with no punch at all, shown as "No record"
     // rows; every other reader of this route keeps the rows-only shape.
     const includeNoRecordDays = url.searchParams.get("noRecordDays") === "1";
-    return NextResponse.json(await getEmployeeAttendanceData(targetHrId, dateFrom, dateTo, { includeNoRecordDays }));
+    // HR's note answers the employee who disputed the day; a manager reading that person's days is not shown it.
+    const includeHrNotes = hrIdsMatch(targetHrId, callerHrId);
+    return NextResponse.json(await getEmployeeAttendanceData(targetHrId, dateFrom, dateTo, { includeHrNotes, includeNoRecordDays }));
   } catch (error) {
     if (isForbiddenError(error)) {
       return NextResponse.json({ error: "forbidden", message: "Forbidden." }, { status: 403 });

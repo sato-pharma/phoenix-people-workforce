@@ -120,6 +120,10 @@ export async function runAttendanceExceptionNoticesTests(): Promise<void> {
     assert.equal(await decide("approved"), 200, "HR changes its mind");
   });
   assert.deepEqual(refused.events.map((event) => /did not accept|HR accepted/.exec(said(event))?.[0]), ["did not accept", "HR accepted"], "each answer is told");
+  const explained = await pressed(office([waiting()]), async () => assert.equal(await decide("rejected", HR, "Bring the signed form"), 200));
+  assert.match(said(explained.events[0]), /stays as it was recorded\. HR left you a note on your attendance page\./, "a refusal with a note says where to read it");
+  assert.doesNotMatch(said(explained.events[0]), /signed form/, "and never carries the note itself");
+  assert.doesNotMatch(said(refused.events[0]), /left you a note/, "with no note, none is promised");
   const removed = await pressed(office([waiting()]), async () => assert.equal((await DELETE(ask(HR, "DELETE"), five)).status, 200));
   assert.match(said(removed.events[0]), /did not accept/, "removing it is refusing it");
   assert.equal(removed.events.length, 1);

@@ -15,6 +15,7 @@ import { dayDisputeState } from "@/lib/attendance/attendance-day-display";
 import type { EmployeeAttendanceData } from "@/lib/attendance/employee-attendance";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { cn } from "@/lib/utils";
 
 type Props = {
   hrId: string;
@@ -38,6 +39,15 @@ function statusBadge(status: string) {
 }
 
 const disputeTextareaClass  = phxTextareaClassName;
+
+/** Why HR did not accept a dispute, in HR's own words. */
+function HrNote({ className, note }: { className?: string; note: string }) {
+  return (
+    <p className={cn("break-words text-phx-sm font-semibold text-slate-700", className)}>
+      <span className="font-bold text-slate-900">Not accepted by HR:</span> <bdi>{note}</bdi>
+    </p>
+  );
+}
 
 export function AttendanceOverview({ hrId, initialData }: Props) {
   const [data, setData] = useState<EmployeeAttendanceData>(initialData);
@@ -163,6 +173,7 @@ export function AttendanceOverview({ hrId, initialData }: Props) {
               {rows.map((row) => {
                 const dispute = disputes[row.rawDate];
                 const state = dayDisputeState(row, Boolean(dispute?.submitted));
+                const hrNote = state === "waiting" ? null : row.hrNote;
                 return (
                   <div className="px-4 py-3" key={row.rawDate}>
                     <div className="flex items-center justify-between gap-2">
@@ -188,6 +199,7 @@ export function AttendanceOverview({ hrId, initialData }: Props) {
                         Deduction: {row.deductionDays} day{row.deductionDays !== "1" ? "s" : ""}
                       </p>
                     )}
+                    {hrNote && <HrNote className="mt-2" note={hrNote} />}
                     {state === "can_dispute" && !dispute && (
                       <Button
                         className="mt-2 min-h-10 w-full gap-1.5"
@@ -268,11 +280,13 @@ export function AttendanceOverview({ hrId, initialData }: Props) {
                   {rows.map((row) => {
                     const dispute = disputes[row.rawDate];
                     const state = dayDisputeState(row, Boolean(dispute?.submitted));
+                    const hrNote = state === "waiting" ? null : row.hrNote;
+                    const writing = state === "can_dispute" ? dispute : undefined;
                     return (
                       <Fragment key={row.rawDate}>
                         <tr
                           className="bg-white transition hover:bg-orange-50/30"
-                          {...rowDetailToggleProps(`dispute-${row.rawDate}`, Boolean(state === "can_dispute" && dispute))}
+                          {...rowDetailToggleProps(`dispute-${row.rawDate}`, Boolean(writing || hrNote))}
                         >
                           <td className="px-3 py-2.5 font-bold tabular-nums text-slate-900">{row.date}</td>
                           <td className="px-3 py-2.5 tabular-nums text-slate-700">
@@ -320,24 +334,26 @@ export function AttendanceOverview({ hrId, initialData }: Props) {
                             )}
                           </td>
                         </tr>
-                        {state === "can_dispute" && dispute && (
-                          <TableRowDetail className="py-3" colSpan={colSpanTotal} id={`dispute-${row.rawDate}`}>
+                        {(hrNote || writing) && (
+                          <TableRowDetail className={writing ? "py-3" : undefined} colSpan={colSpanTotal} id={`dispute-${row.rawDate}`}>
+                            {hrNote && <HrNote className={writing ? "mb-2" : undefined} note={hrNote} />}
+                            {writing && (
                               <div className="flex flex-col gap-2 lg:flex-row lg:items-start">
                                 <textarea
                                   className={`${disputeTextareaClass} lg:flex-1`}
                                   onChange={(e) => updateDisputeReason(row.rawDate, e.target.value)}
                                   placeholder={disputePlaceholder}
                                   rows={2}
-                                  value={dispute.reason}
+                                  value={writing.reason}
                                 />
                                 <div className="flex gap-2 lg:flex-col">
                                   <Button
                                     className="flex-1 bg-orange-600 text-white hover:bg-orange-700"
-                                    disabled={dispute.submitting}
+                                    disabled={writing.submitting}
                                     onClick={() => submitDispute(row.rawDate, hrId)}
                                     size="sm"
                                   >
-                                    {dispute.submitting ? "Sending…" : "Send dispute"}
+                                    {writing.submitting ? "Sending…" : "Send dispute"}
                                   </Button>
                                   <Button
                                     className="flex-1"
@@ -349,7 +365,8 @@ export function AttendanceOverview({ hrId, initialData }: Props) {
                                   </Button>
                                 </div>
                               </div>
-                              {dispute.error && <p className="mt-1 text-phx-sm font-semibold text-rose-700">{dispute.error}</p>}
+                            )}
+                            {writing?.error && <p className="mt-1 text-phx-sm font-semibold text-rose-700">{writing.error}</p>}
                           </TableRowDetail>
                         )}
                       </Fragment>
