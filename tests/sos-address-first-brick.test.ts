@@ -126,7 +126,7 @@ export async function runSosAddressFirstBrickTests() {
     ...base,
     brickById: new Map([
       brick("B200-4", "الرحمانية", "D17", "D1"), brick("B182-2", "الرحمانيه", "AB4", "AB"),
-      brick("B199-8", "دسوق", "D16", "D1"), brick("B200-1", "قلين", "D17", "D1"),
+      brick("B199-8", "دسوق", "D16", "D1"), brick("B200-1", "قلين", "D17", "D1"), brick("B199-1", "مدينة كفر الشيخ", "D16", "D1"),
       brick("B182-1", "شبراخيت", "AB4", "AB"), brick("B209-9", "نجع حمادي", "UE8", "UE"),
     ].map((b) => [b.brickId, b])),
   } as unknown as Crosswalks;
@@ -144,6 +144,11 @@ export async function runSosAddressFirstBrickTests() {
   assert.equal(rahmaniya("شارع الرحمانية دسوق", "B199-8"), null, "a street called الرحمانية is not the town");
   assert.equal(rahmaniya("الرحمانية", "B209-9"), null, "Qena has villages of the name: no other region reads it as Beheira's");
   assert.equal(rahmaniya("الرحمانية كفر الشيخ", "B200-1"), null, "an address that states Kafr El-Sheikh is not taken out of it");
+  // كفر الشيخ حسن is a village of the Beheira town, so its first two words are not the governorate.
+  for (const address of ["كفر الشيخ حسن الرحمانية البحير", "حسن الرحمانيه كفر الشيخ", "كفرالشيخ حسن الرحمانية البحيرة"]) {
+    assert.equal(rahmaniya(address, "B199-8"), "B182-2", `a village of الرحمانية is filed with it: ${address}`);
+  }
+  assert.equal(rahmaniya("ش حسن كفر الشيخ", "B199-8"), null, "without الرحمانية, كفر الشيخ stays the governorate");
   const retired = { ...delta, movedBrickIds: new Set(["B182-2"]) } as unknown as Crosswalks;
   assert.equal(rahmaniya("الرحمانية", "B199-8", retired), "B200-4", "never onto a brick a later move left as history");
   assert.equal(isFiledOnAnotherBrick("B200-4"), true);

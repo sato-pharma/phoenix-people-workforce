@@ -292,7 +292,8 @@ moved that day as his rulings, January to June sales followed, and the published
 changed for the next ones: the labels الرحمانية and الرحمانيه now mean `B182-2` (production, undo saved); an address that
 would have answered `B200-4` answers `B182-2` (`TOWN_FILED_ON`, `address-brick.ts`); and the AI is no longer offered
 `B200-4`. The name answers in no other region, because Qena has villages of it, and an address that states Kafr
-El-Sheikh is not taken out of it. Both bricks stay, his ruling of July 2026 on the same-named pairs: `B200-4` still
+El-Sheikh is not taken out of it, except كفر الشيخ حسن, which is a village of الرحمانية. Old rule against new on all
+109,840 active rows: the importer's answer changed on none. Both bricks stay, his ruling of July 2026 on the same-named pairs: `B200-4` still
 takes a pharmacy put on it by hand.
 
 ## One door for the import's money rules (14 Nov 2026, audit REC-008)

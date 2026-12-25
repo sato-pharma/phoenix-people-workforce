@@ -53,6 +53,18 @@ function foldAddress(value: unknown): string {
     .replace(/(\p{L}{3,})بملك/gu, "$1 بملك");
 }
 
+/**
+ * The address the matcher reads. It reads Arabic: Ibn Sina sends an English column first and the Arabic one second.
+ * كفر الشيخ حسن is a village of الرحمانية in Beheira: beside those two names, كفر الشيخ is not the governorate, so it
+ * becomes a plain "village" of the same length (a fixed-width sheet is told by its length). All four addresses on
+ * Phoenix that held the two towns' names on 25 Dec 2026 were that village.
+ */
+function arabicAddress(values: (string | null | undefined)[]): string | undefined {
+  const address = values.map((v) => String(v ?? "").trim()).find((v) => /[؀-ۿ]/.test(v));
+  if (!address || !/الرحماني[ةه]/.test(address) || !/(^|\s)حسن(\s|$)/.test(address)) return address;
+  return address.replace(/كفر\s*الشيخ/, (name) => "قرية".padEnd(name.length));
+}
+
 function stripAl(t: string): string {
   if (t.length >= 4 && t.startsWith("ال")) return t.slice(2);
   if (t.length >= 6 && (t.startsWith("بال") || t.startsWith("وال"))) return t.slice(3);
@@ -293,8 +305,7 @@ export function addressBrick(
 ): BrickRef | null {
   const dist = String(input.distributorCode ?? "").trim().toUpperCase();
   if (NO_ADDRESS_DISTRIBUTORS.has(dist)) return null;
-  // The matcher reads Arabic: Ibn Sina sends an English column first and the Arabic one second.
-  const address = input.addressValues.map((v) => String(v ?? "").trim()).find((v) => /[؀-ۿ]/.test(v));
+  const address = arabicAddress(input.addressValues);
   if (!address) return null;
 
   const gaz = gazetteer(maps);
@@ -376,7 +387,7 @@ export function addressBrickFinding(
 ): AddressFinding | null {
   const dist = String(input.distributorCode ?? "").trim().toUpperCase();
   if (NO_ADDRESS_DISTRIBUTORS.has(dist)) return null;
-  const address = input.addressValues.map((v) => String(v ?? "").trim()).find((v) => /[؀-ۿ]/.test(v));
+  const address = arabicAddress(input.addressValues);
   if (!address) return null;
   const current = maps.brickById.get(String(input.currentBrickId ?? "").trim().toUpperCase());
   if (!current) return null;
