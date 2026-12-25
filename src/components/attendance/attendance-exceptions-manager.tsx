@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AttendanceException, AttendanceExceptionStatus } from "@/lib/attendance/exceptions";
+import { hrIdsMatch } from "@/lib/hr-id";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
@@ -336,6 +337,9 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                             value={reviewNotes[exc.id] ?? ""}
                             onChange={(e) => setReviewNotes((prev) => ({ ...prev, [exc.id]: e.target.value }))}
                           />
+                          {hrIdsMatch(exc.requestedBy, exc.employeeHrId) ? (
+                            <p className="w-full text-xs text-muted-foreground">If you reject, the employee reads this note.</p>
+                          ) : null}
                           <Button
                             size="sm"
                             variant="outline"
