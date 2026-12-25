@@ -97,7 +97,7 @@ export async function noticesStillWaiting(client: ReadClient, notices: readonly 
         const request = requestOf.get(id);
         if (request?.status !== "pending") return false;
         // "rep": it is with him for a comment. A grade change has no stage and belongs to whoever was told.
-        if (facts.eventType === "request_returned") return request.stage === "rep";
+        if (facts.type === "request_returned") return request.stage === "rep";
         return request.stage == null || request.stage === (reader.role === "SFE Manager" ? "sfe" : "manager");
       };
     }),

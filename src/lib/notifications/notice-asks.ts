@@ -18,7 +18,7 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 
 export type NoticeFacts = {
   category?: string | null;
-  eventType?: string | null;
+  type?: string | null;
   metadata: Record<string, unknown>;
   module?: string | null;
 };
@@ -259,15 +259,15 @@ const ASKING: Record<string, Record<string, Rule>> = {
 };
 
 /** Every type that can ask, for the test that holds this list to the registry. */
-export const ASKING_NOTICE_TYPES: ReadonlyArray<{ eventType: string; module: string }> = Object.entries(ASKING).flatMap(([module, types]) =>
-  Object.keys(types).map((eventType) => ({ eventType, module })),
+export const ASKING_NOTICE_TYPES: ReadonlyArray<{ module: string; type: string }> = Object.entries(ASKING).flatMap(([module, types]) =>
+  Object.keys(types).map((type) => ({ module, type })),
 );
 
 /** Does this notice ask THIS reader for something, and how is it known to be done? */
 export function noticeAsk(facts: NoticeFacts, reader: NoticeReader): NoticeAsk {
   // The probation sweep writes its reminders ahead of time, with no module and no type.
-  const rule = facts.module || facts.eventType
-    ? ASKING[text(facts.module)]?.[text(facts.eventType)]
+  const rule = facts.module || facts.type
+    ? ASKING[text(facts.module)]?.[text(facts.type)]
     : facts.category === "probation"
       ? UNTIL_OPENED
       : undefined;

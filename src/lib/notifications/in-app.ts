@@ -767,7 +767,7 @@ export async function listInAppNoticeBundleForViewer(
     const reader = { hrId: employeeHrId, role: access.role, today };
     const asks = new Map(
       rows.map((row, index) => {
-        const facts = { category: row.category, eventType: row.event_type, metadata: mappedRows[index]!.metadata, module: row.module };
+        const facts = { category: row.category, metadata: mappedRows[index]!.metadata, module: row.module, type: row.event_type };
         return [mappedRows[index]!.id, { ask: noticeAsk(facts, reader), facts }] as const;
       }),
     );

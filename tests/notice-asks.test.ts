@@ -13,18 +13,18 @@ import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgres
 
 const reader = (hrId: string, role = "District Manager"): NoticeReader => ({ hrId, role, today: "2026-12-25" });
 const facts = (type: string, metadata: Record<string, unknown> = {}): NoticeFacts => {
-  const [module, ...eventType] = type.split("/");
-  return { category: "general", eventType: eventType.join("/"), metadata, module };
+  const [module, ...rest] = type.split("/");
+  return { category: "general", metadata, module, type: rest.join("/") };
 };
 const asks = (type: string, metadata: Record<string, unknown> = {}, who = reader("DM-1")) => noticeAsk(facts(type, metadata), who).asks;
 
 export function runNoticeAsksRuleTests() {
-  for (const { eventType, module } of ASKING_NOTICE_TYPES) {
-    assert.ok(isRegisteredNotificationType(module, eventType), `${module} ${eventType} asks for something, but nothing sends it (notification-types.ts)`);
+  for (const { module, type } of ASKING_NOTICE_TYPES) {
+    assert.ok(isRegisteredNotificationType(module, type), `${module} ${type} asks for something, but nothing sends it (notification-types.ts)`);
   }
 
   // A new type that says somebody is waited for is news until it is put on the list, and this names it.
-  const asking = new Set(ASKING_NOTICE_TYPES.map((type) => `${type.module}/${type.eventType}`));
+  const asking = new Set(ASKING_NOTICE_TYPES.map((asked) => `${asked.module}/${asked.type}`));
   const heldForAnother = new Set([
     "outstation/request_submitted", // the employee's own copy of his own claim
     "rep_development/coaching_shared",
@@ -42,8 +42,8 @@ export function runNoticeAsksRuleTests() {
     assert.ok(!asks(news), `${news} is news`);
   }
   assert.ok(asks("early_birds/recommendation_pending") && asks("probation/reminder_due"));
-  assert.ok(noticeAsk({ category: "probation", eventType: null, metadata: {}, module: null }, reader("DM-1")).asks, "the probation reminders written ahead carry no type");
-  assert.ok(!noticeAsk({ category: "general", eventType: null, metadata: {}, module: null }, reader("DM-1")).asks);
+  assert.ok(noticeAsk({ category: "probation", metadata: {}, module: null, type: null }, reader("DM-1")).asks, "the probation reminders written ahead carry no type");
+  assert.ok(!noticeAsk({ category: "general", metadata: {}, module: null, type: null }, reader("DM-1")).asks);
 
   // One event, several copies: only the copy of the person who must act.
   assert.ok(asks("vacation/request_submitted", { status: "Action required" }) && asks("vacation/request_submitted", { status: "Pending your approval" }));
