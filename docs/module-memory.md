@@ -326,7 +326,7 @@ fold splits off is in its parent's group by itself.
 | `platform-access` — Platform — passwords and access control | `src/lib/auth/{permissions,password-strength,leaked-password,change-password,password-setup,password-setup-no-script,password-setup-whatsapp,password-reset-code,temporary-password,seat-page-fences,seat-page-guard,signed-out-refusal}.ts` and 7 more |
 | `platform-sessions` — Platform — the login check, the session copy, the heartbeat and the open tab's pulse | `src/lib/auth/{server,session,session-bundle-cache,session-heartbeat,session-lifecycle,session-token,app-sessions,client-session}.ts` and 13 more |
 | `platform-ai` — Platform — the one door to an AI provider, the second provider and where an AI address comes from | `src/lib/ai/**` and 5 more |
-| `platform-design-tokens` — Platform — design tokens, the form kit and the square-edge look | `src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*` and 7 more |
+| `platform-design-tokens` — Platform — design tokens, the form kit and the square-edge look | `src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*` and 9 more |
 | `platform-observability` — Platform — structured logging, the error log and the audit trail's own persistence | `src/lib/observability/**` and 17 more |
 | `platform-system-audit` — Platform — the System Audit board, its daily message and the error screenshots | `src/lib/system-audit/**` and 7 more |
 | `platform-page-files` — Platform — a page file that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 5 more |

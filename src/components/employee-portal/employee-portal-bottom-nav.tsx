@@ -151,7 +151,7 @@ export function EmployeePortalBottomNav({
     <PortalBottomNavQuickActions chromeHidden={chromeHidden} visibility={visibility} />
     <nav
       aria-label="Employee portal"
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/97 shadow-[0_-12px_34px_rgba(15,23,42,0.10)] backdrop-blur-xl transition-transform duration-200 ease-out motion-reduce:transition-none lg:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/97 shadow-[0_-12px_34px_rgba(15,23,42,0.10)] backdrop-blur-xl transition-transform duration-200 ease-out motion-reduce:transition-none lg:hidden phx-phone-bar ${
         chromeHidden ? "translate-y-full" : ""
       }`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}

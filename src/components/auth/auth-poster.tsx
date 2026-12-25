@@ -25,13 +25,16 @@ export function PhoenixHall({ children, heading = false, ...feels }: Feels & { c
       <div className={styles.stage}>
         <header className={styles.title}>
           <Name className={styles.name}>
-            <HallPicture alt={systemIdentity.brandName} height={757} phone="/brand/phoenix-bird/name-phone.webp" wide="/brand/phoenix-bird/name.webp" width={1840} />
+            <HallPicture alt={systemIdentity.brandName} christmas={{ phone: "/brand/season/name-phone.webp", wide: "/brand/season/name.webp" }} height={757} phone="/brand/phoenix-bird/name-phone.webp" wide="/brand/phoenix-bird/name.webp" width={1840} />
           </Name>
           <p className={styles.tagline}>{systemUiText.login.tagline}</p>
         </header>
         <aside>
           <div className={styles.hall} />
           <HallTorches />
+          {/* Seen only while Phoenix is in its Christmas dress (season-christmas.css says when, the end of the module says where). */}
+          <div className={styles.balls} />
+          <div className={styles.tree} />
           <div className={styles.bird}>
             <LivingPhoenix {...feels} />
           </div>

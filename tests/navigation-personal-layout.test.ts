@@ -472,7 +472,7 @@ export function runNavigationPersonalLayoutTests() {
 
     const asideZ = /"sticky top-0 z-(\d+) hidden h-screen/.exec(sidebarSource);
     assert.ok(asideZ, "the desktop sidebar must still be a sticky, z-indexed <aside>");
-    const chromeZ = /<div className="sticky top-0 z-(\d+)">/.exec(shellSource);
+    const chromeZ = /<div className="sticky top-0 z-(\d+)[ "]/.exec(shellSource);
     assert.ok(chromeZ, "AppShell must still pin its chrome in a sticky, z-indexed container");
     assert.ok(
       Number(asideZ[1]) > Number(chromeZ[1]),

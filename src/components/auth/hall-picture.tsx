@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+import { useSeason } from "@/components/layout/season-provider";
 import { PHONE } from "@/lib/ui/living-phoenix-figures";
 
 /**
@@ -9,8 +10,10 @@ import { PHONE } from "@/lib/ui/living-phoenix-figures";
  * or a tablet is turned, the place changes at once, and the browser leaves the first picture up until the second has come:
  * for that second the phone's bird stood in the air beside the hall's stone. So until the right one is there, none is shown.
  */
-export function HallPicture({ alt = "", className = "", fetchPriority, height, onto, phone, wide, width }: {
+export function HallPicture({ alt = "", christmas, className = "", fetchPriority, height, onto, phone: ownPhone, wide: ownWide, width }: {
   alt?: string;
+  /** The two pictures it has instead while Phoenix is in its Christmas dress. */
+  christmas?: { phone: string; wide: string };
   className?: string;
   fetchPriority?: "high";
   height: number;
@@ -19,6 +22,7 @@ export function HallPicture({ alt = "", className = "", fetchPriority, height, o
   wide: string;
   width: number;
 }) {
+  const { phone, wide } = (useSeason() && christmas) || { phone: ownPhone, wide: ownWide };
   const own = useRef<HTMLImageElement>(null);
   const image = onto ?? own;
   const [inPlace, setInPlace] = useState(true);
