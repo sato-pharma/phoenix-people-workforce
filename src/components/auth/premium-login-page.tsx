@@ -1,22 +1,13 @@
 "use client";
 
 import type { startAuthentication as StartAuthentication } from "@simplewebauthn/browser";
-import {
-  BarChart3,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  KeyRound,
-  Lock,
-  ShieldCheck,
-  User,
-  Zap,
-} from "lucide-react";
-import Image from "next/image";
+import { Check, Eye, EyeOff, Fingerprint, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
+import { PhoenixHall } from "@/components/auth/auth-poster";
+import styles from "@/components/auth/auth-poster.module.css";
+import { Refusal } from "@/components/auth/refusal";
 import { SecondStepQrCode } from "@/components/auth/second-step-qr-code";
-import { systemAssets, systemIdentity, systemUiText } from "@/config/system-settings";
 import {
   clearSessionActivity,
   markSessionActivity,
@@ -86,15 +77,6 @@ function isSecondStepSetup(value: unknown): value is SecondStepSetup {
   );
 }
 
-const embers = Array.from({ length: 42 }, (_, index) => ({
-  delay: `${(index % 12) * 0.42}s`,
-  duration: `${6.5 + (index % 7)}s`,
-  left: `${4 + ((index * 13) % 92)}%`,
-  size: `${2 + (index % 5)}px`,
-}));
-
-const loginFeatureIcons = [BarChart3, ShieldCheck, Zap] as const;
-
 export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,14 +99,14 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
     const hour = currentCairoTimeHM().hours;
 
     if (hour >= 5 && hour < 12) {
-      return "Good morning. Ready to rise?";
+      return "Good morning";
     }
 
     if (hour >= 12 && hour < 18) {
-      return "Good afternoon. Keep the momentum.";
+      return "Good afternoon";
     }
 
-    return "Good evening. Secure access starts here.";
+    return "Good evening";
   }, []);
 
   function showLoginError(message: string, field: LoginErrorField = "form") {
@@ -416,40 +398,35 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#020202] px-2 py-2 text-white sm:px-4 sm:py-4 lg:px-6">
-      <div className="login-grid-bg pointer-events-none fixed inset-0 opacity-70" />
-      <div className="login-noise pointer-events-none fixed inset-0 opacity-[0.08]" />
-      <section className="relative mx-auto grid min-h-[calc(100vh-16px)] w-full max-w-[1740px] overflow-hidden border border-white/10 bg-black shadow-[0_28px_90px_rgba(0,0,0,0.72)] sm:min-h-[calc(100vh-32px)] lg:min-h-[calc(100vh-48px)] lg:grid-cols-[1.06fr_0.94fr]">
-        <AccessPanel
-          // The passkey button belongs to the first screen only: once a code is being asked, it is gone.
-          biometricAvailable={biometricAvailable && view.kind === "password"}
-          error={error}
-          errorField={errorField}
-          greeting={greeting}
-          isBiometricSubmitting={isBiometricSubmitting}
-          isSubmitting={isSubmitting}
-          loginId={loginId}
-          onBiometricSignIn={handleBiometricSignIn}
-          onBackToPassword={backToPassword}
-          onLoginIdChange={updateLoginId}
-          onPasswordChange={updatePassword}
-          onRecoveryCodesSaved={(destination) => window.location.assign(destination)}
-          onRememberChange={setRemember}
-          onSecondStepCodeChange={updateSecondStepCode}
-          onSubmit={handleSubmit}
-          onTogglePassword={() => setShowPassword((current) => !current)}
-          onTrustDeviceChange={setTrustDevice}
-          password={password}
-          remember={remember}
-          secondStepCode={secondStepCode}
-          shakeError={shakeError}
-          showPassword={showPassword}
-          trustDevice={trustDevice}
-          view={view}
-        />
-        <BrandPanel />
-      </section>
-    </main>
+    <PhoenixHall heading leaving={isSubmitting} peeking={showPassword} refused={shakeError}>
+      <AccessPanel
+        // The passkey button belongs to the first screen only: once a code is being asked, it is gone.
+        biometricAvailable={biometricAvailable && view.kind === "password"}
+        error={error}
+        errorField={errorField}
+        greeting={greeting}
+        isBiometricSubmitting={isBiometricSubmitting}
+        isSubmitting={isSubmitting}
+        loginId={loginId}
+        onBiometricSignIn={handleBiometricSignIn}
+        onBackToPassword={backToPassword}
+        onLoginIdChange={updateLoginId}
+        onPasswordChange={updatePassword}
+        onRecoveryCodesSaved={(destination) => window.location.assign(destination)}
+        onRememberChange={setRemember}
+        onSecondStepCodeChange={updateSecondStepCode}
+        onSubmit={handleSubmit}
+        onTogglePassword={() => setShowPassword((current) => !current)}
+        onTrustDeviceChange={setTrustDevice}
+        password={password}
+        remember={remember}
+        secondStepCode={secondStepCode}
+        shakeError={shakeError}
+        showPassword={showPassword}
+        trustDevice={trustDevice}
+        view={view}
+      />
+    </PhoenixHall>
   );
 }
 
@@ -475,87 +452,6 @@ function safeLocalStorageSet(key: string, value: string) {
   } catch {
     // Ignore blocked storage; successful login must not depend on local storage.
   }
-}
-
-function BrandPanel() {
-  return (
-    <aside className="relative order-2 min-h-[500px] overflow-hidden px-6 py-12 sm:px-10 lg:order-1 lg:min-h-[620px] lg:px-10 lg:py-6 xl:px-16">
-      <div className="login-fire-haze absolute inset-0" />
-      <div className="login-bottom-fire absolute inset-x-0 bottom-0 h-64" />
-      <div className="login-rock-floor pointer-events-none absolute inset-x-0 bottom-0 h-40" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(255,106,0,0.16),transparent_28%),linear-gradient(90deg,rgba(0,0,0,0.08),rgba(0,0,0,0.42))]" />
-      <div className="absolute inset-x-0 bottom-0 h-44 bg-[radial-gradient(ellipse_at_bottom,rgba(255,89,0,0.42),transparent_68%)]" />
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {embers.map((ember, index) => (
-          <span
-            className="login-ember"
-            key={index}
-            style={{
-              animationDelay: ember.delay,
-              animationDuration: ember.duration,
-              height: ember.size,
-              left: ember.left,
-              width: ember.size,
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="relative z-10 flex min-h-full flex-col">
-        <div className="mx-auto mt-4 flex w-full max-w-[660px] flex-1 flex-col items-center text-center lg:mt-5">
-          <div className="login-logo-glow relative flex h-48 w-48 items-center justify-center sm:h-[300px] sm:w-[300px] lg:h-[260px] lg:w-[260px] xl:h-[300px] xl:w-[300px]">
-            <Image
-              alt={`${systemIdentity.brandName} logo`}
-              className="relative z-10 h-auto w-[112%] max-w-none object-contain drop-shadow-[0_0_32px_rgba(255,106,0,0.52)]"
-              height={340}
-              priority
-              src={systemAssets.loginEmblem}
-              width={340}
-            />
-          </div>
-
-          <h1 className="-mt-2 text-4xl font-black uppercase tracking-[0.20em] text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.22)] sm:text-6xl lg:text-6xl xl:text-7xl">
-            {systemIdentity.brandName.slice(0, -1).toUpperCase()}<span className="text-[#ff6a00]">{systemIdentity.brandName.slice(-1).toUpperCase()}</span>
-          </h1>
-          <p className="mt-2 text-phx-2xs font-black uppercase tracking-[0.20em] text-white/88 sm:mt-3 sm:text-sm sm:tracking-[0.28em]">
-            {systemUiText.login.tagline}
-          </p>
-
-          <div className="relative mt-6 h-px w-full max-w-[320px] bg-gradient-to-r from-transparent via-[#ff6a00] to-transparent sm:mt-8 sm:max-w-[420px]">
-            <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 bg-white shadow-[0_0_22px_7px_rgba(255,106,0,0.9)]" />
-          </div>
-
-          <p className="mt-5 max-w-[620px] text-lg font-medium leading-7 text-white/92 sm:mt-7 sm:text-2xl sm:leading-8 lg:text-xl">
-            {systemUiText.login.statement} &mdash;
-            <br />
-            {systemUiText.login.statementSuffix}
-          </p>
-
-          <div className="mt-7 w-full max-w-[560px] space-y-4 text-left sm:mt-8 lg:space-y-3">
-            {systemUiText.login.features.map((feature, index) => {
-              const FeatureIcon = loginFeatureIcons[index] ?? Zap;
-
-              return (
-                <div className="flex items-center gap-4 sm:gap-5" key={feature.title}>
-                  <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center border border-[#ff6a00]/80 bg-black/35 text-[#ff6a00] shadow-[0_0_24px_rgba(255,106,0,0.16)] sm:h-[62px] sm:w-[62px]">
-                    <FeatureIcon className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={2.3} />
-                  </span>
-                  <div>
-                    <h2 className="text-lg font-black text-white sm:text-2xl">{feature.title}</h2>
-                    <p className="mt-0.5 text-sm leading-5 text-white/68 sm:mt-1 sm:text-lg sm:leading-6">{feature.description}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <p className="mt-7 w-full max-w-[560px] text-left text-xl font-black text-[#ff7900] sm:mt-8 sm:text-3xl">
-            {systemUiText.login.motto}
-          </p>
-        </div>
-      </div>
-    </aside>
-  );
 }
 
 function AccessPanel({
@@ -619,7 +515,7 @@ function AccessPanel({
         ? "Set up your second sign-in step"
         : view.kind === "code"
           ? "One more step"
-          : "Sign in to your account";
+          : greeting;
   const subheading =
     view.kind === "codes"
       ? "Each code signs you in once when you do not have your phone"
@@ -627,195 +523,137 @@ function AccessPanel({
         ? "Your account needs an authenticator app as well as your password"
         : view.kind === "code"
           ? "Enter the code from your authenticator app"
-          : "Enter your credentials to continue";
+          : "Sign in to your account";
 
   return (
-    <section className="relative order-1 flex min-h-[610px] items-center justify-center px-4 py-6 sm:px-8 lg:order-2 lg:px-9 xl:px-14">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,106,0,0.08),transparent_34%)]" />
-      <form
-        action="/api/auth/login"
-        className={`relative w-full max-w-[620px] border border-white/12 bg-[linear-gradient(145deg,rgba(19,22,27,0.9),rgba(5,6,8,0.98))] px-6 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_70px_rgba(0,0,0,0.48)] backdrop-blur-xl sm:px-8 sm:py-7 lg:px-10 xl:px-12 ${shakeError ? "login-card-shake" : ""}`}
-        method="post"
-        noValidate
-        onSubmit={onSubmit}
-      >
-        <div className="text-center">
-          <p className="text-3xl font-black uppercase tracking-[0.26em] text-white sm:text-4xl">
-            PHOENI<span className="text-[#ff6a00]">X</span>
-          </p>
-          <div className="mx-auto mt-2 flex max-w-[360px] items-center gap-4">
-            <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#ff6a00]" />
-            <p className="text-xs font-black uppercase tracking-[0.24em] text-[#ff7900] sm:text-sm">SECURE ACCESS</p>
-            <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#ff6a00]" />
-          </div>
-          <h2 className="mt-5 text-2xl font-bold text-white sm:text-3xl">{heading}</h2>
-          <p className="mt-2 text-base text-white/52">{subheading}</p>
-          {onPasswordStep ? <p className="mt-1.5 text-sm font-medium text-[#ff9a2f]/85">{greeting}</p> : null}
-        </div>
+    <form
+      action="/api/auth/login"
+      className={shakeError ? `${styles.form} login-card-shake` : styles.form}
+      method="post"
+      noValidate
+      onSubmit={onSubmit}
+    >
+      <h2 className={view.kind === "setup" || view.kind === "codes" ? `${styles.heading} ${styles.longHeading}` : styles.heading}>{heading}</h2>
+      <p className={styles.subheading}>{subheading}</p>
 
-        {view.kind === "codes" ? (
-          <RecoveryCodesStep codes={view.codes} onSaved={() => onRecoveryCodesSaved(view.destination)} />
-        ) : null}
+      {view.kind === "codes" ? (
+        <RecoveryCodesStep codes={view.codes} onSaved={() => onRecoveryCodesSaved(view.destination)} />
+      ) : null}
 
-        {view.kind === "code" || view.kind === "setup" ? (
-          <SecondStepFields
-            code={secondStepCode}
-            error={error}
-            invalid={errorField === "form" || errorField === "secondStepCode"}
-            onBackToPassword={onBackToPassword}
-            onCodeChange={onSecondStepCodeChange}
-            onTrustDeviceChange={onTrustDeviceChange}
-            setup={view.kind === "setup" ? view.setup : null}
-            trustDevice={trustDevice}
-          />
-        ) : null}
+      {view.kind === "code" || view.kind === "setup" ? (
+        <SecondStepFields
+          code={secondStepCode}
+          error={error}
+          invalid={errorField === "form" || errorField === "secondStepCode"}
+          isSubmitting={isSubmitting}
+          onBackToPassword={onBackToPassword}
+          onCodeChange={onSecondStepCodeChange}
+          onTrustDeviceChange={onTrustDeviceChange}
+          setup={view.kind === "setup" ? view.setup : null}
+          trustDevice={trustDevice}
+        />
+      ) : null}
 
-        {onPasswordStep ? (
+      {onPasswordStep ? (
         <>
-        <div className="mt-5 space-y-4">
-          <label className="block" htmlFor="login-id">
-            <span className="mb-2 block text-base font-semibold text-white">HR ID, Login ID or Sato email</span>
-            <span className="relative block">
-              <input
-                aria-describedby={error ? "login-error" : undefined}
-                aria-invalid={loginInvalid}
-                autoComplete="username"
-                className="h-12 w-full border border-white/14 bg-white/[0.045] px-5 pr-12 text-base text-white outline-none shadow-[inset_0_1px_18px_rgba(255,255,255,0.035)] transition placeholder:text-white/36 focus:border-[#ff7900] focus:bg-white/[0.065] focus:ring-4 focus:ring-[#ff6a00]/16"
-                id="login-id"
-                maxLength={maxLoginIdLength}
-                name="loginId"
-                onChange={(event) => onLoginIdChange(event.target.value)}
-                placeholder="HR ID or name@satopharma.com"
-                required
-                type="text"
-                value={loginId}
-              />
-              <User className="pointer-events-none absolute right-5 top-1/2 h-5 w-5 -translate-y-1/2 text-white/48" />
-            </span>
-          </label>
-
-          <div className="block">
-            <label className="mb-2 block text-base font-semibold text-white" htmlFor="login-password">Password</label>
-            <span className="relative block">
-              <input
-                aria-describedby={error ? "login-error" : undefined}
-                aria-invalid={passwordInvalid}
-                autoComplete="current-password"
-                className="h-12 w-full border border-white/14 bg-white/[0.045] px-5 pr-12 text-base text-white outline-none shadow-[inset_0_1px_18px_rgba(255,255,255,0.035)] transition placeholder:text-white/36 focus:border-[#ff7900] focus:bg-white/[0.065] focus:ring-4 focus:ring-[#ff6a00]/16"
-                id="login-password"
-                maxLength={maxPasswordLength}
-                name="password"
-                onChange={(event) => onPasswordChange(event.target.value)}
-                placeholder="Enter your password"
-                required
-                type={showPassword ? "text" : "password"}
-                value={password}
-              />
-              <button
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-4 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-white/62 transition hover:text-white"
-                type="button"
-                onClick={onTogglePassword}
-              >
-                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-              </button>
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <label className="flex cursor-pointer items-center gap-3 text-white/82" htmlFor="remember-login">
-            <input
-              checked={remember}
-              className="peer sr-only"
-              id="remember-login"
-              name="remember"
-              onChange={(event) => onRememberChange(event.target.checked)}
-              type="checkbox"
-              value="true"
-            />
-            <span
-              className={`flex h-7 w-7 items-center justify-center border bg-white/[0.035] transition peer-focus-visible:ring-4 peer-focus-visible:ring-[#ff6a00]/30 ${
-                remember ? "border-[#ff7900] bg-[#ff7900]" : "border-white/22"
-              }`}
-            >
-              {remember ? <span className="h-2.5 w-2.5 bg-white" /> : null}
-            </span>
-            Remember login ID
-          </label>
-          <a
-            className="font-semibold text-[#ff9a2f] underline-offset-4 transition hover:text-[#ffb366] hover:underline"
-            href="/password-reset"
-          >
-            Set or reset my password
-          </a>
-        </div>
-        </>
-        ) : null}
-
-        {error && (
-          <div
-            className="mt-4 border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-100"
-            id="login-error"
-            role="alert"
-          >
-            {error}
-          </div>
-        )}
-
-        {view.kind === "codes" ? null : (
-        <button
-          className="mt-4 flex h-[52px] w-full items-center justify-center gap-3 bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] text-lg font-black text-white shadow-[0_14px_38px_rgba(255,106,0,0.34),inset_0_1px_0_rgba(255,255,255,0.3)] transition hover:translate-y-[-1px] hover:shadow-[0_18px_48px_rgba(255,106,0,0.48),inset_0_1px_0_rgba(255,255,255,0.35)] focus:outline-none focus:ring-4 focus:ring-[#ff6a00]/30 disabled:cursor-not-allowed disabled:opacity-70"
-          disabled={isSubmitting}
-          type="submit"
-        >
-          {isSubmitting ? (
-            <span className="h-5 w-5 animate-spin border-2 border-white/35 border-t-white" />
-          ) : (
-            <Lock className="h-6 w-6" />
-          )}
-          {isSubmitting ? "Signing in…" : onPasswordStep ? "Sign in" : "Check the code and sign in"}
-        </button>
-        )}
-
-        {biometricAvailable && (
-          <>
-            <div className="mt-4 flex items-center gap-4">
-              <span className="h-px flex-1 bg-white/12" />
-              <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/38">or</span>
-              <span className="h-px flex-1 bg-white/12" />
+          <div className={styles.slip}>
+            <div className={styles.cell}>
+              <label className={styles.label} htmlFor="login-id">HR ID, Login ID or Sato email</label>
+              <div className={styles.field}>
+                <UserRound aria-hidden="true" className={styles.icon} strokeWidth={1.45} />
+                <input
+                  aria-describedby={error ? "login-error" : undefined}
+                  aria-invalid={loginInvalid}
+                  autoComplete="username"
+                  className={styles.input}
+                  id="login-id"
+                  maxLength={maxLoginIdLength}
+                  name="loginId"
+                  onChange={(event) => onLoginIdChange(event.target.value)}
+                  placeholder="HR ID or name@satopharma.com"
+                  required
+                  type="text"
+                  value={loginId}
+                />
+              </div>
             </div>
+            <div className={styles.cell}>
+              <label className={styles.label} htmlFor="login-password">Password</label>
+              <div className={styles.field}>
+                <LockKeyhole aria-hidden="true" className={styles.icon} strokeWidth={1.45} />
+                <input
+                  aria-describedby={error ? "login-error" : undefined}
+                  aria-invalid={passwordInvalid}
+                  autoComplete="current-password"
+                  className={`${styles.input} ${styles.withShow}`}
+                  id="login-password"
+                  maxLength={maxPasswordLength}
+                  name="password"
+                  onChange={(event) => onPasswordChange(event.target.value)}
+                  required
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                />
+                <button
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className={styles.show}
+                  id="login-show-password"
+                  type="button"
+                  onClick={onTogglePassword}
+                >
+                  {showPassword ? <EyeOff aria-hidden="true" strokeWidth={1.6} /> : <Eye aria-hidden="true" strokeWidth={1.6} />}
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+          </div>
 
-            <button
-              className="mt-4 flex h-[52px] w-full items-center justify-center gap-3 whitespace-nowrap border border-white/16 bg-white/[0.045] text-base font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition hover:border-[#ff7900]/60 hover:bg-white/[0.075] focus:outline-none focus:ring-4 focus:ring-[#ff6a00]/24 disabled:cursor-not-allowed disabled:opacity-70"
-              disabled={isBiometricSubmitting || isSubmitting}
-              onClick={onBiometricSignIn}
-              type="button"
-            >
-              {isBiometricSubmitting ? (
-                <span className="h-5 w-5 animate-spin border-2 border-white/35 border-t-white" />
-              ) : (
-                <Fingerprint className="h-6 w-6 text-[#ff9a2f]" />
-              )}
-              {isBiometricSubmitting ? "Waiting for you…" : "Sign in with biometrics"}
-            </button>
-          </>
-        )}
+          <div className={styles.row}>
+            <TickBox checked={remember} id="remember-login" name="remember" onChange={onRememberChange}>
+              Remember login ID
+            </TickBox>
+            <a className={styles.link} href="/password-reset">
+              Set or reset my password
+            </a>
+          </div>
 
-        <p className="mt-5 flex items-center justify-center gap-3 text-center text-sm text-white/48">
-          <ShieldCheck className="h-5 w-5" />
-          Secure. Trusted. Built for performance.
-        </p>
-      </form>
-    </section>
+          <button className={styles.go} disabled={isSubmitting} type="submit">
+            {isSubmitting ? "Signing in…" : "Sign in"}
+          </button>
+        </>
+      ) : null}
+
+      {error && (
+        <Refusal id="login-error">{error}</Refusal>
+      )}
+
+      {biometricAvailable && (
+        <button
+          className={`${styles.quiet} ${styles.wide}`}
+          disabled={isBiometricSubmitting || isSubmitting}
+          onClick={onBiometricSignIn}
+          type="button"
+        >
+          <Fingerprint aria-hidden="true" strokeWidth={1.6} />
+          <span>{isBiometricSubmitting ? "Waiting for you…" : "Sign in with biometrics"}</span>
+        </button>
+      )}
+    </form>
   );
 }
 
-const secondStepInputClass =
-  "h-12 w-full border border-white/14 bg-white/[0.045] px-5 text-base text-white outline-none shadow-[inset_0_1px_18px_rgba(255,255,255,0.035)] transition placeholder:text-white/36 focus:border-[#ff7900] focus:bg-white/[0.065] focus:ring-4 focus:ring-[#ff6a00]/16";
-
-const secondStepQuietButtonClass =
-  "flex h-11 items-center justify-center gap-2 border border-white/16 bg-white/[0.045] px-4 text-sm font-bold text-white transition hover:border-[#ff7900]/60 hover:bg-white/[0.075] focus:outline-none focus:ring-4 focus:ring-[#ff6a00]/24";
+/** The page's own check box: the real one stays under it for the keyboard, the form and a screen reader. */
+function TickBox({ checked, children, id, name, onChange }: { checked: boolean; children: string; id: string; name: string; onChange: (value: boolean) => void }) {
+  return (
+    <label className={styles.tick} htmlFor={id}>
+      <input checked={checked} className="sr-only" id={id} name={name} onChange={(event) => onChange(event.target.checked)} type="checkbox" value="true" />
+      <span className={checked ? `${styles.box} ${styles.boxOn}` : styles.box}>
+        {checked ? <Check aria-hidden="true" className="h-[84%] w-[84%]" strokeWidth={2.4} /> : null}
+      </span>
+      {children}
+    </label>
+  );
+}
 
 /** Copies text, and says so on the button for two seconds. A browser that refuses is left as it was. */
 function useCopied(): [boolean, (text: string) => void] {
@@ -844,6 +682,7 @@ function SecondStepFields({
   code,
   error,
   invalid,
+  isSubmitting,
   onBackToPassword,
   onCodeChange,
   onTrustDeviceChange,
@@ -853,6 +692,7 @@ function SecondStepFields({
   code: string;
   error: string | null;
   invalid: boolean;
+  isSubmitting: boolean;
   onBackToPassword: () => void;
   onCodeChange: (value: string) => void;
   onTrustDeviceChange: (value: boolean) => void;
@@ -862,31 +702,28 @@ function SecondStepFields({
   const [copied, copy] = useCopied();
 
   return (
-    <div className="mt-5 space-y-4">
+    <>
       {setup ? (
-        <ol className="space-y-4 text-sm leading-6 text-white/82">
+        <ol className={styles.steps}>
           <li>
-            <span className="font-bold text-white">1. Open an authenticator app on your phone.</span>{" "}
+            <b>1. Open an authenticator app on your phone.</b>{" "}
             Google Authenticator and Microsoft Authenticator both work. Choose to add an account.
           </li>
           <li>
-            <span className="font-bold text-white">2. Scan this code with the app, or give it the key.</span>{" "}
+            <b>2. Scan this code with the app, or give it the key.</b>{" "}
             Type the key in, or open it in the app if you are reading this on the phone itself.
             <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start">
               <SecondStepQrCode otpauthUri={setup.otpauthUri} />
               <div className="flex-1 [overflow-wrap:anywhere]">
-                <span
-                  className="block break-words border border-white/14 bg-black/40 px-4 py-3 font-mono text-base font-bold tracking-[0.08em] text-[#ffb366]"
-                  data-second-step-key
-                >
+                <span className={styles.key} data-second-step-key>
                   {setup.secretForTyping}
                 </span>
-                <span className="mt-1 block text-white/52">Account name, if the app asks: {setup.account}</span>
-                <span className="mt-2 flex flex-wrap gap-2">
-                  <button className={secondStepQuietButtonClass} onClick={() => copy(setup.secret)} type="button">
+                <span className="mt-2 block">Account name, if the app asks: {setup.account}</span>
+                <span className="mt-3 flex flex-wrap gap-2">
+                  <button className={styles.quiet} onClick={() => copy(setup.secret)} type="button">
                     {copied ? "Key copied" : "Copy the key"}
                   </button>
-                  <a className={secondStepQuietButtonClass} href={setup.otpauthUri}>
+                  <a className={styles.quiet} href={setup.otpauthUri}>
                     Open in the app
                   </a>
                 </span>
@@ -894,72 +731,58 @@ function SecondStepFields({
             </div>
           </li>
           <li>
-            <span className="font-bold text-white">3. Type the 6-digit code the app now shows.</span>
+            <b>3. Type the 6-digit code the app now shows.</b>
           </li>
         </ol>
       ) : null}
 
-      <label className="block" htmlFor="login-second-step-code">
-        <span className="mb-2 block text-base font-semibold text-white">
-          {setup ? "Code from the app" : "Authenticator code"}
-        </span>
-        <span className="relative block">
-          <input
-            aria-describedby={error ? "login-error" : undefined}
-            aria-invalid={invalid}
-            autoCapitalize="characters"
-            autoComplete="one-time-code"
-            autoCorrect="off"
-            autoFocus
-            className={`${secondStepInputClass} pr-12 tracking-[0.18em]`}
-            id="login-second-step-code"
-            maxLength={maxSecondStepCodeLength}
-            name="secondStepCode"
-            onChange={(event) => onCodeChange(event.target.value)}
-            placeholder="123456"
-            spellCheck={false}
-            type="text"
-            value={code}
-          />
-          <KeyRound className="pointer-events-none absolute right-5 top-1/2 h-5 w-5 -translate-y-1/2 text-white/48" />
-        </span>
-      </label>
+      <div className={styles.slip}>
+        <div className={styles.cell}>
+          <label className={styles.label} htmlFor="login-second-step-code">
+            {setup ? "Code from the app" : "Authenticator code"}
+          </label>
+          <div className={styles.field}>
+            <ShieldCheck aria-hidden="true" className={styles.icon} strokeWidth={1.45} />
+            <input
+              aria-describedby={error ? "login-error" : undefined}
+              aria-invalid={invalid}
+              autoCapitalize="characters"
+              autoComplete="one-time-code"
+              autoCorrect="off"
+              autoFocus
+              className={`${styles.input} tracking-[0.14em]`}
+              id="login-second-step-code"
+              maxLength={maxSecondStepCodeLength}
+              name="secondStepCode"
+              onChange={(event) => onCodeChange(event.target.value)}
+              placeholder="123456"
+              spellCheck={false}
+              type="text"
+              value={code}
+            />
+          </div>
+        </div>
+      </div>
 
       {setup ? null : (
-        <p className="text-sm leading-6 text-white/52">
+        <p className={styles.hint}>
           No phone with you? Type one of your recovery codes here instead. Each one works once.
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <label className="flex cursor-pointer items-center gap-3 text-white/82" htmlFor="login-trust-device">
-          <input
-            checked={trustDevice}
-            className="peer sr-only"
-            id="login-trust-device"
-            name="trustDevice"
-            onChange={(event) => onTrustDeviceChange(event.target.checked)}
-            type="checkbox"
-            value="true"
-          />
-          <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center border bg-white/[0.035] transition peer-focus-visible:ring-4 peer-focus-visible:ring-[#ff6a00]/30 ${
-              trustDevice ? "border-[#ff7900] bg-[#ff7900]" : "border-white/22"
-            }`}
-          >
-            {trustDevice ? <span className="h-2.5 w-2.5 bg-white" /> : null}
-          </span>
+      <div className={styles.row}>
+        <TickBox checked={trustDevice} id="login-trust-device" name="trustDevice" onChange={onTrustDeviceChange}>
           Do not ask on this browser for 30 days
-        </label>
-        <button
-          className="font-semibold text-[#ff9a2f] underline-offset-4 transition hover:text-[#ffb366] hover:underline"
-          onClick={onBackToPassword}
-          type="button"
-        >
+        </TickBox>
+        <button className={styles.link} onClick={onBackToPassword} type="button">
           Use a different account
         </button>
       </div>
-    </div>
+
+      <button className={styles.go} disabled={isSubmitting} type="submit">
+        {isSubmitting ? "Signing in…" : "Check the code and sign in"}
+      </button>
+    </>
   );
 }
 
@@ -968,32 +791,24 @@ function RecoveryCodesStep({ codes, onSaved }: { codes: string[]; onSaved: () =>
   const [copied, copy] = useCopied();
 
   return (
-    <div className="mt-5 space-y-4">
-      <p className="text-sm leading-6 text-white/82">
+    <>
+      <p className={styles.steps}>
         You are signed in. Keep these ten codes somewhere safe that is not this phone or laptop: on paper, or in
         a password manager. They are shown only now.
       </p>
-      <ul className="grid grid-cols-2 gap-2 border border-white/14 bg-black/40 p-4" data-recovery-codes>
+      <ul className={styles.codes} data-recovery-codes>
         {codes.map((code) => (
-          <li className="break-all font-mono text-base font-bold tracking-[0.06em] text-[#ffb366]" key={code}>
+          <li className="break-all font-mono text-base font-bold tracking-[0.06em]" key={code}>
             {code}
           </li>
         ))}
       </ul>
-      <button className={`${secondStepQuietButtonClass} w-full`} onClick={() => copy(codes.join("\n"))} type="button">
+      <button className={`${styles.quiet} ${styles.wide}`} onClick={() => copy(codes.join("\n"))} type="button">
         {copied ? "Codes copied" : "Copy the codes"}
       </button>
-      <button
-        className="flex h-[52px] w-full items-center justify-center gap-3 bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] text-lg font-black text-white shadow-[0_14px_38px_rgba(255,106,0,0.34),inset_0_1px_0_rgba(255,255,255,0.3)] transition hover:translate-y-[-1px] focus:outline-none focus:ring-4 focus:ring-[#ff6a00]/30"
-        onClick={onSaved}
-        type="button"
-      >
-        <ShieldCheck className="h-6 w-6" />
+      <button className={`${styles.go} ${styles.goAlone}`} onClick={onSaved} type="button">
         I saved them. Continue
       </button>
-    </div>
+    </>
   );
 }
-
-
-

@@ -1,0 +1,891 @@
+/* The sign-in page and the password pages (owner, 25 Dec 2026: "take the good from here and the good from here"). Both halls,
+   the stones, the torches and the phoenix are the owner's own pictures, and so is the form in front of them: every box clear, so
+   the wall shows through it, with its sign and a line beside it, its name over it, and a small round corner. He drew those
+   corners; the rest of Phoenix is square. Nothing here shines or casts a shadow, and one button is shaded, his Sign in.
+   One typeface, Montserrat, with the round a and the barred G of his drawing (public/fonts/montserrat-OFL.txt).
+
+   Everything in a picture is placed in that hall's own pixels, and --k is the size of one of them here: so he is on his stone
+   and the letters are where he put them at every size. A phone, and a tablet held upright, has the hall over the form; from a
+   laptop up the hall is the whole window, --from is where its left edge stands, and the name stands on its floor. */
+
+@font-face {
+  font-family: "Montserrat Phoenix";
+  src: url("/fonts/montserrat-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Montserrat Phoenix";
+  src: url("/fonts/montserrat-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Montserrat Phoenix";
+  src: url("/fonts/montserrat-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+.page {
+  --night: #0f0a07;
+  --cell: rgb(244 228 205 / 5%);
+  --rule: #c9a98c; /* the edge of every box */
+  --bar: #846c59; /* the short line between a sign and its words */
+  --round: 10px;
+  --cream: #f4e4cd;
+  --sand: #dcb797;
+  --clay: #b08d78;
+  --flame: #dd7434;
+  --gold: #ee9a5b;
+  --red: #8f1f1a;
+  --ink: #17100e;
+  --margin: 22px;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  overflow: clip; /* the hall is wider than the window, and a hidden overflow still slides when a field takes the focus */
+  background: var(--night);
+  color: var(--cream);
+  color-scheme: dark;
+  accent-color: var(--flame);
+  caret-color: var(--flame);
+  font: 400 15px/1.45 "Montserrat Phoenix", "Segoe UI", sans-serif;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Pulled past its end on a phone, the page shows its own paper and not the app's white; its scroll bar is of the same ink. */
+:global(html):has(.page),
+:global(body):has(.page) {
+  background: #0f0a07;
+  scrollbar-color: #75523f #0f0a07;
+}
+
+.page ::selection {
+  background: var(--flame);
+  color: var(--ink);
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  container: poster / inline-size;
+}
+
+/* --- the hall over the form: a phone's own, 874 wide, and he and the stone take the first 866 of its height --- */
+
+/* As tall as it can be with the whole form still on the first screen, or on a short phone everything down to Sign in; and never
+   wider than the window by more than its side aisles. */
+.stage > * {
+  --k: calc(clamp(200px, max(100dvh - 420px, min(100dvh - 346px, 300px)), 98cqw) / 866);
+}
+
+/* The password pages and the authenticator step say more around their boxes, so on a short phone the hall gives up a little more to
+   keep their button in sight. */
+.stage:where(:has(.words, .hint)) > * {
+  --k: calc(clamp(186px, max(100dvh - 420px, min(100dvh - 384px, 300px)), 98cqw) / 866);
+}
+
+.stage > aside {
+  position: relative;
+  flex: none;
+  height: calc(866 * var(--k));
+}
+
+.hall,
+.bird {
+  position: absolute;
+}
+
+/* The arcade goes on at both sides, 200 more each, and the floor runs into the dark the form stands in. */
+.hall {
+  top: 0;
+  left: calc(50% - 637 * var(--k));
+  width: calc(1274 * var(--k));
+  height: calc(960 * var(--k));
+  background: url("/brand/phoenix-bird/hall-phone.webp") 0 0 / 100% 100%;
+  mask-image: linear-gradient(#000 88%, transparent), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-composite: intersect;
+}
+
+.bird {
+  top: calc(190 * var(--k));
+  left: calc(50% - 166 * var(--k));
+  width: calc(441 * var(--k));
+  aspect-ratio: 1050 / 1420;
+}
+
+/* --- the two torches: a phone's hang at 226 and 647, their rim at 282, a quarter of the size of the picture they are from --- */
+
+.torches {
+  pointer-events: none;
+}
+
+/* The fires' own light on the wall is in the hall's picture. This is where it falls, in black: it comes up as they sink. */
+.dusk {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 437 * var(--k));
+  width: calc(874 * var(--k));
+  height: calc(960 * var(--k));
+  background: url("/brand/phoenix-bird/dusk-phone.webp") 0 0 / 100% 100%;
+  opacity: 0;
+}
+
+.torch {
+  position: absolute;
+  top: calc(262 * var(--k));
+  left: calc(50% - 256 * var(--k));
+  width: calc(90 * var(--k));
+  aspect-ratio: 360 / 1200;
+}
+
+.torch[data-torch="far"] {
+  left: calc(50% + 165 * var(--k));
+}
+
+.torch > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Behind the basket's front bar and its horns, and standing on its rim. */
+.flame {
+  position: absolute;
+  top: -31.6%;
+  left: -4.2%;
+  width: 109%;
+  aspect-ratio: 392 / 496;
+}
+
+.flame > img {
+  width: 100%;
+  height: 100%;
+}
+
+.flame > canvas {
+  position: absolute;
+  max-width: none;
+}
+
+/* --- the name: gold letters, on a phone under the lamp and over his crest --- */
+
+/* The ring behind him begins at 179. The line under the name ends clear of it, as in the owner's own phone design: on a phone so
+   small that the line stops shrinking, the name gives way instead. */
+.title {
+  --line: max(12px, 29 * var(--k));
+  --name: min(469 * var(--k), (158 * var(--k) - 0.78 * var(--line)) * 900 / 257);
+  position: absolute;
+  top: calc(4 * var(--k));
+  right: 0;
+  left: 0;
+  z-index: 2;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* The capitals are 440 wide and in the middle; the feathers reach past them. */
+.name img {
+  display: block;
+  width: var(--name);
+  max-width: none;
+  height: auto;
+  margin-left: calc(50% - 0.471 * var(--name));
+}
+
+.tagline {
+  margin-top: calc(3 * var(--k));
+  color: #e6bf85;
+  font-size: var(--line);
+  line-height: 1;
+  /* Set as wide as the capitals over it: the 25 characters are 13.5em with nothing between them. */
+  letter-spacing: max(0px, (440 * var(--k) - 13.5em) / 25);
+}
+
+/* On a phone too short for that line to be read and still be no wider than the name, the name stands alone, as large as the ring
+   lets it, and the words are said to a screen reader. */
+@media (max-height: 620px) and (max-width: 1023px) {
+  .title {
+    --name: calc(520 * var(--k));
+  }
+
+  .tagline {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* --- the form --- */
+
+/* What a tall phone has left under the form is shared out between its lines, as he spaced them, and never left at the foot. */
+.stage > section {
+  --air: clamp(0px, (100dvh - 866 * var(--k) - 425px) / 6, 14px);
+  position: relative;
+  z-index: 3;
+  padding: var(--air) var(--margin) 28px;
+}
+
+.form {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.heading,
+.subheading,
+.words {
+  text-align: center;
+}
+
+.heading {
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* The password pages have longer headings, and most of them stay on one line this way. */
+.heading:has(+ .words) {
+  font-size: clamp(20px, 6.2cqw, 25px);
+}
+
+/* Setting the authenticator up and keeping its codes have the longest, over the most to read. */
+.longHeading {
+  font-size: clamp(17px, 5.3cqw, 24px);
+}
+
+.subheading,
+.words {
+  margin-top: 4px;
+  color: #ecd9c3;
+  font-size: 16px;
+}
+
+.subheading {
+  text-wrap: balance;
+}
+
+/* Even lines, so no word is ever left alone on the last one. */
+.words p {
+  text-wrap: balance;
+}
+
+.words p + p {
+  margin-top: 8px;
+}
+
+.words b {
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.slip {
+  margin-top: calc(15px + var(--air));
+}
+
+.cell + .cell {
+  margin-top: calc(11px + var(--air));
+}
+
+.label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+/* A box: its sign, a short line, then what is written. */
+.field {
+  --sign: 48px;
+  position: relative;
+}
+
+.field::before {
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: var(--sign);
+  z-index: 1;
+  width: 1px;
+  background: var(--bar);
+  content: "";
+  pointer-events: none;
+}
+
+.icon {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--sign) / 2);
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  color: var(--cream);
+  pointer-events: none;
+  translate: -50% -50%;
+}
+
+.input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px 0 calc(var(--sign) + 13px);
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  background: transparent;
+  color: var(--cream);
+  font: inherit;
+  font-size: 16px; /* never less: an iPhone zooms the whole page into a smaller one */
+  outline: 2px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color 140ms ease-out;
+}
+
+/* The dots of a hidden password, each on its own. */
+.input[type="password"] {
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.input::placeholder {
+  color: #d9c6b1;
+  font-weight: 400;
+  /* The longest hint is 17.32em, and the sign, the line and the box's own edges take 75px: whole on the narrowest phone too. */
+  font-size: min(16px, (100cqw - 2 * var(--margin) - 78px) / 17.32);
+  letter-spacing: normal;
+  opacity: 1;
+}
+
+.input:hover {
+  background: var(--cell);
+}
+
+.input:focus {
+  outline-color: var(--flame);
+}
+
+.input[aria-invalid="true"] {
+  border-color: #e4573a;
+  outline-color: #e4573a;
+}
+
+/* A saved name and password are filled in by the browser, which paints its own pale box over the wall: told to take a week over
+   it, it never arrives, and the box stays clear. */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--cream);
+  transition: background-color 604800s;
+}
+
+.withShow {
+  padding-right: 108px;
+}
+
+.show {
+  position: absolute;
+  top: 25%;
+  right: 4px;
+  bottom: 25%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  border-left: 1px solid var(--bar);
+  color: var(--cream);
+  font-size: 15px;
+}
+
+/* The line is short and the place to press is not. */
+.show::after {
+  position: absolute;
+  inset: -12px 0;
+  content: "";
+}
+
+.show svg {
+  width: 21px;
+  height: 21px;
+}
+
+.go {
+  display: block;
+  width: 100%;
+  padding: 0 18px;
+  height: 50px;
+  border: 1px solid #cf6f3f;
+  border-radius: var(--round);
+  background: linear-gradient(90deg, transparent, rgb(20 0 0 / 27%)), linear-gradient(#d86c2e, #a14717);
+  color: #fdeedb;
+  font-size: 19px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.go:hover {
+  background: linear-gradient(90deg, transparent, rgb(20 0 0 / 27%)), linear-gradient(#ca6228, #923d12);
+}
+
+.go:disabled {
+  cursor: progress;
+}
+
+.slip + .go,
+.row + .go,
+.goAlone {
+  margin-top: calc(13px + var(--air));
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  background: transparent;
+  color: var(--cream);
+  font-size: 15px;
+  transition: background-color 140ms ease-out;
+}
+
+.quiet:hover {
+  background: var(--cell);
+}
+
+.quiet:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.wide {
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: calc(13px + var(--air));
+  font-size: 16px;
+}
+
+/* The fingerprint, the same short line, and the words. */
+.wide svg {
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+}
+
+.wide svg + span {
+  padding-left: 17px;
+  border-left: 1px solid var(--bar);
+  line-height: 24px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-top: calc(9px + var(--air) / 2);
+  font-size: clamp(12px, 3.35cqw, 14px); /* the two of them on one line, as he drew them */
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 11px; /* half the box's own width between them, as he drew it */
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.boxOn {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.link {
+  padding: 3px 0;
+  color: var(--gold);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+.link:hover {
+  color: #f7b988;
+}
+
+.show:focus-visible,
+.go:focus-visible,
+.quiet:focus-visible,
+.link:focus-visible,
+.tick input:focus-visible + .box {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+.error {
+  margin-top: 13px;
+  scroll-margin-block: 16px;
+  padding: 11px 16px 12px;
+  border-radius: var(--round);
+  background: var(--red);
+  color: var(--cream);
+}
+
+/* --- the second step --- */
+
+.steps {
+  margin-top: 22px;
+  color: var(--sand);
+  font-size: 15px;
+}
+
+.steps li + li {
+  margin-top: 16px;
+}
+
+.steps b {
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.key {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  background: var(--cell);
+  color: var(--gold);
+  font: 700 16px/1.5 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin-top: 12px;
+  color: var(--sand);
+  text-wrap: balance;
+  font-size: 15px;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  background: var(--cell);
+}
+
+.notice {
+  margin-top: 20px;
+  padding-left: 18px;
+  color: var(--cream);
+}
+
+.goLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 26px;
+}
+
+/* The narrowest phones give up a little of their edge for that. */
+@media (max-width: 345px) {
+  .page {
+    --margin: 14px;
+  }
+
+  .row {
+    column-gap: 6px;
+    font-size: 11.5px;
+    letter-spacing: -0.015em;
+  }
+
+  .tick {
+    gap: 6px;
+  }
+
+  .box {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* --- from a laptop up: the hall fills the window, the name stands on its floor and the form under its second light --- */
+
+@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) {
+  .page {
+    --tall: max(100dvh, 620px);
+  }
+
+  .stage {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    width: min(100%, 1672 / 941 * var(--tall));
+    min-height: var(--tall);
+  }
+
+  .stage > * {
+    --k: calc(var(--tall) / 941);
+    --form: clamp(360px, 32cqw, 530px);
+    --u: clamp(0.72px, var(--tall) / 858, 1.15px); /* one of the form's own pixels: all of it stands over the name */
+    /* A window narrower than the hall loses a little of its left side and more of its right. */
+    --from: min(0px, (100cqw - 1672 * var(--k)) * 0.2);
+  }
+
+  /* A form longer than the window (an authenticator to set up) scrolls in front of the hall, and the hall stays. */
+  .stage > aside {
+    position: sticky;
+    top: 0;
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: start;
+    height: var(--tall);
+    pointer-events: none;
+  }
+
+  /* The picture goes on past the hall at both sides, 214 more each. */
+  .hall {
+    left: calc(var(--from) - 214 * var(--k));
+    width: calc(2100 * var(--k));
+    height: calc(941 * var(--k));
+    background-image: url("/brand/phoenix-bird/hall.webp");
+    mask-image: none;
+  }
+
+  .dusk {
+    left: var(--from);
+    width: calc(1672 * var(--k));
+    height: calc(941 * var(--k));
+    background-image: url("/brand/phoenix-bird/dusk.webp");
+  }
+
+  /* Here they hang at 231.5 and 821, their rim at 150. His wing is in front of the foot of the first. */
+  .torch {
+    top: calc(128.4 * var(--k));
+    left: calc(var(--from) + 182.9 * var(--k));
+    width: calc(97.2 * var(--k));
+  }
+
+  /* In a narrow window the second steps aside, or its fire burns in the heading. */
+  .torch[data-torch="far"] {
+    left: min(var(--from) + 772.4 * var(--k), 95.8cqw - var(--form) - 97.2 * var(--k) - 18px);
+  }
+
+  .bird {
+    top: calc(49 * var(--k));
+    left: calc(var(--from) + 92 * var(--k));
+    width: calc(696 * var(--k));
+    aspect-ratio: 1200 / 1416;
+  }
+
+  .stage > section {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 1.5dvh 4.2cqw 3dvh;
+  }
+
+  /* A refusal has its own line, and the form draws in for it instead of pushing the page into a scroll bar. */
+  .stage > section:has(.error) {
+    --u: clamp(0.65px, var(--tall) / 970, 1.15px);
+    padding-block: 10px 0;
+  }
+
+  .form {
+    width: var(--form);
+    max-width: none;
+    margin: 0;
+  }
+
+  .heading,
+  .subheading,
+  .words {
+    text-align: left;
+  }
+
+  .heading {
+    font-size: min(50 * var(--u), var(--form) / 8.9);
+  }
+
+  .heading:has(+ .words) {
+    font-size: min(36 * var(--u), var(--form) / 11.6);
+  }
+
+  .longHeading {
+    font-size: calc(var(--form) / 17.2);
+  }
+
+  .subheading,
+  .words {
+    margin-top: calc(4 * var(--u));
+    font-size: max(15px, 23 * var(--u));
+  }
+
+  /* Whole sentences, not a line. */
+  .words {
+    margin-top: calc(8 * var(--u));
+    font-size: max(15px, 17.5 * var(--u));
+  }
+
+  .longHeading + .subheading {
+    font-size: 15px;
+  }
+
+  .slip {
+    margin-top: calc(25 * var(--u));
+  }
+
+  .cell + .cell {
+    margin-top: calc(20 * var(--u));
+  }
+
+  .label {
+    margin-bottom: calc(8 * var(--u));
+    font-size: max(14px, 18 * var(--u));
+    line-height: 1.25;
+  }
+
+  .field {
+    --sign: calc(64 * var(--u));
+  }
+
+  .icon {
+    width: calc(29 * var(--u));
+    height: calc(29 * var(--u));
+  }
+
+  .wide svg,
+  .show svg {
+    width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
+  }
+
+  .input {
+    height: calc(54 * var(--u));
+    padding-left: calc(var(--sign) + 18 * var(--u));
+    font-size: max(16px, 17.5 * var(--u));
+  }
+
+  .input::placeholder {
+    font-size: min(var(--form) / 23.5, max(14.5px, 16.5 * var(--u)));
+  }
+
+  .withShow {
+    padding-right: calc(66px + 58 * var(--u));
+  }
+
+  .show {
+    font-size: max(15px, 17 * var(--u));
+  }
+
+  .box {
+    width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
+  }
+
+  .row {
+    margin-top: calc(17 * var(--u));
+    font-size: min((var(--form) - 37 * var(--u) - 10px) / 22.9, max(14px, 16 * var(--u)));
+  }
+
+  .tick {
+    gap: calc(13 * var(--u));
+  }
+
+  .go {
+    height: calc(56 * var(--u));
+    font-size: max(18px, 22.5 * var(--u));
+  }
+
+  .slip + .go,
+  .row + .go,
+  .goAlone {
+    margin-top: calc(20 * var(--u));
+  }
+
+  .wide {
+    min-height: calc(54 * var(--u));
+    margin-top: calc(18 * var(--u));
+    font-size: max(15px, 18 * var(--u));
+  }
+
+  /* The step runs from his stone to the form's right edge, and its foot is on the floor 73 above the picture's end. */
+  .stage > .title {
+    position: relative;
+    top: auto;
+    z-index: 1;
+    grid-area: 2 / 1;
+    margin-left: calc(var(--from) + 842 * var(--k));
+    padding-right: 4.2cqw;
+    text-align: left;
+  }
+
+  /* All in shares of the step: the feathers reach past its end and stand beside the form's foot, and the floor under the step
+     is in the picture. */
+  .name img {
+    width: 104.26%;
+    margin: -9% 0 calc(73 * var(--k) - 9.31%);
+  }
+
+  /* Here the line is inlaid in the step. */
+  .tagline {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* In a window nearly as tall as it is wide the form stands over the ring's bright edge, so the hall is dimmer under it. */
+@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) and (max-aspect-ratio: 3 / 2) {
+  .hall {
+    --here: calc(214 * var(--k) - var(--from));
+    mask-image: linear-gradient(90deg, #000 calc(44cqw + var(--here)), rgb(0 0 0 / 14%) calc(60cqw + var(--here)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input,
+  .go,
+  .quiet {
+    transition: none;
+  }
+}
