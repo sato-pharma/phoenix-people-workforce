@@ -29,7 +29,7 @@ export function ApprovalRoutesPanel({ chart: id }: { chart: ApprovalChartId }) {
               className={cn(
                 "min-h-10 border px-3 py-1.5 text-left text-sm font-bold transition",
                 entry.id === route.id
-                  ? "border-phx-ink bg-phx-ink text-white"
+                  ? "border-phx-ink bg-phx-ink text-phx-surface"
                   : "border-phx-line-strong bg-white text-phx-ink-2 hover:border-phx-ink hover:text-phx-ink",
               )}
               key={entry.id}

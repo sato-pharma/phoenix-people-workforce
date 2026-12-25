@@ -20,6 +20,7 @@ import { stripComments } from "./support/comment-strip.ts";
  *   2. Every chart is on a page, and no page asks for one that does not exist.
  *   3. 🔴 No chart is on a screen a medical rep opens in Phoenix CRM.
  *   4. Two routes that code keeps as a list are held to that list.
+ *   5. The chart and its buttons can be read under the portal's Dark switch.
  */
 
 const REP_SCREENS = /src\/components\/phoenix-crm\/(plan-|list-|visit|my-map|home|today)|native-visit|rep-development-record/;
@@ -122,5 +123,21 @@ export function runApprovalChartsTests() {
   for (const { action } of AUTOMATED_PAYROLL_RUN_TRANSITIONS) {
     const words = { cancel: "Cancelled", confirm_part1: "Part 1 confirmed", confirm_part2: "Ready to publish", publish: "Published", reopen_part1: "Part 1 opened again", reopen_part2: "Part 2 opened again" }[action];
     assert.ok(run.includes(words), `the payroll chart shows ${action}`);
+  }
+
+  // ── 5. Readable under the portal's Dark switch ────────────────────────────────────────────────
+  // --phx-ink turns white there and a plain white does not turn over, so the two together are white on white.
+  const drawnBy = ["src/components/workflow-control/workflow-chart.tsx", "src/components/approval-charts/approval-routes-panel.tsx", "src/components/approval-charts/approval-tabs.tsx"];
+  for (const path of drawnBy) {
+    const code = stripComments(readFileSync(path, "utf8"));
+    assert.doesNotMatch(code, /\bfill-white\b/, `${path}: a drawn white stays white in Dark, under words that turn white too`);
+    assert.doesNotMatch(code, /bg-phx-ink[^"`]*\btext-white\b/, `${path}: white words on --phx-ink cannot be read in Dark`);
+  }
+  // The red box and the words beside an arrow are recoloured by the dark theme's own rules for drawings, which read a colour written as an attribute.
+  const dark = readFileSync("src/styles/portal-dark.css", "utf8").toLowerCase();
+  const chartCode = readFileSync(drawnBy[0], "utf8");
+  for (const [name, hex] of [["fill", "#FEF2F2"], ["stroke", "#B91C1C"], ["fill", "#991B1B"], ["fill", "#C2410C"]]) {
+    assert.ok(chartCode.includes(`${name}: "${hex}"`), `the chart carries ${name} ${hex} as an attribute`);
+    assert.ok(dark.includes(`[${name}="${hex.toLowerCase()}" i]`), `and the dark theme recolours ${name} ${hex}`);
   }
 }

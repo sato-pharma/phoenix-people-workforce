@@ -23,7 +23,11 @@ import { cn } from "@/lib/utils";
  *
  * THE LIBRARY LOADS ONLY WHEN SOMEONE OPENS THE CHART, and a failed load says so and lists the steps in words.
  *
- * SQUARE, IN PHOENIX'S OWN COLOURS. bpmn-js draws round boxes and circles; `drawChart` draws every box itself.
+ * SQUARE, IN PHOENIX'S OWN COLOURS. bpmn-js draws round boxes and circles; `drawNode` draws every box itself.
+ *
+ * LIGHT AND DARK. The employee portal has a Dark switch, so every fill is a --phx- colour that turns over with it and
+ * never `fill-white`, which does not. The red box and the words beside an arrow carry theirs as attributes: that
+ * is what the dark theme recolours in a drawing (scripts/lib/portal-dark-palette.mjs).
  *
  * NO SIDEWAYS SCROLL AND NO CAPTURED WHEEL: the plain viewer is used, never the navigated one, and the chart is
  * scaled to the width it is given.
@@ -34,18 +38,23 @@ const SVG = "http://www.w3.org/2000/svg";
 const BOX_LOOK: Readonly<Record<ChartNodeKind, string>> = {
   decision: "fill-phx-accent stroke-phx-accent",
   done: "fill-phx-ink stroke-phx-ink",
-  leaves: "fill-white stroke-phx-ink-soft",
-  refused: "fill-[#FEF2F2] stroke-[#B91C1C]",
+  leaves: "fill-phx-surface stroke-phx-ink-soft",
+  refused: "",
   start: "fill-phx-ink stroke-phx-ink",
-  step: "fill-white stroke-phx-line-strong",
+  step: "fill-phx-surface stroke-phx-line-strong",
 };
 
+const REFUSED_BOX = { fill: "#FEF2F2", stroke: "#B91C1C" } as const;
+const REFUSED_WORDS = { fill: "#991B1B" } as const;
+/** --phx-accent-press in Light; the dark theme lifts it, where the token itself stays a shade too deep to read. */
+const ARROW_WORDS = { fill: "#C2410C" } as const;
+
 const TEXT_LOOK: Readonly<Record<ChartNodeKind, string>> = {
-  decision: "fill-white",
-  done: "fill-white",
+  decision: "fill-phx-accent-ink",
+  done: "fill-phx-surface",
   leaves: "fill-phx-ink-2",
-  refused: "fill-[#991B1B]",
-  start: "fill-white",
+  refused: "",
+  start: "fill-phx-surface",
   step: "fill-phx-ink",
 };
 
@@ -72,6 +81,7 @@ function drawNode(into: SVGElement, node: ChartNode): SVGElement {
           width: node.width,
           x: 0,
           y: 0,
+          ...(node.kind === "refused" ? REFUSED_BOX : {}),
         });
   into.appendChild(box);
   const total = node.lines.reduce((sum, line) => sum + (line.strong ? CHART_STRONG_LINE : CHART_PLAIN_LINE), 0);
@@ -89,6 +99,7 @@ function drawNode(into: SVGElement, node: ChartNode): SVGElement {
           "text-anchor": "middle",
           x: node.width / 2,
           y: y - 4,
+          ...(node.kind === "refused" ? REFUSED_WORDS : {}),
         },
         line.text,
       ),
@@ -121,7 +132,7 @@ function drawEdge(into: SVGElement, edge: ChartEdge): SVGElement {
     into.appendChild(
       part(
         "text",
-        { class: "fill-phx-accent-press", "font-size": 12, "font-weight": 600, x: edge.labelAt.x, y: edge.labelAt.y + (index + 1) * CHART_PLAIN_LINE - 4 },
+        { ...ARROW_WORDS, "font-size": 12, "font-weight": 600, x: edge.labelAt.x, y: edge.labelAt.y + (index + 1) * CHART_PLAIN_LINE - 4 },
         text,
       ),
     );
