@@ -36,6 +36,7 @@ import { dayScanSlices, readCompanyWindow } from "@/lib/crm/reads";
 import { planEntryKeysetAfter } from "@/lib/crm/plan-entry-keyset";
 import { loadContactPlacements } from "@/lib/crm/reps-list";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
+import { isMissingRpcError } from "@/lib/supabase/errors";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { quotedOrClause } from "@/lib/supabase/search-filter";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
@@ -252,9 +253,13 @@ export function summarisePlans(
     summaries.push(summary);
   }
 
-  // Pending first — the board exists to clear a backlog, and the owner's standing rule is that a
-  // screen answers its own question without the reader sorting it. Then newest, then rep name.
-  summaries.sort((left, right) => {
+  return sortPlanSummaries(summaries);
+}
+
+/** Pending first — the board exists to clear a backlog, and the owner's standing rule is that a
+ * screen answers its own question without the reader sorting it. Then newest, then rep name. */
+function sortPlanSummaries(summaries: PlanSummary[]): PlanSummary[] {
+  return summaries.sort((left, right) => {
     const leftPending = left.status === PLAN_STATUS_NEW ? 0 : 1;
     const rightPending = right.status === PLAN_STATUS_NEW ? 0 : 1;
     if (leftPending !== rightPending) return leftPending - rightPending;
@@ -263,7 +268,6 @@ export function summarisePlans(
     if (leftKey !== rightKey) return rightKey.localeCompare(leftKey);
     return left.repName.localeCompare(right.repName);
   });
-  return summaries;
 }
 
 const SUMMARY_COLUMNS =
@@ -331,7 +335,7 @@ async function fetchPlanRows(input: {
   // branch. So the window is split into days instead, each read by cursor, which is the posture the
   // visits and check-in doors already use (`readCompanyWindow` in reads.ts) and which the plan SCAN
   // in rep-doctor-lists.ts took for this same fault on 2026-10-01. The probe keeps a small window
-  // (the Reps Weekly Plans tab asks for about seventy plans) at exactly one request.
+  // at exactly one request. (The Reps Weekly Plans tab never fitted it, and asks `phx_crm_week_plans`.)
   //
   // The days are disjoint and cover `[start, end]` exactly, and a null `plan_date` is excluded by
   // `.eq("plan_date", day)` precisely as it was by the `gte`/`lte` pair, so the union is the same
@@ -487,21 +491,88 @@ export async function getWeeklyPlansForWeek(input: {
   weekStart: string;
 }): Promise<PlanSummary[]> {
   if (input.scope.kind === "none") return [];
+  // ONE STATEMENT (25 Dec 2026, "Find why it's slow"): the database folds the calls into plans. The app
+  // used to read five weeks of every rep's calls and fold them itself — 54 requests and 22,144 rows to
+  // print 86 plans, 4.5 to 7 s. Never go back to it; it stays below for a database without the function.
+  const { data, error } = await getSupabaseAdmin().rpc(WEEK_PLANS_RPC, {
+    p_agent_hr_ids: input.scope.kind === "agents" ? [...input.scope.agentHrIds] : null,
+    p_margin_days: WEEK_PLAN_MARGIN_DAYS,
+    p_week_end: input.weekEnd,
+    p_week_start: input.weekStart,
+  });
+  if (error) {
+    if (isMissingRpcError(error)) return attachPhoenixPlanState(await readWeekPlansByPages(input));
+    if (isPlanSchemaMissing(error)) return [];
+    throw new Error(`Could not read the week's plans: ${error.message}`);
+  }
+  // Anything but an array is a broken answer, never "nobody filed a plan": that sentence accuses people.
+  if (!Array.isArray(data)) throw new Error("Could not read the week's plans: the answer was not a list.");
+  return attachPhoenixPlanState(sortPlanSummaries((data as WeekPlanTuple[]).map(weekPlanFromTuple)));
+}
+
+const WEEK_PLANS_RPC = "phx_crm_week_plans";
+
+/**
+ * How far each side of the week the function looks. A plan is a week at most, so six days before show
+ * any plan that was already running (it belongs to the week it STARTED in, and is left out whole), and
+ * six days after hold the rest of one that starts on the week's last day.
+ */
+const WEEK_PLAN_MARGIN_DAYS = 6;
+
+/** One plan as the function returns it. The order is the function's; `weekPlanFromTuple` is the one reader. */
+export type WeekPlanTuple = [
+  crmPlanId: number,
+  agentCrmId: number | null,
+  agentHrId: string | null,
+  status: number | null,
+  month: number | null,
+  year: number | null,
+  firstDate: string | null,
+  lastDate: string | null,
+  entries: number,
+  contacts: number,
+  syncedAt: string | null,
+];
+
+/** The function's tuple as the summary `summarisePlans` builds from the calls. Pure; exported for its test. */
+export function weekPlanFromTuple(tuple: WeekPlanTuple): PlanSummary {
+  const [crmPlanId, agentCrmId, agentHrId, status, month, year, firstDate, lastDate, entries, contacts, syncedAt] = tuple;
+  return {
+    // Null for a rep hired after the CRM cutover, exactly as the row itself says (`newHirePlanKey`).
+    agentCrmId: agentCrmId as number,
+    agentHrId,
+    contacts: Number(contacts),
+    crmPlanId: Number(crmPlanId),
+    entries: Number(entries),
+    firstDate,
+    kind: "weekly",
+    lastDate,
+    month,
+    repName: "",
+    status,
+    syncedAt,
+    year,
+  };
+}
+
+/** The pre-function read, kept only for a database that has not got `phx_crm_week_plans` yet. */
+async function readWeekPlansByPages(input: {
+  scope: PlanVerificationScope;
+  weekEnd: string;
+  weekStart: string;
+}): Promise<PlanSummary[]> {
   const rows = await fetchPlanRows({
     kind: "weekly",
     scope: input.scope,
     // The margin is the same belt-and-braces the month window uses: fetch wider, then keep only
-    // plans that START in the week. No plan in production crosses a Saturday, so the margin costs
-    // a few rows and buys correctness if one ever does.
+    // plans that START in the week.
     window: {
       end: addDays(input.weekEnd, PLAN_STRADDLE_MARGIN_DAYS),
       kind: "dates",
       start: addDays(input.weekStart, -PLAN_STRADDLE_MARGIN_DAYS),
     },
   });
-  return attachPhoenixPlanState(
-    summarisePlans(rows, { keepRange: { end: input.weekEnd, start: input.weekStart }, kind: "weekly" }),
-  );
+  return summarisePlans(rows, { keepRange: { end: input.weekEnd, start: input.weekStart }, kind: "weekly" });
 }
 
 const PHOENIX_PLAN_STATUSES: ReadonlySet<string> = new Set<PhoenixCrmPlanStatus>(["draft", "submitted", "approved", "returned"]);

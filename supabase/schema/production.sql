@@ -30221,6 +30221,57 @@ ALTER FUNCTION public.phx_crm_rep_list_summary_groups() OWNER TO postgres;
 COMMENT ON FUNCTION public.phx_crm_rep_list_summary_groups() IS 'The open crm_contact_assignments rows grouped by (agent_hr_id, agent_crm_id, list_type), as one jsonb array of [first_id, agent_crm_id, agent_hr_id, list_type, rows, synced_at] ordered by first_id. Read by getRepListSummaries (src/lib/crm/contact-lists.ts). See supabase/migrations/20261123160756_crm_rep_contact_list_summaries_in_one_statement.sql.';
 
 --
+-- Name: phx_crm_week_plans(date, date, integer, text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with plans as (
+    select
+      e.crm_plan_id,
+      (array_agg(e.agent_crm_id order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as agent_crm_id,
+      (array_agg(e.agent_hr_id order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as agent_hr_id,
+      (array_agg(e.plan_status order by e.synced_at desc nulls last, e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as plan_status,
+      (array_agg(e.plan_month order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as plan_month,
+      (array_agg(e.plan_year order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as plan_year,
+      min(e.plan_date) as first_date,
+      max(e.plan_date) as last_date,
+      count(*) as entries,
+      count(distinct e.contact_crm_id) as contacts,
+      max(e.synced_at) as synced_at,
+      min(e.crm_plan_entry_id) as first_entry
+    from public.crm_plan_entries_unified e
+    where e.plan_kind = 'weekly'
+      and e.plan_date between p_week_start - p_margin_days and p_week_end + p_margin_days
+      and e.crm_plan_id is not null
+      and (p_agent_hr_ids is null or e.agent_hr_id = any (p_agent_hr_ids))
+    group by e.crm_plan_id
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(
+        p.crm_plan_id, p.agent_crm_id, p.agent_hr_id, p.plan_status, p.plan_month, p.plan_year,
+        p.first_date, p.last_date, p.entries, p.contacts, p.synced_at
+      )
+      order by p.first_entry, p.crm_plan_id
+    ),
+    '[]'::jsonb
+  )
+  from plans p
+  where p.first_date between p_week_start and p_week_end;
+$$;
+
+ALTER FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) IS 'The weekly plans that START inside one field week, one tuple per plan: [crm_plan_id, agent_crm_id, agent_hr_id, plan_status, plan_month, plan_year, first_date, last_date, entries, contacts, synced_at]. Read by getWeeklyPlansForWeek (src/lib/crm/plan-board.ts), which applies the viewer''s scope through p_agent_hr_ids (null = everyone). See supabase/migrations/20261225023613_phx_crm_week_plans_in_one_statement.sql.';
+
+--
 -- Name: phx_custody_item_values_valid(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -70651,6 +70702,26 @@ ALTER TABLE public.milestone_notice_marks OWNER TO postgres;
 COMMENT ON TABLE public.milestone_notice_marks IS 'One row per viewer per milestone occasion, written when that viewer opens the milestones page. This is what stops the daily reminder: the owner chose opening the page as the acknowledgement ("when I open it and the system confirm I see it, this pumping stops", 2026-09-23). Idempotent — on conflict do nothing.';
 
 --
+-- Name: module_launches; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.module_launches (
+    nav_key text NOT NULL,
+    label text NOT NULL,
+    live_at timestamp with time zone,
+    recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT module_launches_nav_key_check CHECK ((nav_key ~~ '/%'::text))
+);
+
+ALTER TABLE public.module_launches OWNER TO postgres;
+
+--
+-- Name: TABLE module_launches; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.module_launches IS 'Every page the sidebars offer. live_at = when a new page was first served in production (the bell notice and the New sign read it); null = it was already there.';
+
+--
 -- Name: monthly_closing_publications; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -85818,6 +85889,13 @@ ALTER TABLE ONLY public.milestone_notice_marks
 COMMENT ON CONSTRAINT milestone_notice_marks_pkey ON public.milestone_notice_marks IS 'One viewer, one occasion. `derived_on` is the ARITHMETIC''s date, never the typed `milestone_on` — keying on the typed date would mint a second occasion from one keystroke and restart the reminder for somebody already congratulated (owner, 2026-09-23). Promoted from the identical unique constraint on 2026-09-27 so the table has the primary key `check:schema-shape` requires.';
 
 --
+-- Name: module_launches module_launches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.module_launches
+    ADD CONSTRAINT module_launches_pkey PRIMARY KEY (nav_key);
+
+--
 -- Name: monthly_closing_drift_acknowledgements monthly_closing_drift_acknowledgements_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -94029,6 +94107,12 @@ CREATE INDEX mkt_cust_do_transfers_direct_order_validation_id_fk_idx ON public.m
 --
 
 CREATE INDEX mkt_cust_do_transfers_marketing_pharmacy_id_fk_idx ON public.marketing_customer_direct_order_transfers USING btree (marketing_pharmacy_id);
+
+--
+-- Name: module_launches_live_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX module_launches_live_at_idx ON public.module_launches USING btree (live_at) WHERE (live_at IS NOT NULL);
 
 --
 -- Name: monthly_closing_drift_ack_line_period_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -106827,6 +106911,12 @@ ALTER TABLE public.milestone_card_prints ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.milestone_notice_marks ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: module_launches; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.module_launches ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: monthly_closing_drift_acknowledgements; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -113935,6 +114025,13 @@ REVOKE ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() TO service_role;
 
 --
+-- Name: FUNCTION phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) TO service_role;
+
+--
 -- Name: FUNCTION phx_custody_item_values_valid(v jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -119332,6 +119429,12 @@ GRANT ALL ON TABLE public.milestone_card_prints TO service_role;
 --
 
 GRANT ALL ON TABLE public.milestone_notice_marks TO service_role;
+
+--
+-- Name: TABLE module_launches; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.module_launches TO service_role;
 
 --
 -- Name: TABLE monthly_closing_publications; Type: ACL; Schema: public; Owner: postgres
