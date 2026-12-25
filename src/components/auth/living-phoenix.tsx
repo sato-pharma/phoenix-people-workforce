@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { HallPicture } from "@/components/auth/hall-picture";
 import { canvasBox, wakePhoenix } from "@/lib/ui/living-phoenix-canvas";
 import { AWAY, HALL_PHOENIX, PHONE, PHONE_PHOENIX, type PhoenixFigure } from "@/lib/ui/living-phoenix-figures";
 import type { PhoenixGaze, PhoenixMood } from "@/lib/ui/living-phoenix-pose";
@@ -140,10 +141,7 @@ export function LivingPhoenix({ leaving = false, peeking = false, refused = fals
 
   return (
     <div aria-hidden="true" className="pointer-events-none relative h-full w-full select-none">
-      <picture>
-        <source media={PHONE} srcSet={PHONE_PHOENIX.files.still} />
-        <img alt="" className={`h-full w-full ${awake ? "invisible" : ""}`} fetchPriority="high" height={HALL_PHOENIX.picture.height} ref={still} src={HALL_PHOENIX.files.still} width={HALL_PHOENIX.picture.width} />
-      </picture>
+      <HallPicture className={`h-full w-full ${awake ? "invisible" : ""}`} fetchPriority="high" height={HALL_PHOENIX.picture.height} onto={still} phone={PHONE_PHOENIX.files.still} wide={HALL_PHOENIX.files.still} width={HALL_PHOENIX.picture.width} />
       <canvas className={`absolute max-w-none ${awake ? "" : "invisible"}`} ref={canvas} style={canvasBox(awake ?? HALL_PHOENIX)} />
     </div>
   );

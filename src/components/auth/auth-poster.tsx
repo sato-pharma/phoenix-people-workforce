@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { preload } from "react-dom";
 
 import styles from "@/components/auth/auth-poster.module.css";
+import { HallPicture } from "@/components/auth/hall-picture";
 import { HallTorches } from "@/components/auth/hall-torches";
 import { LivingPhoenix } from "@/components/auth/living-phoenix";
 import { systemIdentity, systemUiText } from "@/config/system-settings";
-import { PHONE } from "@/lib/ui/living-phoenix-figures";
 
 type Feels = { leaving?: boolean; peeking?: boolean; refused?: boolean };
 
@@ -25,10 +25,7 @@ export function PhoenixHall({ children, heading = false, ...feels }: Feels & { c
       <div className={styles.stage}>
         <header className={styles.title}>
           <Name className={styles.name}>
-            <picture>
-              <source media={PHONE} srcSet="/brand/phoenix-bird/name-phone.webp" />
-              <img alt={systemIdentity.brandName} height={757} src="/brand/phoenix-bird/name.webp" width={1840} />
-            </picture>
+            <HallPicture alt={systemIdentity.brandName} height={757} phone="/brand/phoenix-bird/name-phone.webp" wide="/brand/phoenix-bird/name.webp" width={1840} />
           </Name>
           <p className={styles.tagline}>{systemUiText.login.tagline}</p>
         </header>
