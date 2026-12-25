@@ -82,6 +82,7 @@ import {
   type CrmStep,
 } from "@/components/phoenix-crm/step-form";
 import { releaseTimetableExtras } from "@/components/phoenix-crm/timetable-extra-photos";
+import { OtherDaysQuestion, useOtherDaysQuestion } from "@/components/phoenix-crm/other-days-question";
 import { timingsToDrafts } from "@/components/phoenix-crm/timings-editor";
 import {
   CrmBackBar,
@@ -564,6 +565,8 @@ export function ValidateScreen({
   /** Hospitals he already has at this spot: asked about once, never refused (same-spot-rules.ts). */
   const [sameSpot, setSameSpot] = useState<ListCustomer[]>([]);
   const [spotAnswered, setSpotAnswered] = useState(false);
+  /** One clinic day only: asked once about the others, never refused (other-days-question.tsx). */
+  const otherDays = useOtherDaysQuestion(door === "shared" ? seated.timings : draft.timings);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Owner, 2026-10-14: validating is a form of steps, one at a time, in the order the rep does them.
@@ -881,6 +884,15 @@ export function ValidateScreen({
     });
   }
 
+  /** Next and the rail: a customer with one clinic day only is asked about the others before the last step. */
+  function openStep(next: number) {
+    if (next === 6 && otherDays.askFirst()) {
+      if (step !== 5) goStep(5);
+      return;
+    }
+    goStep(next);
+  }
+
   /** A tap on the door IS the step's answer, so it moves him on (the visit form's rule). */
   function chooseDoor(next: PlaceDoor) {
     setDoor(next);
@@ -899,7 +911,7 @@ export function ValidateScreen({
       </CrmStepFooter>
     ) : (
       <CrmStepFooter back={step === 1 || venueAdding ? null : () => goStep(step - 1)}>
-        {step === 2 ? null : <CrmStepNext disabled={gap !== null || venueAdding} onClick={() => goStep(step + 1)} />}
+        {step === 2 ? null : <CrmStepNext disabled={gap !== null || venueAdding} onClick={() => openStep(step + 1)} />}
       </CrmStepFooter>
     );
 
@@ -1125,6 +1137,18 @@ export function ValidateScreen({
         )
       ) : null}
 
+      {step === 5 && otherDays.day !== null ? (
+        <CrmBlock className="border-t border-slate-100">
+          <OtherDaysQuestion
+            day={otherDays.day}
+            disabled={saving}
+            onAdd={(timings) => (shared ? setSeated((current) => ({ ...current, timings })) : setDraft((current) => ({ ...current, timings })))}
+            onNo={() => openStep(6)}
+            timings={shared ? seated.timings : draft.timings}
+          />
+        </CrmBlock>
+      ) : null}
+
       {step === 6 ? (
         <CrmBlock className="border-t border-slate-100">
           {summaryCustomer ? (
@@ -1254,7 +1278,7 @@ export function ValidateScreen({
               />
             </>
           }
-          onJump={goStep}
+          onJump={openStep}
           step={step}
           steps={steps}
         >
@@ -1371,6 +1395,8 @@ export function AddPlaceScreen({
   const [draft, setDraft] = useState<PlaceDraftState>(() => initialDraft ?? emptyPlaceDraft());
   const [door, setDoor] = useState<PlaceDoor>(initialSeated ? "shared" : "own");
   const [seated, setSeated] = useState<SeatedDraftState>(() => initialSeated ?? emptySeatedDraft([], seatedSessionOf(view.customers.find((entry) => entry.customerId === customerId)?.listType)));
+  /** A clinic handed over from Add new customer was asked about its other days there. */
+  const otherDays = useOtherDaysQuestion(door === "shared" ? seated.timings : draft.timings, initialDraft !== null || initialSeated !== null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Warm from the moment the screen opens, as on Validate (location-receiver.ts).
@@ -1409,6 +1435,10 @@ export function AddPlaceScreen({
     // A seating against the building's timetable carries no photo — see `save` in ValidateScreen.
     if (gap || (!photo && door !== "shared")) {
       setProblem(gap ?? PHOTO_NEEDED);
+      return;
+    }
+    if (otherDays.askFirst()) {
+      setProblem(null);
       return;
     }
     const saved: SavedPlace = {
@@ -1518,7 +1548,20 @@ export function AddPlaceScreen({
         />
       )}
 
-      <SaveBar busy={saving} label="Save the clinic" onCancel={close} onSave={() => void save()} problem={problem} />
+      <SaveBar busy={saving} label="Save the clinic" onCancel={close} onSave={() => void save()} problem={problem}>
+        {otherDays.day !== null ? (
+          <OtherDaysQuestion
+            className="mb-3"
+            day={otherDays.day}
+            disabled={saving}
+            onAdd={(timings) =>
+              door === "shared" ? setSeated((current) => ({ ...current, timings })) : setDraft((current) => ({ ...current, timings }))
+            }
+            onNo={() => void save()}
+            timings={door === "shared" ? seated.timings : draft.timings}
+          />
+        ) : null}
+      </SaveBar>
     </CrmPanel>
   );
 }
@@ -1571,6 +1614,7 @@ function EditPlaceForm({
     label: place.label ?? "",
     timings: place.timings,
   }));
+  const otherDays = useOtherDaysQuestion(draft.timings);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const name = placeName(place, index);
@@ -1580,6 +1624,11 @@ function EditPlaceForm({
     const gap = placeDraftProblem(draft, { needsPhoto: false });
     if (gap) {
       setProblem(gap);
+      return;
+    }
+    // A new name alone is no moment to ask about days: only when he changed the hours themselves.
+    if (weekTimingsText(draft.timings, false) !== weekTimingsText(place.timings, false) && otherDays.askFirst()) {
+      setProblem(null);
       return;
     }
     setSaving(true);
@@ -1643,7 +1692,18 @@ function EditPlaceForm({
         value={draft}
       />
 
-      <SaveBar busy={saving} label="Save the days and hours" onCancel={onBack} onSave={() => void save()} problem={problem} />
+      <SaveBar busy={saving} label="Save the days and hours" onCancel={onBack} onSave={() => void save()} problem={problem}>
+        {otherDays.day !== null ? (
+          <OtherDaysQuestion
+            className="mb-3"
+            day={otherDays.day}
+            disabled={saving}
+            onAdd={(timings) => setDraft((current) => ({ ...current, timings }))}
+            onNo={() => void save()}
+            timings={draft.timings}
+          />
+        ) : null}
+      </SaveBar>
     </CrmPanel>
   );
 }

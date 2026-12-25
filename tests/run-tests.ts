@@ -2351,6 +2351,7 @@ import { runPlaceReviewDeckTests } from "./place-review-deck.test.ts";
 import { runPhoenixCrmPlaceMatchGroupsTests } from "./phoenix-crm-place-match-groups.test.ts";
 import { runPhoenixCrmCustomerMatchGroupsTests } from "./phoenix-crm-customer-match-groups.test.ts";
 import { runPhoenixCrmSameSpotTests } from "./phoenix-crm-same-spot.test.ts";
+import { runPhoenixCrmOtherDaysTests } from "./phoenix-crm-other-days.test.ts";
 import { runPhoenixCrmValidateStepsTests } from "./phoenix-crm-validate-steps.test.ts";
 import { runPhoenixCrmOffplanCapTests } from "./phoenix-crm-offplan-cap.test.ts";
 import { runPhoenixCrmOffplanExemptionTests } from "./phoenix-crm-offplan-exemption.test.ts";
@@ -9332,6 +9333,11 @@ await runTest(
 await runTest(
   "Phoenix CRM same spot (owner, 23 Dec 2026): a rep adding a hospital where one of his already stands is asked once whether it is that one, on both doors he adds through, before the save is sent - never refused, never told how near",
   runPhoenixCrmSameSpotTests,
+);
+
+await runTest(
+  "Phoenix CRM other clinic days (owner, 25 Dec 2026): a rep who goes on or saves with one clinic day only is asked once whether the customer receives on other days, on all four forms that save a clinic's hours, and the days he picks take the hours he typed - a second press goes on without an answer, so it never refuses, and it never says why it asks",
+  runPhoenixCrmOtherDaysTests,
 );
 
 await runTest(
