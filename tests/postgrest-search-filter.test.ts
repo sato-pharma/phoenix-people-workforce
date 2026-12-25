@@ -1114,6 +1114,9 @@ export function runPostgrestSearchFilterTests() {
       "parts.push(`and(raw_payload.not.is.null,agent_crm_id.in.(${crmIds.join(\",\")}))`);":
         "the visits read's split of the same arm (buildVisitAgentCrmOrHrIdOrFilter): `crmIds` is built " +
         "the same way — `Number(id)` then `Number.isFinite` — so only digits reach it; both hr arms there ARE quoted",
+      "if (crmIds) parts.push(`and(raw_payload.not.is.null,or(agent_crm_id.in.(${crmIds}),double_crm_id.in.(${crmIds})))`);":
+        "the people scan's CRM ids (buildVisitScanPeopleOrFilter): `Number.isInteger(id) && id > 0` one line above, so only " +
+        "digits reach it (2 splices, one line); the three hr arms there ARE quoted",
     },
     "src/lib/direct-orders/service.ts": {
       "? `created_by_hr_id.in.(${quoteInList(myHrIdKeys)}),id.in.(${Array.from(fromApprovedOrders).join(\",\")})`":
