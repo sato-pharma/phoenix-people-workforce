@@ -104,6 +104,21 @@ export async function runSosAddressFirstBrickTests() {
   const moved = resolve("PS SALHIA", "مركز قوص");
   assert.equal(moved?.brickId, "B9", "a brick kept as history after a move is never picked");
 
+  // الزهور is a street, a compound and a district all over Cairo, and one Nasr City brick carries the name
+  // (owner, 25 Dec 2026: "Fix الزهور"). The word alone never pulls a pharmacy into that brick.
+  const cairo = {
+    ...base,
+    brickById: new Map([
+      brick("ZOHOUR", "الزهور", "CA2", "CA"), brick("NAKHL", "عزبة النخل", "CA4", "CA"),
+      brick("NASR", "مدينة نصر", "CA2", "CA"), brick("MOKATTAM", "المقطم", "CA2", "CA"),
+    ].map((b) => [b.brickId, b])),
+  } as unknown as Crosswalks;
+  const cairoBrick = (address: string, areaCode: string, brickId: string) =>
+    addressBrick({ addressValues: [address], baseline: { areaCode, brickId, regionCode: "CA" }, distributorCode: "RM" }, cairo);
+  assert.equal(cairoBrick("63 عبد الحميد الشامى الزهور", "CA4", "NAKHL"), null, "الزهور alone never moves a عزبة النخل pharmacy to Nasr City");
+  assert.equal(cairoBrick("حي الزهور", "CA2", "NASR"), null, "nor between two bricks of the same area");
+  assert.equal(cairoBrick("5 الزهور - المقطم", "CA4", "NAKHL")?.brickId, "MOKATTAM", "a real town beside it still decides");
+
   // ── 6. Feeds the matcher does not read, and Ibn Sina's English column ─────────────────────────
   assert.equal(
     resolveBrick({ addressValues: ["جرجا"], customerKey: "PS TAHTA", distributorCode: "PS-T" }, base)?.brickId,

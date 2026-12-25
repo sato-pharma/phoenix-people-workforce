@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import type { AiUnknown } from "../src/lib/sales/normalizer/ai-suggest.ts";
 import {
@@ -17,7 +18,7 @@ import {
   groupIdenticalPharmacies,
 } from "../src/lib/sales/normalizer/customer-free-steps.ts";
 import { customerPharmacyKey } from "../src/lib/sales/normalizer/customer-normalize.ts";
-import { buildPlaceGazetteer, findPlace, placeFromName, type PlaceBrick } from "../src/lib/sales/normalizer/customer-place-match.ts";
+import { buildPlaceGazetteer, findPlace, isTooCommonPlace, placeFromName, type PlaceBrick } from "../src/lib/sales/normalizer/customer-place-match.ts";
 import type { MappedCustomerRow } from "../src/lib/sales/normalizer/customer-propagate.ts";
 import { packCustomersByPharmacy } from "../src/lib/sales/normalizer/customer-request-packing.ts";
 
@@ -105,6 +106,7 @@ export function runCustomerFreeStepsTests() {
     { areaCode: "AL1", brickId: "AL1-03", brickName: "السلام 1" },
     { areaCode: "CA4", brickId: "CA4-07", brickName: "السلام 2" },
     { areaCode: "QL1", brickId: "QL1-02", brickName: "بنها" },
+    { areaCode: "CA2", brickId: "CA2-75", brickName: "الزهور" },
   ];
   const places = buildPlaceGazetteer(placeBricks);
   const nozha = { areaCode: "CA1", brickId: "CA1-01" };
@@ -125,6 +127,22 @@ export function runCustomerFreeStepsTests() {
   assert.equal(findPlace(places, "صيدلية النزهاوي"), null);
   // A place name under five letters is too common a word to name a brick.
   assert.equal(findPlace(places, "صيدلية بنها"), null);
+
+  // "صيدلية الزهور" is a flower name, not the Nasr City brick (owner, 25 Dec 2026): it neither answers…
+  assert.equal(findPlace(places, "صيدلية الزهور"), null);
+  assert.equal(placeFromName(places, "صيدلية الزهور", "ش 23 يوليو"), null);
+  // …nor vetoes a place the name does hold.
+  assert.deepEqual(placeFromName(places, "صيدلية النزهة", "12 مساكن الزهور"), nozha);
+  // The AI is not offered it either, and an answer it gave before is not reused. A longer name still counts.
+  assert.equal(isTooCommonPlace("الزهور"), true);
+  assert.equal(isTooCommonPlace("زهراء المعادى"), false);
+  assert.equal(isTooCommonPlace("النزهة"), false);
+  const suggest = readFileSync(new URL("../src/lib/sales/normalizer/customer-suggest.ts", import.meta.url), "utf8");
+  assert.match(suggest, /const aiBricks = liveBricks\.filter\(\(b\) => !isTooCommonPlace\(b\.brickName\)\);/);
+  assert.match(suggest, /const candidates = aiBricks\.map\(/, "the AI's list leaves the too-common brick out");
+  assert.match(suggest, /if \(code && aiBrickIds\.has\(code\)\) answered\.set\(u\.raw, \{ code, raw: u\.raw, source: "ai" \}\);/,
+    "a stored AI answer naming it is not reused");
+  assert.match(suggest, /if \(!aiBrickIds\.has\(c\)\) return;/, "and no example teaches it to the AI");
 
   // Right after a street word the place is a STREET: "ش النزهه" is a street called النزهه.
   assert.equal(findPlace(places, "ش النزهة"), null);
