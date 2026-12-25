@@ -2515,9 +2515,9 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
             )}
             {isLoadingLiveView ? (
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" /> Computing live from the visits mirror…
+                <Loader2 className="h-4 w-4 animate-spin" /> Computing live from the CRM visits…
               </span>
-            ) : mirrorFreshness?.ageHours != null ? (
+            ) : mirrorFreshness?.ageHours != null && !mirrorFreshness.syncRetired ? (
               <span className="text-xs font-semibold text-slate-500">
                 Visits mirror synced {formatSyncAge(mirrorFreshness.ageHours)}
               </span>

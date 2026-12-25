@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
 import { WhatsAppGlyph } from "@/components/organogram/whatsapp-button";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { CheckTile, FieldLabel, FormError } from "@/components/ui/form-kit";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -293,9 +294,11 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
           </a>
         ) : null}
         {joiner.email ? (
-          <a className="flex items-start gap-1.5 break-all text-phx-accent-press hover:underline" href={`mailto:${joiner.email}`}>
+          <a className="flex items-start gap-1.5 text-phx-accent-press hover:underline" href={`mailto:${joiner.email}`}>
             <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {joiner.email}
+            <span className="min-w-0 break-words">
+              <BreakableCode value={joiner.email} />
+            </span>
           </a>
         ) : (
           <p className="text-phx-ink-faint">No email on file</p>
