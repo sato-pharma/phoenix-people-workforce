@@ -54,13 +54,25 @@ export function loadVisitCompanionIds(visitIds: ReadonlyArray<string>): Promise<
 /**
  * Every rep visit these people went on as a companion — the reverse read, for a manager's own day, week
  * and calendar. The table stores each id upper-cased, so the people are asked by `personKey`.
+ *
+ * A caller that shows one window passes `days` and gets only the visits dated inside it (25 Dec 2026, "Fix the
+ * calendar"): the Team Calendar read every visit its managers had ever joined, 3,925, a thousand at a time, to show a month.
  */
-export async function loadVisitIdsWithCompanions(hrIds: ReadonlyArray<string>): Promise<string[]> {
+export async function loadVisitIdsWithCompanions(hrIds: ReadonlyArray<string>, days?: { from: string; to: string }): Promise<string[]> {
   const asked = [...new Set(hrIds.map((hrId) => personKey(hrId)).filter((key): key is string => Boolean(key)))];
   const parts = await Promise.all(
     chunk(asked, 100).map((part) =>
       fetchAllRowsKeyset<{ id: string; visit_id: string | null }>(
-        () => getSupabaseAdmin().from("phoenix_crm_visit_companions").select("id, visit_id").in("hr_id", part).not("visit_id", "is", null),
+        () =>
+          days
+            ? getSupabaseAdmin()
+                .from("phoenix_crm_visit_companions")
+                .select("id, visit_id, visit:phoenix_crm_visits!inner(visit_date)")
+                .in("hr_id", part)
+                .not("visit_id", "is", null)
+                .gte("visit.visit_date", days.from)
+                .lte("visit.visit_date", days.to)
+            : getSupabaseAdmin().from("phoenix_crm_visit_companions").select("id, visit_id").in("hr_id", part).not("visit_id", "is", null),
         { cursorColumn: "id", cursorOf: (row) => String(row.id) },
       ),
     ),

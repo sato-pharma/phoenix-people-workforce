@@ -152,7 +152,7 @@ function testCrmPlanAndCalendar() {
   assert.doesNotMatch(plans, /for \(const part of chunk\(dedupeIds\(seatIds\), 100\)\) \{\s*planRows\.push/, "RED no sequential plan-chunk loop");
 
   const calendar = read("src/lib/phoenix-crm/server/team-calendar.ts");
-  assert.match(calendar, /const results = await Promise\.all\(\s*reads\.map\(\(\{ column, asked \}\) =>/, "RED the manager visit reads run together");
+  assert.match(calendar, /const parts = await Promise\.all\(\[\s*\.\.\.chunk\(\[\.\.\.hrIds\], 100\)\.flatMap\(\(part\) => slots\.map\(\(column\) => readBy\(column, part\)\)\),/, "RED the manager visit reads run together");
   assert.match(
     calendar,
     /const parts = await Promise\.all\(\s*chunk\(\[\.\.\.seatIds\], 150\)\.map\(\(part\) =>\s*fetchAllRowsKeyset<Row>\(/,
@@ -170,8 +170,13 @@ function testCrmPlanAndCalendar() {
   assert.doesNotMatch(load, /await loadScopeProductManagers/, "RED nothing waits on the product managers before the month's reads start");
   assert.equal(
     (load.match(/productManagersOnGrid\.then\(/g) ?? []).length,
-    4,
-    "the leave, the product-manager rows, the manager days and the private calendar's entries chain off it",
+    3,
+    "the leave, the product-manager rows and the private calendar's entries chain off it",
+  );
+  // The manager days take the promise itself: seat managers are read before it answers (25 Dec 2026).
+  assert.ok(
+    load.includes("loadManagerDays(managers, productManagersOnGrid, new Set(seatIds), isTest, bounds)"),
+    "RED the seat managers' days never wait for the product managers",
   );
 }
 
