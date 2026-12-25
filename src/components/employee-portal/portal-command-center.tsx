@@ -32,8 +32,7 @@ import {
 } from "lucide-react";
 
 import { IdentityCard } from "@/components/employee-portal/identity-card";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
 import { RepIdentityPanel } from "@/components/employee-portal/rep-identity-panel";
 import { RepTodayPlanPanel, RepTodayUnreadNote } from "@/components/employee-portal/rep-today-plan-panel";
 import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
@@ -379,9 +378,8 @@ export function PortalIdentityBand({
       </Suspense>
       {/* Travels with the identity band, per the design note above — every role lands here, so
           this is the one place a push opt-in nudge reaches every employee-portal role's home in
-          a single edit. Renders nothing until it has checked this person's own state. */}
-      <PushOptInNudge />
-      <TelegramHomeCard />
+          a single edit. Drawn with the band and never after it: no Suspense of its own (home-notices.ts). */}
+      <HomeNoticeCards />
     </>
   );
 }

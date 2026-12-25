@@ -50,7 +50,7 @@ function railHrefs(role: string): string[] {
 function testTheRouteGivesHerThisPageByHerBundle() {
   const route = code(ROUTE);
   assert.match(route, /hrBundleForRole\(access\.role\) === HR_OPERATIONS_SPECIALIST_SEAT/, "split on her bundle, never a second list");
-  assert.match(route, /<HrOperationsOverview data=\{data\} identity=\{identity\} \/>/, "the route renders her page");
+  assert.match(route, /<HrOperationsOverview data=\{data\} identity=\{identity\} notices=\{<HomeNoticeCards \/>\} \/>/, "the route renders her page");
   assert.match(route, /getHrOperationsOverview\(access,/, "and only her loader runs for her");
 }
 

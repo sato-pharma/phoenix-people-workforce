@@ -6,8 +6,7 @@ import { CommandCenterLater, CommandCenterLaterSkeleton } from "@/components/adm
 import { CommandCenterFrame, CompanyAsPhoenix, WaitingBand } from "@/components/admin/command-center/command-center-page";
 import { MoneySection } from "@/components/admin/command-center/money-section";
 import { PlacesToGo } from "@/components/admin/command-center/module-groups";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
 import { PhoenixIdentityStrip } from "@/components/phoenix-signature-card/PhoenixIdentityStrip";
 import { loadAdminCommandCenterBoard } from "@/lib/admin/command-center-board";
 import type { SystemAdminOverviewData } from "@/lib/admin/system-overview";
@@ -72,8 +71,7 @@ export async function SystemAdminOverview({
         photoSrc={identity.photoUrl}
         title={identity.roleLabel}
       />
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      <HomeNoticeCards />
       <CommandCenterFrame>
         <WaitingBand board={board} data={ceo} />
         <CompanyAsPhoenix data={ceo} published={published} seats={board.seats} />
