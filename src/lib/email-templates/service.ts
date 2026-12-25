@@ -1403,6 +1403,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   production_planning_reorder: "Production",
   production_planning_expiry: "Production",
   rep_development_reminder: "Coaching",
+  fake_location_refused: "General",
 };
 
 export const emailTemplateCategories = [
