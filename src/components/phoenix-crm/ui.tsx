@@ -67,7 +67,8 @@ export function CrmPanel({
             {title ? <h2 className="mt-1 break-words text-lg font-black tracking-tight text-slate-950 sm:text-xl">{title}</h2> : null}
             {description ? <div className="mt-1 max-w-3xl text-sm font-medium leading-6 text-slate-500">{description}</div> : null}
           </div>
-          {actions ? <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">{actions}</div> : null}
+          {/* The buttons keep their own width: a long description used to press "Open my List" onto two lines. */}
+          {actions ? <div className="flex min-w-0 flex-wrap gap-2 sm:max-w-[60%] sm:shrink-0 sm:justify-end">{actions}</div> : null}
         </div>
       ) : null}
       {children}

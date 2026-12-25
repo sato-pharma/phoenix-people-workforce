@@ -30,7 +30,8 @@ function outsidersSeePhoenixPlain() {
 
 /** Every rule hangs on the attribute, so with it gone Phoenix is what it was; and paper keeps its own colours. */
 function nothingWithoutTheAttribute() {
-  const sheet = read("src/styles/season-christmas.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  // A ";" inside quotes ends a colour in a style, not a rule.
+  const sheet = read("src/styles/season-christmas.css").replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"]*"/g, (quoted) => quoted.replaceAll(";", ""));
   const selectors = [...sheet.matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)].map(([, one]) => one.trim()).filter((one) => !/^(from|to|[\d.]+%)$/.test(one));
   assert.ok(selectors.length > 60, `the sheet was really read (${selectors.length} rules)`);
   for (const selector of selectors) {
@@ -43,6 +44,14 @@ function nothingWithoutTheAttribute() {
   for (const [, selector] of own.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)) {
     assert.ok(/data-season="christmas"|phx-snow|^\.balls,\s*\.tree$/.test(selector.trim()), `${selector.trim()} would stay in the hall after the season`);
   }
+}
+
+/** #F973161A is a tenth of the orange: matched by its first seven characters it was painted solid, and hid the icon on it. */
+function wholeColoursOnly() {
+  const sheet = read("src/styles/season-christmas.css");
+  const byStyle = [...sheet.matchAll(/\[style([*^$]?)="([^"]*#[0-9a-f]{6})(;?)" i\]/gi)];
+  assert.ok(byStyle.length >= 10, `the colours matched inside a style were found (${byStyle.length})`);
+  for (const [whole, how, , end] of byStyle) assert.ok(end === ";" || how === "$" || how === "", `${whole} also takes a fainter shade of that colour`);
 }
 
 /** A picture named and not there is a hole in the sign-in page: the phone's bird was one on the evening it was made. */
@@ -101,6 +110,7 @@ export function runSeasonChristmasTests() {
   endsByItself();
   outsidersSeePhoenixPlain();
   nothingWithoutTheAttribute();
+  wholeColoursOnly();
   picturesAreThere();
   staysReadable();
   snowIsLight();
