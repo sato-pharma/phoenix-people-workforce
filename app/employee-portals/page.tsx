@@ -7,6 +7,7 @@ import { EmployeePortalEmptyState } from "@/components/employee-portal/enterpris
 import { portalFrameReady, startAfter } from "@/lib/employee-portal/frame-first";
 import { getPortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
 import { loadRepTodayPlan } from "@/lib/phoenix-crm/server/rep-landing";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { isForbiddenError } from "@/lib/auth/server";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
@@ -65,6 +66,9 @@ export default async function EmployeePortalsHomePage({ searchParams }: PageProp
   // card below starts once the frame has its data; the page's own light reads start now. Null on a tap from
   // another portal page, which draws no frame, so nothing waits there (frame-first.ts).
   const cardsAfter = portalFrameReady();
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   // The rep's day, which replaced the Phoenix CRM Today module (owner, 2026-09-30). It never throws
   // — a closed line, a missing permission or a failed read all answer null and the panel renders

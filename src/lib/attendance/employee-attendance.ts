@@ -59,6 +59,8 @@ export type EmployeeAttendanceData = {
     date: string;
     deductionConfirmed: boolean;
     deductionDays: string;
+    /** This day's own dispute is waiting for HR. */
+    disputePending: boolean;
     firstPunch: string;
     hasException: boolean;
     lastPunch: string;
@@ -150,6 +152,8 @@ export async function getEmployeeAttendanceData(
     totalRows: reportData.rows.length,
   };
 
+  const disputedDates = new Set(disputesData.map((dispute) => dispute.exceptionDate));
+
   const rows = reportData.rows.map((row) => {
     const s = row.status;
     if (s === "Complete") summary.completeDays++;
@@ -171,6 +175,7 @@ export async function getEmployeeAttendanceData(
       deductionConfirmed,
       deductionDays: row.deductionDays,
       deductionValue: row.deductionValue,
+      disputePending: disputedDates.has(rawDate),
       earlyLeaveMinutes: row.earlyLeaveMinutes,
       firstPunch: row.actualFirstPunch,
       graceMinutes: row.graceMinutes,

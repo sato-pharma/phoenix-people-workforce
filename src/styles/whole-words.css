@@ -240,77 +240,86 @@
    Only a dropdown that was given a width needs it. One left to its own width is already as wide as its longest
    choice, and drawn this way it would shrink to the chosen one.
 
-   A browser that cannot do this keeps its own dropdown (Safari before iOS 27).
+   Two ways to draw it, one for each age of browser. A new one has `base-select`. An older one (Safari before iOS 27)
+   wraps the words as soon as it is told to, but an iPhone sets the box's height and padding itself while the box is its
+   own drawing, so there the page draws the box (`appearance: none`) and the arrow with it.
    A dropdown laid unseen over its words (`opacity-0`) and a list box (`multiple`, `size`) are left alone.
 */
-@supports (appearance: base-select) {
-  select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):not([multiple], [size], .opacity-0) {
-    appearance: base-select;
-    align-items: center;
-    overflow-wrap: break-word;
-    white-space: normal;
-  }
+select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):not([multiple], [size], .opacity-0) {
+  align-items: center;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
 
-  /* A height becomes the least height, so one line looks as it did and two lines have room. */
-  select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):is(.h-8, .h-9, .h-10, .h-11, .h-12, .h-\[34px\], .h-\[42px\]):not([multiple], [size], .opacity-0) {
-    height: auto;
-    padding-block: 3px;
-  }
+/* A height becomes the least height, so one line looks as it did and two lines have room. */
+select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):is(.h-8, .h-9, .h-10, .h-11, .h-12, .h-\[34px\], .h-\[42px\]):not([multiple], [size], .opacity-0) {
+  height: auto;
+  padding-block: 3px;
+}
 
-  select.h-8 {
+select.h-8 {
+  min-height: 2rem;
+}
+
+select.h-\[34px\] {
+  min-height: 34px;
+}
+
+select.h-9 {
+  min-height: 2.25rem;
+}
+
+select.h-10 {
+  min-height: 2.5rem;
+}
+
+select.h-\[42px\] {
+  min-height: 42px;
+}
+
+select.h-11 {
+  min-height: 2.75rem;
+}
+
+select.h-12 {
+  min-height: 3rem;
+}
+
+@media (width >= 40rem) {
+  select.sm\:h-7 {
+    min-height: 1.75rem;
+  }
+}
+
+@media (width >= 48rem) {
+  select.md\:h-8 {
     min-height: 2rem;
   }
 
-  select.h-\[34px\] {
-    min-height: 34px;
-  }
-
-  select.h-9 {
+  select.md\:h-9 {
     min-height: 2.25rem;
   }
+}
 
-  select.h-10 {
-    min-height: 2.5rem;
+@media (width >= 64rem) {
+  select.lg\:h-8 {
+    min-height: 2rem;
+  }
+}
+
+@supports (appearance: base-select) {
+  select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):not([multiple], [size], .opacity-0) {
+    appearance: base-select;
   }
 
-  select.h-\[42px\] {
-    min-height: 42px;
-  }
-
-  select.h-11 {
-    min-height: 2.75rem;
-  }
-
-  select.h-12 {
-    min-height: 3rem;
-  }
-
+  /* From here it is as wide as its longest choice again. */
   @media (width >= 40rem) {
-    select.sm\:h-7 {
-      min-height: 1.75rem;
-    }
-
-    /* From here it is as wide as its longest choice again. */
     select.sm\:w-auto {
       appearance: auto;
     }
   }
 
-  @media (width >= 48rem) {
-    select.md\:h-8 {
-      min-height: 2rem;
-    }
-
-    select.md\:h-9 {
-      min-height: 2.25rem;
-    }
-  }
-
   @media (width >= 64rem) {
-    select.lg\:h-8 {
-      min-height: 2rem;
-    }
-
     select.lg\:w-auto {
       appearance: auto;
     }
@@ -330,6 +339,27 @@
 
   select.appearance-none::picker-icon {
     display: none;
+  }
+}
+
+@supports not (appearance: base-select) {
+  select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):not([multiple], [size], .opacity-0) {
+    appearance: none;
+  }
+
+  /* The same arrow, unless the control draws its own: two strokes, "\" and "/". */
+  select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):not([multiple], [size], .opacity-0, .appearance-none) {
+    --stroke: transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px);
+
+    padding-inline-end: 1.4em;
+    background-image: linear-gradient(45deg, var(--stroke)), linear-gradient(-45deg, var(--stroke));
+    background-position: right 0.9em center, right 0.6em center;
+    background-repeat: no-repeat;
+    background-size: 0.3em 0.3em;
+
+    &:dir(rtl) {
+      background-position: left 0.6em center, left 0.9em center;
+    }
   }
 }
 

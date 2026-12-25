@@ -4,8 +4,8 @@
  * The home page's "Connect Telegram" card (owner, 13 Nov 2026: "Every home page, once").
  *
  * The rules — who is asked, and why only once — are in src/lib/notifications/telegram-home-card-rules.ts.
- * This is the card. It sits beside the push card and wears its look, draws nothing until the server has
- * said this person is asked, and is never a step: nothing waits on it.
+ * This is the card. It sits beside the push card and wears its look, is drawn only for a person the server
+ * asks (home-notices.ts), with the page and never after it, and is never a step: nothing waits on it.
  *
  * Its button goes into the EXISTING connect flow, through the one client helper every screen uses
  * (telegram-connect.ts): a one-time link into the Phoenix bot, where the person presses START. The new
@@ -21,13 +21,10 @@
 import { useEffect, useState } from "react";
 import { Send, X } from "lucide-react";
 
-import { readHomeNotificationSettings } from "@/components/notifications/home-notification-settings";
 import { openTelegramConnectInsidePress, readTelegramConnectionStatus } from "@/components/notifications/telegram-connect";
-import { useHydrated } from "@/hooks/use-hydrated";
 import { readFailureMessage } from "@/lib/http/connection-words";
 
 type CardState =
-  | "checking"
   | "hidden"
   /** Asking the person to connect. */
   | "ask"
@@ -39,28 +36,19 @@ type CardState =
   | "confirming"
   | "connected";
 
+/** Answered since this tab was opened: a page brought back from the browser's memory must not ask again. */
+let answeredHere = false;
+
 /** Writes the answer. Best effort: at worst this person sees the card once more on a later visit. */
 function recordAnswer() {
+  answeredHere = true;
   void fetch("/api/notifications/telegram/home-card", { method: "POST" }).catch(() => undefined);
 }
 
 export function TelegramHomeCard() {
-  const hydrated = useHydrated();
-  const [state, setState] = useState<CardState>("checking");
+  const [state, setState] = useState<CardState>(() => (answeredHere ? "hidden" : "ask"));
   const [link, setLink] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    let active = true;
-    void readHomeNotificationSettings().then((settings) => {
-      // Unable to learn whether this person is asked: draw nothing, never ask somebody already connected.
-      if (active) setState(settings?.telegramCard ? "ask" : "hidden");
-    });
-    return () => {
-      active = false;
-    };
-  }, [hydrated]);
 
   // Back from the bot: when the page is in view again while the person is finishing, ask once more, quietly.
   useEffect(() => {
@@ -116,7 +104,7 @@ export function TelegramHomeCard() {
     recordAnswer();
   }
 
-  if (!hydrated || state === "checking" || state === "hidden") return null;
+  if (state === "hidden") return null;
 
   const finishing = state === "finishing" || state === "confirming";
   const busy = state === "opening" || state === "confirming";

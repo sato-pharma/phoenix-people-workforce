@@ -41,7 +41,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { HrMyRecord } from "@/components/hr/hr-my-record";
 import { HrOnVacationToday } from "@/components/hr/hr-on-vacation-today";
@@ -62,8 +62,6 @@ import { TaCommandRail } from "@/components/hr/talent-acquisition/command-rail";
 import { TaDatedPeople } from "@/components/hr/talent-acquisition/joiners-arriving";
 import { TaCaption, TA_CAPS_CLASS } from "@/components/hr/talent-acquisition/panel";
 import { TaTodayInterviews } from "@/components/hr/talent-acquisition/today-interviews";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
 import { PhoenixIdentityStrip } from "@/components/phoenix-signature-card/PhoenixIdentityStrip";
 import type { HrOperationsOverviewData } from "@/lib/hr/hr-operations-overview";
 import { HIRING_DOCUMENTS_HREF, RESIGNATIONS_HREF } from "@/lib/hr/hr-operations-overview-logic";
@@ -125,9 +123,12 @@ function CalendarDoors() {
 export function HrOperationsOverview({
   data,
   identity,
+  notices,
 }: {
   data: HrOperationsOverviewData;
   identity: TalentAcquisitionIdentity;
+  /** The home page's two notices, decided and drawn by the server with the page: `<HomeNoticeCards />`. */
+  notices: ReactNode;
 }) {
   const [showPendings, setShowPendings] = useState(false);
   useOverviewRefresh();
@@ -159,8 +160,7 @@ export function HrOperationsOverview({
         title={identity.roleLabel}
       />
 
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      {notices}
 
       <TaCommandRail
         hiredWindow={null}
