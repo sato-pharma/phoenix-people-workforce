@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { addressBrick } from "../src/lib/sales/normalizer/address-brick.ts";
+import { addressBrick, isFiledOnAnotherBrick } from "../src/lib/sales/normalizer/address-brick.ts";
 import { addressCorrectionsToHeal, healAddressCorrectionHistory } from "../src/lib/sales/normalizer/customer-map.ts";
 import { resolveBrick } from "../src/lib/sales/normalizer/resolvers.ts";
 import type { BrickRef, Crosswalks, CustomerBrickCorrection } from "../src/lib/sales/normalizer/types.ts";
@@ -118,6 +118,41 @@ export async function runSosAddressFirstBrickTests() {
   assert.equal(cairoBrick("63 عبد الحميد الشامى الزهور", "CA4", "NAKHL"), null, "الزهور alone never moves a عزبة النخل pharmacy to Nasr City");
   assert.equal(cairoBrick("حي الزهور", "CA2", "NASR"), null, "nor between two bricks of the same area");
   assert.equal(cairoBrick("5 الزهور - المقطم", "CA4", "NAKHL")?.brickId, "MOKATTAM", "a real town beside it still decides");
+
+  // الرحمانية is one Beheira town with a brick of its name in Behira 1 and in Kafr El-Sheikh 2. Overseas sells it
+  // under Desouk, so its address was read in Kafr El-Sheikh's region and a new pharmacy landed there (owner,
+  // 25 Dec 2026: "File them in Behira 1").
+  const delta = {
+    ...base,
+    brickById: new Map([
+      brick("B200-4", "الرحمانية", "D17", "D1"), brick("B182-2", "الرحمانيه", "AB4", "AB"),
+      brick("B199-8", "دسوق", "D16", "D1"), brick("B200-1", "قلين", "D17", "D1"), brick("B199-1", "مدينة كفر الشيخ", "D16", "D1"),
+      brick("B182-1", "شبراخيت", "AB4", "AB"), brick("B209-9", "نجع حمادي", "UE8", "UE"),
+    ].map((b) => [b.brickId, b])),
+  } as unknown as Crosswalks;
+  const rahmaniya = (address: string, brickId: string, maps = delta) => {
+    const at = maps.brickById.get(brickId)!;
+    return addressBrick({ addressValues: [address], baseline: { areaCode: at.areaCode, brickId, regionCode: at.regionCode }, distributorCode: "PS" }, maps)?.brickId ?? null;
+  };
+  for (const address of ["الرحمانية ش جسر النيل", "قرية درشابه الرحمانيه", "محطة الرحمانية مركز الرحمانية", "الرحمانية - البحيرة"]) {
+    assert.equal(rahmaniya(address, "B199-8"), "B182-2", `a دسوق-labelled pharmacy in الرحمانية is filed in Behira 1: ${address}`);
+  }
+  assert.equal(rahmaniya("الرحمانية", "B200-1"), "B182-2", "from the area of the other الرحمانية brick too");
+  assert.equal(rahmaniya("الرحمانية", "B200-4"), "B182-2", "and one left on that brick without a ruling moves with the next file");
+  assert.equal(rahmaniya("الرحمانية", "B182-1"), "B182-2", "its own region reads it as before");
+  assert.equal(rahmaniya("ش الجيش دسوق", "B199-8"), null, "a دسوق address stays in دسوق");
+  assert.equal(rahmaniya("شارع الرحمانية دسوق", "B199-8"), null, "a street called الرحمانية is not the town");
+  assert.equal(rahmaniya("الرحمانية", "B209-9"), null, "Qena has villages of the name: no other region reads it as Beheira's");
+  assert.equal(rahmaniya("الرحمانية كفر الشيخ", "B200-1"), null, "an address that states Kafr El-Sheikh is not taken out of it");
+  // كفر الشيخ حسن is a village of the Beheira town, so its first two words are not the governorate.
+  for (const address of ["كفر الشيخ حسن الرحمانية البحير", "حسن الرحمانيه كفر الشيخ", "كفرالشيخ حسن الرحمانية البحيرة"]) {
+    assert.equal(rahmaniya(address, "B199-8"), "B182-2", `a village of الرحمانية is filed with it: ${address}`);
+  }
+  assert.equal(rahmaniya("ش حسن كفر الشيخ", "B199-8"), null, "without الرحمانية, كفر الشيخ stays the governorate");
+  const retired = { ...delta, movedBrickIds: new Set(["B182-2"]) } as unknown as Crosswalks;
+  assert.equal(rahmaniya("الرحمانية", "B199-8", retired), "B200-4", "never onto a brick a later move left as history");
+  assert.equal(isFiledOnAnotherBrick("B200-4"), true);
+  assert.equal(isFiledOnAnotherBrick("B182-2"), false);
 
   // ── 6. Feeds the matcher does not read, and Ibn Sina's English column ─────────────────────────
   assert.equal(

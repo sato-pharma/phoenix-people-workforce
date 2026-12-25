@@ -138,7 +138,8 @@ export function runCustomerFreeStepsTests() {
   assert.equal(isTooCommonPlace("زهراء المعادى"), false);
   assert.equal(isTooCommonPlace("النزهة"), false);
   const suggest = readFileSync(new URL("../src/lib/sales/normalizer/customer-suggest.ts", import.meta.url), "utf8");
-  assert.match(suggest, /const aiBricks = liveBricks\.filter\(\(b\) => !isTooCommonPlace\(b\.brickName\)\);/);
+  // Nor the Kafr El-Sheikh brick of الرحمانية, a Beheira town (owner, 25 Dec 2026: "File them in Behira 1").
+  assert.match(suggest, /const aiBricks = liveBricks\.filter\(\(b\) => !isTooCommonPlace\(b\.brickName\) && !isFiledOnAnotherBrick\(b\.brickId\)\);/);
   assert.match(suggest, /const candidates = aiBricks\.map\(/, "the AI's list leaves the too-common brick out");
   assert.match(suggest, /if \(code && aiBrickIds\.has\(code\)\) answered\.set\(u\.raw, \{ code, raw: u\.raw, source: "ai" \}\);/,
     "a stored AI answer naming it is not reused");

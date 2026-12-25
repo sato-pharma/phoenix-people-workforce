@@ -1,5 +1,6 @@
 import { hasGoogleServerKey } from "@/lib/google-maps/server";
 import { loadMovedBricks } from "@/lib/sales/master-data/moved-bricks";
+import { isFiledOnAnotherBrick } from "@/lib/sales/normalizer/address-brick";
 import { aiSuggest, aiSuggestModel, type AiReferenceAlias, type AiUnknown } from "@/lib/sales/normalizer/ai-suggest";
 import type { PropagationEvidence } from "@/lib/sales/normalizer/auto-apply";
 import { loadBrickCentroids } from "@/lib/sales/normalizer/brick-centroids";
@@ -161,8 +162,9 @@ export async function suggestCustomerBricks(
   const liveBricks = (refs.bricks ?? []).filter((b) => !movedBricks.has(b.brickId));
   const brickMap = new Map(liveBricks.map((b) => [b.brickId, b]));
   // The AI is never offered a brick whose name is too common to place anyone: it matched الزهور in four
-  // addresses, and all four pharmacies were in Port Said (owner, 25 Dec 2026).
-  const aiBricks = liveBricks.filter((b) => !isTooCommonPlace(b.brickName));
+  // addresses, and all four pharmacies were in Port Said (owner, 25 Dec 2026). Nor is it offered the Kafr
+  // El-Sheikh brick of the Beheira town الرحمانية, which the address rule files in Behira 1 (same day).
+  const aiBricks = liveBricks.filter((b) => !isTooCommonPlace(b.brickName) && !isFiledOnAnotherBrick(b.brickId));
   const aiBrickIds = new Set(aiBricks.map((b) => b.brickId));
   const candidates = aiBricks.map((b) => ({
     code: b.brickId,
