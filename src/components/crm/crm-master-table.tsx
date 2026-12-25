@@ -954,10 +954,10 @@ export function CrmMasterTable({
                         : "Doctor, address or HR ID"
                       : selfScope
                         ? "Doctor, partner or comment"
-                        : "Rep, partner, doctor or comment"
+                        : "Rep, partner or doctor"
                     : isCheckins
-                      ? "Agent HR ID, contact, address…"
-                      : "Agent, double, contact, customer, comment, HR ID…"
+                      ? "Agent, contact or address"
+                      : "Agent, contact or HR ID"
                 }
                 type="search"
                 value={searchText}

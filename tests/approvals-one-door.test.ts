@@ -48,6 +48,7 @@ function directSends(source: string): string[] {
 // and so rightly stay direct. A new direct send in one of these files fails here: route it through
 // raiseApproval if it is an approval, or add it below, named, if it is not.
 const DOOR_FILES: Array<{ file: string; minDoor: number; notApprovals: number; why?: string }> = [
+  { file: "src/lib/attendance/exception-notify.ts", minDoor: 2, notApprovals: 0 },
   { file: "src/lib/contracts/service.ts", minDoor: 1, notApprovals: 0 },
   { file: "src/lib/direct-orders/approved-email.ts", minDoor: 1, notApprovals: 0 },
   { file: "src/lib/direct-orders/service.ts", minDoor: 1, notApprovals: 0 },

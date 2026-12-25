@@ -154,7 +154,7 @@ export function runSidebarLabelFontSyncTests() {
           (l) => l.includes("relative flex w-full items-center") && l.includes("text-phx-"),
         );
         return lines
-          .filter((l) => l.includes("min-w-0 flex-1 truncate") && !l.includes("text-phx-"))
+          .filter((l) => l.includes("min-w-0 flex-1 break-words") && !l.includes("text-phx-"))
           .map((span) => `${link ?? ""} ${span}`);
       },
       modelled: metrics.match(/LABEL_FONT_CSS\s*=\s*`font-size:(\d+)px;font-weight:(\d+)/),

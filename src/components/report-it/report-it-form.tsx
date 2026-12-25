@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/form-kit";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { COUNTRIES } from "@/lib/i18n/names";
 
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -277,12 +278,14 @@ function Step1PatientInfo({
         </div>
         <div>
           <FieldLabel>Country</FieldLabel>
-          <input
+          <SearchableSelect
             value={payload.country}
             onChange={(e) => set({ country: e.target.value })}
-            placeholder="Egypt"
-            className={fieldClass}
-          />
+            className={selectClass}
+            placeholder="Country, in English or Arabic"
+          >
+            {COUNTRIES.map((country) => <option key={country.code} value={country.en}>{`${country.en} · ${country.ar}`}</option>)}
+          </SearchableSelect>
         </div>
         <DateFields
           label="Date of birth"

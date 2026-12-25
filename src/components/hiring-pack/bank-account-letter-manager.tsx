@@ -193,7 +193,7 @@ export function BankAccountLetterManager({
               <Input
                 className="pl-9"
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Type a name, national ID, mobile, address or job title"
+                placeholder="Name, national ID or mobile"
                 value={search}
               />
             </label>

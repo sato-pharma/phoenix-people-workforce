@@ -163,7 +163,7 @@ export function PharmacyComboBox({ onSelect, inputClassName, distributorCode }: 
             setOpen(false);
           }
         }}
-        placeholder="Type the venue name or its customer code"
+        placeholder="Venue name or customer code"
         dir="auto"
         autoComplete="off"
       />

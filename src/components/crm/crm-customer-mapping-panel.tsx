@@ -360,12 +360,12 @@ export function CrmCustomerMappingPanel({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[10%]" />
-                  <col className="w-[20%]" />
+                  <col className="w-[12.5%]" />
+                  <col className="w-[19.5%]" />
                   <col className="w-[12%]" />
                   <col className="w-[10%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[26%]" />
+                  <col className="w-[24%]" />
                   <col className="w-[12%]" />
                 </colgroup>
               }

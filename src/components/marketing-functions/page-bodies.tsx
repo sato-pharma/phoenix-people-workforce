@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { todayInCairo } from "@/lib/date-only";
@@ -54,18 +55,20 @@ export async function MarketingFunctionsBody({
   const sheet = await loadMonthSheet(access, { authorHrId: requested, monthKey });
 
   return (
-    <MarketingFunctionsWorkspace
-      authors={authors}
-      basePath={basePath}
-      feedbackBasePath={feedbackBasePath}
-      // Keyed by whose month it is, so switching month or author starts from that sheet's rows.
-      key={`${sheet?.authorHrId ?? "none"}:${monthKey}:${sheet?.month?.status ?? "new"}`}
-      monthKey={monthKey}
-      monthOptions={monthOptions}
-      productNames={productNames}
-      sheet={sheet}
-      todayIso={today}
-    />
+    <ApprovalTabs chart="marketing_functions" label="Month">
+      <MarketingFunctionsWorkspace
+        authors={authors}
+        basePath={basePath}
+        feedbackBasePath={feedbackBasePath}
+        // Keyed by whose month it is, so switching month or author starts from that sheet's rows.
+        key={`${sheet?.authorHrId ?? "none"}:${monthKey}:${sheet?.month?.status ?? "new"}`}
+        monthKey={monthKey}
+        monthOptions={monthOptions}
+        productNames={productNames}
+        sheet={sheet}
+        todayIso={today}
+      />
+    </ApprovalTabs>
   );
 }
 

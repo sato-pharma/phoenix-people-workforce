@@ -94,7 +94,7 @@ function ActionRow({ action }: { action: DevAction }) {
       <input
         value={outcome}
         onChange={(e) => setOutcome(e.target.value)}
-        placeholder="Follow-up outcome (e.g. 'objection handling improved on next DV')"
+        placeholder="Follow-up outcome"
         className={`${phxFieldClassName} mt-2`}
       />
       {saved && <p className="mt-1 text-phx-xs text-emerald-600">Saved.</p>}

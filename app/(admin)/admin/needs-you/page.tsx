@@ -34,6 +34,7 @@ import {
 } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { getNeedsYouBoard } from "@/lib/needs-you/service";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -88,8 +89,8 @@ async function NeedsYouContent({ access }: { access: AccessContext }) {
         <p className="mt-3 break-words text-sm text-rose-800">
           Nothing below this line was read, so treat nothing as clear. This is not &ldquo;nothing needs you&rdquo;.
         </p>
-        <p className="mt-3 break-all border border-rose-200 bg-white/60 p-3 font-mono text-phx-xs text-rose-900">
-          {result.error ?? "Unknown error"}
+        <p className="mt-3 [overflow-wrap:anywhere] border border-rose-200 bg-white/60 p-3 font-mono text-phx-xs text-rose-900">
+          <BreakableCode value={result.error ?? "Unknown error"} />
         </p>
       </div>
     );

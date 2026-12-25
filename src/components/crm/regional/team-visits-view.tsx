@@ -99,7 +99,7 @@ function Figures({ day }: { day: TeamVisitDay }) {
   const waiting = teamVisitWaitingLine(day.waiting);
   return (
     <div>
-      <dl className="grid w-full max-w-[22rem] grid-cols-3 border border-slate-200 bg-white">
+      <dl className="grid w-full max-w-[22rem] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] border border-slate-200 bg-white">
         {FIGURE_CELLS.map((cell, index) => {
           const value = day[cell.key];
           return (

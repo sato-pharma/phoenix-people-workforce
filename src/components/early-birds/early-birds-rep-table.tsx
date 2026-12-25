@@ -182,13 +182,13 @@ export function EarlyBirdsRepTable({
             <table className="w-full table-fixed border-collapse text-left text-xs">
               <colgroup>
                 <col className="w-[5%]" />
-                <col className="w-[24.5%]" />
+                <col className="w-[22%]" />
                 <col className="w-[15%]" />
                 <col className="w-[10%]" />
                 <col className="w-[14%]" />
                 <col className="w-[14%]" />
                 <col className="w-[8%]" />
-                <col className="w-[9.5%]" />
+                <col className="w-[12%]" />
               </colgroup>
               <thead>
                 <tr className="bg-slate-900">

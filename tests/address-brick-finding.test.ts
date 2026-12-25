@@ -43,6 +43,8 @@ export function runAddressBrickFindingTests() {
     brick("MANSHIET-SADAT", "منشية السادات", "D25", "D2"),
     brick("MAHALLA", "المحله الكبرى", "D15", "D1"),
     brick("MOVED", "ساحل طهطا", "UE5", "UE"),
+    brick("ZOHOUR", "الزهور", "CA2", "CA"),
+    brick("NAKHL", "عزبة النخل", "CA4", "CA"),
   ];
   const maps: AddressMaps = {
     brickById: new Map(bricks.map((b) => [b.brickId, b])),
@@ -86,6 +88,8 @@ export function runAddressBrickFindingTests() {
   assert.equal(find("ساحل طهطا - سوهاج", "SAHEL"), null, "a brick kept as history is never suggested");
   assert.equal(addressBrickFinding({ addressValues: ["Heliopolis"], currentBrickId: "NOZHA", distributorCode: "RM" }, maps), null, "the matcher reads Arabic");
   assert.equal(find("طناح-المنصورة", "NO-SUCH-BRICK"), null);
+
+  assert.equal(find("63 عبد الحميد الشامى الزهور", "NAKHL"), null, "الزهور is too common a word to suggest its Nasr City brick (owner, 25 Dec 2026)");
 
   // ── 5. What the hand-read of the first 50 live findings got wrong ───────────────────────────────
   assert.equal(find("اول ابا بجوار معرض الفتح للسيراميك", "MAGHAGHA"), null, "a shop's name, not a town");

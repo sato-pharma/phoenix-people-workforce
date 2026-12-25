@@ -30,6 +30,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -486,6 +487,7 @@ export function ProbationTracker({
           title="Probation Period"
         />
 
+        <ApprovalTabs chart="probation" className="space-y-4" label="Employees">
         {isExecutiveReadOnly ? (
           <AdminCallout tone="warning">
             <ShieldCheck className="mt-0.5 h-4 w-4 text-[#B45309]" />
@@ -675,12 +677,12 @@ export function ProbationTracker({
                 */}
             <table className="w-full table-fixed text-left text-xs">
               <colgroup>
-                <col className="w-[17%]" />
-                <col className="w-[12.5%]" />
                 <col className="w-[15%]" />
+                <col className="w-[13.5%]" />
+                <col className="w-[14.5%]" />
                 <col className="w-[23.5%]" />
-                <col className="w-[19%]" />
-                <col className="w-[13%]" />
+                <col className="w-[21%]" />
+                <col className="w-[12.5%]" />
               </colgroup>
               <thead className="bg-slate-50/90 text-xs uppercase tracking-[0.12em] text-text-secondary">
                 <tr className="border-b border-slate-200">
@@ -846,12 +848,12 @@ export function ProbationTracker({
               */}
             <table className="w-full table-fixed text-left text-xs">
               <colgroup>
-                <col className="w-[21.5%]" />
+                <col className="w-[20.5%]" />
                 <col className="w-[12%]" />
                 <col className="w-[15%]" />
                 <col className="w-[17%]" />
                 <col className="w-[10%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[13.5%]" />
                 <col className="w-[12%]" />
               </colgroup>
               <thead className="sticky top-0 bg-slate-50/90 backdrop-blur">
@@ -937,6 +939,7 @@ export function ProbationTracker({
         /probation/cases/<caseId>. Do not re-add a second feedback surface here.
       */}
 
+        </ApprovalTabs>
       </div>
     </div>
   );

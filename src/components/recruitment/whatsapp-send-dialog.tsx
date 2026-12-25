@@ -413,7 +413,7 @@ export function WhatsAppSendDialog({
                   id="wa-number"
                   inputMode="tel"
                   onChange={(event) => setToNumber(event.target.value)}
-                  placeholder="01012345678, or +44… for a number outside Egypt"
+                  placeholder="01012345678, or start with +"
                   value={toNumber}
                 />
                 <p className={phxHintClassName}>

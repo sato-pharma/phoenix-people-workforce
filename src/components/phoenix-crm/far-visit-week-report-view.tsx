@@ -120,7 +120,7 @@ function WeekFilters({ reading, report, today }: { reading: Reading; report: Far
     <form action={reading.basePath} className="grid grid-cols-1 gap-3 border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-4" method="get">
       <fieldset className="min-w-0 sm:col-span-2 lg:col-span-4">
         <legend className={phxLabelClassName}>Weeks · tick one or several, up to {FAR_VISIT_WEEK_MAX}</legend>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="phx-tiles-6 [--tile-gap:0.75rem] gap-x-3 gap-y-1.5">
           {weeks.map((week) => (
             <label className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800" key={week.start}>
               <input className={phxCheckInputClassName} defaultChecked={chosen.has(week.start)} name="week" type="checkbox" value={week.start} />

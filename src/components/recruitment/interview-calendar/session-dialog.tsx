@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { RecruitmentPill } from "@/components/recruitment/recruitment-premium";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export function SessionDialog({
   api,
@@ -180,8 +181,8 @@ export function SessionDialog({
           <dd>
             <span className="font-semibold">{PLATFORM_LABEL[session.platform]}</span>
             {session.zoomJoinUrl ? (
-              <a className="mt-0.5 block break-all text-[12px] font-semibold text-sky-700 underline" href={session.zoomJoinUrl} rel="noreferrer" target="_blank">
-                {session.zoomJoinUrl}
+              <a className="mt-0.5 block [overflow-wrap:anywhere] text-[12px] font-semibold text-sky-700 underline" href={session.zoomJoinUrl} rel="noreferrer" target="_blank">
+                <BreakableCode value={session.zoomJoinUrl} />
               </a>
             ) : null}
             {zoomLine && session.zoomStatus !== "created" ? <span className="mt-0.5 block text-[12px] text-amber-800">{zoomLine}</span> : null}

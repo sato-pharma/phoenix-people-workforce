@@ -111,6 +111,7 @@ import { candidateDecisionTabOf, type CandidateDecisionTab } from "@/lib/recruit
 import type { ManagerSend } from "@/lib/recruitment/manager-sends";
 import type { Candidate, RecruitmentFile } from "@/lib/recruitment/types";
 import { offerDayInWords } from "@/lib/offers/dates";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** What each part is called when it could not be read — in the reader's words, never a code. */
 const PART_WORDS: Record<CandidateRecordPart, string> = {
@@ -386,7 +387,7 @@ function FileRow({ file, uploadedBy }: { file: RecruitmentFile; uploadedBy: stri
           <FileText className="h-4 w-4" />
         </span>
         <span className="min-w-0">
-          <span className="block break-all text-[13px] font-semibold leading-snug text-slate-950">{file.fileName}</span>
+          <span className="block [overflow-wrap:anywhere] text-[13px] font-semibold leading-snug text-slate-950"><BreakableCode value={file.fileName} /></span>
           <span className="mt-0.5 block break-words text-[11px] leading-snug text-slate-500">{meta.join(" · ")}</span>
         </span>
       </span>
@@ -725,18 +726,18 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
             ) : null}
             {candidate.cvReferenceName ? (
               <KeyValue label="CV reference">
-                <span className="break-all">{candidate.cvReferenceName}</span>
+                <span className="[overflow-wrap:anywhere]"><BreakableCode value={candidate.cvReferenceName} /></span>
               </KeyValue>
             ) : null}
             {candidate.cvExternalUrl ? (
               <KeyValue label="CV link">
                 <a
-                  className="break-all text-phx-accent-press underline underline-offset-2"
+                  className="[overflow-wrap:anywhere] text-phx-accent-press underline underline-offset-2"
                   href={candidate.cvExternalUrl}
                   rel="noreferrer"
                   target="_blank"
                 >
-                  {candidate.cvExternalUrl}
+                  <BreakableCode value={candidate.cvExternalUrl} />
                 </a>
               </KeyValue>
             ) : null}

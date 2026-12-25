@@ -1943,7 +1943,7 @@ export function OfferComposer({
                   setListLimit(OFFER_LIST_PAGE);
                 }
               }}
-              placeholder="Search by name, email, job title or reference"
+              placeholder="Name, email or reference"
               type="search"
               value={listQuery}
             />

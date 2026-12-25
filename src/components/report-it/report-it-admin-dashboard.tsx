@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { countryInBoth } from "@/lib/i18n/names";
 
 
 // ─── Premium primitives (square corners, slate + orange) ─────────────────────
@@ -113,7 +114,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
             <SectionHeading>Patient</SectionHeading>
             <DetailRow label="Initials" value={report.patient_initials} />
             <DetailRow label="Sex" value={report.patient_sex} />
-            <DetailRow label="Country" value={report.patient_country} />
+            <DetailRow label="Country" value={countryInBoth(report.patient_country)} />
           </div>
 
           <div className="space-y-2">
@@ -380,11 +381,11 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
           <colgroup>
             <col className="w-[13%]" />
             <col className="w-[11%]" />
-            <col className="w-[17%]" />
+            <col className="w-[16%]" />
             <col className="w-[12%]" />
             <col className="w-[22%]" />
-            <col className="w-[9%]" />
-            <col className="w-[16%]" />
+            <col className="w-[10.5%]" />
+            <col className="w-[15.5%]" />
           </colgroup>
           <thead>
             <tr className="bg-slate-900 text-left text-phx-xs font-black uppercase tracking-wide text-white">

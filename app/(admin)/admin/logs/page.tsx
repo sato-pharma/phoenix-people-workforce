@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { getAuditLogs, type AuditLogFilter } from "@/lib/admin/audit";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ export default async function AdminLogsPage({
                 <h2 className="text-lg font-bold">Failed to Load Audit Logs</h2>
               </div>
               <div className="rounded-lg border border-rose-200 bg-white/70 p-3">
-                <p className="break-all font-mono text-xs text-rose-800">{loadError ?? "Unknown error"}</p>
+                <p className="[overflow-wrap:anywhere] font-mono text-xs text-rose-800"><BreakableCode value={loadError ?? "Unknown error"} /></p>
               </div>
             </Card>
           )}

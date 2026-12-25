@@ -358,6 +358,7 @@ const HAND_MODULES = [
     scope: "The Source of Sales brick and block master itself: the 668-brick reallocation and the bricks it missed, duplicate brick ids and name twins, a brick's area owned by its block, the restamps a brick or block move needs, and hand-corrected brick pins.",
     globs: [
       "src/lib/sales/brick-suggestions.ts",
+      "src/lib/sales/normalizer/brick-centroids.ts",
       "tests/brick-*",
     ],
     keywords: ["brick master", "block", "blocks", "reallocation", "brick twin", "brick move", "brick pin", "block split"],
@@ -1055,8 +1056,8 @@ const HAND_MODULES = [
     title: "Phoenix CRM — validating a place: the signboard, the refusal, the merge",
     scope: "What turns a captured place into a validated one — the signboard read, capture trust, the shared place a rep captures once and seats customers in, the timetable read, the Place checks page, the closed refusal reasons the rep is told, the customers waiting to be captured again, the validate-first order, the brick lookup and the same-seat duplicate merge.",
     globs: [
-      "src/lib/phoenix-crm/{signboard-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts",
-      "src/lib/phoenix-crm/server/{venue-timetable,signboard-check,signboard-sweep,signboard-holds,schedule-check,shared-places,place-location,place-match-groups,validation-reviews,full-name-reviews,trusted-point,line-twins,line-lookalikes}.ts",
+      "src/lib/phoenix-crm/{signboard-rules,sign-timetable,sign-timings-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts",
+      "src/lib/phoenix-crm/server/{venue-timetable,sign-timings,signboard-check,signboard-sweep,signboard-holds,schedule-check,shared-places,place-location,place-match-groups,validation-reviews,full-name-reviews,trusted-point,line-twins,line-lookalikes}.ts",
       // The reviews' parts since the split of 23 Nov 2026: `validation-reviews.ts` re-exports them.
       "src/lib/phoenix-crm/server/validation-reviews/**",
       "src/components/phoenix-crm/{seat-in-venue-screen,venue-timetable-screen,refusal-reason-field,reopened-customer-list,shared-place-customers,shared-place-list,shared-place-screens,place-match-board,validated-place-list,validation-review-queue,validation-reviews-board,signboard-retake-screen,live-photo-capture,capture-location,full-name-checks,pm-name-fields,trusted-point-screen,line-lookalike-board}.tsx",
@@ -1079,7 +1080,7 @@ const HAND_MODULES = [
       "app/api/phoenix-crm/{shared-places,validation-reviews,full-names}/**",
       "app/api/phoenix-crm/list/places/{seat,signboard,trusted-point}/**",
       "scripts/{phoenix-crm-merge-same-seat-duplicates.ts,phoenix-crm-reread-signboards.mjs,phoenix-crm-trusted-point.ts,phoenix-crm-line-twins.ts}",
-      "tests/phoenix-crm-{seat-in-venue,signboard-check,held-signboard,capture-trust-place,validation-feedback,place-brick-lookup,place-location-frozen,place-match-groups,shared-place,duplicate-merge,refuse-validation,validation-review-filters,place-checks-in-overflow,photo-reading,doctor-full-name,trusted-point,line-twins,line-lookalikes,field-camera-seal,camera-items}*",
+      "tests/phoenix-crm-{seat-in-venue,sign-days,sign-timetable,signboard-check,held-signboard,capture-trust-place,validation-feedback,place-brick-lookup,place-location-frozen,place-match-groups,shared-place,duplicate-merge,refuse-validation,validation-review-filters,place-checks-in-overflow,photo-reading,doctor-full-name,trusted-point,line-twins,line-lookalikes,field-camera-seal,camera-items}*",
     ],
     keywords: ["signboard", "refusal reason", "validate again", "duplicate merge", "place checks", "capture trust", "brick lookup", "shared place", "polyclinic", "timetable", "same place", "place match", "full name", "doctor name"],
     tables: [],
@@ -1401,6 +1402,21 @@ const HAND_MODULES = [
     ],
     keywords: ["tomorrow's call prep", "next steps come back", "commitments", "best order"],
     tables: [],
+  },
+  {
+    id: "prospection",
+    title: "Phoenix CRM — Prospection: the free map of who a rep has not got yet",
+    scope: "The map of hospitals, clinics and doctors in a rep's own area who are on none of our reps' lists (owner, 25 Dec 2026): the Overture file it is loaded from, how a place is sorted and which are left out, what each line is shown, how somebody we already have is recognised, how a rep's area and a manager's region are marked, and the two pages.",
+    globs: [
+      "src/lib/prospection/**",
+      "src/components/prospection/**",
+      "app/**/prospection/**",
+      "scripts/prospect-places/**",
+      "supabase/migrations/*prospect_places*",
+      "tests/prospection.test.ts",
+    ],
+    keywords: ["prospection", "prospect", "prospects", "overture", "new doctors on the map"],
+    tables: ["prospect_places"],
   },
   // 🔴 SPLIT, 6 Dec 2026, FOR THE SAME REASON AS THE ONES ABOVE: the owner's ruling that a pharmacy's details
   // are all or nothing (its name, one Pharma Overseas or Ibn Sina code, its captured location) was this
@@ -2197,6 +2213,10 @@ const HAND_MODULES = [
       "app/api/aegis/**",
       "app/api/integrations/aegis/**",
       "src/lib/employees/aegis-staff-feed.ts",
+      "src/lib/employees/scim.ts",
+      "app/api/scim/**",
+      "tests/scim-*",
+      "docs/scim.md",
       "src/lib/vacation/aegis-days.ts",
       "src/lib/hr-calendar/quality-days.ts",
       "src/components/approvals-hub/aegis-days-notice.tsx",
@@ -2737,8 +2757,8 @@ const HAND_MODULES = [
     title: "Approvals and workflow",
     scope: "Approval chains, the approvals hub, the workflow registry and workflow control.",
     globs: [
-      "src/lib/{approvals-hub,workflow-control,workflow-registry,approvals}/**",
-      "src/components/{approvals-hub,workflow-control}/**",
+      "src/lib/{approvals-hub,workflow-control,workflow-registry,approvals,approval-charts}/**",
+      "src/components/{approvals-hub,workflow-control,approval-charts}/**",
       "app/**/{approvals,approvals-hub,workflow-control,workflow-registry}/**",
       "app/api/cron/approval-whatsapp-reminders/**",
       "scripts/approvals/**",

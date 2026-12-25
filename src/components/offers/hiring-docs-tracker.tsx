@@ -354,7 +354,7 @@ export function HiringDocsTrackerView({ offersSent, people, todayKey }: { offers
               setSearch(event.target.value);
               setShown(PAGE_SIZE);
             }}
-            placeholder="Name, position, area, email or mobile"
+            placeholder="Name, position, area or email"
             type="search"
             value={search}
           />

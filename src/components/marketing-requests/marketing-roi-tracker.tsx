@@ -53,6 +53,7 @@ import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { distributorCompanyName } from "@/lib/sales/distributor-company";
 import { periodShortLabel } from "@/lib/sales/periods";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -489,7 +490,7 @@ function MoneyWaterfall({
         <div className="h-7 w-full rounded-sm bg-slate-100" />
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="phx-tiles-4 [--tile-min:9rem] gap-2">
         {BUCKET_ORDER.map((b) => (
           <button
             className={cn(
@@ -672,7 +673,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
         {d ? (
           <>
             <p className="text-sm text-slate-800">{readableReason(d.reason)}</p>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <div className="phx-tiles-6 gap-2">
               <Counter label="Pharmacies" value={d.pharmaciesTargeted} />
               <Counter label="Found" tone="good" value={d.pharmaciesFound} />
               <Counter label="Missing" tone="bad" value={d.pharmaciesMissing} />
@@ -854,7 +855,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
                   <tr className="border-b border-slate-100" key={l.ledgerKey}>
                     <td className="px-2 py-1.5 tabular-nums">{periodShortLabel(l.invoicePeriod)}</td>
                     <td className="break-words px-2 py-1.5">{l.productName || l.productCode}</td>
-                    <td className="break-all px-2 py-1.5 font-mono">{l.clientCode}</td>
+                    <td className="[overflow-wrap:anywhere] px-2 py-1.5 font-mono"><BreakableCode value={l.clientCode} /></td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{units(l.qty)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums font-semibold">{money(l.valueCounted)}</td>
                   </tr>

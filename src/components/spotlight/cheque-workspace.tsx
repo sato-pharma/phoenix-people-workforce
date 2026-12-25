@@ -365,7 +365,7 @@ export function ChequeWorkspace({ payees }: Props) {
                   id="ck-name"
                   list="ck-payees"
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Type a name, or pick from the list"
+                  placeholder="Type a name or pick one"
                   value={d.recipientName}
                 />
                 <button

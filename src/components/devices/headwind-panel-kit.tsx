@@ -30,10 +30,10 @@ export const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] t
 
 /** A quiet action. `break-all` is not decoration — a label can carry a package name, one long word. */
 export const PANEL_ACTION =
-  "inline-flex max-w-full items-center gap-1.5 break-all border border-slate-300 px-2 py-0.5 text-left text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
+  "inline-flex max-w-full items-center gap-1.5 [overflow-wrap:anywhere] border border-slate-300 px-2 py-0.5 text-left text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
 /** The same button once it is armed and the next press does the thing. */
 export const PANEL_ARMED =
-  "inline-flex max-w-full items-center gap-1.5 break-all border border-rose-700 bg-rose-700 px-2 py-0.5 text-left text-[10px] font-semibold text-white transition hover:bg-rose-800 disabled:opacity-50";
+  "inline-flex max-w-full items-center gap-1.5 [overflow-wrap:anywhere] border border-rose-700 bg-rose-700 px-2 py-0.5 text-left text-[10px] font-semibold text-white transition hover:bg-rose-800 disabled:opacity-50";
 
 /**
  * How long a press-again button stays armed before it quietly goes back to its first state.

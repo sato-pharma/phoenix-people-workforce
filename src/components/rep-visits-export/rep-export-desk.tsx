@@ -360,7 +360,7 @@ export function RepExportDesk({
             KPIs against their targets beside the district colleagues.
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-3 border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="phx-tiles-5 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-white p-4">
           <label className="min-w-0">
             <span className={phxLabelClassName}>From month</span>
             <input

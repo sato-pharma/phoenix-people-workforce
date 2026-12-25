@@ -10,6 +10,7 @@ import { CheckTile } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const ENDPOINT = "/api/marketing-requests/report/share-links";
 
@@ -212,8 +213,8 @@ export function MarketingReportShareLinksPanel() {
               Copy this now — it is shown once and cannot be retrieved afterwards.
             </p>
             {/* `break-all`, not a scroll container: no horizontal scroll, and no ellipsis. */}
-            <code className="block break-all border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs text-slate-900">
-              {created.token}
+            <code className="block [overflow-wrap:anywhere] border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs text-slate-900">
+              <BreakableCode value={created.token} />
             </code>
             <button
               type="button"

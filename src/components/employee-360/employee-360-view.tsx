@@ -59,6 +59,7 @@ import {
 } from "@/components/coaching/skills-survey/skills-survey-history";
 import { skillsSurveyTitle } from "@/lib/coaching/skills-survey/vocabulary";
 import { plural as pluralWord } from "@/lib/format/plural";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const CHART_COLORS = { regular: "#0ea5e9", campaign: "#f97316", sales: "#10b981", target: "#94a3b8", coverage: "#6366f1" };
 
@@ -945,7 +946,7 @@ function DevicesRecordSection({ devices }: { devices: PersonnelDevices }) {
               <tr key={device.assignmentId} className="border-t border-slate-100 align-top">
                 <td className="break-words py-1.5 pr-2">
                   <span className="block font-semibold text-slate-800">{humanizeCode(device.category)}</span>
-                  {device.identifier ? <span className="block break-all text-phx-xs text-slate-500">{device.identifier}</span> : null}
+                  {device.identifier ? <span className="block [overflow-wrap:anywhere] text-phx-xs text-slate-500"><BreakableCode value={device.identifier} /></span> : null}
                 </td>
                 <td className="break-words px-2 py-1.5 text-slate-600">{device.assetTag}</td>
                 <td className="break-words px-2 py-1.5 text-slate-600">{dayLabel(device.issuedOn)}</td>
@@ -960,7 +961,7 @@ function DevicesRecordSection({ devices }: { devices: PersonnelDevices }) {
               <span className="block break-words font-semibold text-slate-800">
                 {humanizeCode(device.category)} · {device.assetTag}
               </span>
-              {device.identifier ? <span className="block break-all text-phx-xs text-slate-500">{device.identifier}</span> : null}
+              {device.identifier ? <span className="block [overflow-wrap:anywhere] text-phx-xs text-slate-500"><BreakableCode value={device.identifier} /></span> : null}
               <span className="block break-words text-slate-600">
                 Issued {dayLabel(device.issuedOn)}
                 {devices.showValues ? ` · ${value(device.agreedValueEgp)}` : ""}
@@ -1333,7 +1334,7 @@ export function Employee360View({
               <div className="mt-1 flex justify-between text-phx-2xs font-semibold text-slate-400"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 border-l border-t border-slate-200 sm:grid-cols-4">
+            <div className="mt-5 phx-tiles-4 [--tile-min:10.25rem] border-l border-t border-slate-200">
               <KpiTile label="Field window" value={`${fmtHourView(summary.avgFirstHour)}–${fmtHourView(summary.avgLastHour)}`} hint={summary.avgSpanHours != null ? `~${summary.avgSpanHours.toFixed(1)}h/day` : undefined} />
               <KpiTile label="Check-ins / active day" value={ratio1(summary.checkinsPerActiveDay)} hint="per day with GPS" />
               <KpiTile label="Uncorroborated days" value={intFmt.format(summary.uncorroboratedDays)} hint="visit days with no GPS" />
@@ -2873,7 +2874,7 @@ function ExpensesSection({
                   Campaign visit mix (from the visits system, this period). */}
               <div className="mt-5">
                 <div className="mb-1.5 text-xs font-bold text-slate-500">Field activity (visits this period)</div>
-                <div className="grid grid-cols-2 border-l border-t border-slate-200 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="phx-tiles-5 [--tile-min:9rem] border-l border-t border-slate-200">
                   <KpiTile label="AM visits" value={intFmt.format(activity.amVisits)} />
                   <KpiTile label="PM visits" value={intFmt.format(activity.pmVisits)} />
                   <KpiTile label="Pharmacy visits" value={pharmacyTile.value} hint={pharmacyTile.note ?? undefined} />

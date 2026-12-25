@@ -224,7 +224,7 @@ export function CopyLinkSection({ weekStart }: { weekStart: string }) {
               </div>
               {fresh?.id === link.id ? (
                 <>
-                  <p className={cn(`mt-2 break-all border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[11px] ${adminRecessedDepthClassName}`, link.isActive ? "text-slate-800" : "text-slate-500 line-through")}>
+                  <p className={cn(`mt-2 [overflow-wrap:anywhere] border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[11px] ${adminRecessedDepthClassName}`, link.isActive ? "text-slate-800" : "text-slate-500 line-through")}>
                     {linkUrl(fresh.token)}
                   </p>
                   <p className="mt-1 break-words text-[11px] font-semibold text-orange-700">

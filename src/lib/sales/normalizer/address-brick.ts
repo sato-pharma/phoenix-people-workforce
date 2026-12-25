@@ -73,8 +73,10 @@ const REJECT_BEFORE = new Set(["ميت", "محله", "منيه", "كفر", "نج
 const REJECT_AFTER = new Set(["شرقي", "غربي", "بحري", "قبلي", "جديد", "جديده", "كبير", "كبري", "صغير", "صغري", "عبد", "ابو", "بني", "بن", "باشا", "بك", "شرقيه", "غربيه", "بحريه", "قبليه", "اولي", "ثانيه", "ثالثه", "رابعه", "خامسه", "سادسه", "سابعه", "شماليه", "جنوبيه", "ام", "له", "الله"]);
 // common nouns that name a place only WITH the article ("الحمام", never "حمام")
 const NEEDS_AL = new Set(["حمام", "رياض", "رحاب", "فتح"]);
-// too common to name one place (kindergarten; a village name in every governorate)
-const NEVER_EVIDENCE = new Set(["روضه"]);
+// too common to name one place: "روضه" is a kindergarten and a village in every governorate; "زهور" is a
+// street, a compound and a district in Cairo and in most cities, and its one brick is a corner of Nasr City
+// (owner, 25 Dec 2026: "Fix الزهور"; customer-place-match.ts refuses the same word in a pharmacy's name)
+const NEVER_EVIDENCE = new Set(["روضه", "زهور"]);
 // brick names that are also common PERSON names: a place only right after an admin word ("مركز بدر")
 const PREFIXED_ONLY = new Set(["بدر", "شريف", "رشدي"]);
 const PREFIX_WORDS = new Set(["مركز", "م", "مدينه", "قسم", "حي", "قريه", "مديريه", "تحرير"]);

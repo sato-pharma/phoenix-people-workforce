@@ -868,10 +868,10 @@ export type BrickHistory = { brickId: string; successorId: string };
  * into it (a `success` one first): the move changed the area, never the ground, and nothing copies
  * the pin across when a brick is moved. A chain (A moved to B, B later to C) lands on C.
  */
-export function currentBrickPins(
-  pins: ReadonlyMap<string, BrickPin>,
+export function currentBrickPins<Pin extends BrickPin>(
+  pins: ReadonlyMap<string, Pin>,
   history: Iterable<BrickHistory>,
-): Map<string, BrickPin> {
+): Map<string, Pin> {
   const retired = new Set<string>();
   const moved = new Map<string, string>();
   for (const { brickId, successorId } of history) {
@@ -879,10 +879,10 @@ export function currentBrickPins(
     if (successorId && successorId !== brickId) moved.set(brickId, successorId);
   }
 
-  const current = new Map<string, BrickPin>();
+  const current = new Map<string, Pin>();
   for (const [brickId, pin] of pins) if (!retired.has(brickId)) current.set(brickId, pin);
 
-  const inherited = new Map<string, BrickPin>();
+  const inherited = new Map<string, Pin>();
   for (const [brickId] of moved) {
     const pin = pins.get(brickId);
     if (!pin) continue;

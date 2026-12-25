@@ -53,6 +53,7 @@ import {
   medicalRepPhotoProblem,
   type MedicalRepExpenseKind,
 } from "@/lib/outstation/medical-rep-expenses";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** One photo on the form: the shrunk JPEG that is sent, and a local preview of it. */
 type PickedPhoto = { bytes: Uint8Array; file: File; key: string; previewUrl: string };
@@ -828,7 +829,7 @@ export function MedicalRepExpensesWorkspace({
                               ) : (
                                 <div className="flex aspect-square w-full flex-col items-center justify-center gap-1 bg-slate-50 p-2 text-center">
                                   <FileText className="h-6 w-6 shrink-0 text-orange-500" />
-                                  <span className="break-all text-xs font-semibold text-slate-700">{invoice.file.name}</span>
+                                  <span className="[overflow-wrap:anywhere] text-xs font-semibold text-slate-700"><BreakableCode value={invoice.file.name} /></span>
                                 </div>
                               )}
                               <button
@@ -1178,7 +1179,7 @@ export function MedicalRepExpensesWorkspace({
                 <Input
                   className="pl-9"
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search by request, destination or note"
+                  placeholder="Request, destination or note"
                   value={query}
                 />
               </label>

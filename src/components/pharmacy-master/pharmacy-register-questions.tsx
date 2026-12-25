@@ -8,6 +8,7 @@ import { phxButtonApproveClassName, phxButtonDangerClassName } from "@/component
 import { replyMessage } from "@/lib/http/reply-words";
 import { companyName, type RegisterQuestionCard, type RegisterSide } from "@/lib/pharmacy-register/register-view";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type Said = { same: boolean; satoCode: string | null };
 
@@ -90,7 +91,7 @@ function Side({ side, homeBrick }: { side: RegisterSide; homeBrick: string }) {
   return (
     <div className="min-w-0 space-y-0.5 px-3 py-2.5 text-xs text-slate-600">
       <p className="font-bold">
-        {companyName(side.company)} <span className="break-all font-mono font-black text-slate-900">{side.customerCode}</span>
+        {companyName(side.company)} <span className="[overflow-wrap:anywhere] font-mono font-black text-slate-900"><BreakableCode value={side.customerCode} /></span>
       </p>
       <p className="break-words text-left text-sm font-black text-slate-900" dir="auto">
         {side.name}

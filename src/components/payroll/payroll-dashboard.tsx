@@ -17,6 +17,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -3884,6 +3885,7 @@ export function PayrollDashboard({
           title="Payroll report and monthly review"
         />
 
+      <ApprovalTabs chart="payroll_batch" className="space-y-5" label="Payroll sheet">
       {workflowMessage && (
         <StatusBanner
           message={workflowMessage.text}
@@ -4007,7 +4009,7 @@ export function PayrollDashboard({
             <div className="grid gap-3 rounded-2xl border border-phx-line bg-phx-paper/80 p-3 xl:grid-cols-[1fr_auto_auto_auto]">
               <Input
                 onChange={(event) => setSalaryReportSearch(event.target.value)}
-                placeholder="Search HR ID, employee, line, area, job title"
+                placeholder="HR ID, employee, line or area"
                 value={salaryReportSearch}
               />
               <SearchableSelect
@@ -4080,6 +4082,7 @@ export function PayrollDashboard({
                 replacingBatchId={replacingBatchId}
               />
       </>
+      </ApprovalTabs>
       </div>
     </PayrollPageShell>
   );

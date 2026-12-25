@@ -1713,7 +1713,7 @@ function ValidationResultPanel({
       {/* Validation is a UNITS check — the operator is confirming quantities parsed correctly, not
           money. Value is derived downstream from Product Master factory price, so showing EGP here
           invites reconciling against a figure this step does not own. Units only (owner's rule). */}
-      <div className="grid grid-cols-2 gap-px bg-phx-line sm:grid-cols-3 lg:grid-cols-6">
+      <div className="phx-tiles-6 gap-px bg-phx-line">
         <Metric label="Rows" value={num(result.rowCount)} />
         <Metric label="Importable" value={num(result.importableRows)} />
         <Metric label={`Sales units${ofProduct}`} value={scopeUnits(unitScope?.totals.salesQty)} />

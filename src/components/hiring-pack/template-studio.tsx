@@ -867,7 +867,7 @@ export function TemplateStudio({
                         className={inputClassName}
                         id="template-note"
                         onChange={(event) => setNote(event.target.value)}
-                        placeholder="Signed at enrolment and filed with the insurer."
+                        placeholder="e.g. Filed with the insurer"
                         value={note}
                       />
                     </div>

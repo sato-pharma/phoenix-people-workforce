@@ -470,6 +470,12 @@ import { runWhatsAppInboundVideoTests } from "./whatsapp-inbound-video.test.ts";
 import { runFtpVideoHandoffTests } from "./ftp-video-handoff.test.ts";
 import { runCnsLineMembersFeedTests } from "./cns-line-members-feed.test.ts";
 import { runAegisStaffFeedTests } from "./aegis-staff-feed.test.ts";
+import { runApprovalChartsTests } from "./approval-charts.test.ts";
+import { runScimStaffListTests } from "./scim-staff-list.test.ts";
+import { runNamesAndWordDiffTests } from "./names-and-word-diff.test.ts";
+import { runProspectionTests } from "./prospection.test.ts";
+import { runTerritoryFairShareTests } from "./territory-fair-share.test.ts";
+import { runMyMapPointLayerTests } from "./my-map-point-layer.test.ts";
 import { runAegisInPhoenixTests } from "./aegis-in-phoenix.test.ts";
 import { runAegisForHrTests } from "./aegis-for-hr.test.ts";
 import { runWhatsAppUsernameSenderTests } from "./whatsapp-username-sender.test.ts";
@@ -1504,6 +1510,7 @@ import { runActivityControlTablesFitTheScreenTests } from "./activity-control-ta
 import { runActivityManagerViewAccessTests } from "./activity-manager-view-access.test.ts";
 import { runAttendanceSelfScopeTests } from "./attendance-self-scope.test.ts";
 import { runAttendanceExceptionNotesTests } from "./attendance-exception-notes.test.ts";
+import { runAttendanceExceptionNoticesTests } from "./attendance-exception-notices.test.ts";
 import { runHiredTilePeriodTests } from "./hired-tile-period.test.ts";
 import { runAttendanceExceptionRowCapTests } from "./attendance-exception-row-cap.test.ts";
 import { runApprovalsHubRowCapTests } from "./approvals-hub-row-cap.test.ts";
@@ -1815,6 +1822,7 @@ import { runVacationRowsCacheExpiresAtOnceTests } from "./vacation-rows-cache-ex
 import { runSosReferenceReadLoadTests } from "./sos-reference-read-load.test.ts";
 import { runBrickCentroidCoverageTests } from "./brick-centroid-coverage.test.ts";
 import { runBrickCentroidFieldGpsKeepsBetterPinsTests } from "./brick-centroid-field-gps-keeps-better-pins.test.ts";
+import { runBrickPointBuildKeepsItsAreaTests } from "./brick-point-build-keeps-its-area.test.ts";
 import { runDirectOrdersAreaAutofillTests } from "./direct-orders-area-autofill.test.ts";
 import { runDirectOrdersExtraAreaGrantTests } from "./direct-orders-extra-area-grants.test.ts";
 import { runDirectOrdersShareLinkControlsTests } from "./direct-orders-share-link-controls.test.ts";
@@ -2353,6 +2361,8 @@ import { runPhoenixCrmPlaceMatchGroupsTests } from "./phoenix-crm-place-match-gr
 import { runPhoenixCrmCustomerMatchGroupsTests } from "./phoenix-crm-customer-match-groups.test.ts";
 import { runPhoenixCrmSameSpotTests } from "./phoenix-crm-same-spot.test.ts";
 import { runPhoenixCrmOtherDaysTests } from "./phoenix-crm-other-days.test.ts";
+import { runPhoenixCrmSignDaysTests } from "./phoenix-crm-sign-days.test.ts";
+import { runPhoenixCrmSignTimetableTests } from "./phoenix-crm-sign-timetable.test.ts";
 import { runPhoenixCrmValidateStepsTests } from "./phoenix-crm-validate-steps.test.ts";
 import { runPhoenixCrmOffplanCapTests } from "./phoenix-crm-offplan-cap.test.ts";
 import { runPhoenixCrmOffplanExemptionTests } from "./phoenix-crm-offplan-exemption.test.ts";
@@ -3698,6 +3708,7 @@ import { runEmptyPictureTests } from "./empty-picture.test.ts";
 import { runLivingPhoenixTests } from "./living-phoenix.test.ts";
 import { runHallTorchesTests } from "./hall-torches.test.ts";
 import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
+import { runWordsAreNeverCutTests } from "./words-are-never-cut.test.ts";
 
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -6795,6 +6806,7 @@ await runTest("activity tracking", runActivityTrackingTests);
 await runTest("activity manager view access (self + direct reports)", runActivityManagerViewAccessTests);
 await runTest("attendance self-scope", runAttendanceSelfScopeTests);
 await runTest("attendance exception notes (approving must not erase the requester's note)", runAttendanceExceptionNotesTests);
+await runTest("attendance dispute notices (HR is told of a disputed day and the employee of the answer, never by email)", runAttendanceExceptionNoticesTests);
 await runTest("the Hired tile counts a period, not every hire ever", runHiredTilePeriodTests);
 await runTest("attendance exceptions are never row-capped (a dropped approval becomes an absence)", runAttendanceExceptionRowCapTests);
 await runTest("approvals hub feeds are paged, never capped (a hidden request is a decision nobody makes)", runApprovalsHubRowCapTests);
@@ -7359,6 +7371,7 @@ await runTest("vacation rows cache expires at once (a save is visible on the ref
 await runTest("SoS reference read load (a burst of concurrent centroid lookups runs ONE load and every caller gets that value, the slot clears on settle and on failure, the Master Map exact count asks for a one-row page)", runSosReferenceReadLoadTests);
 await runTest("brick centroid coverage (numerator and denominator count the SAME population — an orphan centroid whose brick is retired can never make Geo readiness report more located bricks than exist, which is what kept the Build geo index button hidden)", runBrickCentroidCoverageTests);
 await runTest("brick centroid field GPS keeps better pins (Build geo index never replaces a person’s pin, a named-district or named-place geocode with reps’ phone GPS — only a pin pinConfidence ranks no higher than field GPS, or one that failed its gate)", runBrickCentroidFieldGpsKeepsBetterPinsTests);
+await runTest("Build geo index keeps a brick in its area (a moved brick keeps the point placed on its old id, a same-named place in another area is not stored, a failed read of the saved points writes nothing)", runBrickPointBuildKeepsItsAreaTests);
 await runTest("direct orders area auto-fill (the body carries pointers only, the server copies the catalogue row and fails closed, a picked pharmacy never carries client geography)", runDirectOrdersAreaAutofillTests);
 await runTest("direct orders extra area grants (B-76 gets Alex-BHR, nobody else gets anything, the grant widens the seat bound instead of replacing it, and only the Direct Orders service may read it)", runDirectOrdersExtraAreaGrantTests);
 await runTest("direct orders share-link controls (export-gated not read-gated, passcode in the body never the URL, expiry mandatory and capped, scope frozen at creation, nothing cached or indexed)", runDirectOrdersShareLinkControlsTests);
@@ -9346,6 +9359,16 @@ await runTest(
 await runTest(
   "Phoenix CRM other clinic days (owner, 25 Dec 2026): a rep who goes on or saves with one clinic day only is asked once whether the customer receives on other days, on all four forms that save a clinic's hours, and the days he picks take the hours he typed - a second press goes on without an answer, so it never refuses, and it never says why it asks",
   runPhoenixCrmOtherDaysTests,
+);
+
+await runTest(
+  "Phoenix CRM reading the days off a clinic's sign (owner, 25 Dec 2026): the stored words of a confirmed sign give the doctor's days and hours, and a sign with two branches, two doctors, Ramadan hours, a day cut off, a booking line or a leave notice gives nothing",
+  runPhoenixCrmSignTimetableTests,
+);
+
+await runTest(
+  "Phoenix CRM days from the clinic's own sign are fixed (owner, 25 Dec 2026): they replace the rep's ordinary week and he cannot change or remove them, his Ramadan hours, the clinic's name and any hours the sign does not give stay his, the same clinic on another line follows, and a person's look at the photo stands over a later reading of it",
+  runPhoenixCrmSignDaysTests,
 );
 
 await runTest(
@@ -14383,6 +14406,13 @@ await runTest("an empty screen's picture is chosen by its own words, a failed re
 await runTest("the sign-in page's living phoenix, the hall's and the phone's: his first moment is the still picture, no mood tears him, moves his feet or takes him off his canvas, each lid closes on a real eye, it is shut for a password and only peeks when it is shown, and less movement means the still picture", runLivingPhoenixTests);
 await runTest("the hall's two torches: their fire never jumps and the wall never flashes, it stands on its rim, the phoenix never hides it, it is only fire, and it stays still for less movement", runHallTorchesTests);
 await runTest("no desktop table cuts a heading inside a word on a laptop: every fixed column holds its longest word at the size both shells force", runTableHeadingsKeepWordsWholeTests);
+await runTest("🔒 the whole-words golden rule: a row of tiles is never narrower than its longest word on a phone, a tablet or a desk, no new row chooses its columns from the window, nothing breaks at any letter, and every dropdown draws its whole value", runWordsAreNeverCutTests);
+await runTest("the approvals tab: every approval's chart is drawn whole with no box over another, every chart is on a page, none is on a screen a medical rep opens in the CRM, and the hiring and payroll charts match the code that decides", runApprovalChartsTests);
+await runTest("the staff list in SCIM 2.0: read only, on its own token, the AEGIS feed's own rule of who is in, only the named fields, and a filter it does not understand is refused", runScimStaffListTests);
+await runTest("country and currency names in both languages, and the changed words of an employee's record marked with no word lost", runNamesAndWordDiffTests);
+await runTest("Prospection: the open map sorted to what our lines visit, one area at a time, with nobody who is on any of our reps' lists, behind My map's gate", runProspectionTests);
+await runTest("the fair share of customers: only a border brick crosses, no area breaks apart, a vacant area is left out, no customer is lost, and nothing is written", runTerritoryFairShareTests);
+await runTest("My map draws its pins as one layer, and a town's AM, PM and pharmacy counts never cover each other", runMyMapPointLayerTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

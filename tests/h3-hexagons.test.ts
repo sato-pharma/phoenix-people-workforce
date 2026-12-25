@@ -333,7 +333,8 @@ export function runH3HexagonsTests(): void {
   // ── 4. The engine: one source for every hexagon ────────────────────────────────────────────────────
   const engine = stripComments(read("src/lib/maps/open-map.ts"));
   const hexStart = engine.indexOf("class OpenHexLayer");
-  const hexClass = engine.slice(hexStart, engine.indexOf("\n  return {", hexStart));
+  // The class alone, up to its own closing brace: another layer may stand after it.
+  const hexClass = engine.slice(hexStart, engine.indexOf("\n  }\n", hexStart));
   assert.ok(hexClass.startsWith("class OpenHexLayer"), "the engine draws hexagons in OpenHexLayer");
   assert.equal(hexClass.match(/\.addSource\(/g)?.length, 1, "every hexagon is one feature of ONE source, never a source per hexagon");
   assert.equal(hexClass.match(/\.addLayer\(/g)?.length, 2, "drawn by one fill layer and one line layer");

@@ -2334,7 +2334,7 @@ export function PlansWorkspace({
         </div>
 
         {/* Mini KPIs */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="phx-tiles-3up [--tile-min:6.25rem] gap-2">
           <Kpi label="Drafts" value={workspace.summary.drafts} />
           <Kpi label="Pending" value={workspace.summary.managerPending + workspace.summary.ceoPending} />
           <Kpi label="Approved" value={workspace.summary.finalApproved} />
@@ -2342,7 +2342,7 @@ export function PlansWorkspace({
               stays at 3 tiles normally, but a plan needing attention gets no above-the-
               fold signal otherwise -- surface a 4th tile only when one exists. */}
           {workspace.summary.returned + workspace.summary.rejected > 0 ? (
-            <div className="col-span-3">
+            <div className="basis-full">
               <Kpi
                 label="Needs attention (Returned + Rejected)"
                 tone="red"
@@ -2559,7 +2559,7 @@ export function PlansWorkspace({
         </div>
 
         {/* KPI row */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="phx-tiles-7 gap-2">
           <Kpi label="Drafts" value={workspace.summary.drafts} />
           <Kpi label="Mgr pending" value={workspace.summary.managerPending} />
           <Kpi label="CEO pending" value={workspace.summary.ceoPending} />

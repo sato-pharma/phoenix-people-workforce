@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight, Clock, ClipboardList, Inbox, UserCheck } from "lucide-react";
+import { ArrowUpRight, Clock, ClipboardList, Inbox, UserCheck, Workflow } from "lucide-react";
 
 import { AdminInsightChip, AdminPageHero } from "@/components/admin/admin-design-system";
 import { ActionCenterHub } from "@/components/action-center/action-center-hub";
 import { DecidedForMeList } from "@/components/action-center/decided-for-me-list";
 import { HistoricalApprovalsList } from "@/components/action-center/historical-approvals-list";
 import { MyRequestsList } from "@/components/action-center/my-requests-list";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import type { ActionHubData, ActionHubModule, HistoricalApprovalItem, MyRequestItem } from "@/components/action-center/types";
 import type { DecidedForMeItem } from "@/lib/action-center/decided-for-me";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 
-type ActionsTab = "inbox" | "mine" | "historical" | "decided_for_me";
+type ActionsTab = "inbox" | "mine" | "historical" | "decided_for_me" | "chart";
 
 /**
  * One queue that used to appear in here and now has a mailbox of its own.
@@ -71,13 +73,14 @@ export function ActionsWorkspace({
   const decidedForMeFailed = decidedForMe === null;
   const decidedForMeItems = decidedForMe ?? [];
 
-  const tabs: Array<{ key: ActionsTab; label: string; count: number; icon: typeof Inbox }> = [
+  const tabs: Array<{ key: ActionsTab; label: string; count: number | null; icon: typeof Inbox }> = [
     { key: "inbox", label: "Pending approvals", count: inboxData.items.length, icon: Inbox },
     { key: "mine", label: "My requests", count: myRequests.length, icon: ClipboardList },
     { key: "historical", label: "Approval history", count: historicalItems.length, icon: Clock },
     ...(decidedForMeItems.length > 0 || decidedForMeFailed
       ? [{ key: "decided_for_me" as const, label: "Decided for you", count: decidedForMeItems.length, icon: UserCheck }]
       : []),
+    { key: "chart", label: APPROVAL_CHART_TAB.contracts_and_resignations, count: null, icon: Workflow },
   ];
 
   return (
@@ -114,13 +117,15 @@ export function ActionsWorkspace({
           >
             <Icon className="h-3.5 w-3.5" />
             {label}
-            <span
-              className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-phx-2xs font-black leading-none ${
-                tab === key ? "bg-orange-500 text-white" : "bg-slate-200/80 text-slate-500"
-              }`}
-            >
-              {count}
-            </span>
+            {count === null ? null : (
+              <span
+                className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-phx-2xs font-black leading-none ${
+                  tab === key ? "bg-orange-500 text-white" : "bg-slate-200/80 text-slate-500"
+                }`}
+              >
+                {count}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -153,6 +158,8 @@ export function ActionsWorkspace({
         />
       ) : tab === "mine" ? (
         <MyRequestsList items={myRequests} initialModule={initialModule} initialId={initialId} />
+      ) : tab === "chart" ? (
+        <ApprovalRoutes chart="contracts_and_resignations" />
       ) : tab === "decided_for_me" ? (
         <DecidedForMeList items={decidedForMeItems} windowDays={decidedForMeWindowDays} failed={decidedForMeFailed} />
       ) : (

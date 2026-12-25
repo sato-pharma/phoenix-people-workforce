@@ -163,7 +163,7 @@ function CodeFacts({ summary }: { summary: EnrollmentSummary }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className={MICRO_LABEL}>What the code carries</span>
-        <span className={cn(CHIP, "break-all")}>
+        <span className={cn(CHIP, "[overflow-wrap:anywhere]")}>
           {summary.downloadHost
             ? `Agent from ${summary.downloadHost}${summary.downloadPath ?? ""}`
             : "No download link"}

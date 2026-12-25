@@ -19,6 +19,7 @@ import { getNavigationSections } from "@/config/system-navigation";
 import { normalizeHrId, resolveEmployeeIdentityId, type AccessContext } from "@/lib/auth/permissions";
 import { isReadOnlyViewer } from "@/lib/auth/read-only-viewer";
 import type { EmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { afterResponse } from "@/lib/http/after-response";
 import {
   launchNoticesFor,
@@ -142,6 +143,17 @@ export async function recentModuleLaunches(): Promise<ModuleLaunch[]> {
   }
 }
 
+/**
+ * Is there an employee behind this login? A session with no HR ID carries its login name in that place, so
+ * only the employees table can say. Phoenix's own health check signs in as such a login every three hours,
+ * and the database files a notice under an employee or not at all: 19 errors in two minutes (25 Dec 2026).
+ */
+async function hasAnEmployeeRecord(hrId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin().from("employees").select("hr_id").eq("hr_id", hrIdForStorage(hrId)).limit(1);
+  if (error) throw error;
+  return ((data ?? []) as unknown[]).length > 0;
+}
+
 /** Tell this person, in the bell and once each, about the new pages on his own sidebar. */
 export async function tellAboutLaunches(access: AccessContext, rows: readonly LaunchRow[], launches: readonly ModuleLaunch[]): Promise<number> {
   const hrId = normalizeHrId(resolveEmployeeIdentityId(access));
@@ -159,6 +171,11 @@ export async function tellAboutLaunches(access: AccessContext, rows: readonly La
 
   const fresh = owed.filter((notice) => !told.has(notice.key));
   if (fresh.length === 0) return 0;
+  if (!(await hasAnEmployeeRecord(hrId))) {
+    // Remembered like a notice already sent, so the next page this login opens asks nothing.
+    for (const notice of fresh) told.add(notice.key);
+    return 0;
+  }
   // Loaded only when there is something to say: every page draws a shell, and the notification engine is large.
   const { createSystemNotification } = await import("@/lib/notifications/system");
   for (const notice of fresh) {

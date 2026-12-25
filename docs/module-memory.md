@@ -103,7 +103,7 @@ fold splits off is in its parent's group by itself.
 | `probation` — Probation and employee milestones | `src/lib/{probation,milestones}/**` and 4 more |
 | `resignations` — Resignations — completing an exit and the seat it frees | `src/lib/resignations/**` and 4 more |
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**` and 4 more |
-| `approvals` — Approvals and workflow | `src/lib/{approvals-hub,workflow-control,workflow-registry,approvals}/**` and 6 more |
+| `approvals` — Approvals and workflow | `src/lib/{approvals-hub,workflow-control,workflow-registry,approvals,approval-charts}/**` and 6 more |
 | `medical-insurance` — Medical Insurance (Libano-Suisse group policy, who is in and out, bill against plan) | `src/lib/medical-insurance/**` and 4 more |
 
 ### 2. Time off, attendance and calendars (5)
@@ -160,7 +160,7 @@ fold splits off is in its parent's group by itself.
 | `phoenix-crm-new-hire-accounts` — Phoenix CRM — the New hire accounts page | `src/lib/new-hire-accounts/**` and 3 more |
 | `phoenix-crm-requests` — Phoenix CRM — how a request answers the screen | `src/components/phoenix-crm/api.ts` and 23 more |
 
-### 6. Phoenix CRM: visits and the rep's plan (7)
+### 6. Phoenix CRM: visits and the rep's plan (8)
 
 | Module | Loads when a session touches |
 | --- | --- |
@@ -171,12 +171,13 @@ fold splits off is in its parent's group by itself.
 | `phoenix-crm-call-prep` — Phoenix CRM — the call prep, the next steps that come back, Best order | `src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts` and 7 more |
 | `phoenix-crm-first-visit-notice` — Phoenix CRM — the rep's first-visit notice | `src/lib/phoenix-crm/server/{notifications,visits}.ts` and 2 more |
 | `phoenix-crm-week-plan` — Phoenix CRM — the rep's weekly plan, its review and asking to edit it | `src/lib/phoenix-crm/{monthly-plan-rules,plan-board-answer,plan-edit-rules,plan-review-rules,plan-rules,approval-nudge-rules,visit-tally}.ts` and 5 more |
+| `prospection` — Phoenix CRM — Prospection: the free map of who a rep has not got yet | `src/lib/prospection/**` and 5 more |
 
 ### 7. Phoenix CRM: validating a place and Place checks (8)
 
 | Module | Loads when a session touches |
 | --- | --- |
-| `phoenix-crm-validation` — Phoenix CRM — validating a place: the signboard, the refusal, the merge | `src/lib/phoenix-crm/{signboard-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts` and 18 more |
+| `phoenix-crm-validation` — Phoenix CRM — validating a place: the signboard, the refusal, the merge | `src/lib/phoenix-crm/{signboard-rules,sign-timetable,sign-timings-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts` and 18 more |
 | `phoenix-crm-validation-reviews` — Phoenix CRM — the validation review row, the admin refusal and the validate door | `src/lib/phoenix-crm/google-place-rules.ts` and 7 more |
 | `phoenix-crm-signboard` — Phoenix CRM — the signboard reader: reading a photo and judging it against the list | `src/lib/phoenix-crm/{signboard-rules,signboard-name-spelling,place-check-advice,place-check-advice-kinds}.ts` and 5 more |
 | `phoenix-crm-place-checks` — Phoenix CRM — the Place checks page: groups, the same-place comparison and the decisions | `src/lib/phoenix-crm/{shared-place-groups,place-match-groups,customer-match-groups,validation-review-filters,place-checks-on-demand,place-checks-board-sets,waiting-rules}.ts` and 18 more |
@@ -252,7 +253,7 @@ fold splits off is in its parent's group by itself.
 | `sales-distributor-codes` — Source of Sales — distributor client codes, shared codes and code splits | `src/lib/sales/{epda-owner-exception,import-epda-bonus-deduction}.ts` and 1 more |
 | `sales-master-map` — Source of Sales — the Master Map sheet and its feed | `src/lib/sales/master-map/**` and 2 more |
 | `sales-normalizer-templates` — Source of Sales — the Source Normalizer's distributor templates | `src/lib/sales/normalizer/{distributor-templates,epda-combined,multi-file,profiles,detect-distributor,distributor-profile-store,header-normalize}.ts` and 3 more |
-| `sales-bricks` — Sales — the brick and block master: reallocation, twins and area moves | `src/lib/sales/brick-suggestions.ts` and 1 more |
+| `sales-bricks` — Sales — the brick and block master: reallocation, twins and area moves | `src/lib/sales/brick-suggestions.ts` and 2 more |
 | `weekly-sales` — Weekly sales and stock | `src/lib/sales/weekly/**` and 3 more |
 
 ### 14. Direct and online orders (6)
@@ -287,7 +288,7 @@ fold splits off is in its parent's group by itself.
 | `report-it` — Report It (pharmacovigilance — patient data) | `src/lib/report-it/**` and 3 more |
 | `clinical-trials` — Clinical Trials — competitor trials from ClinicalTrials.gov | `src/lib/clinical-trials/**` and 4 more |
 | `market-watch` — Market Watch — Drug Authority notices and medicine news | `src/lib/market-watch/**` and 4 more |
-| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 10 more |
+| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 14 more |
 | `production-planning` — Production Planner (toll manufacturing — Ivyronc and Guamusin) | `src/lib/production-planning/**` and 5 more |
 | `production-planning-products` — Production Planner — Guamusin and Royanoxicam | `src/lib/production-planning/**` and 5 more |
 | `production-planning-later-products` — Production Planner — Carvibradine, Saginkgo and Royafloxacin | `src/lib/production-planning/**` and 5 more |

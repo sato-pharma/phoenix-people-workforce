@@ -359,7 +359,7 @@ export function AreaConsolidationWorkspace() {
                 <input
                   className={`${portalInputClassName} mt-3`}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Note (optional) — why you are doing this"
+                  placeholder="Why you are doing this"
                   value={notes}
                 />
                 <div className="mt-3 flex flex-wrap gap-2">

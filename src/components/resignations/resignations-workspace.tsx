@@ -26,7 +26,9 @@ import {
   RgTh,
   RgTile,
 } from "@/components/resignations/resignations-ui";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { CrmWorkAfterWarning } from "@/components/resignations/crm-work-after-warning";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { replyMessage } from "@/lib/http/reply-words";
 import {
@@ -129,6 +131,8 @@ export function ResignationsWorkspace({
   const [error, setError] = React.useState<string | null>(initialError);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [tab, setTab] = React.useState<ResignationTabId>("action");
+  // The chart of how a resignation is decided: beside the three lists, and never one of them.
+  const [chartOpen, setChartOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [line, setLine] = React.useState(ALL_RESIGNATION_FILTER);
   const [page, setPage] = React.useState(0);
@@ -530,16 +534,26 @@ export function ResignationsWorkspace({
         }
         title="Resignations"
       >
-        <RgTabs
-          onChange={switchTab}
+        <RgTabs<ResignationTabId | "chart">
+          onChange={(next) => {
+            setChartOpen(next === "chart");
+            if (next !== "chart") switchTab(next);
+          }}
           tabs={[
             { count: open.length, id: "action" as const, label: "Needs action" },
             { count: candidateRows.length, id: "candidates" as const, label: "Payroll candidates" },
             { count: history.length, id: "history" as const, label: "History" },
+            { count: null, id: "chart" as const, label: APPROVAL_CHART_TAB.resignations },
           ]}
-          value={tab}
+          value={chartOpen ? "chart" : tab}
         />
 
+        {chartOpen ? (
+          <div className="p-3">
+            <ApprovalRoutes chart="resignations" />
+          </div>
+        ) : null}
+        <div className={chartOpen ? "hidden" : undefined}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2">
           <div className="min-w-[200px] flex-1">
             <RgInput onChange={setQuery} placeholder="Filter by name, reason" value={query} />
@@ -819,6 +833,7 @@ export function ResignationsWorkspace({
         )}
 
         <RgPager onPage={setPage} page={safePage} pageSize={PAGE_SIZE} total={activeRows.length} />
+        </div>
       </RgPanel>
 
       {creating ? (

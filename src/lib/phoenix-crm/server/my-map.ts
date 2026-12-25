@@ -74,7 +74,7 @@ function myMapScopeOf(viewer: PhoenixCrmViewer): MyMapScope {
 }
 
 /** The territories on his map, each once, by name. */
-function mapSeats(viewer: PhoenixCrmViewer): OrgSeat[] {
+export function mapSeats(viewer: PhoenixCrmViewer): OrgSeat[] {
   const byId = new Map<string, OrgSeat>();
   for (const seat of [...viewer.ownTerritories, ...viewer.scopeTerritories]) {
     if (seat.tier !== TERRITORY_TIER || byId.has(seat.seatId)) continue;

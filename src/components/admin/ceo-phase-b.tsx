@@ -649,7 +649,7 @@ function CrmFieldWidget({ data }: { data: SfeCrmFieldAnalytics }) {
   const share = (value: number) => (classified > 0 ? (value / classified) * 100 : 0);
   return (
     <div className="space-y-5 p-5">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="phx-tiles-6 gap-2">
         {[
           { label: "Visits", value: n(data.totalVisits), sub: "after duplicate collapse" },
           { label: "Active reps", value: n(data.activeReps), sub: "logged ≥1 visit" },
@@ -838,7 +838,7 @@ function SmartNavGrid({ access, variant }: { access: AccessContext; variant: "ad
 
   // Five across, so ten links are two full rows. Four left two blank cells at the end.
   return (
-    <div className="grid grid-cols-2 gap-2 p-5 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="phx-tiles-5 [--tile-min:9rem] gap-2 p-5">
       {items.map(({ href, icon: Icon, label, sub }) => (
         <Link
           key={href}

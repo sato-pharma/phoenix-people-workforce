@@ -335,7 +335,7 @@ export function VisitStart({
             </CrmBlock>
           ) : null}
           <CrmBlock className={visitsOpen ? "border-t border-slate-100" : undefined} title={visitsOpen ? "Or record the day as" : "Record today as"}>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+            <div className="phx-tiles-5 [--tile-min:9rem] gap-2">
               {PHOENIX_CRM_DAY_ACTIVITIES.map((entry) => (
                 <StartTarget
                   compact

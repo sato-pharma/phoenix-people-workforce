@@ -1,11 +1,13 @@
 "use client";
 
 import { AlertTriangle, Check, Download, Search, Wallet } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 import { AdminPageHero } from "@/components/admin/admin-design-system";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { approvalActionClassName } from "@/components/approvals-hub/approval-action-kit";
 import { CrmLoadError, CrmLoading, CrmNote, crmInputClassName } from "@/components/phoenix-crm/ui";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { formatNumberValue } from "@/lib/i18n/format";
 import { kindCounts } from "@/lib/outstation/approvals/claim-kind";
 import { DESK_DECISION_LIMIT } from "@/lib/outstation/approvals/decision-body";
@@ -61,6 +63,8 @@ function DeskWorkspaceBody({ initialSearch }: { initialSearch: string }) {
   const typedAmounts = useTypedAmounts();
   const desk = useDesk(initialSearch);
   const { canDecide, lane, load, queue, view } = desk;
+  // The chart of how an expense is approved is beside the lanes, not one of them: it holds no claim and no filter.
+  const [chartOpen, setChartOpen] = useState(false);
 
   const narrowed = Boolean(view.search.trim()) || view.overSevenDays || view.kind !== null || view.from !== null || view.to !== null;
   const lanes = queue ? laneSummaries(queue.claims) : null;
@@ -81,6 +85,7 @@ function DeskWorkspaceBody({ initialSearch }: { initialSearch: string }) {
   const open = (requestId: number) => desk.setView({ trip: requestId });
 
   const openTile = (standing: TripStanding) => {
+    setChartOpen(false);
     if (standing === "waiting") desk.setView({ lane: lanes && lanes.ready.count > 0 ? "ready" : "your_call" });
     else desk.setView({ history: standing === "rejected" ? "rejected" : "approved", lane: "history" });
     // On a phone the tiles sit under the list, so the lane a tile opens is brought back into view.
@@ -145,10 +150,15 @@ function DeskWorkspaceBody({ initialSearch }: { initialSearch: string }) {
           <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-slate-200">
             <DeskTabs
               counts={{ history: decided, ready: shown?.ready ?? lanes?.ready.count ?? 0, your_call: shown?.your_call ?? lanes?.your_call.count ?? 0 }}
+              chartOpen={chartOpen}
               lane={lane}
-              onChoose={(next) => desk.setView({ lane: next })}
+              onChart={() => setChartOpen(true)}
+              onChoose={(next) => {
+                setChartOpen(false);
+                desk.setView({ lane: next });
+              }}
             />
-            <label className="relative mb-1.5 block w-full min-w-0 sm:w-72">
+            <label className={cn("relative mb-1.5 block w-full min-w-0 sm:w-72", chartOpen && "hidden")}>
               <span className="sr-only">Search by employee or place</span>
               <Search aria-hidden className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
               <input
@@ -163,12 +173,14 @@ function DeskWorkspaceBody({ initialSearch }: { initialSearch: string }) {
             </label>
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2" data-desk-filters>
+          <div className={cn("flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2", chartOpen && "hidden")} data-desk-filters>
             <DeskKindFilter counts={kinds} kind={view.kind} onChoose={(kind) => desk.setView({ kind })} />
             <DeskPeriodFilter onChoose={(period) => desk.setView(period)} period={{ from: view.from, to: view.to }} />
           </div>
 
-          {lane === "history" ? (
+          {chartOpen ? (
+            <ApprovalRoutes chart="expenses" />
+          ) : lane === "history" ? (
             <DeskHistory
               canDecide={canDecide}
               choice={view.history}
@@ -236,15 +248,20 @@ function DeskWorkspaceBody({ initialSearch }: { initialSearch: string }) {
 }
 
 function DeskTabs({
+  chartOpen,
   counts,
   lane,
+  onChart,
   onChoose,
 }: {
+  chartOpen: boolean;
   /** History's figure is null when nothing History reads is filtered, or while its count is read. */
   counts: Record<Exclude<DeskLane, "history">, number> & { history: number | null };
   lane: DeskLane;
+  onChart: () => void;
   onChoose: (lane: DeskLane) => void;
 }) {
+  const onLane = (key: DeskLane) => !chartOpen && lane === key;
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = DESK_LANES.length - 1;
     const target =
@@ -262,11 +279,11 @@ function DeskTabs({
     <div aria-label="Expense approvals" className="flex min-w-0 flex-wrap" role="tablist">
       {DESK_LANES.map((key, index) => (
         <button
-          aria-controls={lane === key ? `desk-panel-${key}` : undefined}
-          aria-selected={lane === key}
+          aria-controls={onLane(key) ? `desk-panel-${key}` : undefined}
+          aria-selected={onLane(key)}
           className={cn(
             "-mb-px inline-flex min-h-11 min-w-0 items-center gap-2 border-b-2 px-4 py-2.5 text-left text-sm font-black",
-            lane === key ? "border-orange-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-700",
+            onLane(key) ? "border-orange-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-700",
           )}
           data-lane={key}
           id={`desk-tab-${key}`}
@@ -287,6 +304,18 @@ function DeskTabs({
           </span>
         </button>
       ))}
+      <button
+        aria-selected={chartOpen}
+        className={cn(
+          "-mb-px inline-flex min-h-11 min-w-0 items-center border-b-2 px-4 py-2.5 text-left text-sm font-black",
+          chartOpen ? "border-orange-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-700",
+        )}
+        onClick={onChart}
+        role="tab"
+        type="button"
+      >
+        {APPROVAL_CHART_TAB.expenses}
+      </button>
     </div>
   );
 }

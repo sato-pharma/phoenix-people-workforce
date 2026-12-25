@@ -932,11 +932,12 @@ export function CeoCommandCenter({
         </div>
 
         {/* ── Company field-sales command — NSM-parity dashboards at company scope ── */}
-        {/* FIVE cards, so five columns - one full row, no blank cells. It said "six cards" and
+        {/* FIVE cards, so five columns, and the last row stretches when five do not fit: no blank
+            cells. It said "six cards" and
             split 3/4 until 2026-08-30, which was true until ruling 11 removed the Sales Analytics
             card and left the column counts behind: the CEO saw 4 + 1 with three empty cells
             (413px), the SFE Manager 3 + 2 with one. Count the cards below before changing this. */}
-        <div className="grid divide-x divide-slate-200 border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="phx-tiles-5 [--tile-min:11rem] divide-x divide-slate-200 border-t border-slate-200">
           <QuickLinkCard
             title="Weekly Sales · Company"
             icon={<Activity className="h-3.5 w-3.5" />}

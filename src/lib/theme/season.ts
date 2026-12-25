@@ -17,8 +17,8 @@ export type Season = "christmas";
 /** 10 January 2027, 00:00 in Cairo, which is two hours ahead of UTC in winter. */
 export const CHRISTMAS_ENDS_AT = Date.parse("2027-01-10T00:00:00+02:00");
 
-/** The admin menu's logo and the folded menu's face in Papa Noel's hat, from the owner's own picture. */
-export const CHRISTMAS_MENU = { face: "/brand/season/menu-face.webp", logo: "/brand/season/menu-logo.webp" } as const;
+/** The admin menu's logo in Papa Noel's hat, the owner's own picture. The folded menu keeps his wings. */
+export const CHRISTMAS_MENU_LOGO = "/brand/season/menu-logo.webp";
 
 /** From the evening he asked for it. */
 export const CHRISTMAS_STARTS_AT = Date.parse("2026-12-25T00:00:00+02:00");

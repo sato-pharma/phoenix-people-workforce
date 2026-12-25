@@ -403,7 +403,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
             disabled={isMerging}
             id="venue-merge-reason"
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Same shop registered twice under two codes"
+            placeholder="e.g. one shop under two codes"
             value={reason}
           />
         </div>

@@ -2755,7 +2755,7 @@ function TeamStructurePanel({ data }: { data: MedicalRepPortalData }) {
   return (
     <OverviewPagePanel title="Team Structure">
       {/* Summary metrics */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="phx-tiles-3 [--tile-min:6.5rem] gap-2">
         <div className="rounded border border-slate-200 bg-white/80 p-3 shadow-sm">
           <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Structure</p>
           <p className="mt-1.5 text-xl font-black text-slate-900">{formatUnits(totalStructure)}</p>

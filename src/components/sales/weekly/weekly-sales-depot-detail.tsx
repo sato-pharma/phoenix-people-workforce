@@ -920,12 +920,12 @@ function ProductsTable({ rows, onDrill }: { rows: WeeklySalesDetailProductRow[];
       <div className="hidden md:block">
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[26%]" />
+            <col className="w-[24.5%]" />
             <col className="w-[16%]" />
             <col className="w-[18%]" />
             <col className="w-[16%]" />
             <col className="w-[12%]" />
-            <col className="w-[12%]" />
+            <col className="w-[13.5%]" />
           </colgroup>
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-phx-sm uppercase tracking-[0.12em] text-slate-500">

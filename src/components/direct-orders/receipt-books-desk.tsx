@@ -384,7 +384,7 @@ export function ReceiptBooksDesk({ register }: { register: DirectOrderReceiptReg
             <input className={phxFieldClassName} id="void-serial" inputMode="numeric" onChange={(event) => setVoidSerial(event.target.value)} placeholder="000123" value={voidSerial} />
           </FormField>
           <FormField label="Why" htmlFor="void-reason">
-            <input className={phxFieldClassName} id="void-reason" onChange={(event) => setVoidReason(event.target.value)} placeholder="Spoiled, all three parts kept in the book" value={voidReason} />
+            <input className={phxFieldClassName} id="void-reason" onChange={(event) => setVoidReason(event.target.value)} placeholder="e.g. spoiled, all parts kept" value={voidReason} />
           </FormField>
           <button
             className={phxButtonAccentClassName}

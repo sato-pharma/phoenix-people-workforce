@@ -18,9 +18,12 @@ import {
   Undo2,
   Wallet,
   XCircle,
+  Workflow,
 } from "lucide-react";
 
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { cn } from "@/lib/utils";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { phxButtonApproveDenseClassName } from "@/components/ui/form-tokens";
 import { MarketingAdvisoryCommentBox } from "@/components/employee-portal/marketing-advisory-comment-box";
 import {
@@ -748,7 +751,7 @@ function MarketingRequestInboxInner({ decisionBasePath }: { decisionBasePath: st
               <input
                 className="min-h-10 w-full min-w-0 border-0 bg-transparent text-[16px] font-medium text-slate-800 outline-none placeholder:text-slate-400 sm:text-phx-md"
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search code, customer, requester, step"
+                placeholder="Code, customer or requester"
                 type="search"
                 value={search}
               />
@@ -1088,11 +1091,12 @@ function ChainWatchList({
 /* --------- Tabs: live approvals, and everything already answered ------------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
 
-type InboxTab = "approval" | "history";
+type InboxTab = "approval" | "chart" | "history";
 
 const INBOX_TABS: ReadonlyArray<{ description: string; icon: typeof Inbox; key: InboxTab; label: string }> = [
   { description: "Still moving through the chain", icon: Inbox, key: "approval", label: "In approval" },
   { description: "Approved, rejected or returned", icon: History, key: "history", label: "History" },
+  { description: "Who approves, in order", icon: Workflow, key: "chart", label: APPROVAL_CHART_TAB.marketing },
 ];
 
 /**
@@ -1110,7 +1114,7 @@ function MarketingInboxTabs({ decisionBasePath }: { decisionBasePath: string }) 
   return (
     <div className="space-y-4">
       <div
-        className="inline-flex w-full overflow-hidden rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)] sm:w-auto"
+        className="inline-flex w-full flex-wrap overflow-hidden rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)] sm:w-auto"
         role="tablist"
       >
         {INBOX_TABS.map((definition) => {
@@ -1154,6 +1158,7 @@ function MarketingInboxTabs({ decisionBasePath }: { decisionBasePath: string }) 
           <MarketingRequestHistory />
         </div>
       ) : null}
+      {tab === "chart" ? <ApprovalRoutes chart="marketing" /> : null}
     </div>
   );
 }

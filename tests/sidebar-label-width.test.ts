@@ -30,11 +30,11 @@ import {
  *
  * It was being broken silently. On 2026-08-10 nine labels clipped — worst was
  * "Weekly / Monthly Plan Approvals" at 191px against a 118px budget, rendering as
- * "Weekly / Monthly Pl…". Nothing caught it because the admin label span carries Tailwind's
+ * "Weekly / Monthly Pl…". Nothing caught it because the admin label span carried Tailwind's
  * `truncate`, which turns an overflow into a tidy ellipsis rather than a visible layout break.
  *
- * That span keeps `truncate` as a last-resort net (a clipped label still beats one overlapping the
- * pin star). This test asserts the net is never reached. The PORTAL span has no `truncate` at all,
+ * Since 2026-12-25 that span wraps instead (golden rule: a word is never cut), and this test asserts
+ * that no label needs the second line. The PORTAL span does not wrap,
  * so there an over-long label does not ellipsise — it pushes its row's badge out and overflows. Same
  * assertion, uglier failure.
  *

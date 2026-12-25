@@ -132,7 +132,7 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
           {/* 1) Request summary */}
           <div>
             <p className="mb-1.5 text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">Request summary</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="phx-tiles-6 gap-2">
               <SummaryStat label="Request" value={data.summary.requestCode} hint={data.summary.customerName} />
               <SummaryStat label="Pay date" value={cairoDate(data.summary.payDate)} hint={data.summary.roiWindowLabel ?? "no window"} />
               <SummaryStat label="Required ROI" value={money(data.summary.requiredRoiValue)} />
@@ -243,11 +243,11 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
                     <colgroup>
                       <col className="w-[13%]" />
                       <col className="w-[16%]" />
-                      <col className="w-[15%]" />
-                      <col className="w-[21.5%]" />
+                      <col className="w-[14.5%]" />
+                      <col className="w-[20%]" />
                       <col className="w-[9%]" />
                       <col className="w-[12%]" />
-                      <col className="w-[13.5%]" />
+                      <col className="w-[15.5%]" />
                     </colgroup>
                   }
                   className="text-phx-sm"

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { ContractRenewal } from "@/components/contracts/contract-renewal";
 import { TeamRenewalsList } from "@/components/contracts/manager-recommendation-body";
 import { listTeamRenewals } from "@/lib/contracts/manager-recommendation";
@@ -69,7 +70,9 @@ export default async function EmployeePortalContractsPage() {
         errorBoundaryTitle="Contract Renewal unavailable"
         title="My team's contract renewals"
       >
-        <TeamRenewalsList renewals={renewals} />
+        <ApprovalTabs chart="contracts" label="Renewals">
+          <TeamRenewalsList renewals={renewals} />
+        </ApprovalTabs>
       </EmployeePortalPageShell>
     );
   }

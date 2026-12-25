@@ -322,14 +322,20 @@ function runTheScreensAndTheDoor() {
   const workspace = read("../src/components/coaching/rep-development/rep-development-workspace.tsx");
   assert.match(
     workspace,
-    /return data\.viewer\.canChangeSettings \|\| data\.viewer\.canOpenBoard \? \(\s*<RepDevelopmentViews board=\{data\.viewer\.canOpenBoard\} settings=\{data\.viewer\.canChangeSettings\}>\s*\{list\}\s*<\/RepDevelopmentViews>\s*\) : \(\s*list\s*\);/,
-    "the tabs are drawn only for whoever may change the rules or open the board; everybody else gets the list alone",
+    /return \(\s*<RepDevelopmentViews board=\{data\.viewer\.canOpenBoard\} settings=\{data\.viewer\.canChangeSettings\}>\s*\{list\}\s*<\/RepDevelopmentViews>\s*\);/,
+    "everyone who opens the list has the tabs, and is told by the server which of the board and the settings are theirs",
   );
   const views = read("../src/components/coaching/rep-development/rep-development-settings.tsx");
   assert.match(
     views,
     /\{settings \? tab\("Settings", SETTINGS_HASH, view === "settings"\) : null\}/,
     "the Settings tab itself is drawn only when the server said so",
+  );
+  assert.match(views, /\{board \? tab\("Field coaching", BOARD_HASH, view === "board"\) : null\}/, "and so is the Field coaching tab");
+  assert.match(
+    views,
+    /\n\s*\{tab\(APPROVAL_CHART_TAB\.coaching, APPROVALS_HASH, view === "approvals"\)\}/,
+    "how a report is signed is there for everyone who opens the list",
   );
   assert.match(views, /const view = settings && hash === SETTINGS_HASH \? "settings"/, "and #settings opens nothing for anybody else");
   const service = read("../src/lib/coaching/rep-development/service.ts");

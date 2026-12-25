@@ -5,6 +5,7 @@ import {
   readAttendanceExceptionNotes,
   resolveAttendanceExceptionNotesPatch,
 } from "../src/lib/attendance/exception-notes.ts";
+import { exceptionsWithNames, type ExceptionDbRow } from "../src/lib/attendance/exceptions.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // `attendance_exceptions.notes` has two authors. The employee (or an admin filing for them) writes
@@ -43,7 +44,38 @@ function functionBody(source: string, name: string): string {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-export function runAttendanceExceptionNotesTests() {
+/** The employees table as the name lookup asks it: mixed case, and case-sensitive as production is. */
+const people = (error: unknown = null) => ({
+  from: () => ({
+    select: () => ({
+      in: async (_column: string, ids: string[]) => ({
+        data: error ? null : [{ full_name: "Sample Requester", hr_id: "T-1", nickname: null }, { full_name: "Sample Reviewer", hr_id: "t-2", nickname: null }].filter((row) => ids.includes(row.hr_id)),
+        error,
+      }),
+    }),
+  }),
+});
+
+async function namesNeverCodes() {
+  const row: ExceptionDbRow = { created_at: "2026-12-20", employee_hr_id: "t-1", exception_date: "2026-12-15", id: 1, notes: null, reason: "Official visit", requested_by: "t-1", reviewed_at: "2026-12-21", reviewed_by: "T-2", status: "approved" };
+  const [named] = await exceptionsWithNames([row], people());
+  assert.deepEqual([named.employeeName, named.requestedByName, named.reviewedByName], ["Sample Requester", "Sample Requester", "Sample Reviewer"], "the three people on a row are named, however their id is spelled");
+  const [stranger] = await exceptionsWithNames([{ ...row, requested_by: "T-9", reviewed_by: null }], people());
+  assert.deepEqual([stranger.requestedByName, stranger.reviewedByName], [null, null], "nobody is invented for an id that is not on file");
+  const [unread] = await exceptionsWithNames([row], people(new Error("down")));
+  assert.deepEqual([unread.id, unread.status, unread.requestedByName], [1, "approved", null], "a name that could not be read never loses the exception");
+
+  // 🔴 A screen shows names, never codes: the list prints neither id.
+  assert.doesNotMatch(manager, /\{\s*exc\.(?:requestedBy|reviewedBy|employeeHrId)\s*\}/, "the list prints no employee code");
+  assert.match(manager, /exc\.requestedByName \?\?/, "who asked is a name");
+  assert.match(manager, /Reviewed by \$\{exc\.reviewedByName \?\?/, "and so is who decided");
+  // Save and Approve answer with the row itself, so they name it too.
+  for (const name of ["saveAttendanceException", "reviewAttendanceException"]) assert.match(functionBody(service, name), /exceptionsWithNames\(\[/, `${name} answers with names`);
+}
+
+export async function runAttendanceExceptionNotesTests() {
+  await namesNeverCodes();
+
   // ── An absent note leaves the column out of the update entirely ───────────
   // This is the whole defect. Omitting beats writing a before-image back: there is no read, so no
   // race with a concurrent edit and nothing to get stale.
@@ -138,6 +170,15 @@ export function runAttendanceExceptionNotesTests() {
     /JSON\.stringify\(reviewNote \? \{ decision, notes: reviewNote \} : \{ decision \}\)/,
     "an untouched review box must send no notes key at all",
   );
+
+  // ── The form offers no status, because the server keeps none ───────────────
+  // Until 25 Dec 2026 it offered "Approved (suppress deduction immediately)" and chose it by default, while the route
+  // saves every new exception as pending: HR could believe a deduction had stopped when it had not.
+  const create = manager.slice(manager.indexOf("function submitForm()"), manager.indexOf("function review("));
+  assert.ok(create.includes('fetch("/api/attendance/exceptions"'), "submitForm is the create path");
+  assert.doesNotMatch(create, /\bstatus:/, "the form sends no status, for the route would not keep it");
+  assert.doesNotMatch(manager, /<option value="(?:approved|pending|rejected)">/, "and offers none to choose");
+  assert.match(manager, /saved as Pending, and the deduction stays until you press Approve/, "it says what happens instead");
 
   // ── The create path is deliberately untouched ─────────────────────────────
   // saveAttendanceException is a create-or-replace of the dispute itself: the filer's payload IS

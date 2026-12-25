@@ -480,14 +480,14 @@ function RoiComparisonTable({
               cols={
                 kind === "product" ? (
                   <colgroup>
-                    <col className="w-[17%]" />
+                    <col className="w-[16%]" />
                     <col className="w-[10.5%]" />
-                    <col className="w-[14%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[11.5%]" />
                     <col className="w-[13.5%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[14%]" />
                     <col className="w-[12.5%]" />
-                    <col className="w-[10%]" />
+                    <col className="w-[10.5%]" />
                   </colgroup>
                 ) : (
                   <colgroup>
@@ -596,13 +596,13 @@ function RequestReportTable({ rows }: { rows: SalesMarketingRequestRow[] }) {
               className="text-phx-md"
               cols={
                 <colgroup>
-                  <col className="w-[17%]" />
+                  <col className="w-[15%]" />
                   <col className="w-[8.5%]" />
                   <col className="w-[9.5%]" />
                   <col className="w-[13%]" />
                   <col className="w-[14.5%]" />
-                  <col className="w-[11.5%]" />
-                  <col className="w-[14.5%]" />
+                  <col className="w-[12.5%]" />
+                  <col className="w-[15.5%]" />
                   <col className="w-[11.5%]" />
                 </colgroup>
               }
@@ -698,14 +698,14 @@ function CustomerImpactTable({ rows }: { rows: SalesMarketingCustomerImpactRow[]
         title="Customer and pharmacy impact report"
       >
         <PortalResponsiveDataList
-          breakpoint="lg"
+          breakpoint="xl"
           empty={<PortalEmptyState message="No customer impact rows for the current filters." title="No customer impact rows" />}
           getKey={(row) => row.value}
           items={shown.rows}
           renderCard={(row) => <CustomerImpactRowCard row={row} />}
           renderTable={() => (
             <PortalDesktopTable
-              breakpoint="lg"
+              breakpoint="xl"
               className="text-phx-md"
               cols={
                 <colgroup>
@@ -835,7 +835,7 @@ export function SalesMarketingIntelligenceDashboard({
       <DecisionSummaryPanel snapshot={snapshot} />
 
       <AdminCallout tone={attribution.unmatchedMappingWarnings > 0 || attribution.noSalesRequests > 0 ? "warning" : "success"}>
-        <div className="grid w-full gap-2 text-sm sm:grid-cols-5">
+        <div className="phx-tiles-5 w-full gap-2 text-sm">
           <span><strong>{number(attribution.exactSalesRows)}</strong> exact rows</span>
           <span><strong>{number(attribution.fallbackSalesRows)}</strong> fallback rows</span>
           <span><strong>{number(attribution.mixedRequests)}</strong> mixed requests</span>

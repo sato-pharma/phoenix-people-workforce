@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { countryInBoth } from "@/lib/i18n/names";
 
 
 // ─── Premium design language (square corners, slate-900/orange) ──────────────
@@ -222,7 +223,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
               label="Age at Reaction"
               value={p.ageAtReaction && p.ageUnit ? `${p.ageAtReaction} ${p.ageUnit}` : p.ageAtReaction}
             />
-            <DetailRow label="Country" value={p.country} />
+            <DetailRow label="Country" value={countryInBoth(p.country)} />
           </div>
 
           {/* Reactions */}
@@ -589,11 +590,11 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                     <colgroup>
                       <col className="w-[12%]" />
                       <col className="w-[12%]" />
-                      <col className="w-[18%]" />
-                      <col className="w-[10%]" />
+                      <col className="w-[16.5%]" />
+                      <col className="w-[10.5%]" />
                       <col className="w-[23%]" />
-                      <col className="w-[9%]" />
-                      <col className="w-[16%]" />
+                      <col className="w-[10.5%]" />
+                      <col className="w-[15.5%]" />
                     </colgroup>
                   }
                 >

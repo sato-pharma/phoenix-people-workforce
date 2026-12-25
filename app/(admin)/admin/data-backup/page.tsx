@@ -14,6 +14,7 @@ import {
   pageHeaderRuleClassName,
   pageHeaderTitleClassName,
 } from "@/components/admin/admin-design-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -147,7 +148,7 @@ export default async function AdminDataBackupPage() {
                       <span className="ml-1.5 text-slate-500">{meta.label}</span>
                     </td>
                     <td className="min-w-0 break-words px-3 py-1.5 font-medium text-slate-800">{t.name}</td>
-                    <td className="min-w-0 break-all px-3 py-1.5 font-mono text-slate-500">{t.table}</td>
+                    <td className="min-w-0 [overflow-wrap:anywhere] px-3 py-1.5 font-mono text-slate-500"><BreakableCode value={t.table} /></td>
                   </tr>
                 );
               })}

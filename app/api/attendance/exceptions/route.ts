@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 
+import { notifyAttendanceExceptionFiled } from "@/lib/attendance/exception-notify";
 import { getAttendanceExceptions, saveAttendanceException } from "@/lib/attendance/exceptions";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { afterResponse } from "@/lib/http/after-response";
 import { clientSafeErrorMessage, toApiError, validationError } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
@@ -98,6 +100,7 @@ export async function POST(request: Request) {
       requestedBy,
       status: "pending",
     });
+    await afterResponse("attendance-exception-filed", () => notifyAttendanceExceptionFiled(result, access.hrId));
     return NextResponse.json(result);
   } catch (error) {
     return apiResponse(error, "Attendance exception failed to save.");

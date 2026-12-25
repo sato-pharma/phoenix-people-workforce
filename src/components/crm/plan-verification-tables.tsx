@@ -618,7 +618,7 @@ export function PlanDoctorsTable({
         <TableSearchInput
           onChange={table.setQuery}
           onClear={table.clearQuery}
-          placeholder="Search doctor, specialty, locality or address"
+          placeholder="Doctor, specialty or address"
           value={table.query}
         />
         <ExportXlsxButton

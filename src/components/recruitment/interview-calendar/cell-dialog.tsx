@@ -54,6 +54,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const QUARTER = 15;
 const SHORTEST = 30;
@@ -319,8 +320,8 @@ export function CellDialog({
               ) : null}
               {zoomLine ? <p className="mt-1 text-[12px] text-amber-800">{zoomLine}</p> : null}
               {joinUrl ? (
-                <a className="mt-1 block break-all text-[12px] font-semibold text-sky-700 underline" href={joinUrl} rel="noreferrer" target="_blank">
-                  {joinUrl}
+                <a className="mt-1 block [overflow-wrap:anywhere] text-[12px] font-semibold text-sky-700 underline" href={joinUrl} rel="noreferrer" target="_blank">
+                  <BreakableCode value={joinUrl} />
                 </a>
               ) : null}
               <p className="mt-1 text-[12px] text-slate-500">Nothing was sent to anyone.</p>
@@ -483,7 +484,7 @@ export function CellDialog({
                   className={`${phxFieldClassName} block`}
                   maxLength={120}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="For example: Medical Rep interviews, Cairo"
+                  placeholder="e.g. Cairo rep interviews"
                   value={title}
                 />
               </label>

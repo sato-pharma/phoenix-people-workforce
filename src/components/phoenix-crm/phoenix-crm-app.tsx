@@ -124,10 +124,10 @@ const TAB_COLUMNS: Record<number, string> = {
   // Eight is the Super Admin's full set. TWO a row on a phone, not three: at three, "Directory" and
   // "Settings" wrap onto a second line, and the fits-the-screen rule says merge or wrap, never shrink
   // the type. A rep's own set is six, which already had its own row above.
-  8: "grid-cols-2 sm:grid-cols-4 lg:grid-cols-8",
+  8: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8",
   // Nine since the CNS daily forecast (2026-10-01) — the Super Admin's full set. Two a row on a phone
   // for the same reason as eight; five a row from `sm` keeps "Directory" and "Settings" on one line.
-  9: "grid-cols-2 sm:grid-cols-5 lg:grid-cols-9",
+  9: "grid-cols-2 sm:grid-cols-5 xl:grid-cols-9",
   // Ten since the Super Admin's own test tab (owner, 2026-10-22). Two a row on a phone, five from `sm`
   // (two even rows), and two rows of five on a wide screen too: ten across would squeeze the longest
   // label onto two lines, and the rule is wrap or merge, never shrink the type.

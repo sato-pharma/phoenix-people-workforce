@@ -212,10 +212,6 @@
   html[data-season="christmas"] .bg-black > img[src*="phoenix-menu-logo"] {
     content: url("/brand/season/menu-logo.webp");
   }
-  /* The folded menu's face is painted on black, and black laid on in this way is no colour at all. */
-  html[data-season="christmas"] .phx-side-menu img[src*="menu-face"] {
-    mix-blend-mode: screen;
-  }
   html[data-season="christmas"] .admin-shell .phx-chrome-edge {
     --phx-navrow-ground: #0c2b20;
   }
