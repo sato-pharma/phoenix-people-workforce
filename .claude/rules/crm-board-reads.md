@@ -1,11 +1,11 @@
 ---
 paths:
-  - "src/lib/crm/{shared-windows,reps-list,reps-list-board,contact-trade,rep-kpi-reports-data,region-brick}.ts"
+  - "src/lib/crm/{shared-windows,reps-list,reps-list-board,reps-weekly-plans-board,plan-board,contact-trade,rep-kpi-reports-data,region-brick}.ts"
   - "src/lib/cache/shared-read.ts"
   - "src/lib/direct-orders/service.ts"
   - "src/lib/marketing-requests/service.ts"
   - "tests/{shared-read-cache,reps-list,phoenix-crm-board-reads,crm-reports-read-phoenix}*"
-  - "supabase/migrations/*{crm_contact_roster,phx_crm_board_reads}*"
+  - "supabase/migrations/*{crm_contact_roster,phx_crm_board_reads,phx_crm_week_plans}*"
 ---
 
 # Module memory — Field CRM — how a board reads: the shared minute-old copies and the one-statement functions
