@@ -1,3 +1,4 @@
+import { todayInCairo } from "@/lib/date-only";
 import { resolveGovernorate } from "@/lib/geo/egypt-locations";
 import { googleGeocodeComponents, googlePlacesTextSearch, hasGoogleServerKey } from "@/lib/google-maps/server";
 import {
@@ -7,9 +8,15 @@ import {
   scoreForwardConfidence,
 } from "@/lib/geocoding/locationiq";
 import { loadSalesReferenceData, type SalesBrickReference } from "@/lib/sales/monthly-distributor-import";
-import { resolveGovernorateRegion, type BrickCentroid } from "@/lib/sales/normalizer/geo-validate";
+import { haversineKm, resolveGovernorateRegion, type BrickCentroid } from "@/lib/sales/normalizer/geo-validate";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { MANUAL_PIN_PROVIDER, pinConfidence } from "@/lib/territory-management/service";
+import {
+  brickHistoryFilter,
+  currentBrickPins,
+  MANUAL_PIN_PROVIDER,
+  pinConfidence,
+  type BrickHistory,
+} from "@/lib/territory-management/service";
 
 // Brick centroid acquisition + lookup. A centroid is the approximate coordinate of a brick
 // territory, cached forever in `geo_locations` (source_type='brick_centroid', source_key=brick_id).
@@ -23,6 +30,10 @@ import { MANUAL_PIN_PROVIDER, pinConfidence } from "@/lib/territory-management/s
 // governorate maps to the brick's own region (Sharkia passes for D2/D3 bricks). Anything else is
 // stored as 'region_mismatch' so it is visible in coverage stats but NEVER drives distance-based
 // confidence — a wrong centroid is worse than none.
+//
+// The region is too coarse on its own: on 25 Dec 2026 seven bricks stood in the right region and in
+// another rep's area, each on a place of the same name (المعصره of Belqas on the المعصرة of Mit Ghamr).
+// So an answer that stands alone among other areas' bricks is not stored at all (standsInAnotherArea).
 
 const SOURCE_TYPE = "brick_centroid";
 const GEOCODE_CONCURRENCY = 8;
@@ -264,36 +275,42 @@ export async function getBrickCentroidCoverage(): Promise<BrickCentroidCoverage>
   );
 }
 
-export async function loadBrickCentroids(): Promise<Map<string, BrickCentroid>> {
+/** Every stored pin, by brick. Throws when the read fails: the build must never take that for "no pins". */
+async function readBrickCentroids(): Promise<Map<string, BrickCentroid>> {
   const result = new Map<string, BrickCentroid>();
-  try {
-    const rows = await pageAll<{ source_key: string | null; latitude: number | null; longitude: number | null; city: string | null; area: string | null; geocode_provider: string | null; geocode_status: string | null }>(async (from, to) => {
-      const { data, error } = await getSupabaseAdmin()
-        .from("geo_locations")
-        .select("source_key, latitude, longitude, city, area, geocode_provider, geocode_status")
-        .eq("source_type", SOURCE_TYPE)
-        // ORDER BY id: offset pages must be stably ordered or rows silently vanish (#1446).
-        .order("id", { ascending: true })
-        .range(from, to);
-      if (error) throw error;
-      return (data ?? []) as never[];
+  const rows = await pageAll<{ source_key: string | null; latitude: number | null; longitude: number | null; city: string | null; area: string | null; geocode_provider: string | null; geocode_status: string | null }>(async (from, to) => {
+    const { data, error } = await getSupabaseAdmin()
+      .from("geo_locations")
+      .select("source_key, latitude, longitude, city, area, geocode_provider, geocode_status")
+      .eq("source_type", SOURCE_TYPE)
+      // ORDER BY id: offset pages must be stably ordered or rows silently vanish (#1446).
+      .order("id", { ascending: true })
+      .range(from, to);
+    if (error) throw error;
+    return (data ?? []) as never[];
+  });
+  for (const row of rows) {
+    const key = String(row.source_key ?? "");
+    if (!key || row.latitude == null || row.longitude == null) continue;
+    result.set(key, {
+      governorate: row.city ?? null,
+      lat: Number(row.latitude),
+      lng: Number(row.longitude),
+      markaz: row.area ?? null,
+      provider: row.geocode_provider ?? null,
+      status: String(row.geocode_status ?? ""),
     });
-    for (const row of rows) {
-      const key = String(row.source_key ?? "");
-      if (!key || row.latitude == null || row.longitude == null) continue;
-      result.set(key, {
-        governorate: row.city ?? null,
-        lat: Number(row.latitude),
-        lng: Number(row.longitude),
-        markaz: row.area ?? null,
-        provider: row.geocode_provider ?? null,
-        status: String(row.geocode_status ?? ""),
-      });
-    }
-  } catch {
-    // Cache unavailable — callers fall back to markaz/governorate tiers.
   }
   return result;
+}
+
+export async function loadBrickCentroids(): Promise<Map<string, BrickCentroid>> {
+  try {
+    return await readBrickCentroids();
+  } catch {
+    // Cache unavailable — callers fall back to markaz/governorate tiers.
+    return new Map();
+  }
 }
 
 export type BuildBrickCentroidsResult = {
@@ -332,6 +349,64 @@ export function fieldGpsMayReplacePin(existing: BrickCentroid | undefined): bool
   return pinConfidence(existing.provider ?? null, existing.status).percent <= pinConfidence(FIELD_GPS_PROVIDER, "success").percent;
 }
 
+/**
+ * The pin a moved brick brings with it. A move mints a new brick id and copies no pin, so the build used to look the new
+ * id up by its bare name, or give it field GPS, and that answer then outranked the pin a person had placed on the old id.
+ * Only a pin that locates something is worth keeping; a failed one leaves the new id to be looked up.
+ */
+export function planInheritedPins(
+  stored: ReadonlyMap<string, BrickCentroid>,
+  history: Iterable<BrickHistory>,
+): Map<string, BrickCentroid> {
+  const usable = new Map<string, BrickCentroid & { provider: string }>();
+  for (const [brickId, pin] of stored) {
+    if (pin.status === "success") usable.set(brickId, { ...pin, provider: pin.provider ?? "" });
+  }
+  const inherited = new Map<string, BrickCentroid>();
+  for (const [brickId, pin] of currentBrickPins(usable, history)) {
+    if (!stored.has(brickId)) inherited.set(brickId, pin);
+  }
+  return inherited;
+}
+
+export type PlacedBrickPin = { areaCode: string; lat: number; lng: number };
+
+/** An answer is in another area when this many bricks round it are nearer than its own area's nearest, by this much. */
+const STRAY_NEIGHBOURS = 5;
+const STRAY_TIMES_FARTHER = 3;
+
+/**
+ * Whether a geocoded point stands alone among other areas' bricks: a place of the same name in another rep's ground.
+ * `placed` never holds the brick itself. An area with no pin yet has nothing to compare with, so it is not judged.
+ */
+export function standsInAnotherArea(
+  point: { lat: number; lng: number },
+  areaCode: string,
+  placed: readonly PlacedBrickPin[],
+): boolean {
+  const byDistance = placed
+    .map((brick) => ({ areaCode: brick.areaCode, km: haversineKm(point.lat, point.lng, brick.lat, brick.lng) }))
+    .sort((a, b) => a.km - b.km);
+  const own = byDistance.find((brick) => brick.areaCode === areaCode);
+  const ring = byDistance[STRAY_NEIGHBOURS - 1];
+  return own !== undefined && ring !== undefined && own.km > STRAY_TIMES_FARTHER * ring.km;
+}
+
+/** The bricks that moved or were dated out, with the brick each moved into. */
+async function readBrickHistory(): Promise<BrickHistory[]> {
+  const rows = await pageAll<{ brick_id: string | null; superseded_by_brick_id: string | null }>(async (from, to) => {
+    const { data, error } = await getSupabaseAdmin()
+      .from("source_of_sales_bricks")
+      .select("brick_id, superseded_by_brick_id")
+      .or(brickHistoryFilter(todayInCairo()))
+      .order("brick_id", { ascending: true })
+      .range(from, to);
+    if (error) throw error;
+    return (data ?? []) as { brick_id: string | null; superseded_by_brick_id: string | null }[];
+  });
+  return rows.map((row) => ({ brickId: row.brick_id ?? "", successorId: row.superseded_by_brick_id ?? "" }));
+}
+
 /** Pass 1's plan: the field-GPS rows to write, and the bricks whose better pin is kept instead. */
 export function planFieldGpsUpserts(
   bricks: Pick<SalesBrickReference, "brickId" | "brickName">[],
@@ -367,7 +442,32 @@ export async function buildBrickCentroids(): Promise<BuildBrickCentroidsResult> 
   const supabase = getSupabaseAdmin();
   const refs = await loadSalesReferenceData({ includeCustomerBricks: false });
   const bricks = refs.bricks ?? [];
-  const existing = await loadBrickCentroids();
+  const [existing, history] = await Promise.all([readBrickCentroids(), readBrickHistory()]);
+
+  // Pass 0 — a moved brick keeps the pin of the brick it came from, before anything looks for a new one.
+  const inheritedUpserts: Record<string, unknown>[] = [];
+  const inherited = planInheritedPins(existing, history);
+  for (const brick of bricks) {
+    const pin = inherited.get(brick.brickId);
+    if (!pin) continue;
+    existing.set(brick.brickId, pin);
+    inheritedUpserts.push({
+      address_text: null,
+      area: pin.markaz,
+      city: pin.governorate,
+      geocode_provider: pin.provider,
+      geocode_status: pin.status,
+      label: brick.brickName || brick.brickId,
+      latitude: pin.lat,
+      longitude: pin.lng,
+      source_key: brick.brickId,
+      source_type: SOURCE_TYPE,
+    });
+  }
+  if (inheritedUpserts.length > 0) {
+    const { error } = await supabase.from("geo_locations").upsert(inheritedUpserts, { onConflict: "source_type,source_key" });
+    if (error) throw error;
+  }
 
   const summary: BuildBrickCentroidsResult = {
     fieldGps: 0,
@@ -406,6 +506,13 @@ export async function buildBrickCentroids(): Promise<BuildBrickCentroidsResult> 
     return summary;
   }
   const toGeocode = pending.slice(0, MAX_GEOCODES_PER_BUILD);
+  // What a new answer is measured against: the bricks in force that have a trusted pin.
+  const retired = new Set(history.map((row) => row.brickId));
+  const placed: PlacedBrickPin[] = [];
+  for (const brick of bricks) {
+    const pin = existing.get(brick.brickId);
+    if (pin?.status === "success" && !retired.has(brick.brickId)) placed.push({ areaCode: brick.areaCode, lat: pin.lat, lng: pin.lng });
+  }
 
   for (let index = 0; index < toGeocode.length; index += GEOCODE_CONCURRENCY) {
     const batch = toGeocode.slice(index, index + GEOCODE_CONCURRENCY);
@@ -428,6 +535,12 @@ export async function buildBrickCentroids(): Promise<BuildBrickCentroidsResult> 
     for (const { brick, resolved } of geocoded) {
       if (!resolved) continue; // failures retry on the next build run
       const { geo, passesGate, provider } = resolved;
+      if (passesGate && standsInAnotherArea(geo, brick.areaCode, placed)) {
+        // Not stored: several readers take the nearest pin whatever its status, and a wrong one gives them another
+        // rep's customers. The brick stays without a pin until a person places it on Territory Management.
+        summary.mismatched += 1;
+        continue;
+      }
       const key = coordinateKey(geo.lat, geo.lng);
       const isSharedFallback = claimedCoordinates.has(key);
       claimedCoordinates.add(key);
