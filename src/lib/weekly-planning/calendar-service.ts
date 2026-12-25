@@ -484,6 +484,9 @@ async function loadLegacySubmittedPlanItems(start: string, end: string): Promise
  * switches: a half-day "with a rep" books that rep exactly as a legacy Double Visit does, so the
  * same-line conflict check and `getSameLinePlanBookings` see it. Only weeks gone for review or approved.
  *
+ * The calendar never says how many customers a half-day holds, so it asks for no customer: reading the
+ * month's planned customers was more than half of the page's wait.
+ *
  * A database that has not had the plan's tables yet (a staging project mid-migration) contributes
  * nothing rather than failing the month; any other failure throws like the legacy read does.
  */
@@ -491,7 +494,7 @@ type ManagerHalfDays = Awaited<ReturnType<typeof loadManagerPlanHalfDays>>;
 
 async function readManagerPlanHalfDays(start: string, end: string): Promise<ManagerHalfDays> {
   try {
-    return await loadManagerPlanHalfDays({ from: start, to: end });
+    return await loadManagerPlanHalfDays({ customerCounts: false, from: start, to: end });
   } catch (error) {
     const text = error instanceof Error ? error.message : JSON.stringify(error);
     if (/phoenix_crm_manager_plan|PGRST205|42P01/i.test(text)) return [];

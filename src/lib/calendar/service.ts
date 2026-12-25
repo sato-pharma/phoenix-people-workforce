@@ -272,7 +272,7 @@ async function loadManagerPlanItems(access: AccessContext, start: string, end: s
   if (!viewerHrId) return [];
   try {
     const [own, picked] = await Promise.all([
-      loadManagerPlanHalfDays({ from: start, to: end, managerHrIds: [String(access.hrId)], sentOnly: false }),
+      loadManagerPlanHalfDays({ from: start, to: end, managerHrIds: [String(access.hrId)], sentOnly: false, customerCounts: false }),
       loadManagerPlanHalfDays({ from: start, to: end, plannerKinds: ["dm"], customerCounts: false }).then((halfDays) =>
         halfDays.filter((halfDay) => [halfDay.seniorHrId, ...halfDay.seniorHrIds].some((hrId) => hrId !== null && normalizeHrId(hrId) === viewerHrId)),
       ),
