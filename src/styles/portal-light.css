@@ -65,17 +65,17 @@ html.phx-portal:not(.dark) {
   --color-yellow-800: #604039;
   --color-yellow-900: #49302a;
   --color-yellow-950: #2c1512;
-  --color-teal-50: #fbf3ec;
-  --color-teal-100: #f6e4d6;
-  --color-teal-200: #edccb3;
-  --color-teal-300: #e2b28f;
-  --color-teal-400: #d9a07a;
-  --color-teal-500: #c08258;
-  --color-teal-600: #8d5734;
-  --color-teal-700: #7a4b2d;
-  --color-teal-800: #623d26;
-  --color-teal-900: #4b301f;
-  --color-teal-950: #2c1a10;
+  --color-teal-50: #fbf2ee;
+  --color-teal-100: #f7e2d8;
+  --color-teal-200: #eec8b7;
+  --color-teal-300: #e3ab93;
+  --color-teal-400: #dd9677;
+  --color-teal-500: #c26d4c;
+  --color-teal-600: #a04a2b;
+  --color-teal-700: #8f3f23;
+  --color-teal-800: #73341e;
+  --color-teal-900: #572919;
+  --color-teal-950: #33170e;
 }
 
 /* A map and its legend: the real palette, because the pins are drawn in it. */
@@ -163,10 +163,10 @@ html.phx-portal:not(.dark) .employee-portal-shell [style*="width"][style*="backg
 @layer utilities {
 @media screen {
   :where(html.phx-portal:not(.dark)) .bg-\[\#047857\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #9b560f; }
-  :where(html.phx-portal:not(.dark)) .bg-\[\#0F766E\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #7a4b2d; }
+  :where(html.phx-portal:not(.dark)) .bg-\[\#0F766E\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #8f3f23; }
   :where(html.phx-portal:not(.dark)) .bg-\[\#10B981\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #e58c3a; }
   :where(html.phx-portal:not(.dark)) .bg-\[\#116B3A\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #844809; }
-  :where(html.phx-portal:not(.dark)) .bg-\[\#14B8A6\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #c08258; }
+  :where(html.phx-portal:not(.dark)) .bg-\[\#14B8A6\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #c26d4c; }
   :where(html.phx-portal:not(.dark)) .bg-\[\#181206\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #2c1512; }
   :where(html.phx-portal:not(.dark)) .bg-\[\#DCFCE7\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #fdead2; }
   :where(html.phx-portal:not(.dark)) .bg-\[\#E3F2E8\]:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #fdead2; }
@@ -207,7 +207,7 @@ html.phx-portal:not(.dark) .employee-portal-shell [style*="width"][style*="backg
   :where(html.phx-portal:not(.dark)) .text-\[\#047857\]:not(:where(.phx-light-island, .phx-light-island *)) { color: #9b560f; }
   :where(html.phx-portal:not(.dark)) .text-\[\#047857\]\/70:not(:where(.phx-light-island, .phx-light-island *)) { color: color-mix(in oklab, #9b560f 70%, transparent); }
   :where(html.phx-portal:not(.dark)) .text-\[\#065F46\]:not(:where(.phx-light-island, .phx-light-island *)) { color: #6f3d0d; }
-  :where(html.phx-portal:not(.dark)) .text-\[\#0F766E\]:not(:where(.phx-light-island, .phx-light-island *)) { color: #7a4b2d; }
+  :where(html.phx-portal:not(.dark)) .text-\[\#0F766E\]:not(:where(.phx-light-island, .phx-light-island *)) { color: #8f3f23; }
   :where(html.phx-portal:not(.dark)) .text-\[\#116B3A\]:not(:where(.phx-light-island, .phx-light-island *)) { color: #844809; }
   :where(html.phx-portal:not(.dark)) .text-\[\#15803D\]:not(:where(.phx-light-island, .phx-light-island *)) { color: #9b560f; }
   :where(html.phx-portal:not(.dark)) .text-\[\#166534\]:not(:where(.phx-light-island, .phx-light-island *)) { color: #844809; }
@@ -221,18 +221,18 @@ html.phx-portal:not(.dark) .employee-portal-shell [style*="width"][style*="backg
   :where(html.phx-portal:not(.dark)) :is([fill="#047857" i], [fill="#059669" i], [fill="#15803d" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #9b560f; }
   :where(html.phx-portal:not(.dark)) :is([stroke="#047857" i], [stroke="#059669" i], [stroke="#15803d" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #9b560f; }
   :where(html.phx-portal:not(.dark)) :is([stop-color="#047857" i], [stop-color="#059669" i], [stop-color="#15803d" i]) { stop-color: #9b560f; }
-  :where(html.phx-portal:not(.dark)) :is([fill="#0f766e" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #7a4b2d; }
-  :where(html.phx-portal:not(.dark)) :is([stroke="#0f766e" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #7a4b2d; }
-  :where(html.phx-portal:not(.dark)) :is([stop-color="#0f766e" i]) { stop-color: #7a4b2d; }
+  :where(html.phx-portal:not(.dark)) :is([fill="#0f766e" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #8f3f23; }
+  :where(html.phx-portal:not(.dark)) :is([stroke="#0f766e" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #8f3f23; }
+  :where(html.phx-portal:not(.dark)) :is([stop-color="#0f766e" i]) { stop-color: #8f3f23; }
   :where(html.phx-portal:not(.dark)) :is([fill="#10b981" i], [fill="#22c55e" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #e58c3a; }
   :where(html.phx-portal:not(.dark)) :is([stroke="#10b981" i], [stroke="#22c55e" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #e58c3a; }
   :where(html.phx-portal:not(.dark)) :is([stop-color="#10b981" i], [stop-color="#22c55e" i]) { stop-color: #e58c3a; }
-  :where(html.phx-portal:not(.dark)) :is([fill="#14b8a6" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #c08258; }
-  :where(html.phx-portal:not(.dark)) :is([stroke="#14b8a6" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #c08258; }
-  :where(html.phx-portal:not(.dark)) :is([stop-color="#14b8a6" i]) { stop-color: #c08258; }
-  :where(html.phx-portal:not(.dark)) :is([fill="#3f8a86" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #8d5734; }
-  :where(html.phx-portal:not(.dark)) :is([stroke="#3f8a86" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #8d5734; }
-  :where(html.phx-portal:not(.dark)) :is([stop-color="#3f8a86" i]) { stop-color: #8d5734; }
+  :where(html.phx-portal:not(.dark)) :is([fill="#14b8a6" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #c26d4c; }
+  :where(html.phx-portal:not(.dark)) :is([stroke="#14b8a6" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #c26d4c; }
+  :where(html.phx-portal:not(.dark)) :is([stop-color="#14b8a6" i]) { stop-color: #c26d4c; }
+  :where(html.phx-portal:not(.dark)) :is([fill="#3f8a86" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #a04a2b; }
+  :where(html.phx-portal:not(.dark)) :is([stroke="#3f8a86" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #a04a2b; }
+  :where(html.phx-portal:not(.dark)) :is([stop-color="#3f8a86" i]) { stop-color: #a04a2b; }
   :where(html.phx-portal:not(.dark)) :is([fill="#6ee7b7" i]):not(text, tspan):not(:where(.phx-light-island, .phx-light-island *)) { fill: #f9c07d; }
   :where(html.phx-portal:not(.dark)) :is([stroke="#6ee7b7" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #f9c07d; }
   :where(html.phx-portal:not(.dark)) :is([stop-color="#6ee7b7" i]) { stop-color: #f9c07d; }
@@ -258,8 +258,8 @@ html.phx-portal:not(.dark) .employee-portal-shell [style*="width"][style*="backg
   :where(html.phx-portal:not(.dark)) :is([stroke="#fef3c7" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #f4e7de; }
   :where(html.phx-portal:not(.dark)) :is([stop-color="#fef3c7" i]) { stop-color: #f4e7de; }
   :where(html.phx-portal:not(.dark)) :is(text[fill="#047857" i], tspan[fill="#047857" i], text[fill="#059669" i], tspan[fill="#059669" i], text[fill="#10b981" i], tspan[fill="#10b981" i], text[fill="#15803d" i], tspan[fill="#15803d" i], text[fill="#22c55e" i], tspan[fill="#22c55e" i], text[fill="#84cc16" i], tspan[fill="#84cc16" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #9b560f; }
-  :where(html.phx-portal:not(.dark)) :is(text[fill="#0f766e" i], tspan[fill="#0f766e" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #7a4b2d; }
-  :where(html.phx-portal:not(.dark)) :is(text[fill="#14b8a6" i], tspan[fill="#14b8a6" i], text[fill="#3f8a86" i], tspan[fill="#3f8a86" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #8d5734; }
+  :where(html.phx-portal:not(.dark)) :is(text[fill="#0f766e" i], tspan[fill="#0f766e" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #8f3f23; }
+  :where(html.phx-portal:not(.dark)) :is(text[fill="#14b8a6" i], tspan[fill="#14b8a6" i], text[fill="#3f8a86" i], tspan[fill="#3f8a86" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #a04a2b; }
   :where(html.phx-portal:not(.dark)) :is(text[fill="#6ee7b7" i], tspan[fill="#6ee7b7" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #f9c07d; }
   :where(html.phx-portal:not(.dark)) :is(text[fill="#ca8a04" i], tspan[fill="#ca8a04" i], text[fill="#f59e0b" i], tspan[fill="#f59e0b" i], text[fill="#fbbf24" i], tspan[fill="#fbbf24" i], text[fill="#ffc24d" i], tspan[fill="#ffc24d" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #8c5f47; }
   :where(html.phx-portal:not(.dark)) :is(text[fill="#dcfce7" i], tspan[fill="#dcfce7" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #fdead2; }
@@ -267,10 +267,10 @@ html.phx-portal:not(.dark) .employee-portal-shell [style*="width"][style*="backg
   :where(html.phx-portal:not(.dark)) :is(text[fill="#e6e0d6" i], tspan[fill="#e6e0d6" i], text[fill="#ece6dc" i], tspan[fill="#ece6dc" i], text[fill="#efe9df" i], tspan[fill="#efe9df" i], text[fill="#efe9e0" i], tspan[fill="#efe9e0" i], text[fill="#fde68a" i], tspan[fill="#fde68a" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #ead4c5; }
   :where(html.phx-portal:not(.dark)) :is(text[fill="#fef3c7" i], tspan[fill="#fef3c7" i]):not(:where(.phx-light-island, .phx-light-island *)) { fill: #f4e7de; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#047857" i], [style*="background-color: #047857" i], [style*="background-color: rgb(4, 120, 87)"], [style*="background-color:#059669" i], [style*="background-color: #059669" i], [style*="background-color: rgb(5, 150, 105)"], [style*="background-color:#15803d" i], [style*="background-color: #15803d" i], [style*="background-color: rgb(21, 128, 61)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #9b560f !important; }
-  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#0f766e" i], [style*="background-color: #0f766e" i], [style*="background-color: rgb(15, 118, 110)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #7a4b2d !important; }
+  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#0f766e" i], [style*="background-color: #0f766e" i], [style*="background-color: rgb(15, 118, 110)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #8f3f23 !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#10b981" i], [style*="background-color: #10b981" i], [style*="background-color: rgb(16, 185, 129)"], [style*="background-color:#22c55e" i], [style*="background-color: #22c55e" i], [style*="background-color: rgb(34, 197, 94)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #e58c3a !important; }
-  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#14b8a6" i], [style*="background-color: #14b8a6" i], [style*="background-color: rgb(20, 184, 166)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #c08258 !important; }
-  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#3f8a86" i], [style*="background-color: #3f8a86" i], [style*="background-color: rgb(63, 138, 134)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #8d5734 !important; }
+  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#14b8a6" i], [style*="background-color: #14b8a6" i], [style*="background-color: rgb(20, 184, 166)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #c26d4c !important; }
+  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#3f8a86" i], [style*="background-color: #3f8a86" i], [style*="background-color: rgb(63, 138, 134)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #a04a2b !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#6ee7b7" i], [style*="background-color: #6ee7b7" i], [style*="background-color: rgb(110, 231, 183)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #f9c07d !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#84cc16" i], [style*="background-color: #84cc16" i], [style*="background-color: rgb(132, 204, 22)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #f7a159 !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#ca8a04" i], [style*="background-color: #ca8a04" i], [style*="background-color: rgb(202, 138, 4)"], [style*="background-color:#f59e0b" i], [style*="background-color: #f59e0b" i], [style*="background-color: rgb(245, 158, 11)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #bd8b70 !important; }
@@ -280,11 +280,11 @@ html.phx-portal:not(.dark) .employee-portal-shell [style*="width"][style*="backg
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#fbbf24" i], [style*="background-color: #fbbf24" i], [style*="background-color: rgb(251, 191, 36)"], [style*="background-color:#ffc24d" i], [style*="background-color: #ffc24d" i], [style*="background-color: rgb(255, 194, 77)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #d3a98f !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#fef3c7" i], [style*="background-color: #fef3c7" i], [style*="background-color: rgb(254, 243, 199)"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #f4e7de !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#047857" i], [style*="background-color: #047857" i], [style*="background-color: rgb(4, 120, 87)"], [style*="background-color:#059669" i], [style*="background-color: #059669" i], [style*="background-color: rgb(5, 150, 105)"], [style*="background-color:#10b981" i], [style*="background-color: #10b981" i], [style*="background-color: rgb(16, 185, 129)"], [style*="background-color:#15803d" i], [style*="background-color: #15803d" i], [style*="background-color: rgb(21, 128, 61)"], [style*="background-color:#22c55e" i], [style*="background-color: #22c55e" i], [style*="background-color: rgb(34, 197, 94)"], [style*="background-color:#84cc16" i], [style*="background-color: #84cc16" i], [style*="background-color: rgb(132, 204, 22)"]):not(:empty):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #9b560f !important; }
-  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#0f766e" i], [style*="background-color: #0f766e" i], [style*="background-color: rgb(15, 118, 110)"], [style*="background-color:#14b8a6" i], [style*="background-color: #14b8a6" i], [style*="background-color: rgb(20, 184, 166)"], [style*="background-color:#3f8a86" i], [style*="background-color: #3f8a86" i], [style*="background-color: rgb(63, 138, 134)"]):not(:empty):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #8d5734 !important; }
+  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#0f766e" i], [style*="background-color: #0f766e" i], [style*="background-color: rgb(15, 118, 110)"], [style*="background-color:#14b8a6" i], [style*="background-color: #14b8a6" i], [style*="background-color: rgb(20, 184, 166)"], [style*="background-color:#3f8a86" i], [style*="background-color: #3f8a86" i], [style*="background-color: rgb(63, 138, 134)"]):not(:empty):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #a04a2b !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#ca8a04" i], [style*="background-color: #ca8a04" i], [style*="background-color: rgb(202, 138, 4)"], [style*="background-color:#f59e0b" i], [style*="background-color: #f59e0b" i], [style*="background-color: rgb(245, 158, 11)"], [style*="background-color:#fbbf24" i], [style*="background-color: #fbbf24" i], [style*="background-color: rgb(251, 191, 36)"]):not(:empty):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #8c5f47 !important; }
   :where(html.phx-portal:not(.dark)) :is([style^="color:#047857" i], [style*=";color:#047857" i], [style^="color: rgb(4, 120, 87)"], [style*="; color: rgb(4, 120, 87)"], [style^="color:#059669" i], [style*=";color:#059669" i], [style^="color: rgb(5, 150, 105)"], [style*="; color: rgb(5, 150, 105)"], [style^="color:#10b981" i], [style*=";color:#10b981" i], [style^="color: rgb(16, 185, 129)"], [style*="; color: rgb(16, 185, 129)"], [style^="color:#15803d" i], [style*=";color:#15803d" i], [style^="color: rgb(21, 128, 61)"], [style*="; color: rgb(21, 128, 61)"], [style^="color:#22c55e" i], [style*=";color:#22c55e" i], [style^="color: rgb(34, 197, 94)"], [style*="; color: rgb(34, 197, 94)"], [style^="color:#84cc16" i], [style*=";color:#84cc16" i], [style^="color: rgb(132, 204, 22)"], [style*="; color: rgb(132, 204, 22)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #9b560f !important; }
-  :where(html.phx-portal:not(.dark)) :is([style^="color:#0f766e" i], [style*=";color:#0f766e" i], [style^="color: rgb(15, 118, 110)"], [style*="; color: rgb(15, 118, 110)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #7a4b2d !important; }
-  :where(html.phx-portal:not(.dark)) :is([style^="color:#14b8a6" i], [style*=";color:#14b8a6" i], [style^="color: rgb(20, 184, 166)"], [style*="; color: rgb(20, 184, 166)"], [style^="color:#3f8a86" i], [style*=";color:#3f8a86" i], [style^="color: rgb(63, 138, 134)"], [style*="; color: rgb(63, 138, 134)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #8d5734 !important; }
+  :where(html.phx-portal:not(.dark)) :is([style^="color:#0f766e" i], [style*=";color:#0f766e" i], [style^="color: rgb(15, 118, 110)"], [style*="; color: rgb(15, 118, 110)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #8f3f23 !important; }
+  :where(html.phx-portal:not(.dark)) :is([style^="color:#14b8a6" i], [style*=";color:#14b8a6" i], [style^="color: rgb(20, 184, 166)"], [style*="; color: rgb(20, 184, 166)"], [style^="color:#3f8a86" i], [style*=";color:#3f8a86" i], [style^="color: rgb(63, 138, 134)"], [style*="; color: rgb(63, 138, 134)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #a04a2b !important; }
   :where(html.phx-portal:not(.dark)) :is([style^="color:#6ee7b7" i], [style*=";color:#6ee7b7" i], [style^="color: rgb(110, 231, 183)"], [style*="; color: rgb(110, 231, 183)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #f9c07d !important; }
   :where(html.phx-portal:not(.dark)) :is([style^="color:#ca8a04" i], [style*=";color:#ca8a04" i], [style^="color: rgb(202, 138, 4)"], [style*="; color: rgb(202, 138, 4)"], [style^="color:#f59e0b" i], [style*=";color:#f59e0b" i], [style^="color: rgb(245, 158, 11)"], [style*="; color: rgb(245, 158, 11)"], [style^="color:#fbbf24" i], [style*=";color:#fbbf24" i], [style^="color: rgb(251, 191, 36)"], [style*="; color: rgb(251, 191, 36)"], [style^="color:#ffc24d" i], [style*=";color:#ffc24d" i], [style^="color: rgb(255, 194, 77)"], [style*="; color: rgb(255, 194, 77)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #8c5f47 !important; }
   :where(html.phx-portal:not(.dark)) :is([style^="color:#dcfce7" i], [style*=";color:#dcfce7" i], [style^="color: rgb(220, 252, 231)"], [style*="; color: rgb(220, 252, 231)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #fdead2 !important; }
@@ -293,6 +293,6 @@ html.phx-portal:not(.dark) .employee-portal-shell [style*="width"][style*="backg
   :where(html.phx-portal:not(.dark)) :is([style^="color:#fef3c7" i], [style*=";color:#fef3c7" i], [style^="color: rgb(254, 243, 199)"], [style*="; color: rgb(254, 243, 199)"]):not(:where(.phx-light-island, .phx-light-island *)) { color: #f4e7de !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#0478570" i], [style*="background-color: rgba(4, 120, 87, 0.0"], [style*="background-color:#0478571" i], [style*="background-color: rgba(4, 120, 87, 0.1"], [style*="background-color:#0478572" i], [style*="background-color: rgba(4, 120, 87, 0.2"], [style*="background-color:#0596690" i], [style*="background-color: rgba(5, 150, 105, 0.0"], [style*="background-color:#0596691" i], [style*="background-color: rgba(5, 150, 105, 0.1"], [style*="background-color:#0596692" i], [style*="background-color: rgba(5, 150, 105, 0.2"], [style*="background-color:#10b9810" i], [style*="background-color: rgba(16, 185, 129, 0.0"], [style*="background-color:#10b9811" i], [style*="background-color: rgba(16, 185, 129, 0.1"], [style*="background-color:#10b9812" i], [style*="background-color: rgba(16, 185, 129, 0.2"], [style*="background-color:#15803d0" i], [style*="background-color: rgba(21, 128, 61, 0.0"], [style*="background-color:#15803d1" i], [style*="background-color: rgba(21, 128, 61, 0.1"], [style*="background-color:#15803d2" i], [style*="background-color: rgba(21, 128, 61, 0.2"], [style*="background-color:#22c55e0" i], [style*="background-color: rgba(34, 197, 94, 0.0"], [style*="background-color:#22c55e1" i], [style*="background-color: rgba(34, 197, 94, 0.1"], [style*="background-color:#22c55e2" i], [style*="background-color: rgba(34, 197, 94, 0.2"], [style*="background-color:#84cc160" i], [style*="background-color: rgba(132, 204, 22, 0.0"], [style*="background-color:#84cc161" i], [style*="background-color: rgba(132, 204, 22, 0.1"], [style*="background-color:#84cc162" i], [style*="background-color: rgba(132, 204, 22, 0.2"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #fdead2 !important; color: #9b560f !important; }
   :where(html.phx-portal:not(.dark)) :is([style*="background-color:#ca8a040" i], [style*="background-color: rgba(202, 138, 4, 0.0"], [style*="background-color:#ca8a041" i], [style*="background-color: rgba(202, 138, 4, 0.1"], [style*="background-color:#ca8a042" i], [style*="background-color: rgba(202, 138, 4, 0.2"], [style*="background-color:#f59e0b0" i], [style*="background-color: rgba(245, 158, 11, 0.0"], [style*="background-color:#f59e0b1" i], [style*="background-color: rgba(245, 158, 11, 0.1"], [style*="background-color:#f59e0b2" i], [style*="background-color: rgba(245, 158, 11, 0.2"], [style*="background-color:#fbbf240" i], [style*="background-color: rgba(251, 191, 36, 0.0"], [style*="background-color:#fbbf241" i], [style*="background-color: rgba(251, 191, 36, 0.1"], [style*="background-color:#fbbf242" i], [style*="background-color: rgba(251, 191, 36, 0.2"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #f4e7de !important; color: #8c5f47 !important; }
-  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#0f766e0" i], [style*="background-color: rgba(15, 118, 110, 0.0"], [style*="background-color:#0f766e1" i], [style*="background-color: rgba(15, 118, 110, 0.1"], [style*="background-color:#0f766e2" i], [style*="background-color: rgba(15, 118, 110, 0.2"], [style*="background-color:#14b8a60" i], [style*="background-color: rgba(20, 184, 166, 0.0"], [style*="background-color:#14b8a61" i], [style*="background-color: rgba(20, 184, 166, 0.1"], [style*="background-color:#14b8a62" i], [style*="background-color: rgba(20, 184, 166, 0.2"], [style*="background-color:#3f8a860" i], [style*="background-color: rgba(63, 138, 134, 0.0"], [style*="background-color:#3f8a861" i], [style*="background-color: rgba(63, 138, 134, 0.1"], [style*="background-color:#3f8a862" i], [style*="background-color: rgba(63, 138, 134, 0.2"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #f6e4d6 !important; color: #8d5734 !important; }
+  :where(html.phx-portal:not(.dark)) :is([style*="background-color:#0f766e0" i], [style*="background-color: rgba(15, 118, 110, 0.0"], [style*="background-color:#0f766e1" i], [style*="background-color: rgba(15, 118, 110, 0.1"], [style*="background-color:#0f766e2" i], [style*="background-color: rgba(15, 118, 110, 0.2"], [style*="background-color:#14b8a60" i], [style*="background-color: rgba(20, 184, 166, 0.0"], [style*="background-color:#14b8a61" i], [style*="background-color: rgba(20, 184, 166, 0.1"], [style*="background-color:#14b8a62" i], [style*="background-color: rgba(20, 184, 166, 0.2"], [style*="background-color:#3f8a860" i], [style*="background-color: rgba(63, 138, 134, 0.0"], [style*="background-color:#3f8a861" i], [style*="background-color: rgba(63, 138, 134, 0.1"], [style*="background-color:#3f8a862" i], [style*="background-color: rgba(63, 138, 134, 0.2"]):not(:where(.phx-light-island, .phx-light-island *)) { background-color: #f7e2d8 !important; color: #a04a2b !important; }
 }
 }

@@ -9,7 +9,8 @@
 //
 //   green · emerald · lime   → GOLD    reached, approved, done
 //   amber · yellow           → SAND    close, waiting
-//   teal                     → COPPER  decoration that read as one more green
+//   teal                     → COPPER  decoration that read as one more green; a terracotta, so a calendar's key can
+//                              still tell a chain visit from an attendance day
 //
 // It hangs on `html.phx-portal:not(.dark)` (src/lib/theme/portal-theme.ts), so an admin page keeps its colours and
 // a dialog drawn outside the portal's shell still gets these. A map and its legend (`.phx-light-island`) keep the
@@ -37,7 +38,7 @@ const SCOPE = ":where(html.phx-portal:not(.dark))";
 export const LIGHT_FEATHERS = {
   gold: { 50: "#fef6ec", 100: "#fdead2", 200: "#fad6a8", 300: "#f9c07d", 400: "#f7a159", 500: "#e58c3a", 600: "#9b560f", 700: "#844809", 800: "#6f3d0d", 900: "#55300d", 950: "#341c07" },
   sand: { 50: "#faf4f0", 100: "#f4e7de", 200: "#ead4c5", 300: "#e0c1ad", 400: "#d3a98f", 500: "#bd8b70", 600: "#8c5f47", 700: "#754d3a", 800: "#604039", 900: "#49302a", 950: "#2c1512" },
-  copper: { 50: "#fbf3ec", 100: "#f6e4d6", 200: "#edccb3", 300: "#e2b28f", 400: "#d9a07a", 500: "#c08258", 600: "#8d5734", 700: "#7a4b2d", 800: "#623d26", 900: "#4b301f", 950: "#2c1a10" },
+  copper: { 50: "#fbf2ee", 100: "#f7e2d8", 200: "#eec8b7", 300: "#e3ab93", 400: "#dd9677", 500: "#c26d4c", 600: "#a04a2b", 700: "#8f3f23", 800: "#73341e", 900: "#572919", 950: "#33170e" },
 };
 
 export const LIGHT_FAMILIES = { green: "gold", emerald: "gold", lime: "gold", amber: "sand", yellow: "sand", teal: "copper" };
