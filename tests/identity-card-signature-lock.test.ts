@@ -63,7 +63,10 @@ export function runIdentityCardSignatureLockTests() {
   // banner's height a moment later. The server draws it now, and nothing in it may wait for a measure.
   assert.doesNotMatch(stripComments(IDENTITY_CARD), /\bssr\s*:/, "the server draws the identity banner: `ssr: false` brings the jump back");
   const drawn = stripComments(SIGNATURE_CARD);
-  assert.equal(drawn.split("...UNDER_NAME").length - 1, 4, "the orange line (twice), the title and the code take the name's width from the layout");
+  assert.equal(drawn.split("style={{ ...UNDER_NAME,").length - 1, 1, "the phone's orange line takes the name's width from the layout");
+  assert.equal(drawn.split("...UNDER_WIDE_NAME").length - 1, 3, "and so do the wide banner's line, title and code");
+  // Every laptop opens at 80%, where the line and the title have always stood at 80% of the name: the look he keeps.
+  assert.match(drawn, /UNDER_WIDE_NAME: CSSProperties = \{ \.\.\.UNDER_NAME, width: `calc\(100% \* var\(\$\{DISPLAY_SCALE_APPLIED_CSS_VAR\}, 1\)\)` \}/, "the wide banner's line and title follow the page's own scale");
   assert.equal(drawn.split("NAME_WIDE}").length - 1 + (drawn.split("...NAME_WIDE,").length - 1), 2, "the phone's name and the wide one each decide how wide their column is");
   assert.doesNotMatch(drawn, /\bwidth:\s*\w*[nN]ameWidth/, "a line or a title sized from a measured name stretches across the banner first, then snaps back");
   assert.match(drawn, /nameSizeFor\(sigName, MOBILE_NAME_SIZE, "100cqw"\)/, "a long name on a phone is drawn at a size that fits before anything is measured");

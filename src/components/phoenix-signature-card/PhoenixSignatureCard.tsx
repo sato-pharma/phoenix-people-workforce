@@ -4,6 +4,7 @@ import { useRef, useEffect, useState, type CSSProperties, type RefObject } from 
 import { preload } from "react-dom";
 import { EmployeePortrait } from "./EmployeePortrait";
 import { signatureNameEms } from "@/lib/employee-portal/signature-name";
+import { DISPLAY_SCALE_APPLIED_CSS_VAR } from "@/lib/ui/display-scale";
 import type { PhoenixSignatureCardProps } from "./types";
 
 // Long full names (script font, one line, no wrap) can render wider than the card allows, so the
@@ -79,6 +80,10 @@ function nameSizeFor(name: string, usual: string, room: string) {
  * width of its own (UNDER_NAME), so the name alone decides. */
 const NAME_WIDE: CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, max-content)", justifyContent: "start" };
 const UNDER_NAME: CSSProperties = { contain: "inline-size" };
+/** On the wide banner the line, the title and the code are the name's width TIMES the page's own scale: at the
+ * 80% every laptop opens at they stand at 80% of the name, which is how the owner knows his banner ("leave the
+ * identity banner as it is"). The browser's measure used to give that by itself, since it is already scaled. */
+const UNDER_WIDE_NAME: CSSProperties = { ...UNDER_NAME, width: `calc(100% * var(${DISPLAY_SCALE_APPLIED_CSS_VAR}, 1))` };
 
 function signatureNameFor(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -320,10 +325,10 @@ export function PhoenixSignatureCard({
         >
           <span ref={nameRef} style={{ display: "inline" }}>{sigName}</span>
         </p>
-        {/* Decorative orange line — same width as name */}
+        {/* Decorative orange line — the name's width, at the page's scale */}
         <div
           className="flex items-center"
-          style={{ ...UNDER_NAME, marginTop: "clamp(3px,0.55cqw,8px)" }}
+          style={{ ...UNDER_WIDE_NAME, marginTop: "clamp(3px,0.55cqw,8px)" }}
         >
           <div className="flex-1 h-px" style={{ background: "#f47b20" }} />
           <div className="mx-[clamp(3px,0.3cqw,5px)]" style={{ width: "clamp(5px,0.55cqw,8px)", height: "clamp(5px,0.55cqw,8px)", background: "#f47b20" }} />
@@ -337,7 +342,7 @@ export function PhoenixSignatureCard({
             fontSize: "clamp(0.38rem, 1.05cqw, 1.15rem)",
             letterSpacing: "clamp(0.06rem,0.28cqw,0.36rem)",
             marginTop: "clamp(3px,0.55cqw,8px)",
-            ...UNDER_NAME,
+            ...UNDER_WIDE_NAME,
           }}
         >
           {titleLabel}
@@ -351,7 +356,7 @@ export function PhoenixSignatureCard({
               fontSize: "clamp(0.35rem, 0.95cqw, 1rem)",
               opacity: 0.65,
               marginTop: "clamp(2px,0.4cqw,6px)",
-              ...UNDER_NAME,
+              ...UNDER_WIDE_NAME,
             }}
           >
             {employeeCode}
