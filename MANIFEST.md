@@ -323,7 +323,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/validation-audit/pairs-22/sheet2.mjs` | 2563 | `dafa2c78f81fe92f` |
 | `scripts/validation-audit/sheet.mjs` | 2514 | `5c5670dea4bc41c2` |
 | `scripts/validation-audit/sign-phones-calibrate.mjs` | 2028 | `2e1556948f586981` |
-| `scripts/validation-audit/sign-phones-compare.mjs` | 2433 | `0a056a7818cb8535` |
+| `scripts/validation-audit/sign-phones-compare.mjs` | 3283 | `b5493509fdfbb2ed` |
+| `scripts/validation-audit/sign-phones-decide.mjs` | 2798 | `d3d6b0af9709e205` |
 | `scripts/validation-audit/sign-phones-sort.mjs` | 2776 | `8df2ca74572d64c5` |
 | `scripts/validation-audit/zoom.mjs` | 1204 | `9616137cb920fb97` |
 | `scripts/worktree-snapshot-watch.ps1` | 18336 | `32c3cfdb5c0c74e2` |
