@@ -31,6 +31,8 @@ type FormState = {
   employeeHrId: string;
   endDate: string;
   notes: string;
+  /** The status shown when the form opened, so the save can tell a choice from an old copy. */
+  openedStatus: string;
   startDate: string;
   status: string;
   vacationType: string;
@@ -42,6 +44,7 @@ function formFromRow(row: VacationRequestRecord): FormState {
     employeeHrId: row.employeeHrId,
     endDate: row.endDate,
     notes: row.notes ?? "",
+    openedStatus: row.status,
     startDate: row.startDate,
     status: row.status,
     vacationType: row.vacationType,
