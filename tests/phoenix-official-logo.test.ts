@@ -36,8 +36,11 @@ import sharp from "sharp";
 // so the foot of the chest runs off the lower edge and the face and the fire fill the square. Measured: every
 // size sits 0 to 5 bits from the reference; that face, the ringed emblem and his wings sit 21 to 33 bits away.
 // IN THE TAB ITSELF, 16 to 64 dots, the feathers of that picture were a blur ("clearer in the tab above … its
-// details is not appealing", the same evening), so `favicon.ico` is the same head in flat, bold shapes: a clean
-// face, a dark eye, a gold beak, the fire. It sits 23 bits from the full picture, so it has its own reference.
+// details is not appealing", the same evening), so `favicon.ico` is the same realistic head made for that size:
+// closer on the face, the hair-lines softened, the light stronger, the eye larger. NEVER A FLAT DRAWING: he was
+// shown two and turned them down ("I wanted the realistic favicon, not the drawn one"). It sits 21 bits from the
+// full picture, so it has its own reference. A flat drawing of the same head can sit 8 bits from it, so that is
+// told by its tones instead: the eight commonest cover 19 to 20% of the realistic head and 52 to 67% of a flat one.
 // Every other surface below keeps the ringed emblem until he names it.
 //
 // THE ADMIN MENU WEARS HIS FIRE OVER THE NAME (owner, 25 Dec 2026: "3, his fire over the name", from six).
@@ -59,8 +62,11 @@ const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879"
 const TAB_ICON = "app/icon.png";
 const TAB_ICON_HASH = { onInk: "ae5f33a14d0e2721", onWhite: "d1b8f0e0ccede4e0" } as const;
 
-/** The same head in flat, bold shapes, for the tab's 16 to 64 dots: favicon.ico at 64px, on white. */
-const TAB_BOLD_HASH = "a1f8e4c29c9c9981";
+/** The same realistic head, closer on the face, for the tab's 16 to 64 dots: favicon.ico at 64px, on white. */
+const TAB_CLOSE_HASH = "a2f8f0c2989cc9a1";
+
+/** The most of the head its eight commonest tones may cover, from 32px up. Realistic 0.20, a flat drawing 0.52. */
+const FLAT_DRAWING_SHARE = 0.35;
 
 /** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
 const MENU_LOGO_HASH = "305c666575514f4a";
@@ -237,11 +243,27 @@ export async function runPhoenixOfficialLogoTests() {
   );
   for (const entry of favicon) {
     // Every size is held to its picture and its size, 16px included.
-    const bits = hammingBits(await differenceHash(entry.png, WHITE), TAB_BOLD_HASH);
+    const bits = hammingBits(await differenceHash(entry.png, WHITE), TAB_CLOSE_HASH);
     assert.ok(
       bits <= SAME_MARK_BITS,
-      `app/favicon.ico at ${entry.size}px is not the owner's fire-crested head in its bold shapes (${bits} bits from it): the detailed picture is a blur at this size`,
+      `app/favicon.ico at ${entry.size}px is not the owner's realistic fire-crested head made for the tab (${bits} bits from it): the full picture is a blur at this size, and he turned the flat drawings down`,
     );
+    if (entry.size >= 32) {
+      const { data } = await sharp(entry.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const tones = new Map<number, number>();
+      let solid = 0;
+      for (let at = 0; at < data.length; at += 4) {
+        if (data[at + 3] <= 250) continue;
+        solid++;
+        const tone = ((data[at] >> 4) << 8) | ((data[at + 1] >> 4) << 4) | (data[at + 2] >> 4);
+        tones.set(tone, (tones.get(tone) ?? 0) + 1);
+      }
+      const commonest = [...tones.values()].sort((a, b) => b - a).slice(0, 8).reduce((sum, count) => sum + count, 0);
+      assert.ok(
+        solid > 0 && commonest / solid <= FLAT_DRAWING_SHARE,
+        `app/favicon.ico at ${entry.size}px is a flat drawing (eight tones cover ${Math.round((commonest / solid) * 100)}% of it): the owner asked for the realistic head`,
+      );
+    }
     await isClearAround(`app/favicon.ico at ${entry.size}px`, entry.png, true);
     await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK);
   }
