@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import { createAccessContext, parseRoleStrict } from "../src/lib/auth/permissions.ts";
@@ -7,7 +8,8 @@ import { getKpisBoard } from "../src/lib/crm/kpis-board.ts";
 import { PHOENIX_VISIT_DETAIL_COLUMNS } from "../src/lib/crm/phoenix-visit-detail.ts";
 import { scanPlanEntries, type PlanChunkMemo } from "../src/lib/crm/rep-doctor-lists.ts";
 import { getDoubleVisitPortalFocus, getLiveDoubleVisitRows } from "../src/lib/double-visit-analytics/service.ts";
-import { timedCard } from "../src/lib/employee-portal/home-snapshot.ts";
+import { CARDS_WAIT_FOR_FRAME_MS, createFrameGate, startAfter } from "../src/lib/employee-portal/frame-first.ts";
+import { getPortalHomeSnapshot, timedCard } from "../src/lib/employee-portal/home-snapshot.ts";
 import { invalidateEmployeeDirectoryCache } from "../src/lib/employees/employee-directory.ts";
 import { drainTimings } from "../src/lib/observability/timings.ts";
 import { managerPlanAdherence } from "../src/lib/phoenix-crm/server/manager-plan-readers.ts";
@@ -546,6 +548,120 @@ async function testEachCardIsTimed() {
   }
 }
 
+// 25 Dec 2026, "fix the portal home page": the cards' reads stood in the frame's way, so nothing reached the
+// phone for 2.3 s where the frame alone took 0.8 s. A streamed card now starts once the frame has its data.
+const LANDING = { landing: true, streamDvFocus: true, streamLandingCards: true, streamRepCards: true, streamRoleExtras: true };
+
+/** The answer, or null once ten seconds have passed: a page waiting for a frame that never comes must fail, not hang. */
+const withinTenSeconds = async <T>(read: Promise<T>): Promise<T | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), 10_000);
+  });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+};
+
+async function testTheCardsStartAfterTheFrame() {
+  for (const role of ["Medical Rep", "District Manager"]) {
+    const access = createAccessContext({ hrId: "B-9701", role: parseRoleStrict(role), source: "session" });
+    invalidateEmployeeDirectoryCache();
+    drainTimings();
+    await withFakeDatabase(
+      () => [],
+      async ({ asked }) => {
+        let frameIsReady: () => void = () => undefined;
+        const cardsAfter = new Promise<void>((resolve) => {
+          frameIsReady = resolve;
+        });
+        // The page body arrives while the frame is still being read: a wait here would hold back both.
+        const snapshot = await withinTenSeconds(getPortalHomeSnapshot(access, { ...LANDING, cardsAfter }));
+        assert.ok(snapshot, `${role}: the page's own body never waits for the frame`);
+        const beforeFrame = asked.length;
+        assert.ok(beforeFrame > 0, `${role}: the page's own light reads start at once`);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        assert.equal(asked.length, beforeFrame, `${role}: no streamed card reads anything until the frame is ready`);
+        // A rep has no role extras, so that empty answer is the page's own and may come at once.
+        const streamed = role === "Medical Rep" ? ["sales", "rank", "field_kpis", "leave_left"] : ["role_extras", "double_visit_focus", "cv_folders"];
+        const cards = [...streamed, "plan_adherence", "my_interviews"].map((name) => `home.card.${name}`);
+        const early = drainTimings();
+        assert.deepEqual(cards.filter((name) => early[name]), [], `${role}: and none has run`);
+
+        frameIsReady();
+        await Promise.all([
+          snapshot.planAdherence,
+          snapshot.myInterviews,
+          snapshot.earlyBirdStars,
+          snapshot.cvFolders,
+          snapshot.roleCards,
+          snapshot.dvFocusCard,
+          ...Object.values(snapshot.repCards ?? {}),
+        ]);
+        assert.ok(asked.length > beforeFrame, `${role}: the cards read once it is`);
+        const ran = drainTimings();
+        assert.deepEqual(cards.filter((name) => !ran[name]), [], `${role}: every one of them ran after the frame`);
+      },
+    );
+  }
+
+  // The JSON home route streams nothing and awaits every card, so a frame that never comes must not hold it.
+  const rep = createAccessContext({ hrId: "B-9701", role: parseRoleStrict("Medical Rep"), source: "session" });
+  await withFakeDatabase(
+    () => [],
+    async () => {
+      const never = new Promise<void>(() => undefined);
+      const whole = await withinTenSeconds(getPortalHomeSnapshot(rep, { cardsAfter: never }));
+      assert.ok(whole, "a card the caller itself waits for never waits for the frame");
+    },
+  );
+}
+
+async function testTheFrameGate() {
+  const order: string[] = [];
+  const gate = createFrameGate(10_000);
+  const card = startAfter(gate.ready, async () => order.push("card"));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  order.push("frame");
+  gate.release();
+  await card;
+  assert.deepEqual(order, ["frame", "card"], "the frame's data first, then the card");
+
+  const startedAt = performance.now();
+  // The gate's own timer never keeps a process alive, so the test holds one that does.
+  await withinTenSeconds(createFrameGate(20).ready);
+  assert.ok(performance.now() - startedAt < 5_000, "a frame that never answers lets the cards go by itself");
+  assert.ok(CARDS_WAIT_FOR_FRAME_MS <= 2_000, "and never holds them past two seconds");
+
+  let started = false;
+  void startAfter(null, async () => {
+    started = true;
+  });
+  assert.ok(started, "with no frame to wait for, a card starts in the same breath");
+
+  const answered = spawnSync(
+    process.execPath,
+    ["--conditions=react-server", "--experimental-strip-types", "--no-warnings", "tests/support/portal-frame-render.mjs"],
+    { encoding: "utf8", timeout: 60_000 },
+  );
+  assert.equal(answered.status, 0, `the renderer ran: ${answered.stderr}`);
+  const seen = JSON.parse(answered.stdout.trim().split("\n").at(-1) ?? "{}") as Record<string, string[]>;
+  const fullLoad = ["frame reads", "page waits", "frame ready", "cards start"];
+  assert.deepEqual(seen.full, fullLoad, "a full load: the page finds the layout's gate and its cards wait for it");
+  assert.deepEqual(seen.other, fullLoad, "another load at the same moment has a gate of its own");
+  assert.deepEqual(seen.tap, ["page does not wait", "cards start"], "a tap from another portal page draws no frame, so nothing waits");
+
+  // The wiring: the gate is made before the layout awaits anything, and the frame opens it.
+  const layout = stripComments(readFileSync("app/employee-portals/layout.tsx", "utf8"));
+  const body = layout.slice(layout.indexOf("export default async function EmployeePortalLayout"));
+  assert.ok(body.indexOf("portalFrameStarts()") > 0 && body.indexOf("portalFrameStarts()") < body.indexOf("await "), "the gate exists before the first await");
+  assert.ok(body.includes("onFrameReady={frameIsReady}"), "the shell is handed the way to open it");
+  const shell = stripComments(readFileSync("src/components/employee-portal/employee-portal-server-shell.tsx", "utf8"));
+  const opens = shell.indexOf("if (onFrameReady) void locksPromise.then(onFrameReady);");
+  assert.ok(opens > shell.indexOf("await Promise.all([") && opens < shell.indexOf("if (!data) {"), "and opens it once its reads have settled, answered or not");
+  const page = stripComments(readFileSync("app/employee-portals/page.tsx", "utf8"));
+  assert.ok(page.indexOf("portalFrameReady()") > page.indexOf("await resolveAuthenticatedPageAccess()"), "the page looks for the gate after its own first await");
+  assert.ok(/landing: true,\s*cardsAfter,/.test(page), "and hands it to the cards");
+}
+
 export async function runPortalHomeCardReadsTests() {
   await testAPlanChunkIsAskedOnce();
   await testThePassesRunSideBySideAndFoldInOrder();
@@ -559,4 +675,6 @@ export async function runPortalHomeCardReadsTests() {
   await testTheFocusPanelsFirstReadsStartTogether();
   await testThePlanCardReadsEachWeeksCountsOnly();
   await testEachCardIsTimed();
+  await testTheCardsStartAfterTheFrame();
+  await testTheFrameGate();
 }
