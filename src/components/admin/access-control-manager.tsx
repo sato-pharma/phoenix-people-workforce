@@ -1686,9 +1686,9 @@ export function AccessControlManager({
                     {canManageUsers ? <col className="w-[4%]" /> : null}
                     <col className={canManageUsers ? "w-[22%]" : "w-[26%]"} />
                     <col className="w-[21%]" />
-                    <col className="w-[17.5%]" />
+                    <col className="w-[18.7%]" />
                     <col className="w-[14.5%]" />
-                    <col className="w-[21%]" />
+                    <col className="w-[19.8%]" />
                   </colgroup>
                   <thead className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-600">
                     <tr>
