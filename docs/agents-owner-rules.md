@@ -9359,6 +9359,10 @@ feature: `docs/phoenix-crm-visit-recording.md`, "His decision carries a comment"
 
 ## Phoenix CRM sends no email at all — owner, 2026-11-06
 
+**Since 25 December 2026 there is one, to the Super Admin alone:** the alert that a fake location was refused
+(`fake_location_refused`; his words: *"REFUSE IT AND SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*). For
+every rep and manager the ban below stands. Account: `docs/phoenix-crm-fake-location.md`.
+
 His words: *"cut all phoenix crm emails never sent a single email once again it only sends telegram and push
 and in app"* — given the same day the whole company reported its mail going to junk, after a 30-day count showed
 Phoenix CRM had been the largest single source of automated mail into company inboxes (about 1,900 emails, almost

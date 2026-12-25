@@ -148,7 +148,7 @@ export function runPhoenixCrmCaptureProvenanceTests(): void {
   assert.doesNotMatch(stripComments(writer), /\bthrow\b/, "nothing here throws — it runs one line after a save that has already answered the rep");
   // The two facts a patched client could lie about are the two read on the SERVER.
   assert.match(stripComments(writer), /app_revision: getDeployRevision\(\),/, "the build is read from the running server");
-  assert.match(stripComments(writer), /user_agent: await userAgent\(\),/, "and the user agent from the request's own headers");
+  assert.match(stripComments(writer), /user_agent: await requestUserAgent\(\),/, "and the user agent from the request's own headers");
 
   const visits = stripComments(source("src/lib/phoenix-crm/server/visits.ts"));
   const saveFrom = visits.indexOf("export async function saveVisit");

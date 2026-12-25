@@ -36,6 +36,7 @@
 import { headers } from "next/headers";
 
 import { getDeployRevision } from "@/lib/observability/deploy-identity";
+import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export type CaptureProvenanceInput = {
@@ -53,6 +54,8 @@ export type CaptureProvenanceInput = {
   deviceInstallId: string | null;
   /** How long the phone held this save before it arrived (visit-resend-rules.ts). Null for a save never held. */
   queuedSeconds: number | null;
+  /** What the phone said beside the position (reading-marks.ts). Null is NOT ASKED: an older page. */
+  readingMarks: ReadingMarks | null;
   isTest: boolean;
 };
 
@@ -78,7 +81,7 @@ export function fixAgeSeconds(fixTakenAt: string | null, deviceCapturedAt: strin
 }
 
 /** The request's own User-Agent, or null. Never throws: outside a request scope there is none. */
-async function userAgent(): Promise<string | null> {
+export async function requestUserAgent(): Promise<string | null> {
   try {
     const value = (await headers()).get("user-agent");
     return value ? value.slice(0, 400) : null;
@@ -109,7 +112,8 @@ export async function recordCaptureProvenance(input: CaptureProvenanceInput): Pr
           queued_seconds: input.queuedSeconds,
           device_install_id: input.deviceInstallId,
           app_revision: getDeployRevision(),
-          user_agent: await userAgent(),
+          user_agent: await requestUserAgent(),
+          reading_marks: input.readingMarks,
           is_test: input.isTest,
         },
         { onConflict: "visit_id" },
