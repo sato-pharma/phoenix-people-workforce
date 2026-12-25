@@ -10,7 +10,7 @@ import { PersonPhoto } from "@/components/people/person-photo";
 import { formatHireDate, formatPoints, formatStartClock } from "@/components/early-birds/early-birds-format";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { earlyBirdsReasonSummary, listPendingEarlyBirdsRecommendations } from "@/lib/early-birds/decisions";
-import { getEmployeePhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
+import { getShownPhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export default async function EarlyBirdApprovalsPage() {
     );
   }
 
-  const photoMap = await getEmployeePhotoMap().catch(() => new Map());
+  const photoMap = await getShownPhotoMap().catch(() => new Map());
 
   return shell(
     <div className="space-y-4">
