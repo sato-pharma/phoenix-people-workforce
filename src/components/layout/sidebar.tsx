@@ -1577,11 +1577,20 @@ function SidebarBrand({
       return (
         <Link
           aria-label={`${systemIdentity.brandName} Admin`}
-          className="mx-auto mt-3 flex h-12 w-12 items-center justify-center"
+          className="mx-auto mt-3 flex h-12 w-[62px] items-center justify-center"
           href={homePath}
           onClick={onNavigate}
         >
-          <Image alt={`${systemIdentity.brandName} Admin`} className="h-11 w-11 object-contain" height={44} src={systemAssets.adminRailMark} width={44} />
+          {/* As wide as the 76px rail allows, the size it has on the portal's folded strip. */}
+          <Image
+            alt={`${systemIdentity.brandName} Admin`}
+            className="h-[43px] w-[62px] object-contain"
+            height={43}
+            priority
+            src={systemAssets.adminRailMark}
+            unoptimized
+            width={62}
+          />
         </Link>
       );
     }
