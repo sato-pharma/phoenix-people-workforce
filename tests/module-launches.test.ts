@@ -125,6 +125,11 @@ export function runModuleLaunchSidebarTests() {
     assert.ok(!shownTo({}).includes(row.href));
   }
 
+  // The dot's box has its own size. An svg is capped at 100% of its box, and a box hung after the end of its
+  // parent has no width, so without one every dot was in the page and drawn 0px wide (live, 25 Dec 2026).
+  const dot = source("src/components/layout/new-page-dot.tsx");
+  assert.match(dot, /className=\{cn\("[^"]*\babsolute h-1\.5 w-1\.5\b[^"]*"[^]*?data-new-page-dot=""/, "the new-page dot needs a width and a height of its own, or nobody can see it");
+
   // Every surface that draws a sidebar row draws the dot: the row, the folded heading, the folded rail, the pop-out.
   assert.equal(portal.match(/hasNewPage\(newPages, /g)?.length, 4);
   assert.equal(source("src/components/layout/sidebar.tsx").match(/hasNewPage\(newPages, /g)?.length, 3);
