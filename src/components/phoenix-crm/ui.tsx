@@ -295,12 +295,15 @@ export function CrmStat({ label, note, tone = "neutral", value }: { label: React
   );
 }
 
+const STAT_ROWS = { 3: "phx-tiles-3up", 4: "phx-tiles-4", 5: "phx-tiles-5" } as const;
+
 /**
- * Two a row on a phone, four from `md`. A tablet (768–1023px, no sidebar) is wider than a 1024px
- * desktop with the sidebar open, so it gets the desktop's four rather than the phone's two.
+ * Two a row on a phone and up to `across` where they fit. The row's OWN width decides, never the window
+ * (src/styles/whole-words.css): on a tablet held sideways with the menu open, four from `md` broke
+ * "FREQUENCY" in two.
  */
-export function CrmStatGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-4", className)}>{children}</div>;
+export function CrmStatGrid({ across = 4, children, className }: { across?: keyof typeof STAT_ROWS; children: ReactNode; className?: string }) {
+  return <div className={cn(STAT_ROWS[across], "gap-2", className)}>{children}</div>;
 }
 
 /**

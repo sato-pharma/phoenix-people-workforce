@@ -211,4 +211,19 @@ export function runWordsAreNeverCutTests() {
   assert.ok(tileRows >= 60, `the tile rows are read (${tileRows})`);
   assert.deepEqual(faults, [], `a word can be cut here:\n${faults.join("\n")}`);
   assert.match(readFileSync("src/components/ui/searchable-select.tsx", "utf8"), /\n {2}wrapValue = true,\n/, "every dropdown draws its whole value unless told otherwise, and nothing may tell it");
+
+  // ── 6. A tablet's window is past `md`, and its page is not a desk's (25 Dec 2026, "check the tablet pages") ──────
+  const crmUi = stripComments(cachedReadFile("src/components/phoenix-crm/ui.tsx"));
+  assert.match(crmUi, /"920": "hidden @min-\[920px\]:block"/, "a seven-column table waits for its own box to be 920px");
+  assert.match(crmUi, /"920": "@min-\[920px\]:hidden"/, "and its cards stay until then, or the rows are drawn twice or not at all");
+  const board = stripComments(cachedReadFile("src/components/phoenix-crm/customer-list-board.tsx"));
+  assert.match(board, /@container[^"]*"[\s\S]*<CrmCardsOnPhone until="920">[\s\S]*<CrmTable columns=\{EQUAL_COLUMNS\} from="920">/, "the rep's List reads the width of its own box: at 700px seven equal columns split Ophthalmologist");
+  for (const file of files.filter((name) => name.startsWith("src/components/phoenix-crm/"))) {
+    const source = cachedReadFile(file);
+    assert.doesNotMatch(source, /<CrmStatGrid[^>]*grid-cols-/, `${file}: CrmStatGrid takes \`across\`, never a column count of its own`);
+    assert.equal(/<CrmTable[^>]*from="920"/.test(source), /<CrmCardsOnPhone until="920"/.test(source), `${file}: a table and its cards change over at the same width`);
+  }
+  assert.match(crmUi, /STAT_ROWS = \{ 3: "phx-tiles-3up", 4: "phx-tiles-4", 5: "phx-tiles-5" \}/, "Phoenix CRM's figures choose their row from its own width");
+  const pager = cachedReadFile("src/components/ui/pagination-controls.tsx");
+  assert.equal(pager.match(/h-10 w-10[^"]*md:pointer-fine:h-7 md:pointer-fine:w-7/g)?.length, 2, "the page arrows shrink for a mouse only, never under a finger");
 }
