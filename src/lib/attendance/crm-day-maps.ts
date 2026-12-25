@@ -161,6 +161,23 @@ export const DAY_MAP_VISIT_COLUMNS =
  * fingerprint report) sits far above this and keeps the original single scan unchanged. */
 const DAY_MAP_PUSHDOWN_MAX_IDS = 40;
 
+/** From this many people a named read of a month is several thousand-row pages, one after another (25 Dec 2026, "Fix
+ * Field Absence": a line's 2.3 s). It is asked a week at a time instead, the weeks side by side. A handful of people
+ * fit one page and are asked once. */
+const DAY_MAP_WEEKLY_MIN_IDS = 20;
+
+/** The window cut into runs of seven days, covering it once each. Pure, exported for its test. */
+export function dayMapWeeks(dateFromIso: string, dateToIso: string): Array<[from: string, to: string]> {
+  const weeks: Array<[string, string]> = [];
+  const last = Date.parse(`${dateToIso}T00:00:00Z`);
+  const isoOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+  const DAY = 86_400_000;
+  for (let from = Date.parse(`${dateFromIso}T00:00:00Z`); from <= last; from += 7 * DAY) {
+    weeks.push([isoOf(from), isoOf(Math.min(from + 6 * DAY, last))]);
+  }
+  return weeks;
+}
+
 /** Merge the agent-role and double-role visit pages into the SAME shape a single company-wide keyset
  * scan returns: one row per visit `id` (a visit whose agent AND double are both wanted is returned by
  * both reads — keep the first, they are the same row), ordered by `id` ascending so the downstream
@@ -261,12 +278,15 @@ export async function fetchDayMapVisits(
     if (ownDeparted.length === 0) return company;
     return mergeDayMapVisitPages<DayMapKeyedRow>([ownDeparted, company]);
   }
+  // Cut by date, so no row is in two weeks, and the merge puts them back in the one id order.
+  const spans: Array<[string, string]> =
+    wantedIds.length >= DAY_MAP_WEEKLY_MIN_IDS ? dayMapWeeks(dateFromIso, dateToIso) : [[dateFromIso, dateToIso]];
   const [ownDeparted, asAgent, asDouble] = await Promise.all([
     readers.ownRowsOfDeparted(dateFromIso, dateToIso, wantedIds),
-    readers.asAgent(dateFromIso, dateToIso, wantedIds),
-    readers.asDouble(dateFromIso, dateToIso, wantedIds),
+    Promise.all(spans.map(([from, to]) => readers.asAgent(from, to, wantedIds))),
+    Promise.all(spans.map(([from, to]) => readers.asDouble(from, to, wantedIds))),
   ]);
-  return mergeDayMapVisitPages<DayMapKeyedRow>([ownDeparted, asAgent, asDouble]);
+  return mergeDayMapVisitPages<DayMapKeyedRow>([ownDeparted, ...asAgent, ...asDouble]);
 }
 
 /** Exported for its unit test; callers use {@link getCrmActivityDayMaps}. */
