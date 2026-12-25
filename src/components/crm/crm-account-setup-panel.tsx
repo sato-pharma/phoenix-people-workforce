@@ -207,7 +207,7 @@ function PendingCard({
             <input
               className={phxFieldClassName}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="e.g. Head office finance role — never visits customers"
+              placeholder="e.g. Finance, never visits"
               type="text"
               value={note}
             />
@@ -322,7 +322,7 @@ export function CrmAccountSetupPanel({
           <input
             className={cn(phxFieldClassName, "pl-8")}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name, HR ID, line or area"
+            placeholder="Name, HR ID, line or area"
             type="text"
             value={search}
           />

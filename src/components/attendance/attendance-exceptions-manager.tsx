@@ -228,7 +228,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
               <label className="text-xs font-medium text-muted-foreground">Reason</label>
               <input
                 type="text"
-                placeholder="e.g. Official field visit, approved by manager"
+                placeholder="e.g. Approved field visit"
                 className={phxFieldClassName}
                 value={form.reason}
                 onChange={(e) => handleFormChange("reason", e.target.value)}

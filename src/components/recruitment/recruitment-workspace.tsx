@@ -4959,7 +4959,7 @@ function CandidatesTab({
           </div>
           ) : null}
           <Input
-            placeholder="Search name, applying for, email, phone, status, source"
+            placeholder="Name, role, email or phone"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

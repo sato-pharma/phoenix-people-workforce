@@ -1179,7 +1179,7 @@ export function MedicalRepExpensesWorkspace({
                 <Input
                   className="pl-9"
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search by request, destination or note"
+                  placeholder="Request, destination or note"
                   value={query}
                 />
               </label>

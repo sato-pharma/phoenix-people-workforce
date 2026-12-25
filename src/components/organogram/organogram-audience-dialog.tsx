@@ -293,7 +293,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
               onChange={(event) =>
                 setFilters((previous) => ({ ...previous, search: event.target.value }))
               }
-              placeholder="Search by name, HR ID, email, area"
+              placeholder="Name, HR ID, email or area"
               type="search"
               value={filters.search}
             />

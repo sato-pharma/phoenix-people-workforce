@@ -277,7 +277,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
                 className={inputClass}
                 id="cv-sheet-link-label"
                 onChange={(event) => setLabel(event.target.value)}
-                placeholder="Owner live CV lifecycle Google Sheet"
+                placeholder="e.g. CV lifecycle live sheet"
                 value={label}
               />
             </div>

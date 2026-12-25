@@ -1192,7 +1192,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
               id="payroll-download-override-reason"
               value={overrideReason}
               onChange={(event) => setOverrideReason(event.target.value)}
-              placeholder="e.g. the bank rejected the file and finance will send a new one"
+              placeholder="e.g. the bank refused the file"
             />
           </FormField>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1471,7 +1471,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
             <Input
               value={excludeReason}
               onChange={(event) => setExcludeReason(event.target.value)}
-              placeholder="Reason (required) — e.g. same-day hire/termination, no base salary on record"
+              placeholder="Reason (required)"
               className="mt-2"
             />
             <div className="mt-2 flex gap-2">

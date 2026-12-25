@@ -3017,7 +3017,7 @@ function LayoutFieldEditor({
             className="h-9 border-phx-line bg-white text-sm"
             list="hp-layout-value-keys"
             onChange={(event) => setSource({ kind: "value", key: event.target.value })}
-            placeholder="e.g. insuredName — the same key another document already prints"
+            placeholder="e.g. insuredName"
             value={draft.source.key}
           />
           <datalist id="hp-layout-value-keys">

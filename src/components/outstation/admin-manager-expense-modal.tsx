@@ -676,7 +676,7 @@ export function AdminManagerExpenseModal({
                     300,
                   );
                 }}
-                placeholder="Search by name or HR ID, e.g. A-12"
+                placeholder="Name or HR ID, e.g. A-12"
                 required
                 value={employeeHrId}
               />
@@ -1124,7 +1124,7 @@ export function AdminManagerExpenseModal({
             <InputField
               min="0"
               onChange={(e) => setClaimedAmount(e.target.value)}
-              placeholder="Leave blank to use calculated amount"
+              placeholder="Blank uses the worked-out sum"
               step="0.01"
               type="number"
               value={claimedAmount}

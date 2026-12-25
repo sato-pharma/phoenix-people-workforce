@@ -289,7 +289,7 @@ export function BusinessCardsManager({
                 multiple
                 onChange={setSelected}
                 panelId="business-cards-picker-panel"
-                placeholder="Type a name, line, area, title or mobile"
+                placeholder="Name, line, area, title or mobile"
                 summaryNoun="employees"
                 value={selected}
               />

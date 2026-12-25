@@ -236,7 +236,7 @@ export function IncidentsFilters({
               disabled={disabled}
               maxLength={200}
               onChange={(event) => setSearchDraft(event.target.value)}
-              placeholder="Title, message, code, module, name or HR ID"
+              placeholder="Title, message, code or name"
               type="search"
               value={searchDraft}
             />

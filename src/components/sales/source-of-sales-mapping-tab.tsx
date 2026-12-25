@@ -1078,7 +1078,7 @@ export function CustomerBrickAddForm({
               disabled={busy}
               onChange={(value) => { setBrickId(value); setAiConfidence(null); }}
               options={bricks.map((brick) => ({ code: brick.id, name: brick.name }))}
-              placeholder="Search brick code or name (ex: B10, Mont)"
+              placeholder="Brick code or name, e.g. B10"
               value={brickId}
             />
           </div>
@@ -1159,7 +1159,7 @@ export function TerritoryAddForm({
       <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Or add one by field</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Raw territory / district text">
-          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setRaw(event.target.value); setAiConfidence(null); }} placeholder="exact text from the distributor sheet" value={raw} />
+          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setRaw(event.target.value); setAiConfidence(null); }} placeholder="Exact text from the sheet" value={raw} />
         </Field>
         <Field label="Brick">
           <div className="w-64">
@@ -1167,7 +1167,7 @@ export function TerritoryAddForm({
               disabled={busy}
               onChange={(value) => { setBrickId(value); setAiConfidence(null); }}
               options={bricks.map((brick) => ({ code: brick.id, name: brick.name }))}
-              placeholder="Search brick code or name (ex: B10, Mont)"
+              placeholder="Brick code or name, e.g. B10"
               value={brickId}
             />
           </div>

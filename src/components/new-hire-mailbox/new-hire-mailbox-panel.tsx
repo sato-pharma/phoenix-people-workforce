@@ -192,7 +192,7 @@ function PendingCard({
                   autoComplete="off"
                   className={phxFieldClassName}
                   onChange={(event) => setAppPassword(event.target.value)}
-                  placeholder="The letters Turbify showed, spaces or not"
+                  placeholder="The letters Turbify showed"
                   spellCheck={false}
                   type="password"
                   value={appPassword}

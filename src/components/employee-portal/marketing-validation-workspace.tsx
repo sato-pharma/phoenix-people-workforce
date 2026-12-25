@@ -1144,7 +1144,7 @@ function ReusablePharmacyPicker({
         <SearchableSelect
           className="w-full text-phx-md"
           onValueChange={onSelect}
-          placeholder="Search by venue name, code, or area"
+          placeholder="Venue name, code or area"
           value={selectedId}
           wrapValue
         >

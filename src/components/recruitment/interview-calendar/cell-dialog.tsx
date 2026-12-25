@@ -484,7 +484,7 @@ export function CellDialog({
                   className={`${phxFieldClassName} block`}
                   maxLength={120}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="For example: Medical Rep interviews, Cairo"
+                  placeholder="e.g. Cairo rep interviews"
                   value={title}
                 />
               </label>

@@ -77,6 +77,23 @@ export function tooManyAcross(text: string): string[] {
   });
 }
 
+/** A phone's one-line box, after its padding and its icon, holds this many letters of a hint. */
+const HINT_LETTERS = 33;
+
+/** The hints written on one-line boxes, with their line. A multi-line box wraps its own. */
+function hints(source: string): { line: number; text: string }[] {
+  return [...source.matchAll(/\bplaceholder=\{?(["'`])((?:(?!\1)[\s\S])*)\1/g)].flatMap((m) => {
+    let at = m.index;
+    for (let depth = 0; at >= 0; at -= 1) {
+      if (source[at] === "}") depth += 1;
+      else if (source[at] === "{") depth -= 1;
+      else if (source[at] === "<" && depth <= 0 && /[A-Za-z]/.test(source[at + 1])) break;
+    }
+    if (/^<(?:\w*Text[aA]rea\w*|textarea)\b/.test(source.slice(at, at + 40))) return [];
+    return [{ line: source.slice(0, m.index).split("\n").length, text: m[2].replace(/\$\{[^}]*\}/g, "") }];
+  });
+}
+
 /** What the browser draws for one `phx-tiles-*`, worked out from the stylesheet's own words. */
 function tileRow(rule: string): (roomPx: number, minPx: number, gapPx: number) => { across: number; tilePx: number } {
   const track = /flex: 1 1 (max\([\s\S]*\));/.exec(rule);
@@ -124,10 +141,19 @@ export function runWordsAreNeverCutTests() {
   const twelve = tileRow(rules.find((m) => m[1] === "12")![3]);
   assert.deepEqual([311, 480, 700, 1000, 1330, 1900].map((room) => twelve(room, 144, 8).across), [2, 3, 4, 6, 6, 12], "his calendar's twelve: a phone, a tablet, a laptop, a wide screen");
 
+  // The words in a row that wraps, and the browser's own dropdown (both were cut on a phone, 25 Dec 2026).
+  assert.match(sheet, /\.flex-wrap > \.flex-1\.min-w-0:not\(\[class\*="basis-"\]\) \{\s*flex-basis: min\(100%, 10rem\);/, "words beside buttons keep 10rem, so the button wraps and not the year");
+  const dropdown = /@supports \(appearance: base-select\) \{([\s\S]*)\n\}/.exec(sheet)?.[1] ?? "";
+  assert.match(dropdown, /^\s*select:is\(\.w-full,[^)]*\):not\(\[multiple\], \[size\], \.opacity-0\) \{[^}]*appearance: base-select;[^}]*overflow-wrap: break-word;[^}]*white-space: normal;/, "a dropdown given a width draws its whole choice");
+  const heights = /:is\((\.h-8[^)]*)\):not/.exec(dropdown)?.[1].split(", ") ?? [];
+  assert.ok(heights.length >= 7, "a dropdown's height becomes its least height");
+  for (const height of heights) assert.ok(dropdown.includes(`select${height} {\n    min-height: `), `a ${height} dropdown keeps that height for one line`);
+
   // ── 2. No new row of tiles chooses its columns from the window ───────────────────────────────────────────────
   assert.deepEqual(tooManyAcross("grid grid-cols-2 gap-2 lg:grid-cols-6 xl:grid-cols-12"), ["lg:grid-cols-6", "xl:grid-cols-12"], "the row that cut ATTENDANCE is refused");
   assert.deepEqual(tooManyAcross("grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6"), [], "a row with room is not");
   assert.deepEqual(tooManyAcross("phx-tiles-12 gap-2"), [], "nor is a tile row");
+  assert.deepEqual(hints('<label><input onChange={() => a} placeholder="Name" /></label>\n<textarea placeholder="Why" />'), [{ line: 1, text: "Name" }], "a one-line box's hint is read, a multi-line box's is not");
 
   const files = [...screens("src/components"), ...screens("app")];
   assert.ok(files.length > 900, `the screens were read (${files.length})`);
@@ -135,7 +161,11 @@ export function runWordsAreNeverCutTests() {
   let tileRows = 0;
   for (const file of files) {
     const source = cachedReadFile(file);
-    if (!/grid-cols-|phx-tiles-|break-all|wrapValue|whitespace-nowrap/.test(source)) continue;
+    if (!/grid-cols-|phx-tiles-|break-all|wrapValue|whitespace-nowrap|placeholder=/.test(source)) continue;
+    // ── 5. A hint fits its box on a phone: nothing can wrap it ───────────────────────────────────────────────────
+    for (const { line, text } of hints(source)) {
+      if (text.length > HINT_LETTERS) faults.push(`${file}:${line} "${text}" is ${text.length} letters: a phone's box shows ${HINT_LETTERS}, the rest goes in the label`);
+    }
     const strings = classStrings(source);
     const byTheWindow = strings.filter(({ text }) => tooManyAcross(text).length > 0);
     const allowed = BY_THE_WINDOW[file]?.count ?? 0;

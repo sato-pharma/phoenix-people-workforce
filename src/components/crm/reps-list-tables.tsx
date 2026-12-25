@@ -1753,7 +1753,7 @@ export function RepsListContacts({
             <TableSearchInput
               onChange={setQuery}
               onClear={() => setQuery("")}
-              placeholder="Search contact, specialty or address"
+              placeholder="Contact, specialty or address"
               value={query}
             />
           )}

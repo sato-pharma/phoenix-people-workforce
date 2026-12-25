@@ -823,7 +823,7 @@ function RejectPanel({
           className={`${phxFieldClassName} min-w-0 flex-1`}
           maxLength={CANDIDATE_STATUS_NOTE_MAX_LENGTH}
           onChange={(event) => setDetail(event.target.value)}
-          placeholder="Note — optional, kept in the candidate's history"
+          placeholder="Note (optional)"
           value={detail}
         />
         {/* Backing out is the quietest thing in the panel. It was the same size and weight as the

@@ -513,7 +513,7 @@ export function HandEntryReviewButtons({ requestId, entryId }: { requestId: stri
             id={`hand-entry-note-${entryId}`}
             maxLength={500}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="The number in the photo is not the one typed"
+            placeholder="e.g. the number does not match"
             value={note}
           />
         </FormField>
@@ -694,7 +694,7 @@ function NoReceiptSection({ requestId, panel }: { requestId: string; panel: Pane
                 dir="auto"
                 id={`no-receipt-reason-${requestId}`}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="The venue refused to sign and stamp the page"
+                placeholder="e.g. the venue refused to sign"
                 value={reason}
               />
             </FormField>

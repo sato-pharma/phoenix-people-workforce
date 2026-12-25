@@ -667,7 +667,7 @@ export function EmailReplyComposer() {
                   onKeyDown={(event) => {
                     if (event.key === "Enter") void runAiAssist();
                   }}
-                  placeholder='e.g. "Reply that the vacation request is approved starting Sunday" or any Arabic instruction'
+                  placeholder="What to reply, English or Arabic"
                   value={aiInstruction}
                 />
                 <Button className="shrink-0 bg-phx-ink text-white" disabled={busy} onClick={() => void runAiAssist()} type="button">

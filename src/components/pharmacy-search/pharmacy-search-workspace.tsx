@@ -248,7 +248,7 @@ export function PharmacySearchWorkspace() {
               aria-label="Search pharmacies by name, code or distributor"
               className={`${portalInputClassName} pl-9`}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Pharmacy name, distributor name, or a code — Arabic or English"
+              placeholder="Pharmacy, distributor or code"
               type="search"
               value={query}
             />

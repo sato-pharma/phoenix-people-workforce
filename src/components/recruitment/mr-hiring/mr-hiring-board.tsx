@@ -134,7 +134,7 @@ export function MrHiringBoard({
         aria-label="Search by name, area or governorate"
         className={cn(phxFieldClassName, "max-w-md")}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search by name, area or governorate"
+        placeholder="Name, area or governorate"
         value={query}
       />
 

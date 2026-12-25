@@ -2952,7 +2952,7 @@ export function EmployeeManagement({
                   <Input
                     className="w-full pl-11"
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search by name, ID, email, or manager"
+                    placeholder="Name, ID, email or manager"
                     value={query}
                   />
                 </label>
@@ -3782,7 +3782,7 @@ export function EmployeeManagement({
                   <TextField
                     label="Nickname"
                     onChange={(value) => updateForm("nickname", value)}
-                    placeholder="Shown system-wide instead of the full name (optional)"
+                    placeholder="Shown in place of the full name"
                     value={form.nickname}
                   />
                   <TextField
@@ -3863,7 +3863,7 @@ export function EmployeeManagement({
                   <TextField
                     label="Total years of experience"
                     onChange={(value) => updateForm("totalExperienceYears", value)}
-                    placeholder="All years in the role, at Sato and before. e.g. 2.5"
+                    placeholder="e.g. 2.5, at Sato and before"
                     type="number"
                     value={form.totalExperienceYears}
                   />
@@ -3904,7 +3904,7 @@ export function EmployeeManagement({
                     <TextField
                       label="Title"
                       onChange={(value) => updateSalaryDriver("jobTitle", value)}
-                      placeholder="Auto-filled from selected position"
+                      placeholder="Filled from the position"
                       value={form.jobTitle}
                     />
                     {jobTitleSuggestion ? (
@@ -4457,7 +4457,7 @@ export function EmployeeManagement({
                   <TextField
                     label="Region"
                     onChange={(value) => updateForm("regionName", value)}
-                    placeholder="Auto-filled from vacancy when available"
+                    placeholder="Filled from the vacancy"
                     value={form.regionName}
                   />
                   <TextField
@@ -4835,14 +4835,14 @@ export function EmployeeManagement({
                   label="Seat to leave"
                   onChange={(value) => setTransferForm((current) => ({ ...current, fromSeatId: value }))}
                   options={transferOptions.currentSeats.map((seat) => ({ label: seat.label, value: seat.seatId }))}
-                  placeholder="They hold more than one seat. Choose the one to leave"
+                  placeholder="Choose the seat to leave"
                   value={transferForm.fromSeatId}
                 />
               ) : null}
               <TextField
                 label="Reason"
                 onChange={(value) => setTransferForm((current) => ({ ...current, reason: value }))}
-                placeholder="Why this move (kept in the audit log)"
+                placeholder="Why this move"
                 value={transferForm.reason}
               />
             </div>

@@ -222,3 +222,113 @@
     );
   }
 }
+
+/*
+   WORDS IN A ROW THAT WRAPS KEEP 10rem. `min-w-0 flex-1` starts from nothing, so a `flex-wrap` row never wrapped:
+   two buttons took the line and a phone read the week's year as "202 / 6". Starting from 10rem, the button goes to
+   the next line instead. A row that names its own `basis-*` keeps it.
+*/
+.flex-wrap > .flex-1.min-w-0:not([class*="basis-"]) {
+  flex-basis: min(100%, 10rem);
+}
+
+/*
+   A DROPDOWN SHOWS ITS WHOLE CHOICE. The browser draws a closed dropdown on one line and cuts the rest: on a phone
+   "Choose a rep, a manager or a district" read "…or a distric". Drawn by the page instead, the choice takes the lines
+   it needs and the box grows with it. The list it opens is still the phone's or the browser's own.
+
+   Only a dropdown that was given a width needs it. One left to its own width is already as wide as its longest
+   choice, and drawn this way it would shrink to the chosen one.
+
+   A browser that cannot do this keeps its own dropdown (Safari before iOS 27).
+   A dropdown laid unseen over its words (`opacity-0`) and a list box (`multiple`, `size`) are left alone.
+*/
+@supports (appearance: base-select) {
+  select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):not([multiple], [size], .opacity-0) {
+    appearance: base-select;
+    align-items: center;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  /* A height becomes the least height, so one line looks as it did and two lines have room. */
+  select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):is(.h-8, .h-9, .h-10, .h-11, .h-12, .h-\[34px\], .h-\[42px\]):not([multiple], [size], .opacity-0) {
+    height: auto;
+    padding-block: 3px;
+  }
+
+  select.h-8 {
+    min-height: 2rem;
+  }
+
+  select.h-\[34px\] {
+    min-height: 34px;
+  }
+
+  select.h-9 {
+    min-height: 2.25rem;
+  }
+
+  select.h-10 {
+    min-height: 2.5rem;
+  }
+
+  select.h-\[42px\] {
+    min-height: 42px;
+  }
+
+  select.h-11 {
+    min-height: 2.75rem;
+  }
+
+  select.h-12 {
+    min-height: 3rem;
+  }
+
+  @media (width >= 40rem) {
+    select.sm\:h-7 {
+      min-height: 1.75rem;
+    }
+
+    /* From here it is as wide as its longest choice again. */
+    select.sm\:w-auto {
+      appearance: auto;
+    }
+  }
+
+  @media (width >= 48rem) {
+    select.md\:h-8 {
+      min-height: 2rem;
+    }
+
+    select.md\:h-9 {
+      min-height: 2.25rem;
+    }
+  }
+
+  @media (width >= 64rem) {
+    select.lg\:h-8 {
+      min-height: 2rem;
+    }
+
+    select.lg\:w-auto {
+      appearance: auto;
+    }
+  }
+
+  /* The arrow, unless the control draws its own. */
+  select::picker-icon {
+    content: "";
+    flex: none;
+    width: 0.45em;
+    height: 0.45em;
+    margin-inline: auto 0.15em;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-25%) rotate(45deg);
+  }
+
+  select.appearance-none::picker-icon {
+    display: none;
+  }
+}

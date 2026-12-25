@@ -893,7 +893,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                   className={INPUT_CLASS}
                   dir="ltr"
                   onChange={(event) => setAppInput(event.target.value)}
-                  placeholder="https://play.google.com/store/apps/details?id=com.example.app"
+                  placeholder="The app's Google Play link"
                   value={appInput}
                 />
               </Field>

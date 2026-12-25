@@ -159,7 +159,7 @@ export function KpisDoctorFilterBar({
               <input
                 className={cn(phxFieldClassName, "min-w-0 text-base")}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Doctor name, speciality, grade or brick"
+                placeholder="Doctor, speciality or brick"
                 type="search"
                 value={query}
               />

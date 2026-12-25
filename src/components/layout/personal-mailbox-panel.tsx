@@ -1002,7 +1002,7 @@ function Composer({
           className={cn(phxFieldClassName, "w-full", colors.input)}
           dir="ltr"
           onChange={(event) => setDraft((current) => ({ ...current, to: event.target.value }))}
-          placeholder="name@example.com, another@example.com"
+          placeholder="Emails, with commas between"
           value={draft.to}
         />,
       )}

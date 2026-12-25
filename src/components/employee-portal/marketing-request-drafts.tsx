@@ -2506,7 +2506,7 @@ function MarketingRequestDraftWorkspaceInner() {
                 <input
                   className={cn(phxFieldClassName, "pl-8")}
                   onChange={(e) => setApprovedSearch(e.target.value)}
-                  placeholder="Search customer, contact, code, date"
+                  placeholder="Customer, contact or code"
                   type="text"
                   value={approvedSearch}
                 />

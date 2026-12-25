@@ -1435,7 +1435,7 @@ export function ExpenseReport({
           <div className="grid gap-3 rounded-[28px] border border-phx-line bg-phx-paper/80 p-3 md:grid-cols-[1fr_180px_180px_auto]">
             <Input
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search specialist, HR ID, route, trip, status"
+              placeholder="Specialist, HR ID, route or trip"
               value={search}
             />
             <input

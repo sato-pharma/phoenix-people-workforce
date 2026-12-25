@@ -1609,7 +1609,7 @@ function BulkDecideBar({
             className={phxFieldClassName}
             disabled={running}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Comment (optional, applied to all selected)"
+            placeholder="Comment for all (optional)"
             value={reason}
           />
           {leaveOpen ? (
