@@ -273,6 +273,7 @@ const EVENT_LABELS: Record<string, string> = {
   pharmacy_added: "A pharmacy was added",
   place_added: "A place was captured",
   place_updated: "The place was edited",
+  place_days_from_sign: "The days were taken from the clinic’s own sign",
   place_moved: "The place was moved",
   place_retired: "The place was retired",
   place_restored: "The place was put back",

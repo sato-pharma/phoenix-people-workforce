@@ -131,6 +131,7 @@ import {
   recordPlaceSignboard,
 } from "@/lib/phoenix-crm/server/signboard-check";
 import { approveHeldSignboardBySystem, settleHeldSignboard } from "@/lib/phoenix-crm/server/signboard-holds";
+import { fixDaysFromSign } from "@/lib/phoenix-crm/server/sign-timings";
 import { signWinsAfterGoogleHold } from "@/lib/phoenix-crm/server/sign-wins";
 import {
   SIGNBOARD_DOOR_MAX_TRIES,
@@ -221,6 +222,7 @@ import {
   type ListedPharmacy,
 } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { customerKindMissing, customerKindProblem, normalizeSpeciality, splitCustomerKind } from "@/lib/phoenix-crm/speciality-list";
+import { fixedDaysOf, type FixedDays } from "@/lib/phoenix-crm/sign-timings-rules";
 import { parseTimings, sortTimings } from "@/lib/phoenix-crm/timings";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 import type {
@@ -308,6 +310,12 @@ export type ListPlace = {
   lon: number;
   accuracyMeters?: number | null;
   timings: PhoenixCrmTiming[];
+  /**
+   * The days (and the hours, when it gives them) came from the clinic's own sign, so nobody's form changes
+   * them (owner, 25 Dec 2026; sign-timings-rules.ts). Null or absent: they are the rep's own. Not a
+   * measurement, so the rep keeps it — it is why his form shows them and does not let him edit them.
+   */
+  fixedDays?: FixedDays | null;
   /**
    * The signboard photo's storage path. 🔴 NULL ON A TRUSTED POINT (`pointSource: "trusted"`, owner,
    * 2026-11-10): the Super Admin validated the customer on the point the reps' own readings agree on,
@@ -817,6 +825,7 @@ export function mapPlaceRow(row: Row): ListPlace {
     lon: Number(row.lon),
     accuracyMeters: numberOrNull(row.accuracy_meters),
     timings: mapTimings(row.timings),
+    fixedDays: fixedDaysOf(row.sign_timings),
     photoPath: text(row.photo_path),
     capturedAt: String(row.captured_at),
     clockOff: skew !== null && Math.abs(skew) > DEVICE_CLOCK_TOLERANCE_MINUTES,
@@ -892,7 +901,7 @@ function mapPharmacyPin(row: Row, names: PeopleNames): PharmacyPin | null {
 // check carries every sign's transcription, and the List needs only the one sentence the rep reads.
 const PLACE_COLUMNS =
   "id, customer_id, label, address, brick_id, brick_name, brick_distance_km, brick_lookup, area_code, area_name, region_code, region_name, zone, lat, lon, accuracy_meters, timings, photo_path, captured_at, device_skew_minutes, " +
-  "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, trusted_basis, signboard_retake:signboard_check->retake";
+  "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, trusted_basis, sign_timings, signboard_retake:signboard_check->retake";
 const CUSTOMER_COLUMNS =
   "id, list_type, name, customer_type, speciality, grade, potential_grade, origin, reference_contact_crm_id, own_contact_crm_id, status, validated_at, validated_by_hr_id, dropped_reason, dropped_note, status_changed_at, reopened_at, primary_pharmacy_name, phone, intake_where, intake_note, intake_timings, full_name_held, " +
   // A pinned pharmacy's own location (2026-10-09). Every one is nullable and null on every doctor.
@@ -3676,6 +3685,8 @@ export async function retakePlaceSignboard(
 
   const confirmed = check.verdict === "match";
   await afterResponse("phoenix-crm signboard retake: settle", async () => {
+    // This door keeps its reading itself, so the days on the new sign are set here (`recordPlaceSignboard`).
+    await fixDaysFromSign(placeId, kept);
     const { data: reviews } = await getSupabaseAdmin()
       .from("phoenix_crm_validation_reviews")
       .select("id")

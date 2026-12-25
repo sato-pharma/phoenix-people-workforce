@@ -10,6 +10,7 @@ import { bumpCustomer360Cache } from "@/lib/cache/namespaces";
 import { ApiError } from "@/lib/http/api-errors";
 import { CUSTOMER_PHONE_ERROR } from "@/lib/phoenix-crm/entry-rules";
 import { SHARED_PLACE_DAY_FULL_TEXT } from "@/lib/phoenix-crm/shared-place-rules";
+import { SIGN_DAYS_FIXED_TEXT } from "@/lib/phoenix-crm/sign-timings-rules";
 import { SUPER_ADMIN_APPROVAL_IS_FINAL_TEXT } from "@/lib/phoenix-crm/super-admin-approval-rules";
 import { OFFPLAN_DAY_FULL_TEXT, OFFPLAN_WEEK_FULL_TEXT } from "@/lib/phoenix-crm/unplanned-rules";
 import { dropSharedReadinessAfter } from "@/lib/phoenix-crm/server/readiness-reuse";
@@ -88,6 +89,8 @@ const REFUSALS: Record<string, Refusal> = {
   too_many_places: { status: 409, message: "A customer can have at most five places." },
   place_not_found: { status: 404, message: "This place is no longer on the list. Reload the list." },
   place_retired: { status: 409, message: "This place was already removed." },
+  // The clinic's own sign gave its days (owner, 25 Dec 2026): the trigger phoenix_crm_places_sign_days.
+  sign_days_fixed: { status: 409, message: SIGN_DAYS_FIXED_TEXT },
   last_place: { status: 409, message: "A customer keeps at least one place. To take the customer off the list, ask for a drop." },
   // A shared place — a polyclinic, a medical centre, a medical tower, a hospital outpatient suite
   // (owner, 2026-10-09). The cap is the database's own BEFORE INSERT trigger on the visits table, so
@@ -429,6 +432,7 @@ export const CUSTOMER_360_PHOENIX_WRITERS: ReadonlySet<string> = new Set([
   "phoenix_crm_save_visit",
   "phoenix_crm_seat_places_in_venue",
   "phoenix_crm_seat_waiting_customers_in_venue",
+  "phoenix_crm_set_sign_timings",
   "phoenix_crm_set_venue_timetable",
   "phoenix_crm_settle_venue_timetable",
   "phoenix_crm_share_line_validation",

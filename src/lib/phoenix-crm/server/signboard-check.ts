@@ -7,6 +7,7 @@ import {
 import { parseAiJson } from "@/lib/ai/parse-ai-json";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { downloadIssuedPlacePhoto, downloadPhoto } from "@/lib/phoenix-crm/server/photos";
+import { fixDaysFromSign } from "@/lib/phoenix-crm/server/sign-timings";
 import {
   boardReadingThatNamesHim,
   chooseSignToReadAgain,
@@ -1155,6 +1156,9 @@ async function spotCheck(input: {
  * Postgres rejects `\u0000` and a lone surrogate outright, and a model transcribing a damaged
  * signboard emits both — so one unlucky character threw the WHOLE verdict away silently, leaving that
  * place in the nightly backlog for ever.
+ *
+ * A sign that names its doctor and carries his days SETS them (owner, 25 Dec 2026, server/sign-timings.ts).
+ * It hangs here because every reading that is kept passes here, the door's and the night's alike.
  */
 export async function recordPlaceSignboard(
   placeId: string,
@@ -1167,6 +1171,7 @@ export async function recordPlaceSignboard(
       .update({ signboard_check: jsonbSafe(check) })
       .eq("id", placeId);
     throwIfError(error);
+    await fixDaysFromSign(placeId, check);
     return true;
   } catch {
     // Still silent — see the doc above. The answer is how a caller learns of it.

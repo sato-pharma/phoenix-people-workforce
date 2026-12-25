@@ -2360,6 +2360,8 @@ import { runPhoenixCrmPlaceMatchGroupsTests } from "./phoenix-crm-place-match-gr
 import { runPhoenixCrmCustomerMatchGroupsTests } from "./phoenix-crm-customer-match-groups.test.ts";
 import { runPhoenixCrmSameSpotTests } from "./phoenix-crm-same-spot.test.ts";
 import { runPhoenixCrmOtherDaysTests } from "./phoenix-crm-other-days.test.ts";
+import { runPhoenixCrmSignDaysTests } from "./phoenix-crm-sign-days.test.ts";
+import { runPhoenixCrmSignTimetableTests } from "./phoenix-crm-sign-timetable.test.ts";
 import { runPhoenixCrmValidateStepsTests } from "./phoenix-crm-validate-steps.test.ts";
 import { runPhoenixCrmOffplanCapTests } from "./phoenix-crm-offplan-cap.test.ts";
 import { runPhoenixCrmOffplanExemptionTests } from "./phoenix-crm-offplan-exemption.test.ts";
@@ -9354,6 +9356,16 @@ await runTest(
 await runTest(
   "Phoenix CRM other clinic days (owner, 25 Dec 2026): a rep who goes on or saves with one clinic day only is asked once whether the customer receives on other days, on all four forms that save a clinic's hours, and the days he picks take the hours he typed - a second press goes on without an answer, so it never refuses, and it never says why it asks",
   runPhoenixCrmOtherDaysTests,
+);
+
+await runTest(
+  "Phoenix CRM reading the days off a clinic's sign (owner, 25 Dec 2026): the stored words of a confirmed sign give the doctor's days and hours, and a sign with two branches, two doctors, Ramadan hours, a day cut off, a booking line or a leave notice gives nothing",
+  runPhoenixCrmSignTimetableTests,
+);
+
+await runTest(
+  "Phoenix CRM days from the clinic's own sign are fixed (owner, 25 Dec 2026): they replace the rep's ordinary week and he cannot change or remove them, his Ramadan hours, the clinic's name and any hours the sign does not give stay his, the same clinic on another line follows, and a person's look at the photo stands over a later reading of it",
+  runPhoenixCrmSignDaysTests,
 );
 
 await runTest(

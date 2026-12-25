@@ -1056,8 +1056,8 @@ const HAND_MODULES = [
     title: "Phoenix CRM — validating a place: the signboard, the refusal, the merge",
     scope: "What turns a captured place into a validated one — the signboard read, capture trust, the shared place a rep captures once and seats customers in, the timetable read, the Place checks page, the closed refusal reasons the rep is told, the customers waiting to be captured again, the validate-first order, the brick lookup and the same-seat duplicate merge.",
     globs: [
-      "src/lib/phoenix-crm/{signboard-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts",
-      "src/lib/phoenix-crm/server/{venue-timetable,signboard-check,signboard-sweep,signboard-holds,schedule-check,shared-places,place-location,place-match-groups,validation-reviews,full-name-reviews,trusted-point,line-twins,line-lookalikes}.ts",
+      "src/lib/phoenix-crm/{signboard-rules,sign-timetable,sign-timings-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts",
+      "src/lib/phoenix-crm/server/{venue-timetable,sign-timings,signboard-check,signboard-sweep,signboard-holds,schedule-check,shared-places,place-location,place-match-groups,validation-reviews,full-name-reviews,trusted-point,line-twins,line-lookalikes}.ts",
       // The reviews' parts since the split of 23 Nov 2026: `validation-reviews.ts` re-exports them.
       "src/lib/phoenix-crm/server/validation-reviews/**",
       "src/components/phoenix-crm/{seat-in-venue-screen,venue-timetable-screen,refusal-reason-field,reopened-customer-list,shared-place-customers,shared-place-list,shared-place-screens,place-match-board,validated-place-list,validation-review-queue,validation-reviews-board,signboard-retake-screen,live-photo-capture,capture-location,full-name-checks,pm-name-fields,trusted-point-screen,line-lookalike-board}.tsx",
@@ -1080,7 +1080,7 @@ const HAND_MODULES = [
       "app/api/phoenix-crm/{shared-places,validation-reviews,full-names}/**",
       "app/api/phoenix-crm/list/places/{seat,signboard,trusted-point}/**",
       "scripts/{phoenix-crm-merge-same-seat-duplicates.ts,phoenix-crm-reread-signboards.mjs,phoenix-crm-trusted-point.ts,phoenix-crm-line-twins.ts}",
-      "tests/phoenix-crm-{seat-in-venue,signboard-check,held-signboard,capture-trust-place,validation-feedback,place-brick-lookup,place-location-frozen,place-match-groups,shared-place,duplicate-merge,refuse-validation,validation-review-filters,place-checks-in-overflow,photo-reading,doctor-full-name,trusted-point,line-twins,line-lookalikes,field-camera-seal,camera-items}*",
+      "tests/phoenix-crm-{seat-in-venue,sign-days,sign-timetable,signboard-check,held-signboard,capture-trust-place,validation-feedback,place-brick-lookup,place-location-frozen,place-match-groups,shared-place,duplicate-merge,refuse-validation,validation-review-filters,place-checks-in-overflow,photo-reading,doctor-full-name,trusted-point,line-twins,line-lookalikes,field-camera-seal,camera-items}*",
     ],
     keywords: ["signboard", "refusal reason", "validate again", "duplicate merge", "place checks", "capture trust", "brick lookup", "shared place", "polyclinic", "timetable", "same place", "place match", "full name", "doctor name"],
     tables: [],
