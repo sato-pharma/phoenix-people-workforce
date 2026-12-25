@@ -2637,6 +2637,51 @@ export async function addPlanComment(access: AccessContext, planId: string, inpu
   return mapped;
 }
 
+/** One plan as a screen shows it: the filer, his manager and everyone who decided it by their display names. */
+function mapPlanWithNames(row: PlanHeaderRow, directoryByHrId: ReadonlyMap<string, EmployeeDirectoryRow>): EmployeePlan {
+  const plan = mapPlan(row);
+  return {
+    ...plan,
+    decisions: plan.decisions.map((decision) => ({
+      ...decision,
+      actorName: decision.actorHrId
+        ? directoryByHrId.get(normalizeHrId(decision.actorHrId))?.displayName ?? null
+        : null,
+    })),
+    employeeDisplayName: directoryByHrId.get(normalizeHrId(plan.employeeHrId))?.displayName || plan.employeeName,
+    managerDisplayName: directoryByHrId.get(normalizeHrId(plan.managerHrId))?.displayName || plan.managerName,
+  };
+}
+
+/**
+ * The viewer's own plans, whole, for the read-only history page — and nothing else (25 Dec 2026, "Fix the Plan
+ * history"). The page used to wait for getEmployeePlansWorkspace: the company's newest 250 plans, the closed form's
+ * pickers, and an adherence score per plan built from every visit of every rep he had planned with. The history shows
+ * none of them.
+ *
+ * Null means "not a history reader": this form is open again, or he is not in the directory. Such a page asks for the
+ * workspace, as it does for a link to somebody else's plan.
+ */
+export async function loadOwnPlanHistory(access: AccessContext): Promise<EmployeePlan[] | null> {
+  await assertPermission(access, "employee_profile", "read");
+  await assertPermission(access, "weekly_plans", "read");
+  if (!plansInPhoenixCrm()) return null;
+  const viewerHrId = normalizeHrId(access.hrId);
+  if (!access.hrId || !viewerHrId) return null;
+  const [directory, rows] = await Promise.all([
+    getEmployeeDirectory(),
+    loadOwnPlanRows(access.hrId).catch((error: unknown) => {
+      if (!isSchemaMissing(error)) throw error;
+      return [] as PlanHeaderRow[];
+    }),
+  ]);
+  const directoryByHrId = new Map(directory.employees.map((item) => [normalizeHrId(item.hrId), item]));
+  if (!directoryByHrId.has(viewerHrId)) return null;
+  return rows
+    .filter((row) => normalizeHrId(row.employee_hr_id) === viewerHrId)
+    .map((row) => mapPlanWithNames(row, directoryByHrId));
+}
+
 export async function getEmployeePlansWorkspace(access: AccessContext): Promise<EmployeePlansWorkspace> {
   await assertPermission(access, "employee_profile", "read");
   await assertPermission(access, "weekly_plans", "read");
@@ -2697,17 +2742,7 @@ export async function getEmployeePlansWorkspace(access: AccessContext): Promise<
     const workspaceRows = [...cappedRows, ...ownHistoryRows.filter((row) => !loadedIds.has(row.id))];
     const viewerScope = resolvePlanViewerScope(access, directory.employees);
     const visible = workspaceRows.filter((plan) => canViewPlan(access, employee, plan, viewerScope));
-    const mapped = visible.map(mapPlan).map((plan) => ({
-      ...plan,
-      decisions: plan.decisions.map((decision) => ({
-        ...decision,
-        actorName: decision.actorHrId
-          ? directoryByHrId.get(normalizeHrId(decision.actorHrId))?.displayName ?? null
-          : null,
-      })),
-      employeeDisplayName: directoryByHrId.get(normalizeHrId(plan.employeeHrId))?.displayName || plan.employeeName,
-      managerDisplayName: directoryByHrId.get(normalizeHrId(plan.managerHrId))?.displayName || plan.managerName,
-    }));
+    const mapped = visible.map((row) => mapPlanWithNames(row, directoryByHrId));
     // The viewer's own plans carry their adherence score, so he sees it on the plan itself and not
     // only after opening the approvals hub. Scoped to his plans — see EmployeePlan.adherence for why
     // — and never load-bearing: a CRM failure leaves the field undefined and the list renders as before.
@@ -3682,11 +3717,10 @@ function assertLegacyPlansOpen(): void {
 
 /** Every plan one person filed on this form, newest first — a switched manager's history. */
 async function loadOwnPlanRows(employeeHrId: string): Promise<PlanHeaderRow[]> {
-  const ids = [...new Set([employeeHrId, employeeHrId.toUpperCase()])];
   const { data, error } = await getSupabaseAdmin()
     .from("employee_plan_headers")
     .select(planSelect)
-    .in("employee_hr_id", ids)
+    .in("employee_hr_id", hrIdLookupKeys(employeeHrId))
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data ?? []) as PlanHeaderRow[];

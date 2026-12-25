@@ -3351,6 +3351,7 @@ import { runEmployeeNamesByHrIdTests } from "./employees-names-by-hr-id.test.ts"
 import { runBusinessReviewPersonNamesTests } from "./business-review-person-names.test.ts";
 import { runBusinessReviewPortalTalliesTests } from "./business-review-portal-tallies.test.ts";
 import { runPlansHistoryReplacedDraftsAndWeekLabelsTests } from "./plans-history-replaced-drafts-and-week-labels.test.ts";
+import { runPlansHistoryOwnPlansOnlyTests } from "./plans-history-own-plans-only.test.ts";
 import { runRecruitmentNamesByHrIdFoldTests } from "./recruitment-names-by-hr-id-fold.test.ts";
 import { runCrmClearTestRowsTests } from "./phoenix-crm-clear-test-rows.test.ts";
 import { runOutstationDuplicateTripGuardTests } from "./outstation-duplicate-trip-guard.test.ts";
@@ -13640,6 +13641,10 @@ await runTest(
 await runTest(
   "the plan history lists each week once and names it by its date — a draft whose week went forward on another plan (2026-W32 as rev 4 Draft beside rev 5 HR acknowledged, no parent link) is set aside and counted, a dead plan replaces nothing, and weeks read \"Week of 18 Oct\" on the history and the Private Calendar timeline, never \"2026-W42\" or \"Week: 2026-10-24\"",
   runPlansHistoryReplacedDraftsAndWeekLabelsTests,
+);
+await runTest(
+  "the plan history reads the person's own plans and nothing else — it waited 7 to 9 seconds for the closed form's 250 company plans, its pickers and a score per plan that the page never shows; only a link to somebody else's plan still asks for the form",
+  runPlansHistoryOwnPlansOnlyTests,
 );
 await runTest(
   "every recruitment read of a person's NAME goes through the shared namesByHrId and the module keeps no second copy — the six folded files import it and call it, none of them reads a name map as `get(canonicalHrIdKey(id) ?? \"\")` (which looks up the empty key), any read of `employees` asking ONLY for name columns is refused as a seventh copy with `candidate-views.ts` exempt in writing for reading full_name alone and throwing, and the bare `.eq(\"hr_id\", …)` count is ratcheted at 3 because that comparison is case-sensitive against a mixed-case column and misses with no error — which is what put a raw HR id into an interview notification",

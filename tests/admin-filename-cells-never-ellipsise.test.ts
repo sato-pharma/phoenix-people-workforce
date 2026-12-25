@@ -37,6 +37,7 @@ import { stripComments } from "./support/comment-strip.ts";
 
 const PAYROLL = "src/components/payroll/dashboard/payroll-history.tsx";
 const SALES_IMPORT = "src/components/sales/sales-import-workspace.tsx";
+const PRODUCTS_TAB = "src/components/sales/source-of-sales-products-tab.tsx";
 
 function tokens(className: string): string[] {
   return className.split(/\s+/).filter(Boolean);
@@ -99,7 +100,8 @@ export function runAdminFilenameCellsNeverEllipsiseTests() {
   // holds two fixed tables, and a forward match silently pinned the Rows To Fix one instead — it
   // passed with `table-fixed` deliberately removed from the batch table, which is the whole thing
   // this is meant to catch. Verified by breaking it: the assertions below now fire.
-  const fileCellIndex = salesImport.indexOf("{batch.fileName}");
+  // The phone card above the table prints the name too, so the anchor is the table cell itself.
+  const fileCellIndex = salesCell.index ?? -1;
   assert.ok(fileCellIndex > 0, `${SALES_IMPORT}: {batch.fileName} is no longer rendered at all.`);
   const beforeFileCell = salesImport.slice(0, fileCellIndex);
   const batchTable = beforeFileCell
@@ -125,4 +127,21 @@ export function runAdminFilenameCellsNeverEllipsiseTests() {
     `${SALES_IMPORT}: the File column's <col> is "${firstCol?.[0] ?? "(not found)"}" — it no ` +
       `longer sets a percentage share of the table, so the filename has no guaranteed room.`,
   );
+
+  // ── 3. a phone gets cards, never the squeezed table ────────────────────────────────────────
+  // Measured at 375px on 25 Dec 2026: Products Reference printed "Factory Price" one letter a line
+  // with the Active tag under its buttons, and Uploaded Sheets put the status over the value and cut
+  // Delete off at the edge. Four columns cannot share 273px, so below `md` each row is one card.
+  for (const [file, rows, table] of [
+    [SALES_IMPORT, "paged.rows", /<div className="hidden [^"]*md:block">\s*<table className="[^"]*">\s*<colgroup>\s*<col className="w-\[34%\]/],
+    [PRODUCTS_TAB, "table.rows", /<div className="hidden [^"]*md:block[^"]*">\s*<div className="[^"]*">\s*(?:\{\s*\}\s*)?<table /],
+  ] as const) {
+    const source = stripComments(readFileSync(file, "utf8"));
+    assert.match(source, table, `${file}: the table is drawn on a phone again, where its columns are about 60px each.`);
+    const cards = source.indexOf(`{${rows}.map(`);
+    assert.ok(
+      cards > 0 && /<CrmCard\b/.test(source.slice(cards, cards + 200)) && /md:hidden/.test(source.slice(cards - 2_400, cards)),
+      `${file}: the phone cards of ${rows} are gone, so a phone shows no rows at all.`,
+    );
+  }
 }
