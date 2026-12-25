@@ -218,7 +218,7 @@ function MappingRow({
             className="mt-2"
             disabled={!canUpdate || saving}
             maxLength={80}
-            onValueChange={setNonEmployeeLabel}
+            onChange={(event) => setNonEmployeeLabel(event.target.value)}
             placeholder="Driver, guard, cleaner"
             value={nonEmployeeLabel}
           />

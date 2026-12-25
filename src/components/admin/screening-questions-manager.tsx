@@ -552,7 +552,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
                           <WrappingInput
                             aria-label={`Option ${optionIndex + 1} title`}
                             maxLength={WHATSAPP_ROW_TITLE_MAX + 20}
-                            onValueChange={(title) => updateOption(row.clientKey, optionIndex, { title })}
+                            onChange={(event) => updateOption(row.clientKey, optionIndex, { title: event.target.value })}
                             placeholder="Option text"
                             value={option.title}
                           />
@@ -564,7 +564,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
                           <WrappingInput
                             aria-label={`Option ${optionIndex + 1} description`}
                             maxLength={WHATSAPP_ROW_DESCRIPTION_MAX + 20}
-                            onValueChange={(description) => updateOption(row.clientKey, optionIndex, { description })}
+                            onChange={(event) => updateOption(row.clientKey, optionIndex, { description: event.target.value })}
                             placeholder="Description (optional)"
                             value={option.description}
                           />
