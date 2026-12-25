@@ -62,7 +62,7 @@ function testTheLauncher() {
   const root = mkdtempSync(join(tmpdir(), "phx-dev-lean-"));
   try {
     mkdirSync(join(root, "scripts"));
-    for (const file of ["dev-server.mjs", "dev-server-heap-cap.mjs", "dev-server-exit-reason.mjs", "dev-server-lean.mjs", "dev-server-door.mjs"]) {
+    for (const file of ["dev-server.mjs", "dev-server-heap-cap.mjs", "dev-server-exit-reason.mjs", "dev-server-lean.mjs", "dev-server-door.mjs", "dev-server-open-pages.mjs"]) {
       copyFileSync(resolve("scripts", file), join(root, "scripts", file));
     }
     const bin = join(root, "node_modules", "next", "dist", "bin");

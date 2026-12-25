@@ -2,7 +2,7 @@
 
 import type { EpdaDeductionLine } from "@/lib/sales/import-epda-bonus-deduction";
 import Link from "next/link";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileText, Files, FileUp, Grid3x3, Info, Loader2, Lock, ShieldCheck, Sparkles, Store, Upload, UploadCloud, XCircle } from "lucide-react";
 
 import { AllFilesTogetherWorkspace } from "@/components/sales/all-files-together-workspace";
@@ -321,6 +321,11 @@ async function postSalesUpload(endpoint: string, files: readonly File[], fields:
   });
 }
 
+/** A file's own column names. A long one, FROM_COMPANY_ENTITY_NAME, may break after an underscore, never inside a word. */
+function ColumnNames({ names }: { names: string[] }) {
+  return names.join(", ").split("_").map((part, at) => <Fragment key={at}>{at > 0 ? <>_<wbr /></> : null}{part}</Fragment>);
+}
+
 function ProfileViewer({ summary }: { summary?: DistributorProfileSummary }) {
   if (!summary) {
     return <AdminCallout tone="neutral"><span>No recognition profile for this distributor yet. Set one up in <Link className="font-semibold text-phx-accent-press underline" href="/sales/database-mapping">Master Data &amp; Profiles</Link>.</span></AdminCallout>;
@@ -339,19 +344,20 @@ function ProfileViewer({ summary }: { summary?: DistributorProfileSummary }) {
       <div className="border-b border-phx-line px-4 py-2 text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">What the system reads in this distributor&apos;s file</div>
       <table className="w-full table-fixed text-sm">
         <colgroup>
-          <col className="w-[34%]" />
-          <col className="w-[66%]" />
+          {/* On a phone the names need the wider column: at 34% "Customer code" broke mid-word. */}
+          <col className="w-[36%] sm:w-[34%]" />
+          <col className="w-[64%] sm:w-[66%]" />
         </colgroup>
         <tbody>
           {rows.map((r) => (
             <tr className="border-b border-phx-paper-2 last:border-0" key={r.label}>
-              <td className="break-words px-4 py-1.5 align-top font-semibold text-phx-ink">{r.label}</td>
-              <td className="break-words px-4 py-1.5 font-mono text-xs text-phx-ink-soft">{r.value.length ? r.value.join(", ") : <span className="italic text-phx-ink-faint">—</span>}</td>
+              <td className="break-words px-3 py-1.5 align-top font-semibold text-phx-ink sm:px-4">{r.label}</td>
+              <td className="break-words px-3 py-1.5 font-mono text-xs text-phx-ink-soft sm:px-4">{r.value.length ? <ColumnNames names={r.value} /> : <span className="italic text-phx-ink-faint">—</span>}</td>
             </tr>
           ))}
           <tr>
-            <td className="break-words px-4 py-1.5 align-top font-semibold text-phx-ink">Value</td>
-            <td className="break-words px-4 py-1.5 text-xs text-phx-ink-soft">{summary.valueSource === "sheet" ? "taken from the sheet" : "recomputed from master price"}{summary.hasDateColumn ? "" : " · no date column — pick a period"}</td>
+            <td className="break-words px-3 py-1.5 align-top font-semibold text-phx-ink sm:px-4">Value</td>
+            <td className="break-words px-3 py-1.5 text-xs text-phx-ink-soft sm:px-4">{summary.valueSource === "sheet" ? "taken from the sheet" : "recomputed from master price"}{summary.hasDateColumn ? "" : " · no date column — pick a period"}</td>
           </tr>
         </tbody>
       </table>
@@ -1140,11 +1146,11 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             {periodAutoDetected && <span className="inline-flex items-center gap-1 rounded-full bg-phx-ok-bg px-2 py-0.5 text-phx-sm font-bold text-phx-ok ring-1 ring-phx-ok-line"><CheckCircle2 className="h-3 w-3" /> Auto-detected</span>}
           </div>
           <div className="flex gap-1">
-            <select className={cn(phxSelectClassName, periodAutoDetected ? "border-emerald-300 bg-emerald-50/40" : "")} disabled={busy !== null} onChange={(e) => onMonthChange(e.target.value)} value={periodMonth}>
+            <select className={cn(phxSelectClassName, "w-auto", periodAutoDetected ? "border-emerald-300 bg-emerald-50/40" : "")} disabled={busy !== null} onChange={(e) => onMonthChange(e.target.value)} value={periodMonth}>
               <option value="">Month</option>
               {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>)}
             </select>
-            <select className={cn(phxSelectClassName, periodAutoDetected ? "border-emerald-300 bg-emerald-50/40" : "")} disabled={busy !== null} onChange={(e) => onYearChange(e.target.value)} value={periodYear}>
+            <select className={cn(phxSelectClassName, "w-auto", periodAutoDetected ? "border-emerald-300 bg-emerald-50/40" : "")} disabled={busy !== null} onChange={(e) => onYearChange(e.target.value)} value={periodYear}>
               <option value="">Year</option>
               {UPLOAD_YEARS.map((y) => <option key={y} value={String(y)}>{y}</option>)}
             </select>

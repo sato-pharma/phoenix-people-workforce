@@ -12,8 +12,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { DOOR_PATH, MAX_HOLD_MS, MAX_REPEATS, freePort, publicPort, startDoor } from "../scripts/dev-server-door.mjs";
+import { DOOR_PATH, MAX_HOLD_MS, MAX_REPEATS, freePort, pageIds, publicPort, startDoor } from "../scripts/dev-server-door.mjs";
 import { MAX_WAIT_MS, installGracefulRestart } from "../scripts/dev-server-graceful-restart.mjs";
+import { PAGE_HEADER, forOpenPage, keepPagesOpen } from "../scripts/dev-server-open-pages.mjs";
 
 type Answer = { status: number; body: string; headers: http.IncomingHttpHeaders };
 
@@ -183,7 +184,7 @@ function testTheRestartTellsTheDoor() {
 /** The real launcher, over a `next` that forks start-server.js and brings it back on exit code 77, as Next does. */
 async function testTheLauncherThroughARestart() {
   const root = mkdtempSync(join(tmpdir(), "phx dev door ")); // a space, as in this checkout's own path
-  const files = ["dev-server.mjs", "dev-server-heap-cap.mjs", "dev-server-exit-reason.mjs", "dev-server-lean.mjs", "dev-server-door.mjs", "dev-server-door-child.mjs"];
+  const files = ["dev-server.mjs", "dev-server-heap-cap.mjs", "dev-server-exit-reason.mjs", "dev-server-lean.mjs", "dev-server-door.mjs", "dev-server-door-child.mjs", "dev-server-open-pages.mjs", "dev-server-page-parts.mjs"];
   mkdirSync(join(root, "scripts"));
   for (const file of files) copyFileSync(resolve("scripts", file), join(root, "scripts", file));
   const bin = join(root, "node_modules", "next", "dist", "bin");
@@ -203,6 +204,10 @@ start();
     `const http = require("node:http");
 const port = Number(process.argv[2]);
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith("/page/")) {
+    globalThis.__next_require__ = () => req.url;
+    return setTimeout(() => res.end(globalThis.__next_require__()), req.url === "/page/slow" ? 500 : 0);
+  }
   if (req.url === "/restart") return res.end("restarting", () => setTimeout(() => process.exit(77), 30));
   res.end(JSON.stringify({ pid: process.pid, port: server.address().port, host: req.headers.host }));
 });
@@ -228,6 +233,9 @@ setTimeout(() => server.listen(port, "127.0.0.1"), 400);
     assert.match(output, /pages wait through a restart/, output);
     const first = await page();
     assert.equal(first.port, port, "Next must believe it listens on the public port, or every address it builds is wrong");
+    // Each request keeps its own page's parts (scripts/dev-server-page-parts.mjs).
+    const [slow] = await Promise.all([ask(port, "/page/slow"), sleep(150).then(() => ask(port, "/page/fast"))]);
+    assert.equal(slow.body, "/page/slow", "another page opened while it was still being drawn");
 
     for (let round = 0; round < 2; round += 1) {
       assert.equal((await ask(port, "/restart")).body, "restarting");
@@ -269,13 +277,137 @@ function testTheInstalledNext() {
   const server = read("server/lib/start-server.js");
   assert.match(server, /server\.listen\(port, hostname\)/, "the door's half moves exactly this call");
   assert.match(server, /port = typeof addr === 'object' \? \(addr == null \? void 0 : addr\.port\) \|\| port : port;/, "and Next takes its port from server.address()");
+  // What an open page is kept from (scripts/dev-server-open-pages.mjs). A Next that words this otherwise needs a new look.
+  assert.match(read("client/dev/hot-reloader/app/web-socket.js"), /mostRecentCompilationHash !== null && mostRecentCompilationHash !== message\.hash/, "a page reloads on another build number");
+  assert.match(read("server/dev/hot-middleware.js"), /this\.publish\(\{\s*type: _hotreloadertypes\.HMR_MESSAGE_SENT_TO_BROWSER\.SYNC/, "and every tab is sent it when one opens");
+  assert.match(read("server/dev/hot-reloader-webpack.js"), /wsServer\.handleUpgrade\(req, req\.socket, head, \(client\)=>/);
+  assert.match(read("server/lib/dev-request-id.js"), /REQUEST_ID_PATTERN = \/\^\[0-9a-f\]\{1,8\}\$\//, "the ids the door gives");
+  assert.match(read("client/components/router-reducer/fetch-server-response.js"), /if \(!isFlightResponse \|\| !res\.ok \|\| !res\.body\) \{[^}]*\}\s*return doMpaNavigation/, "any other answer opens the page in full");
   assert.match(read("cli/next-dev.js"), /NODE_OPTIONS: formattedNodeOptions/, "NODE_OPTIONS still reaches every restarted server");
+}
+
+// An open page never reloads itself (owner, 2026-12-25: "Fix the page reloads").
+function testWhatAnOpenPageHears() {
+  const sync = (hash: string) => JSON.stringify({ type: "sync", hash, errors: [], warnings: [] });
+  const built = JSON.stringify({ type: "built", hash: "b", errors: [], warnings: [] });
+
+  const fresh = { page: "new" };
+  assert.equal(forOpenPage(fresh, sync("a")), sync("a"), "its own first build number, untouched");
+  assert.equal(forOpenPage(fresh, sync("b")), null, "another tab opened: the page would take the newer number for a restart and reload");
+  assert.equal(forOpenPage(fresh, built), built, "live updates still reach it: moving to another page waits for them");
+  assert.equal(forOpenPage(fresh, '{"type":"reloadPage","data":"x"}'), '{"type":"reloadPage","data":"x"}');
+
+  const back = { page: "again" };
+  assert.deepEqual(JSON.parse(forOpenPage(back, sync("b")) as string), { type: "sync", errors: [], warnings: [] }, "a dropped connection is not a restart: no number to compare");
+  assert.equal(forOpenPage(back, built), built);
+
+  const earlier = { page: "earlier" };
+  assert.equal("hash" in JSON.parse(forOpenPage(earlier, sync("b")) as string), false);
+  for (const type of ["building", "built", "serverComponentChanges", "reloadPage"]) assert.equal(forOpenPage(earlier, JSON.stringify({ type })), null, `${type}: it could only answer that with a reload`);
+  assert.equal(forOpenPage(earlier, '{"type":"isrManifest","data":{}}'), '{"type":"isrManifest","data":{}}');
+  const binary = Buffer.from([0, 1]);
+  assert.equal(forOpenPage(earlier, binary), binary, "a page's own data is never touched");
+
+  const ids = pageIds();
+  const id = ids.next();
+  assert.match(id, /^[0-9a-f]{8}$/, "the only shape Next takes");
+  assert.notEqual(ids.next(), id);
+  assert.deepEqual([ids.connect(id), ids.connect(id)], ["new", "again"]);
+  ids.startRun();
+  assert.equal(ids.connect(id), "earlier");
+  assert.equal(ids.connect(null), "earlier", "a page the door never named");
+  assert.equal(ids.connect(ids.next()), "new");
+}
+
+/** Next's own `ws` on real sockets behind the door, sending the way Next sends: a build number to EVERY tab when one opens. */
+async function testTabsAndARestart() {
+  const next = createRequire(import.meta.url)("next/dist/compiled/ws");
+  const { handleUpgrade } = next.WebSocketServer.prototype;
+  const { send } = next.prototype;
+  keepPagesOpen(next);
+  const port = await freePort();
+  const serverPort = await freePort();
+  const door = await startDoor({ port, serverPort, token: "secret", log: () => {} });
+  let hash = "build-1";
+  type Socket = { send: (data: string) => void; on: (event: string, done: (data: Buffer) => void) => void; terminate: () => void };
+  const start = async () => {
+    const tabs = new Set<Socket>();
+    const sockets = new next.WebSocketServer({ noServer: true });
+    const server = http.createServer((req, res) => res.end(JSON.stringify(req.headers)));
+    server.on("upgrade", (req, socket, head) =>
+      sockets.handleUpgrade(req, socket, head, (client: Socket) => {
+        tabs.add(client);
+        for (const tab of tabs) tab.send(JSON.stringify({ type: "sync", hash, errors: [], warnings: [] }));
+      }),
+    );
+    await listen(server, serverPort);
+    return { server, tabs };
+  };
+  const browser = { accept: "text/html" };
+  const page = async () => JSON.parse((await ask(port, "/sales/upload", { headers: browser })).body)["x-nextjs-request-id"] as string;
+  /** Next's page: it reloads when a "sync" carries another number than the last one (client/dev/hot-reloader/app/web-socket.js). */
+  const tab = async (id: string) => {
+    const heard = { reloads: 0, messages: [] as string[], last: null as string | null, socket: null as unknown as Socket };
+    heard.socket = new next(`ws://127.0.0.1:${port}/_next/hmr?id=${id}`, { headers: { [PAGE_HEADER]: "new" } });
+    heard.socket.on("message", (data) => {
+      const message = JSON.parse(String(data));
+      heard.messages.push(message.type);
+      if (message.type !== "sync" || !("hash" in message)) return;
+      if (heard.last !== null && heard.last !== message.hash) heard.reloads += 1;
+      heard.last = message.hash;
+    });
+    for (let i = 0; i < 100 && heard.messages.length === 0; i += 1) await sleep(20);
+    assert.equal(heard.messages[0], "sync");
+    return heard;
+  };
+  let server = await start();
+  try {
+    const first = await page();
+    assert.match(first, /^[0-9a-f]{8}$/, "a page is named at the door");
+    const open = await tab(first);
+    hash = "build-2"; // someone opens a page for the first time
+    const other = await tab(await page());
+    await sleep(60);
+    assert.equal(open.reloads, 0, "a second tab must not reload the first");
+    for (const one of server.tabs) one.send('{"type":"built","hash":"build-2","errors":[],"warnings":[]}');
+    await sleep(60);
+    assert.deepEqual([open.messages, other.messages], [["sync", "built"], ["sync", "built"]], "both still hear of a build");
+
+    for (const one of server.tabs) one.terminate();
+    await stop(server.server);
+    hash = "build-3";
+    server = await start();
+    await ask(port, `${DOOR_PATH}/started`, { headers: { "x-phoenix-door": "secret" } });
+    const back = await tab(first); // the page brings back its old id, whatever it claims to be
+    for (const one of server.tabs) one.send('{"type":"built","hash":"build-3","errors":[],"warnings":[]}');
+    await sleep(60);
+    assert.deepEqual([back.last, back.messages], [null, ["sync"]], "after a restart: no build number, no live updates, so nothing to reload for");
+
+    const move = (path: string, from: string) => ask(port, path, { headers: { rsc: "1", "x-nextjs-html-request-id": from, referer: `http://localhost:${port}/sales/upload` } });
+    const away = await move("/sales?_rsc=1", first);
+    assert.deepEqual([away.status, away.body, away.headers["content-type"]], [200, "", "text/plain; charset=utf-8"], "its next page is opened in full: it cannot load the new run's parts");
+    assert.match((await move("/sales/upload?_rsc=1", first)).body, /"rsc":"1"/, "refreshing the page itself after a save goes through");
+    const now = await page();
+    assert.notEqual(now.slice(0, 4), first.slice(0, 4));
+    assert.match((await move("/sales?_rsc=1", now)).body, /"rsc":"1"/, "a page of this run moves as always");
+    back.socket.terminate();
+    open.socket.terminate();
+    other.socket.terminate();
+  } finally {
+    next.WebSocketServer.prototype.handleUpgrade = handleUpgrade;
+    next.prototype.send = send;
+    for (const one of server.tabs) one.terminate();
+    await stop(server.server).catch(() => {});
+    await stop(door.server);
+  }
 }
 
 export async function runDevServerDoorTests() {
   testThePort();
   testTheRestartTellsTheDoor();
   testTheInstalledNext();
+  testWhatAnOpenPageHears();
   await testTheDoor();
+  await testTabsAndARestart();
   await testTheLauncherThroughARestart();
 }
