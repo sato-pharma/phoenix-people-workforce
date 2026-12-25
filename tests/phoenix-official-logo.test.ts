@@ -46,7 +46,7 @@ const OFFICIAL_EMBLEM = "public/brand/identity-strip-emblem.png";
 /** Difference hash of the official emblem flattened on white and on black, measured 2026-09-11. */
 const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879" } as const;
 
-/** The owner's flame head: the 512px app icon, hashed on white and on the iPhone icon's own ground. */
+/** The owner's flame head: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
 const TAB_ICON = "app/icon.png";
 const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" } as const;
 
@@ -64,7 +64,7 @@ const ICON_FILL = 0.9;
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
-/** The flat near-black the iPhone icon is painted on. A phone fills a clear icon with its own black. */
+/** Near-black, for reading a clear icon the way an iPhone shows it: the phone paints its own black behind. */
 const INK = "#15100e";
 
 /** Drawings that are NOT the logo, removed 2026-09-11. None may come back, and nothing may point at one. */
@@ -181,6 +181,16 @@ export async function runPhoenixOfficialLogoTests() {
       `${label} is not the owner's flame-crested phoenix head (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
     );
   };
+  // "transparent background" (owner, the same day): the corners of every icon are see-through.
+  const isClearAround = async (label: string, input: string | Buffer) => {
+    const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (const [x, y] of [[0, 0], [0, info.height - 1], [info.width - 1, info.height - 1]] as const) {
+      const alpha = data[(y * info.width + x) * info.channels + 3];
+      assert.equal(alpha, 0, `${label} has a painted background at ${x},${y}: the owner asked for a transparent one`);
+    }
+  };
+  await isClearAround(TAB_ICON, TAB_ICON);
+  await isClearAround("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png");
   const fillsItsIcon = async (label: string, input: string | Buffer, background: string) => {
     const { height, width } = await sharp(input).metadata();
     const flat = await sharp(input).flatten({ background }).png().toBuffer();
@@ -204,6 +214,7 @@ export async function runPhoenixOfficialLogoTests() {
   for (const entry of favicon) {
     // Every size is held to its picture and its size, 16px included.
     await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
+    await isClearAround(`app/favicon.ico at ${entry.size}px`, entry.png);
     await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK);
   }
 
