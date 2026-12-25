@@ -162,8 +162,13 @@ export async function runPortalDarkThemeTests() {
     ["#0b0b0c", "#151517", "#1d1d20"],
     "the black he likes is untouched",
   );
+  const channelsOf = (text: string): { r: number; g: number; b: number } => {
+    const channels = palette.resolveDarkValue(text);
+    assert.ok(channels, `${text} is a colour`);
+    return channels;
+  };
   const hueOf = (text: string) => {
-    const { r, g, b } = palette.resolveDarkValue(text);
+    const { r, g, b } = channelsOf(text);
     const max = Math.max(r, g, b);
     const d = max - Math.min(r, g, b);
     return d < 14 ? null : ((max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360;
@@ -198,10 +203,11 @@ export async function runPortalDarkThemeTests() {
     let judged = 0;
     for (const body of css.matchAll(/\{([^{}]*)\}/g)) {
       for (const colour of (body[1] ?? "").matchAll(/: *(#[0-9a-f]{6})\b/gi)) {
-        const hue = hueOf(colour[1]);
-        const { r, g, b } = palette.resolveDarkValue(colour[1]);
+        const written = colour[1] ?? "";
+        const hue = hueOf(written);
+        const { r, g, b } = channelsOf(written);
         judged += 1;
-        assert.ok(hue === null || Math.max(r, g, b) - Math.min(r, g, b) < 28 || (hue >= 4 && hue <= 44), `${name} write only the wings' colours: ${colour[1]}`);
+        assert.ok(hue === null || Math.max(r, g, b) - Math.min(r, g, b) < 28 || (hue >= 4 && hue <= 44), `${name} write only the wings' colours: ${written}`);
       }
     }
     assert.ok(judged > 20, `${name} were read (${judged})`);
