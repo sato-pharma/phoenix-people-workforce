@@ -167,7 +167,13 @@ function SignEvidence({ entry }: { entry: IntegrityCase }) {
       ) : (
         <p className="text-xs text-slate-500">Nothing was transcribed from the sign.</p>
       )}
-      {later ? (
+      {later?.finished ? (
+        // Nobody read the sign again: the case is finished for another reason, and it says which.
+        <p className="break-words text-xs text-slate-600">
+          {later.words}
+          {later.finished === "judged_again" ? "" : `, since ${cairo(later.checkedAt)}`}.
+        </p>
+      ) : later ? (
         <p className="break-words text-xs text-slate-600">
           Read again on {cairo(later.checkedAt)} and {later.sameFinding ? "it still says this" : later.words}.
         </p>
@@ -1078,8 +1084,8 @@ export function IntegrityBoardView({
 
         {filtered.some((row) => row.standing === "withdrawn") ? (
           <AdminTableShell
-            description="Flagged, then judged again by the same check to a verdict without the flag. What it found each time is below. Nothing here has been deleted and no decision was taken on them, so there is nothing to settle."
-            title="Flags a later reading no longer supports"
+            description="Phoenix took these off by itself: the check was made again and no longer finds it, or the photo was replaced, or the customer left the list. The reason is on each one. Nothing has been deleted, there is nothing to settle, and a case comes back by itself if that changes."
+            title="Withdrawn by Phoenix"
           >
             {/* No settle button here, by the same reasoning: the evidence has already given way. */}
             <CaseList canSettle={false} entries={filtered.filter((row) => row.standing === "withdrawn")} selection={null} />

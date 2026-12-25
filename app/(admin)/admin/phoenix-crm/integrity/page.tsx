@@ -58,8 +58,9 @@ export const dynamic = "force-dynamic";
  * 18:34 on 2026-10-09 — so four of the five signboard flags on this board that evening were already
  * contradicted by the place's own stored verdict, and the page said nothing about it. They sit in
  * their own section with both readings side by side and out of the counters, because a counter is a
- * call to look. Withdrawn is the EVIDENCE giving way; settled is a DECISION. A case that is both is
- * listed as withdrawn, so that section's claim stays true of every row in it.
+ * call to look. Withdrawn is Phoenix taking a case off by itself, because its evidence gave way or (since
+ * 25 Dec 2026) its photo was replaced or its customer left the list; settled is a DECISION. A case a later
+ * reading overturned is listed as withdrawn even when it was settled; what he settled is otherwise his.
  */
 
 /**
@@ -171,7 +172,7 @@ export default async function PhoenixCrmIntegrityPage() {
             icon={<Undo2 className="h-5 w-5" />}
             label="Withdrawn"
             value={board.withdrawn.length}
-            description="A later reading no longer supports them"
+            description="Taken off by Phoenix, with the reason on each"
             tone="violet"
             size="compact"
           />
@@ -216,8 +217,8 @@ export default async function PhoenixCrmIntegrityPage() {
       {board.cases.length === 0 && board.withdrawn.length > 0 && board.settled.length === 0 ? (
         <AdminCallout tone="neutral">
           <span>
-            Nothing stands. Every flag on this board has been read again since it was filed, and the later reading no longer supports it — they are listed
-            below with both readings, and none of them has been deleted.
+            Nothing stands. Phoenix has withdrawn every flag on this board by itself — they are listed below with the reason on each, and none of them has
+            been deleted.
           </span>
         </AdminCallout>
       ) : null}
@@ -229,7 +230,7 @@ export default async function PhoenixCrmIntegrityPage() {
             Nothing is waiting. {board.settled.length === 1 ? "One case has" : `All ${board.settled.length} cases have`} been looked at and settled, with the
             reason on each
             {board.withdrawn.length > 0
-              ? `, and ${board.withdrawn.length === 1 ? "one more flag has" : `${board.withdrawn.length} more flags have`} been read again to a verdict that no longer carries them`
+              ? `, and ${board.withdrawn.length === 1 ? "one more flag has" : `${board.withdrawn.length} more flags have`} been withdrawn by Phoenix itself`
               : ""}
             . Nothing has been deleted, and a settled case comes back here by itself the moment the same subject is flagged again.
           </span>
