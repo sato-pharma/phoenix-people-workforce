@@ -8,7 +8,7 @@
  * again only when WHAT is shown changes (`fitKey`), never for a pick or a colour.
  *
  * 🔴 ONLY WHAT THE MAP SHOWS IS DRAWN. A national manager's map holds thousands of pins; every time the map comes
- * to rest the markers are redrawn for the part of it on screen, grouped below `MY_MAP_GROUP_BELOW_ZOOM` into one
+ * to rest the pins are redrawn for the part of it on screen, grouped below `MY_MAP_GROUP_BELOW_ZOOM` into one
  * numbered square per screen cell (`groupPins`, where every pin is in exactly one group). A tap on a group zooms
  * in on it.
  *
@@ -19,9 +19,10 @@
  * 🔴 "WHERE AM I" IS DRAWN, NEVER SENT. The browser's own reading of where the phone is becomes one square on this
  * map and nothing else: it is not posted, not stored, and no distance to any pin is ever worked out from it.
  *
- * 🔴 A MARKER THAT DID NOT CHANGE IS KEPT. Each redraw keys every marker by what it looks like; one whose key is
- * still wanted stays on the map untouched, so panning a national map no longer tears down and rebuilds every
- * pin, and only the ones that came on screen, went off it or changed are touched.
+ * 🔴 EVERY PIN IS ONE LAYER, NEVER ONE PAGE ELEMENT EACH (25 Dec 2026). The company's map holds over ten thousand
+ * places, and a busy part of Cairo puts up to a thousand on one screen; as page elements the browser moved each of
+ * them on every frame of a pan. `PointLayer` hands them to the graphics chip together. "Where I am" alone stays a
+ * marker: there is one of it.
  *
  * The map is drawn by `@/lib/maps/open-map` (MapLibre over OpenFreeMap's free tiles, since 14 Dec 2026): no key,
  * no per-load charge, so the map no longer depends on a browser key at all.
@@ -39,10 +40,12 @@ import {
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
+  type MapPointLayerHandle,
+  type MapPointShape,
 } from "@/lib/google-maps/browser";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
-import { groupPins, insideBounds, type GeoBounds } from "@/lib/phoenix-crm/my-map-geometry";
+import { groupPins, insideBounds, spreadTiles, type GeoBounds, type MapGroup } from "@/lib/phoenix-crm/my-map-geometry";
 
 const SQUARE = "M -9 -9 L 9 -9 L 9 9 L -9 9 z";
 const PICKED_STROKE = "#ea580c";
@@ -86,13 +89,14 @@ function fitTo(map: LiveMap, ctors: Ctors, pins: ReadonlyArray<DrawnPin>) {
   map.fitBounds(bounds, 48);
 }
 
-function squareIcon({ fill, fillOpacity = 1, scale = 1, stroke, strokeWeight }: { fill: string; fillOpacity?: number; scale?: number; stroke: string; strokeWeight: number }) {
-  return { fillColor: fill, fillOpacity, path: SQUARE, scale, strokeColor: stroke, strokeWeight };
+/** `scale` 1 is a square of 18 pixels. */
+function squareLook({ fill, scale, stroke, strokeWeight }: { fill: string; scale: number; stroke: string; strokeWeight: number }) {
+  return { fill, side: 18 * scale, stroke, strokeWeight };
 }
 
 function pinIcon(pin: DrawnPin, picked: boolean) {
   const stroke = picked ? PICKED_STROKE : pin.isNew ? NEW_STROKE : pin.hollow ? pin.fill : "#ffffff";
-  return squareIcon({
+  return squareLook({
     fill: pin.hollow ? "#ffffff" : pin.fill,
     scale: pin.planned ? 0.95 : 0.7,
     stroke,
@@ -126,9 +130,36 @@ function padded(bounds: GeoBounds): GeoBounds {
   return { north: bounds.north + lat, south: bounds.south - lat, east: bounds.east + lon, west: bounds.west - lon };
 }
 
-/** What a single pin looks like; a marker is kept across redraws while this stays the same. */
-function pinKey(pin: DrawnPin, picked: boolean): string {
-  return ["pin", pin.id, pin.fill, pin.hollow, pin.isNew, pin.planned, picked, pin.title].join("|");
+const GROUP_ID = "group|";
+/** The widest count tile and its outline: two tiles this far apart do not touch. */
+const TILE_STEP_PX = 39;
+
+/** A pin on its own, as the one layer draws it. */
+function pinPoint(pin: DrawnPin, picked: boolean): MapPointShape {
+  const look = pinIcon(pin, picked);
+  return {
+    ...look,
+    id: pin.id,
+    label: pin.planned ? { color: pin.hollow ? pin.fill : "#ffffff", text: "✓" } : undefined,
+    lat: pin.lat,
+    lng: pin.lon,
+    title: pin.title,
+    zIndex: picked ? 3000 : pin.planned ? 2000 : pin.isNew ? 1500 : 1000,
+  };
+}
+
+/** Several pins as one numbered square, in the colour they share. */
+function groupPoint(group: MapGroup<DrawnPin> & { atLat: number; atLon: number }): MapPointShape {
+  const count = group.members.length;
+  return {
+    ...squareLook({ fill: group.members[0].fill, scale: groupScale(count), stroke: "#ffffff", strokeWeight: 2 }),
+    id: `${GROUP_ID}${group.lat}|${group.lon}`,
+    label: { color: "#ffffff", text: countText(count) },
+    lat: group.atLat,
+    lng: group.atLon,
+    title: `${countText(count)} places here, tap to zoom in`,
+    zIndex: 500,
+  };
 }
 
 export function MyMapCanvas({
@@ -151,7 +182,7 @@ export function MyMapCanvas({
   const elementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<{ element: HTMLDivElement; map: LiveMap } | null>(null);
   const ctorRef = useRef<Ctors | null>(null);
-  const markersRef = useRef<Map<string, GoogleMarkerHandle>>(new Map());
+  const layerRef = useRef<MapPointLayerHandle | null>(null);
   const meMarkerRef = useRef<GoogleMarkerHandle | null>(null);
   const fittedKeyRef = useRef<string | null>(null);
   const focusedRef = useRef<number | null>(null);
@@ -196,7 +227,7 @@ export function MyMapCanvas({
         const MapCtor = (maps?.Map as GoogleMapsApi["Map"]) ?? googleMaps.Map;
         const MarkerCtor = (marker?.Marker as GoogleMapsApi["Marker"]) ?? googleMaps.Marker;
         const BoundsCtor = (core?.LatLngBounds as GoogleMapsApi["LatLngBounds"]) ?? googleMaps.LatLngBounds;
-        if (!MapCtor || !MarkerCtor) {
+        if (!MapCtor || !MarkerCtor || !googleMaps.PointLayer) {
           setError("The map loaded, but it could not be drawn. Refresh and try again.");
           return;
         }
@@ -210,6 +241,18 @@ export function MyMapCanvas({
         }) as LiveMap;
         mapRef.current = { element, map };
         ctorRef.current = { Marker: MarkerCtor, Bounds: BoundsCtor };
+        layerRef.current = new googleMaps.PointLayer({
+          map,
+          onPress: (id) => {
+            if (!id.startsWith(GROUP_ID)) {
+              pickRef.current(id);
+              return;
+            }
+            const [lat, lng] = id.slice(GROUP_ID.length).split("|").map(Number);
+            map.setCenter?.({ lat, lng });
+            map.setZoom?.(Math.min((map.getZoom?.() ?? 11) + 2, 18));
+          },
+        });
         map.addListener?.("idle", () => {
           const next = readView(map);
           if (!next) return;
@@ -245,72 +288,22 @@ export function MyMapCanvas({
     live.map.setZoom?.(16);
   }, [focus, ready]);
 
-  // The markers, for the part of the map on screen.
+  // The pins, for the part of the map on screen.
   useEffect(() => {
-    const live = mapRef.current;
-    const ctors = ctorRef.current;
-    if (!ready || !live || !ctors || !view) return;
-    const previous = markersRef.current;
-    const next = new Map<string, GoogleMarkerHandle>();
-    // Two markers that would look exactly alike still get a marker each.
-    const claim = (key: string) => {
-      let unique = key;
-      while (next.has(unique)) unique += "+";
-      return unique;
-    };
-    const keep = (key: string) => {
-      const kept = previous.get(key);
-      if (!kept) return false;
-      previous.delete(key);
-      next.set(key, kept);
-      return true;
-    };
+    const layer = layerRef.current;
+    if (!ready || !layer || !view) return;
     const area = padded(view.bounds);
     const onScreen = pins.filter((pin) => insideBounds(pin, area));
-    for (const group of groupPins(onScreen, view.zoom, (pin) => pin.fill)) {
-      if (group.members.length === 1) {
-        const pin = group.members[0];
-        const picked = pin.id === pickedId;
-        const key = claim(pinKey(pin, picked));
-        if (keep(key)) continue;
-        const handle = new ctors.Marker({
-          icon: pinIcon(pin, picked),
-          label: pin.planned ? { color: pin.hollow ? pin.fill : "#ffffff", fontSize: "11px", fontWeight: "900", text: "✓" } : undefined,
-          map: live.map,
-          position: { lat: pin.lat, lng: pin.lon },
-          title: pin.title,
-          zIndex: picked ? 3000 : pin.planned ? 2000 : pin.isNew ? 1500 : 1000,
-        });
-        handle.addListener?.("click", () => pickRef.current(pin.id));
-        next.set(key, handle);
-        continue;
-      }
-      const count = group.members.length;
-      const fill = group.members[0].fill;
-      const key = claim(["group", fill, group.lat.toFixed(5), group.lon.toFixed(5), count].join("|"));
-      if (keep(key)) continue;
-      const handle = new ctors.Marker({
-        icon: squareIcon({ fill, scale: groupScale(count), stroke: "#ffffff", strokeWeight: 2 }),
-        label: { color: "#ffffff", fontSize: "11px", fontWeight: "900", text: countText(count) },
-        map: live.map,
-        position: { lat: group.lat, lng: group.lon },
-        title: `${countText(count)} places here — tap to zoom in`,
-        zIndex: 500,
-      });
-      // A kept group outlives the view it was drawn in, so the zoom is read when it is tapped.
-      handle.addListener?.("click", () => {
-        live.map.setCenter?.({ lat: group.lat, lng: group.lon });
-        live.map.setZoom?.(Math.min((live.map.getZoom?.() ?? view.zoom) + 2, 18));
-      });
-      next.set(key, handle);
-    }
-    previous.forEach((handle) => handle.setMap?.(null));
-    markersRef.current = next;
+    layer.setData(
+      spreadTiles(groupPins(onScreen, view.zoom, (pin) => pin.fill), view.zoom, TILE_STEP_PX).map((group) =>
+        group.members.length === 1 ? pinPoint(group.members[0], group.members[0].id === pickedId) : groupPoint(group),
+      ),
+    );
   }, [pickedId, pins, ready, view]);
 
   useEffect(
     () => () => {
-      markersRef.current.forEach((handle) => handle.setMap?.(null));
+      layerRef.current?.setMap(null);
       meMarkerRef.current?.setMap?.(null);
     },
     [],
@@ -329,7 +322,7 @@ export function MyMapCanvas({
         const spot = { lat: position.coords.latitude, lng: position.coords.longitude };
         meMarkerRef.current?.setMap?.(null);
         meMarkerRef.current = new ctors.Marker({
-          icon: squareIcon({ fill: ME_FILL, scale: 0.6, stroke: "#ffffff", strokeWeight: 3 }),
+          icon: { fillColor: ME_FILL, fillOpacity: 1, path: SQUARE, scale: 0.6, strokeColor: "#ffffff", strokeWeight: 3 },
           map: live.map,
           position: spot,
           title: "You are here",

@@ -62,6 +62,30 @@ export type MapHexLayerHandle = {
   setMap(map: GoogleMapHandle | null): void;
 };
 
+/** One square pin of a `PointLayer`: where it stands, how it looks, and what the pointer reads over it. */
+export type MapPointShape = {
+  /** Handed back when the pin is pressed. */
+  id: string;
+  lat: number;
+  lng: number;
+  /** The square's side, in pixels, before its outline. */
+  side: number;
+  fill: string;
+  stroke: string;
+  strokeWeight: number;
+  /** A count or a tick written in the middle. */
+  label?: { color: string; text: string };
+  title: string;
+  /** Higher is drawn on top. */
+  zIndex: number;
+};
+
+/** Every pin of a screen, drawn as ONE layer by the graphics chip (never one page element per pin). */
+export type MapPointLayerHandle = {
+  setData(points: ReadonlyArray<MapPointShape>): void;
+  setMap(map: GoogleMapHandle | null): void;
+};
+
 type GoogleHeatmapLayerHandle = {
   setMap(map: GoogleMapHandle | null): void;
   setData(data: unknown): void;
@@ -80,6 +104,8 @@ export type GoogleMapsApi = {
   LatLngBounds?: new () => GoogleLatLngBoundsHandle;
   Map?: new (element: HTMLDivElement, options: Record<string, unknown>) => GoogleMapHandle;
   Marker?: new (options: Record<string, unknown>) => GoogleMarkerHandle;
+  /** The open map engine's layer for thousands of pins. Google never had one, so it is optional. */
+  PointLayer?: new (options: { map?: GoogleMapHandle | null; onPress: (id: string) => void }) => MapPointLayerHandle;
   Polyline?: new (options: Record<string, unknown>) => GooglePolylineHandle;
   SymbolPath?: { CIRCLE: unknown };
   /** Core LatLng constructor (used as HeatmapLayer point locations). */
