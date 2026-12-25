@@ -29,17 +29,17 @@ import sharp from "sharp";
 //      watermark, the notification icon and the Excel exports' embedded mark;
 //   4. that the retired drawings are gone from `public/` and no code path points at them.
 //
-// THE BROWSER TAB AND THE PHONE ICONS WEAR THE FLAME HEAD (owner, 25 Dec 2026: "make this the
-// favicon"). The phoenix's face looking straight at you, his crest a flame: `app/icon.png`,
-// `app/apple-icon.png` and `app/favicon.ico`. It replaced the ringed emblem, and the wings logo he had
-// tried in the tab first. He asked for it bigger twice, so in the icons the flame's long tip and the
-// point of the chest are shorter and the face fills the square. Measured: every size sits 0 to 8 bits
-// from the reference; the ringed emblem and both wings icons sit 22 to 38 bits away. Every other
-// surface below keeps the ringed emblem until he names it.
+// THE BROWSER TAB AND THE PHONE ICONS WEAR THE PHOENIX IN FLIGHT (owner, 25 Dec 2026, evening: "make this
+// the favicon"). The whole bird, wings open and tail below: `app/icon.png`, `app/apple-icon.png` and
+// `app/favicon.ico`. It replaced the flame-crested face he had chosen that afternoon. Measured: every size
+// sits 0 to 4 bits from the reference; the flame face sits 29 to 32 bits away, the ringed emblem and his
+// wings 20 to 34. Every other surface below keeps the ringed emblem until he names it.
 //
 // THE ADMIN MENU WEARS HIS FIRE OVER THE NAME (owner, 25 Dec 2026: "3, his fire over the name", from six).
-// `adminSidebarLockup` is that drawing and `adminRailMark`, for the folded menu, is the same face alone.
-// Beside the person's name in the top bar stands his big logo, the wings (`topbarMark`, the same day). The ringed lockup it replaced sits 33 bits away, the ringed square mark 26 to 29.
+// `adminSidebarLockup` is that drawing. FOLDED, the menu wears his wings (`adminRailMark`), as the portal's
+// folded strip does ("the photo in the sidebar when it is collapsed … employee portal and admin", the same
+// evening), and so does the top bar beside the person's name (`topbarMark`). The ringed lockup the menu logo
+// replaced sits 33 bits away from it, the ringed square mark 26 to 29.
 //
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
 // only when the owner changes the logo.
@@ -50,9 +50,9 @@ const OFFICIAL_EMBLEM = "public/brand/identity-strip-emblem.png";
 /** Difference hash of the official emblem flattened on white and on black, measured 2026-09-11. */
 const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879" } as const;
 
-/** The owner's flame head: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
+/** The owner's phoenix in flight: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
 const TAB_ICON = "app/icon.png";
-const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" } as const;
+const TAB_ICON_HASH = { onInk: "6c6d571fb46a3434", onWhite: "b392d6e08a8c88c8" } as const;
 
 /** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
 const MENU_LOGO_HASH = "305c666575514f4a";
@@ -70,8 +70,8 @@ const REFERENCE_DRIFT_BITS = 4;
 const SAME_MARK_BITS = 10;
 
 /**
- * How much of its icon the head fills, across and down ("make it a bit bigger"). One faint row at 16px is
- * 6%. The first wings icon filled 63 to 70% of the height, and the first flame head 74 to 80% of the width.
+ * How much of its icon the bird fills, across and down ("make it a bit bigger", said of an earlier icon). One
+ * faint row at 16px is 6%. The first wings icon filled 63 to 70% of the height, and was sent back for it.
  */
 const ICON_FILL = 0.9;
 
@@ -174,24 +174,24 @@ export async function runPhoenixOfficialLogoTests() {
     );
   };
 
-  // The browser tab, the installed app and the iPhone home screen: the owner's flame head, never the ringed emblem.
+  // The browser tab, the installed app and the iPhone home screen: the owner's phoenix in flight, never the ringed emblem.
   const tabOnWhite = await differenceHash(TAB_ICON, WHITE);
   const tabOnInk = await differenceHash(TAB_ICON, INK);
   assert.ok(
     hammingBits(tabOnWhite, TAB_ICON_HASH.onWhite) <= REFERENCE_DRIFT_BITS
       && hammingBits(tabOnInk, TAB_ICON_HASH.onInk) <= REFERENCE_DRIFT_BITS,
-    `${TAB_ICON} is no longer the flame-crested phoenix head the owner chose for the browser tab`,
+    `${TAB_ICON} is no longer the phoenix in flight the owner chose for the browser tab`,
   );
   const ringedBits = hammingBits(tabOnWhite, referenceOnWhite);
   assert.ok(
     ringedBits > SAME_MARK_BITS + 4,
-    `the comparator reads the flame head and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
+    `the comparator reads the phoenix in flight and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
   );
   const sameTabMark = async (label: string, input: string | Buffer, background: string) => {
     const bits = hammingBits(await differenceHash(input, background), background === INK ? tabOnInk : tabOnWhite);
     assert.ok(
       bits <= SAME_MARK_BITS,
-      `${label} is not the owner's flame-crested phoenix head (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
+      `${label} is not the owner's phoenix in flight (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
     );
   };
   // "transparent background" (owner, the same day): the corners of every icon are see-through.
@@ -243,14 +243,20 @@ export async function runPhoenixOfficialLogoTests() {
   }
   await sameMark("the brand config's iconLogo", `public${configured.get("iconLogo")}`, WHITE);
   await sameMark("the brand config's loginEmblem", `public${configured.get("loginEmblem")}`, WHITE);
-  await sameTabMark("the brand config's adminRailMark, the folded admin menu", `public${configured.get("adminRailMark")}`, INK);
-  const wings = `public${configured.get("topbarMark")}`;
-  const wingsBits = hammingBits(await differenceHash(wings, INK), WINGS_HASH);
-  assert.ok(
-    wingsBits <= SAME_MARK_BITS,
-    `the picture beside the name in the top bar (${wings}) is not the owner's wings logo (${wingsBits} bits from it)`,
+  for (const [place, key] of [["beside the name in the top bar", "topbarMark"], ["on the folded admin menu", "adminRailMark"]] as const) {
+    const wings = `public${configured.get(key)}`;
+    const wingsBits = hammingBits(await differenceHash(wings, INK), WINGS_HASH);
+    assert.ok(
+      wingsBits <= SAME_MARK_BITS,
+      `the picture ${place} (${wings}) is not the owner's wings logo (${wingsBits} bits from it)`,
+    );
+    await isClearAround(`the wings ${place}`, wings);
+  }
+  assert.match(
+    readFileSync("src/components/layout/sidebar.tsx", "utf8"),
+    /className="h-\[43px\] w-\[62px\] object-contain"\s+height=\{43\}\s+priority\s+src=\{systemAssets\.adminRailMark\}/,
+    "the folded admin menu draws the wings at the size the portal's folded strip draws them",
   );
-  await isClearAround("the wings beside the name in the top bar", wings);
   assert.match(
     readFileSync("src/components/layout/topbar.tsx", "utf8"),
     /src=\{systemAssets\.topbarMark\}/,
