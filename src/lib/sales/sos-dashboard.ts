@@ -711,32 +711,30 @@ export type SosDashboardSources = {
  * Starts those reads together. A caller that reads two months, as the portal does, starts them once and passes the
  * answer to both. `salesScope` and `references` are also there on their own, for work that needs only those two.
  */
-export function startSosDashboardSources(viewer: AccessContext) {
-  const references = loadSalesReferenceData({ includeCustomerBricks: false });
-  const salesScope = resolveSalesAccessScope(viewer);
-  const ready = Promise.all([
-    listMonthlyClosingPeriods(),
-    references,
-    salesScope,
-    // The organogram's area -> DM-territory map, for every line and every month this page can show.
-    // Fails soft to an unavailable resolver: the dashboard then groups geographically exactly as it
-    // did before, which is wrong-but-unchanged rather than blank. See loadOperationalRegionResolver.
-    loadOperationalRegionResolver(),
-    readsUnpublishedSalesTools(viewer) ? null : loadSalesReleaseKeys(),
-  ]).then(([loadedPeriods, lists, scope, operationalRegions, publishedKeys]): SosDashboardSources => ({
-    viewer,
+export function startSosDashboardSources(accessContext: AccessContext) {
+  const referencesRead = loadSalesReferenceData({ includeCustomerBricks: false });
+  const salesScopeRead = resolveSalesAccessScope(accessContext);
+  const ready = (async (): Promise<SosDashboardSources> => {
+    const [loadedPeriods, references, salesScope, operationalRegions, publishedKeys] = await Promise.all([
+      listMonthlyClosingPeriods(),
+      referencesRead,
+      salesScopeRead,
+      // The organogram's area -> DM-territory map, for every line and every month this page can show.
+      // Fails soft to an unavailable resolver: the dashboard then groups geographically exactly as it
+      // did before, which is wrong-but-unchanged rather than blank. See loadOperationalRegionResolver.
+      loadOperationalRegionResolver(),
+      readsUnpublishedSalesTools(accessContext) ? null : loadSalesReleaseKeys(),
+    ]);
     // SALES OF AN UNPUBLISHED MONTH APPEAR NOWHERE (owner, 2026-11-04). The picker, the default month,
     // the trend, the month-on-month and the year-on-year are all drawn from this one list, so a month
     // left off it cannot be asked for, even by a typed URL. It covers the admin page, the portal's
     // Source of Sales and both export routes.
-    availablePeriods: publishedKeys
-      ? loadedPeriods.filter((period) => isSalesPeriodReleasedForLines(period, salesScopeLineCodes(scope), publishedKeys))
-      : loadedPeriods,
-    references: lists,
-    salesScope: scope,
-    operationalRegions,
-  }));
-  return { ready, references, salesScope };
+    const availablePeriods = publishedKeys
+      ? loadedPeriods.filter((period) => isSalesPeriodReleasedForLines(period, salesScopeLineCodes(salesScope), publishedKeys))
+      : loadedPeriods;
+    return { availablePeriods, operationalRegions, references, salesScope, viewer: accessContext };
+  })();
+  return { ready, references: referencesRead, salesScope: salesScopeRead };
 }
 
 /**
@@ -751,12 +749,12 @@ export function resolveSosSelectedPeriods(
   const available = new Set(availablePeriods);
   const requested = (filters.periods ?? []).filter((period) => available.has(period));
   const legacySingle = filters.period && available.has(filters.period) ? [filters.period] : [];
-  const selected = [...new Set(requested.length > 0 ? requested : legacySingle)]
+  const selectedPeriods = [...new Set(requested.length > 0 ? requested : legacySingle)]
     .sort((left, right) => right.localeCompare(left))
     .slice(0, MAX_SELECTED_PERIODS);
   const defaultPeriod = latestNonFuturePeriod(availablePeriods) ?? availablePeriods[0];
-  if (selected.length === 0 && defaultPeriod) selected.push(defaultPeriod);
-  return selected;
+  if (selectedPeriods.length === 0 && defaultPeriod) selectedPeriods.push(defaultPeriod);
+  return selectedPeriods;
 }
 
 /**
