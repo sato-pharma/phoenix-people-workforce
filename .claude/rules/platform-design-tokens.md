@@ -2,10 +2,11 @@
 paths:
   - "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*"
   - "src/lib/ui/empty-picture.ts"
-  - "src/components/auth/premium-login-page.tsx"
+  - "src/components/auth/{premium-login-page,living-phoenix}.tsx"
+  - "src/lib/ui/living-phoenix*"
   - "src/components/admin/admin-design-tokens.ts"
   - "src/styles/**"
-  - "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls,empty-picture}*"
+  - "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls,empty-picture,living-phoenix}*"
 ---
 
 # Module memory — Platform — design tokens, the form kit and the square-edge look
@@ -44,6 +45,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **A GREY MADE FOR WHITE PAPER IS NEVER USED ON A DARK GROUND, AND WHITE WORDS NEVER SIT ON `bg-phx-accent`** (24 Dec 2026). `text-slate-400` / `-500` and `text-phx-ink-faint` / `-soft` are dark enough to read on white, so on black they fall to 3 or 4 to 1: the admin menu read like that from 15 to 24 Dec. On a black or navy band use `text-[color:var(--phx-pale-on-dark)]` or `text-slate-300`; `text-slate-400` is safe only on the named grounds of the `:is(.bg-slate-900, …)` rule in `app/globals.css`. An orange button is `bg-orange-600` with `hover:bg-orange-700` (`phxButtonAccentClassName`), and orange WORDS are `text-phx-accent-press`; `text-phx-accent` is for icons and lines. All held by `tests/house-accent-contrast.test.ts`.
 - 🔒 **THE PHOENIX PICTURES ARE PHOENIX'S ALONE — NEVER ON A JOB OFFER, A JOINING FORM, A PAGE PEOPLE OUTSIDE OPEN, OR THE COMPANY WEBSITE** (owner, 25 Dec 2026, when one reached the joining form: nothing to do with the company website or the job offers at all, Phoenix only). They stand on the sign-in page, the empty screens, "page not found" and the error page. An empty screen passes nothing: `EmptyPicture` (`src/components/ui/empty-picture.tsx`) picks one of six by the screen's own words, and a failed read is never dressed as finished work. The error page keeps its plain icon under `/join`, `/share`, `/r` and `/print`. The picture a chat shows for the Phoenix link sits in `app/login/page.tsx`, never in the root layout, or every offer link would carry it. The recruitment kit's empty box keeps its icon, because the offers tracker is built from it. Pinned by `tests/empty-picture.test.ts`.
 - 🔒 **THE SIGN-IN PAGE HAS ONE GROUND, WARM FROM EDGE TO EDGE — NO PANEL PAINTS ITS OWN** (owner, 25 Dec 2026, of a page whose left half glowed and whose right half was black: the whole background one piece, like the one behind the phoenix). `LoginGround` in `src/components/auth/premium-login-page.tsx` is fixed to the window, its tone read off the picture he pointed at; the frame has no fill and no border, and the sign-in card lets the ground through. Pinned by `tests/login-page-mobile-fit.test.ts`, section 5.
+- 🔒 **THE SIGN-IN PHOENIX IS ALIVE, AND HE NEVER LOOKS WHILE A PASSWORD IS TYPED** (owner, 25 Dec 2026: "i want animations in movement"). `LivingPhoenix` (`src/components/auth/living-phoenix.tsx`) bends his picture on a net: he leans in to a name, bows and shuts his eye for a password, peeks when it is made visible, shakes his head at a wrong one, takes off when it is right. The server sends the still picture, and it stays for less movement or an old browser; out of sight he stops. 🔴 The picture is cut from one painted on WHITE paper: the one painted on black had black feathers, so no cut could part wing from night, and he saw a gap and a dark patch. Cutter: `cut-screens.cjs` in `F:\Phoenix Workforce\Phoenix Bird Pictures`. Pinned by `tests/living-phoenix.test.ts`.
 
 <!-- module-memory:rules:end -->
 

@@ -2920,10 +2920,11 @@ const HAND_MODULES = [
     globs: [
       "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*",
       "src/lib/ui/empty-picture.ts",
-      "src/components/auth/premium-login-page.tsx",
+      "src/components/auth/{premium-login-page,living-phoenix}.tsx",
+      "src/lib/ui/living-phoenix*",
       "src/components/admin/admin-design-tokens.ts",
       "src/styles/**",
-      "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls,empty-picture}*",
+      "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls,empty-picture,living-phoenix}*",
     ],
     keywords: ["design token", "design tokens", "form-kit", "form-tokens", "brand-tokens", "square-edge", "wizard shell", "panel header band", "askConfirm", "askText", "window.confirm", "native controls", "stale button"],
     tables: [],

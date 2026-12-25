@@ -12,11 +12,11 @@ import {
   User,
   Zap,
 } from "lucide-react";
-import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
+import { LivingPhoenix } from "@/components/auth/living-phoenix";
 import { SecondStepQrCode } from "@/components/auth/second-step-qr-code";
-import { systemAssets, systemIdentity, systemUiText } from "@/config/system-settings";
+import { systemIdentity, systemUiText } from "@/config/system-settings";
 import {
   clearSessionActivity,
   markSessionActivity,
@@ -416,7 +416,7 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#180a02] px-2 py-2 text-white sm:px-4 sm:py-4 lg:px-6">
+    <main className="min-h-screen overflow-hidden bg-[#100601] px-2 py-2 text-white sm:px-4 sm:py-4 lg:px-6">
       <LoginGround />
       <section className="relative mx-auto grid min-h-[calc(100vh-16px)] w-full max-w-[1740px] sm:min-h-[calc(100vh-32px)] lg:min-h-[calc(100vh-48px)] lg:grid-cols-[1.06fr_0.94fr]">
         <AccessPanel
@@ -446,7 +446,7 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
           trustDevice={trustDevice}
           view={view}
         />
-        <BrandPanel />
+        <BrandPanel leaving={isSubmitting} peeking={showPassword} refused={shakeError} />
       </section>
     </main>
   );
@@ -500,24 +500,14 @@ function LoginGround() {
   );
 }
 
-function BrandPanel() {
+function BrandPanel({ leaving, peeking, refused }: { leaving: boolean; peeking: boolean; refused: boolean }) {
   return (
     <aside className="relative order-2 min-h-[500px] px-6 py-12 sm:px-10 lg:order-1 lg:min-h-[620px] lg:px-10 lg:py-6 xl:px-16">
       <div className="relative z-10 flex min-h-full flex-col">
         <div className="mx-auto mt-4 flex w-full max-w-[660px] flex-1 flex-col items-center text-center lg:mt-5">
-          {/* The owner's own picture (25 Dec 2026): the phoenix at the last minute before sunrise. Its night is
-              see-through, so the page's own ground shows behind it and no edge of the picture is drawn. */}
-          <Image
-            alt=""
-            className="pointer-events-none h-auto w-full select-none lg:-mt-2"
-            height={560}
-            priority
-            src={systemAssets.loginPhoenix}
-            unoptimized
-            width={1024}
-          />
+          <LivingPhoenix leaving={leaving} peeking={peeking} refused={refused} />
 
-          <h1 className="-mt-4 text-4xl font-black uppercase tracking-[0.20em] text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.22)] sm:text-6xl lg:text-6xl xl:-mt-7 xl:text-7xl">
+          <h1 className="mt-2 text-4xl font-black uppercase tracking-[0.20em] text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.22)] sm:text-6xl lg:text-6xl xl:text-7xl">
             {systemIdentity.brandName.slice(0, -1).toUpperCase()}<span className="text-[#ff6a00]">{systemIdentity.brandName.slice(-1).toUpperCase()}</span>
           </h1>
           <p className="mt-2 text-phx-2xs font-black uppercase tracking-[0.20em] text-white/88 sm:mt-3 sm:text-sm sm:tracking-[0.28em]">
