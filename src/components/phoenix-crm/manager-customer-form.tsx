@@ -112,7 +112,7 @@ export function ManagerCustomerForm({
   const missing =
     missingManagerCustomerField({ name: name.trim() || null, areaChosen: Boolean(areaSeatId), grade, potentialGrade }) ??
     customerKindProblem({ customerType, speciality, listType: null }) ??
-    (phoneRead.ok ? null : "Write the phone as digits — 7 to 15 of them — or leave it empty.");
+    (phoneRead.ok ? null : phoneRead.error);
   const brickList = bricks.data?.bricks ?? [];
 
   /**

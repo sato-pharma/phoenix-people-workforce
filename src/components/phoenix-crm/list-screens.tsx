@@ -111,7 +111,7 @@ import {
   validationNeedsFullName,
   type DoctorNameParts,
 } from "@/lib/phoenix-crm/pm-name-rules";
-import { CUSTOMER_NAME_MAX, DROP_COMMENT_REQUIRED, DROP_REASON_MAX, DROP_REASONS, parseCustomerPhone, type DropReason } from "@/lib/phoenix-crm/entry-rules";
+import { CUSTOMER_NAME_MAX, DROP_COMMENT_REQUIRED, DROP_REASON_MAX, DROP_REASONS, isSavedCustomerPhone, parseCustomerPhone, type DropReason } from "@/lib/phoenix-crm/entry-rules";
 import { LOCATION_CHECKING_TEXT, LOCATION_CHECKING_TITLE } from "@/lib/phoenix-crm/google-place-rules";
 import { SCHEDULE_RETAKE_CODE, scheduleHeldText, type ScheduleHeldBecause } from "@/lib/phoenix-crm/schedule-rules";
 import { awaitsValidation, listMovesFor, type ListMove } from "@/lib/phoenix-crm/list-request-rules";
@@ -1873,7 +1873,8 @@ export function EditDetailsScreen({
   const cleanSpeciality = normalizedName(speciality);
   const cleanType = normalizedName(customerType);
   // Compared the way it is saved, so "010 1234 5678" against a saved 01012345678 is no change at all.
-  const phoneCheck = parseCustomerPhone(phone);
+  // A number saved before the rule grew stricter is let through while he has not touched it.
+  const phoneCheck = isSavedCustomerPhone(phone, customer.phone) ? { ok: true as const, value: customer.phone } : parseCustomerPhone(phone);
   const unchanged =
     cleanName === customer.name &&
     cleanSpeciality === (customer.speciality ?? "") &&
