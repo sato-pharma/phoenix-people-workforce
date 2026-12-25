@@ -193,6 +193,38 @@ const loadClosingStoreSplitCached = unstable_cache(
   { revalidate: 3600, tags: [CLOSING_STORE_SPLIT_CACHE_TAG] },
 );
 
+/**
+ * A published month's Office slice alone, from the columns the rule reads and no others.
+ *
+ * 25 Dec 2026, "Fix Monthly Closing": a published CNS month needs this one slice live (see the frozen branch below),
+ * and it was taken from the whole split, so the first open after every release read some 22,000 rows with their
+ * customers' names, addresses and invoice references, 16 MB, for four to seven seconds. The rule is the same call over
+ * the same rows in the same order; the full split's `officeNet` is exactly this net.
+ */
+const loadOfficeNetUncached = async (
+  line: string,
+  period: string,
+  _geographyStamp: string,
+): Promise<CachedSplit["officeNet"]> => {
+  const details = await loadMonthlyClosingDetails({
+    access: systemAccessContext,
+    line,
+    period,
+    availableLines: [line],
+    availablePeriods: [period],
+    figuresOnly: true,
+    includeConfidential: false,
+    unpaged: true,
+  });
+  return Array.from(buildOfficeRespread(details.rows, period, line).net.entries());
+};
+
+const loadOfficeNetCached = unstable_cache(
+  loadOfficeNetUncached,
+  ["closing-published-office-net-1"],
+  { revalidate: 3600, tags: [CLOSING_STORE_SPLIT_CACHE_TAG] },
+);
+
 /** A fresh empty result. Never a shared constant — callers hold these maps and may narrow them. */
 const emptySplit = (): ClosingStoreSplit => ({
   exemptStoreValueByBrick: new Map(),
@@ -205,10 +237,14 @@ const emptySplit = (): ClosingStoreSplit => ({
  * The whole month's city split for one line/period. Empty for a line the split never touches
  * (Head Office, or any line outside Pedia / Anti Infective / CNS) — callers can skip applying it
  * entirely when `net` comes back empty.
+ *
+ * `epdaUnits: false` is for a caller that shows no EPDA tab, which is every screen: a published month then never reads
+ * its sales rows for figures only the downloads print (`loadClosingEpdaUnits`). Absent, they come as they always did.
  */
 export async function loadClosingStoreSplit(
   line: string | null | undefined,
   period: string | null | undefined,
+  options?: { epdaUnits?: boolean },
 ): Promise<ClosingStoreSplit> {
   // The owner turned the wholesaler city split ON for every city (2026-09-04), from August 2026
   // forward — July and earlier keep the numbers they were published with. Gated here — the one
@@ -235,7 +271,11 @@ export async function loadClosingStoreSplit(
   // that drifted after publish. See loadFrozenStoreSplitIfPublished. Unpublished months fall through
   // to the live cache below, unchanged. Gated HERE (the one loader both surfaces read) rather than in
   // each caller, so the Closing tab, its reconciliation and the downloaded workbook cannot disagree.
+  const epdaWanted = options?.epdaUnits !== false && epdaTabApplies(trimmedLine, trimmedPeriod);
+  // Asked beside the frozen net when the month will need it either way; it never rejects.
+  const earlyStamp = officeApplies || epdaWanted ? readGeographyStamp() : null;
   const frozen = await loadFrozenStoreSplitIfPublished(trimmedLine, trimmedPeriod);
+  const stamp = frozen && !earlyStamp ? "" : await (earlyStamp ?? readGeographyStamp());
   if (frozen) {
     // 🔴 THE FROZEN TABLE CANNOT SAY WHICH PART OF ITS NET WAS THE OFFICE CHANNEL'S.
     // au.monthly_store_split_net stores line, area, product and two measures — no channel — so a
@@ -272,14 +312,15 @@ export async function loadClosingStoreSplit(
     // therefore already carries the respread, so it freezes WITH it and this branch stays correct.
     // The EPDA tab's figures are recomputed live for a published month the same way, and for the same
     // reason: the frozen table carries no channel, so it cannot say which part of its net was EPDA's.
-    const epdaApplies = isEpdaContributionActive(trimmedPeriod) && isBulkAllocationLine(trimmedLine, trimmedPeriod);
-    if (!officeApplies && !epdaApplies) return frozen;
-    const live = await readGeographyStamp()
-      .then((stamp) => loadClosingStoreSplitCached(trimmedLine, trimmedPeriod, stamp))
-      .catch(() => null);
-    return { ...frozen, officeNet: new Map(live?.officeNet ?? []), epdaUnits: new Map(live?.epdaUnits ?? []) };
+    if (epdaWanted) {
+      const live = await loadClosingStoreSplitCached(trimmedLine, trimmedPeriod, stamp).catch(() => null);
+      return { ...frozen, officeNet: new Map(live?.officeNet ?? []), epdaUnits: new Map(live?.epdaUnits ?? []) };
+    }
+    if (!officeApplies) return frozen;
+    const officeNet = await loadOfficeNetCached(trimmedLine, trimmedPeriod, stamp).catch(() => []);
+    return { ...frozen, officeNet: new Map(officeNet) };
   }
-  const cached = await loadClosingStoreSplitCached(trimmedLine, trimmedPeriod, await readGeographyStamp());
+  const cached = await loadClosingStoreSplitCached(trimmedLine, trimmedPeriod, stamp);
   return {
     exemptStoreValueByBrick: new Map(cached.exempt),
     movements: cached.movements,
@@ -287,6 +328,27 @@ export async function loadClosingStoreSplit(
     officeNet: new Map(cached.officeNet ?? []),
     epdaUnits: new Map(cached.epdaUnits ?? []),
   };
+}
+
+/** True when this month's downloads carry an EPDA tab: from October 2026, on the lines rule 2 reaches. */
+function epdaTabApplies(line: string, period: string): boolean {
+  return isEpdaContributionActive(period) && isBulkAllocationLine(line, period);
+}
+
+/**
+ * The EPDA tab's figures for one line and month, for the downloads. Null when the month has no such tab.
+ * The same live figures `loadClosingStoreSplit` hands an export, published month or not.
+ */
+export async function loadClosingEpdaUnits(
+  line: string | null | undefined,
+  period: string | null | undefined,
+): Promise<ReadonlyMap<string, number> | null> {
+  const trimmedLine = String(line ?? "").trim();
+  const trimmedPeriod = String(period ?? "").trim();
+  if (!trimmedLine || !epdaTabApplies(trimmedLine, trimmedPeriod)) return null;
+  const stamp = await readGeographyStamp();
+  const cached = await loadClosingStoreSplitCached(trimmedLine, trimmedPeriod, stamp);
+  return cached.epdaUnits && cached.epdaUnits.length > 0 ? new Map(cached.epdaUnits) : null;
 }
 
 /**

@@ -32,18 +32,19 @@ export function runClosingStoreSplitGeographyStampTests(): void {
       + "Closing screen serving an hour-old Office spread",
   );
 
-  const cachedCalls = code.match(/loadClosingStoreSplitCached\(trimmedLine[^\n]*/g) ?? [];
-  // 2 = the live path and the frozen month's live Office slice. Counted so a third call site that
-  // forgets the stamp, or a removed one, is noticed rather than silently uncovered.
-  assert.equal(cachedCalls.length, 2, `expected two cached-split call sites, found ${cachedCalls.length}`);
+  const cachedCalls = code.match(/load(?:ClosingStoreSplit|OfficeNet)Cached\(trimmedLine[^\n]*/g) ?? [];
+  // 4 = the live path, a published month's EPDA figures with its split, the same figures asked for alone, and its live
+  // Office slice. Counted so a call site that forgets the stamp, or a removed one, is noticed.
+  assert.equal(cachedCalls.length, 4, `expected four cached-split call sites, found ${cachedCalls.length}`);
   for (const call of cachedCalls) {
     assert.match(
       call,
-      /^loadClosingStoreSplitCached\(trimmedLine,\s*trimmedPeriod,\s*(await readGeographyStamp\(\)|stamp)\)/,
+      /^load(?:ClosingStoreSplit|OfficeNet)Cached\(trimmedLine,\s*trimmedPeriod,\s*stamp\)/,
       `every cached-split call must pass the stamp as its third argument: ${call}`,
     );
   }
 
+  assert.equal(code.match(/const stamp = [^;]*await (?:\(earlyStamp \?\? readGeographyStamp\(\)\)|readGeographyStamp\(\));/g)?.length, 2, "and that stamp is the one just read");
   assert.match(
     code,
     /_geographyStamp:\s*string/,

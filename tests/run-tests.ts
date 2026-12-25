@@ -10,6 +10,7 @@ import { runEpdaOwnerExceptionTests } from "./epda-owner-exception.test.ts";
 import { runClosingOfficeRespreadTests } from "./closing-office-respread.test.ts";
 import { runOfficeOwnerExceptionTests } from "./office-owner-exception.test.ts";
 import { runClosingStoreSplitGeographyStampTests } from "./closing-store-split-geography-stamp.test.ts";
+import { runClosingFirstOpenReadsTests } from "./closing-first-open-reads.test.ts";
 import { runTargetsViewScopeTests } from "./targets-view-scope.test.ts";
 import { runRepTargetsTests } from "./rep-targets.test.ts";
 import { runRepTargetGapTests } from "./rep-target-gap.test.ts";
@@ -3858,6 +3859,10 @@ await runTest(
 await runTest(
   "closing store-split cache keys on the geography version stamp (a direct SQL geography re-stamp changes the key, a missing stamp falls back to the hour bucket, and every table the split reads bumps it)",
   runClosingStoreSplitGeographyStampTests,
+);
+await runTest(
+  "a published closing's first open reads no sales row for the downloads' EPDA figures, and takes the CNS Office share from the columns the rule reads — the same net to the last decimal; an open month is still worked out from whole rows",
+  runClosingFirstOpenReadsTests,
 );
 await runTest("targets view scope (read-only DM/RM/NSM by AREA code, writes stay sales:import)", runTargetsViewScopeTests);
 await runTest("rep targets (a Medical Rep's own targets: self-bounded, published sales only, units within one product)", runRepTargetsTests);
