@@ -38,8 +38,8 @@ import sharp from "sharp";
 // surface below keeps the ringed emblem until he names it.
 //
 // THE ADMIN MENU WEARS HIS FIRE OVER THE NAME (owner, 25 Dec 2026: "3, his fire over the name", from six).
-// `adminSidebarLockup` is that drawing and `adminRailMark`, for the folded menu and the top bar, is the
-// same face alone. The ringed lockup it replaced sits 33 bits away, the ringed square mark 26 to 29.
+// `adminSidebarLockup` is that drawing and `adminRailMark`, for the folded menu, is the same face alone.
+// Beside the person's name in the top bar stands his big logo, the wings (`topbarMark`, the same day). The ringed lockup it replaced sits 33 bits away, the ringed square mark 26 to 29.
 //
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
 // only when the owner changes the logo.
@@ -56,6 +56,12 @@ const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" }
 
 /** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
 const MENU_LOGO_HASH = "305c666575514f4a";
+
+/** The same logo drawn for the portal's white menu, its letters running from crimson to gold. On white. */
+const PORTAL_LOGO_HASH = "cdc1e178488090b4";
+
+/** His big logo, the phoenix's head between two open wings, on the top bar's near-black. */
+const WINGS_HASH = "69494deccc4d692b";
 
 /** Slack for a resampler or libvips upgrade re-rounding the reference itself. */
 const REFERENCE_DRIFT_BITS = 4;
@@ -228,16 +234,28 @@ export async function runPhoenixOfficialLogoTests() {
   // The marks the app shell draws — read from the brand config, so a repointed key is checked too.
   const settings = readFileSync("src/config/system-settings.ts", "utf8");
   const configured = new Map(
-    [...settings.matchAll(/\b(iconLogo|loginEmblem|adminRailMark|adminSidebarLockup):\s*"([^"]+)"/g)].map((m) => [m[1] ?? "", m[2] ?? ""] as const),
+    [...settings.matchAll(/\b(iconLogo|loginEmblem|adminRailMark|adminSidebarLockup|topbarMark):\s*"([^"]+)"/g)].map((m) => [m[1] ?? "", m[2] ?? ""] as const),
   );
-  for (const key of ["iconLogo", "loginEmblem", "adminRailMark", "adminSidebarLockup"]) {
+  for (const key of ["iconLogo", "loginEmblem", "adminRailMark", "adminSidebarLockup", "topbarMark"]) {
     const src = configured.get(key);
     assert.ok(src, `system-settings.ts no longer names ${key}, so this test can no longer see the mark the app shell draws`);
     assert.ok(existsSync(`public${src}`), `${key} points at ${src}, which is not in public/ — the app shell would draw a broken image`);
   }
   await sameMark("the brand config's iconLogo", `public${configured.get("iconLogo")}`, WHITE);
   await sameMark("the brand config's loginEmblem", `public${configured.get("loginEmblem")}`, WHITE);
-  await sameTabMark("the brand config's adminRailMark, the folded admin menu and the top bar", `public${configured.get("adminRailMark")}`, INK);
+  await sameTabMark("the brand config's adminRailMark, the folded admin menu", `public${configured.get("adminRailMark")}`, INK);
+  const wings = `public${configured.get("topbarMark")}`;
+  const wingsBits = hammingBits(await differenceHash(wings, INK), WINGS_HASH);
+  assert.ok(
+    wingsBits <= SAME_MARK_BITS,
+    `the picture beside the name in the top bar (${wings}) is not the owner's wings logo (${wingsBits} bits from it)`,
+  );
+  await isClearAround("the wings beside the name in the top bar", wings);
+  assert.match(
+    readFileSync("src/components/layout/topbar.tsx", "utf8"),
+    /src=\{systemAssets\.topbarMark\}/,
+    "the top bar draws the wings beside the person's name, the picture the owner picked from four",
+  );
   const menuLogo = `public${configured.get("adminSidebarLockup")}`;
   const menuBits = hammingBits(await differenceHash(menuLogo, BLACK), MENU_LOGO_HASH);
   assert.ok(
@@ -250,6 +268,19 @@ export async function runPhoenixOfficialLogoTests() {
     const at = (y * menuInfo.width + x) * menuInfo.channels;
     assert.deepEqual([...menuPixels.subarray(at, at + 3)], [0, 0, 0], `${menuLogo} is not on pure black at ${x},${y}, so its edge would show in the menu`);
   }
+
+  // The employee portal's menu: the logo for its white panel, the gold twin for dark mode, his face on the navy strip.
+  const portalLogos = [
+    { background: WHITE, file: "public/brand/phoenix-portal-logo.webp", hash: PORTAL_LOGO_HASH },
+    { background: BLACK, file: "public/brand/phoenix-portal-logo-dark.webp", hash: MENU_LOGO_HASH },
+  ];
+  for (const { background, file, hash } of portalLogos) {
+    const bits = hammingBits(await differenceHash(file, background), hash);
+    assert.ok(bits <= SAME_MARK_BITS, `${file} is not the owner's logo with his fire over the name (${bits} bits from it)`);
+    await isClearAround(file, file);
+  }
+  await sameTabMark("the portal's folded menu", "public/brand/phoenix-flame-clear.webp", INK);
+  await isClearAround("the portal's folded menu", "public/brand/phoenix-flame-clear.webp");
 
   // Everywhere the mark leaves the app.
   await sameMark("the desktop notification icon", "public/brand/phoenix-notification-icon.png", WHITE);
