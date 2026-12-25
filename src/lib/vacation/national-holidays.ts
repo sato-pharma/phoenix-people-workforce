@@ -55,7 +55,9 @@ const egyptGoogleHolidayCalendarIds = ["en.eg#holiday@group.v.calendar.google.co
 const googleHolidayCalendarIdSuffix = "#holiday@group.v.calendar.google.com";
 const holidayFetchTimeoutMs = 3500;
 const holidayCacheTtlMs = 10 * 60 * 1000;
-const holidayCache = new Map<string, { expiresAt: number; result: EgyptianNationalHolidayResult }>();
+/** Like the feed body below, a month's answer is only handed back to the `fetch` that read it, so one test's
+ * unreachable calendar never refuses the next test's leave request. */
+const holidayCache = new Map<string, { expiresAt: number; fetchImpl: typeof fetch; result: EgyptianNationalHolidayResult }>();
 
 function clampMonth(value: number) {
   return Number.isInteger(value) && value >= 1 && value <= 12 ? value : null;
@@ -476,8 +478,9 @@ export async function getEgyptianNationalHolidays(input: {
   const year = validYear(input.year) ?? now.getFullYear();
   const month = clampMonth(input.month) ?? now.getMonth() + 1;
   const cacheKey = `${year}-${String(month).padStart(2, "0")}`;
+  const fetchImpl = globalThis.fetch;
   const cached = holidayCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.result;
+  if (cached && cached.fetchImpl === fetchImpl && cached.expiresAt > Date.now()) return cached.result;
 
   const company = companyHolidayRows(month, year);
   const configuredCalendarId = configuredHolidayCalendarId(process.env.GOOGLE_HOLIDAY_CALENDAR_ID_EG);
@@ -514,7 +517,7 @@ export async function getEgyptianNationalHolidays(input: {
           sourceLabel: "Google Calendar Egypt public holidays",
           year,
         };
-        holidayCache.set(cacheKey, { expiresAt: Date.now() + holidayCacheTtlMs, result });
+        holidayCache.set(cacheKey, { expiresAt: Date.now() + holidayCacheTtlMs, fetchImpl, result });
         return result;
       }
     }
@@ -551,7 +554,7 @@ export async function getEgyptianNationalHolidays(input: {
         sourceLabel: "Google Calendar Egypt public holidays",
         year,
       };
-      holidayCache.set(cacheKey, { expiresAt: Date.now() + holidayCacheTtlMs, result });
+      holidayCache.set(cacheKey, { expiresAt: Date.now() + holidayCacheTtlMs, fetchImpl, result });
       return result;
     }
   }
@@ -578,7 +581,7 @@ export async function getEgyptianNationalHolidays(input: {
     sourceLabel: "Google Calendar Egypt public holidays",
     year,
   };
-  holidayCache.set(cacheKey, { expiresAt: Date.now() + holidayCacheTtlMs, result });
+  holidayCache.set(cacheKey, { expiresAt: Date.now() + holidayCacheTtlMs, fetchImpl, result });
   return result;
 }
 

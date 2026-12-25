@@ -142,6 +142,16 @@ export async function runHolidayCalendarColdReadTests() {
     assert.equal(outage.total(), 4, "a month inside the ten minutes asks no calendar that answered 404");
     assert.equal(november.calendarReachable, false, "and still reports the calendar unreachable");
     assert.match(november.message ?? "", /Last status: 404\./, "with the status Google last gave");
+    const asked = outage.total();
+    await getEgyptianNationalHolidays({ month: 11, year: 2092 });
+    assert.equal(outage.total(), asked, "and the month's own answer is kept for the reader that got it");
+
+    // 6. A month another `fetch` could not read is read afresh (25 Dec 2026): one test's unreachable calendar, kept ten
+    // minutes, refused the leave request of a later test in the same group.
+    process.env.GOOGLE_HOLIDAY_CALENDAR_ID_EG = "";
+    const back = countingFetch({ [`ics:${FULL_ID}`]: 200 });
+    globalThis.fetch = back.fetchImpl;
+    assert.equal((await getEgyptianNationalHolidays({ month: 11, year: 2092 })).calendarReachable, true, "a new reader is never handed the last one's outage");
   } finally {
     globalThis.fetch = savedFetch;
     if (savedId === undefined) delete process.env.GOOGLE_HOLIDAY_CALENDAR_ID_EG;
