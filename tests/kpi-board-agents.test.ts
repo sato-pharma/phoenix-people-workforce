@@ -295,8 +295,8 @@ export async function runKpiBoardAgentsTests() {
   assert.match(rate, /agentCrmOrHrIds: \{ crmIds: input\.agents\.crmIds, hrIds: input\.agents\.hrIds \}/, "the call rate narrows by either id");
   assert.equal((rate.match(/\.\.\.narrowTo/g) ?? []).length, 2, "both its visits and its check-ins");
   const lists = readFileSync("src/lib/crm/rep-doctor-lists.ts", "utf8");
-  assert.match(lists, /agentCrmIds: agents\.crmIds, agentHrIds: agents\.hrIds, memo: input\.planChunks \}\)\.then\(inPlanEntryOrder\)/, "the narrowed plan union is re-ordered");
-  assert.match(lists, /\.\.\.\(agents \? \{ agentCrmOrHrIds: \{ crmIds: agents\.crmIds, hrIds: agents\.hrIds \} \} : \{\}\)/, "the doctor-list visits narrow by either id");
+  assert.match(lists, /agentCrmIds: agents\.crmIds, agentHrIds: agents\.hrIds, memo: input\.planChunks, inOneStatement: true \}\)\.then\(inPlanEntryOrder\)/, "the narrowed plan union is re-ordered");
+  assert.match(lists, /\.\.\.\(agents \? \{ agentCrmOrHrIds: \{ crmIds: agents\.crmIds, hrIds: agents\.hrIds \}, inOneStatement: true \} : \{\}\)/, "the doctor-list visits narrow by either id");
 
   console.log("kpi board agents: OK");
 }
