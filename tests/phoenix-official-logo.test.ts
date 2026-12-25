@@ -29,6 +29,11 @@ import sharp from "sharp";
 //      watermark, the notification icon and the Excel exports' embedded mark;
 //   4. that the retired drawings are gone from `public/` and no code path points at them.
 //
+// THE BROWSER TAB AND THE PHONE ICONS WEAR THE WINGS (owner, 25 Dec 2026: "use this as the favicon").
+// His new logo, the phoenix between two open wings, is `app/icon.png`, `app/apple-icon.png` and
+// `app/favicon.ico`. Every other surface below keeps the ringed emblem until he names it. The new
+// icons sit 1 to 7 bits from their reference; the ringed ones they replaced sit 23 to 30 bits away.
+//
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
 // only when the owner changes the logo.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,6 +43,10 @@ const OFFICIAL_EMBLEM = "public/brand/identity-strip-emblem.png";
 /** Difference hash of the official emblem flattened on white and on black, measured 2026-09-11. */
 const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879" } as const;
 
+/** The owner's wings logo: the 512px app icon, hashed on white and on the iPhone icon's own ground. */
+const TAB_ICON = "app/icon.png";
+const TAB_ICON_HASH = { onInk: "69494deccc4d692b", onWhite: "96b6b2a296cce870" } as const;
+
 /** Slack for a resampler or libvips upgrade re-rounding the reference itself. */
 const REFERENCE_DRIFT_BITS = 4;
 
@@ -46,6 +55,8 @@ const SAME_MARK_BITS = 10;
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
+/** The flat near-black the iPhone icon is painted on. A phone fills a clear icon with its own black. */
+const INK = "#15100e";
 
 /** Drawings that are NOT the logo, removed 2026-09-11. None may come back, and nothing may point at one. */
 const RETIRED = [
@@ -141,9 +152,27 @@ export async function runPhoenixOfficialLogoTests() {
     );
   };
 
-  // The browser tab, the installed app and the iPhone home screen.
-  await sameMark("app/icon.png, the browser-tab and installed-app icon", "app/icon.png", WHITE);
-  await sameMark("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", WHITE);
+  // The browser tab, the installed app and the iPhone home screen: the owner's wings, never the ringed emblem.
+  const tabOnWhite = await differenceHash(TAB_ICON, WHITE);
+  const tabOnInk = await differenceHash(TAB_ICON, INK);
+  assert.ok(
+    hammingBits(tabOnWhite, TAB_ICON_HASH.onWhite) <= REFERENCE_DRIFT_BITS
+      && hammingBits(tabOnInk, TAB_ICON_HASH.onInk) <= REFERENCE_DRIFT_BITS,
+    `${TAB_ICON} is no longer the phoenix between two wings the owner chose for the browser tab`,
+  );
+  const ringedBits = hammingBits(tabOnWhite, referenceOnWhite);
+  assert.ok(
+    ringedBits > SAME_MARK_BITS + 4,
+    `the comparator reads the wings and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
+  );
+  const sameTabMark = async (label: string, input: string | Buffer, background: string) => {
+    const bits = hammingBits(await differenceHash(input, background), background === INK ? tabOnInk : tabOnWhite);
+    assert.ok(
+      bits <= SAME_MARK_BITS,
+      `${label} is not the owner's wings logo (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
+    );
+  };
+  await sameTabMark("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK);
   const favicon = icoEntries("app/favicon.ico");
   assert.deepEqual(
     favicon.map((entry) => entry.size).sort((a, b) => a - b),
@@ -151,9 +180,8 @@ export async function runPhoenixOfficialLogoTests() {
     "favicon.ico carries exactly the 16/32/48/64 sizes app/layout.tsx declares for it",
   );
   for (const entry of favicon) {
-    // Sixteen pixels cannot hold the ring and the bars apart, so below 32 the hash measures noise
-    // (the correct 16 px entry reads 14 bits). That entry is held to its size above, not its picture.
-    if (entry.size >= 32) await sameMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
+    // Every size is held to its picture, 16px included: that entry reads 2 bits from the wings.
+    await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
   }
 
   // The marks the app shell draws — read from the brand config, so a repointed key is checked too.
