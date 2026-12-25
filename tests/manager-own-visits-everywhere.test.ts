@@ -38,6 +38,7 @@ export function runManagerOwnVisitsEverywhereTests(): void {
 
   // ── 3. The portal Team Calendar carries them ─────────────────────────────────────────────────────────────────
   const portal = stripComments(readFileSync("src/lib/employee-portal/team-calendar.ts", "utf8"));
-  assert.match(portal, /attachManagerOwnVisitSplits\(inLine, await loadOwnVisitDaysQuietly\(inLine, year, month\)\)/, "his own visits reach his cells");
+  assert.match(portal, /const ownVisitDaysRead = loadOwnVisitDaysQuietly\(\[\.\.\.resolved\.allowedKeys\], year, month\);/, "his line's own visits are read");
+  assert.match(portal, /attachManagerOwnVisitSplits\(inLine, await ownVisitDaysRead\)/, "his own visits reach his cells");
   assert.match(portal, /return await loadManagerOwnVisitDays\(\{ end, managerHrIds: hrIds, start \}\);/, "through the same door");
 }

@@ -8,11 +8,11 @@
  * review/deduction workflow.
  *
  * Data source: buildFieldWorkforceCompliancePreviewFromVisitsReport, which reads the
- * iReports360 visits mirror (a fast Postgres read, no external CRM call). We then filter
- * the whole-company preview down to the caller's line using the same portal sales
- * line-scope helpers the DSMs/MRs performance pages use, so an NSM only ever sees their
- * own line's field force. The page/API still gate on the NSM role first; the line filter
- * here is defence-in-depth (safe-by-construction: no line resolved -> no rows).
+ * iReports360 visits mirror (a fast Postgres read, no external CRM call), built for the
+ * caller's line alone, which the same portal sales line-scope helpers the DSMs/MRs
+ * performance pages use resolve, so an NSM only ever sees their own line's field force. The
+ * page/API still gate on the NSM role first; the line filter here is defence-in-depth
+ * (safe-by-construction: no line resolved -> no rows).
  */
 
 import type { AccessContext, PhoenixRole } from "@/lib/auth/permissions";
@@ -319,8 +319,12 @@ export async function getNsmTeamCalendar(
   const month = normalizeMonth(options.month, today.month);
   const year = normalizeYear(options.year, today.year);
 
+  // Read beside the engine, not after it. Anyone read here who gets no row below is simply never drawn.
+  const ownVisitDaysRead = loadOwnVisitDaysQuietly([...resolved.allowedKeys], year, month);
+
   try {
     const preview = await buildFieldWorkforceCompliancePreviewFromVisitsReport({
+      hrIds: [...resolved.allowedKeys],
       month,
       todayIso: today.iso,
       year,
@@ -336,7 +340,7 @@ export async function getNsmTeamCalendar(
     // A manager's OWN Phoenix CRM single visits live in a table the visits mirror never carries, so the engine above
     // reads his solo day as nothing (owner, 2026-10-23: "any record submitted by himself … must appear"). Hung on his
     // cells for the square to print, AM · PM · Pharmacies apart; display only, never a status or a deduction.
-    const employees = attachManagerOwnVisitSplits(inLine, await loadOwnVisitDaysQuietly(inLine, year, month));
+    const employees = attachManagerOwnVisitSplits(inLine, await ownVisitDaysRead);
 
     return {
       employeeCount: employees.length,
@@ -371,8 +375,7 @@ export async function getNsmTeamCalendar(
  * The month's own-visit days for the people on the calendar. Best-effort, like every other source beside the mirror:
  * a failed read leaves the squares as the mirror drew them — it can only ever hide a figure, never invent one.
  */
-async function loadOwnVisitDaysQuietly(employees: readonly FieldWorkforceEmployeeSummary[], year: number, month: number) {
-  const hrIds = employees.map((employee) => employee.hrId).filter(Boolean);
+async function loadOwnVisitDaysQuietly(hrIds: readonly string[], year: number, month: number) {
   if (hrIds.length === 0) return [];
   const start = `${year}-${String(month).padStart(2, "0")}-01`;
   const end = `${year}-${String(month).padStart(2, "0")}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;

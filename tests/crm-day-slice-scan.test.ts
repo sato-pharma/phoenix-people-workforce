@@ -362,7 +362,8 @@ function runScanWiringGuards() {
 
   const range = functionBody(source, "async function keysetScanVisitsForRange");
   assert.match(range, /const days = dayScanSlices\(options\.dateFrom, options\.dateTo\);/);
-  assert.match(range, /if \(day\) query = query\.eq\("visit_date", day\);/, "the range scan narrows each request to its day");
+  assert.match(range, /if \(typeof day === "string"\) query = query\.eq\("visit_date", day\);/, "the range scan narrows each request to its day");
+  assert.match(range, /else if \(day\) query = query\.gte\("visit_date", day\[0\]\)\.lte\("visit_date", day\[day\.length - 1\]\);/, "and named people's request to its run of days");
   assert.match(range, /await windowed\(\)\.limit\(DEFAULT_PAGE_SIZE\);/, "the range scan probes with an UNORDERED page");
   assert.match(range, /order: \(a, b\) => compareUuidText\(a\.id, b\.id\),\s+sortDays: true,/, "the range scan returns the joined days in id order");
 
