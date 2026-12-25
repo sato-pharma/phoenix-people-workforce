@@ -107,7 +107,7 @@ async function nobodyAndAFailure(): Promise<void> {
   });
   for (const table of [VISITS, COMPANIONS, OWN]) {
     await withPostgrestStandIn({ ...database(), failReads: { [table]: { body: { code: "57014", message: "timed out" }, status: 500 } } }, async () => {
-      await assert.rejects(loadManagerDays(MANAGERS, Promise.resolve([]), TERRITORIES, false, MONTH), undefined, `${table} failing is an error, never a manager's blank month`);
+      await assert.rejects(loadManagerDays(MANAGERS, Promise.resolve([]), TERRITORIES, false, MONTH), `${table} failing is an error, never a manager's blank month`);
     });
   }
 }
