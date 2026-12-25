@@ -9,9 +9,21 @@ import {
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { hrIdsMatch } from "@/lib/hr-id";
-import { getEmployeePlansWorkspace } from "@/lib/weekly-planning/service";
+import { getEmployeePlansWorkspace, loadOwnPlanHistory, type EmployeePlan } from "@/lib/weekly-planning/service";
 
 export const dynamic = "force-dynamic";
+
+function OwnPlanHistory({ openPlanId, plans }: { openPlanId: string | null; plans: EmployeePlan[] }) {
+  return (
+    <EmployeePortalPageShell
+      badge="Planning"
+      description="The plans you filed here before weekly plans moved to Phoenix CRM. They are kept to read only."
+      title="Weekly / Monthly Plan history"
+    >
+      <PlansHistory openPlanId={openPlanId} plans={plans} />
+    </EmployeePortalPageShell>
+  );
+}
 
 export default async function PlansPage({
   searchParams,
@@ -45,23 +57,19 @@ export default async function PlansPage({
   // Everyone plans in Phoenix CRM now (DR-02, owner, 14 Nov 2026 — legacy-closed.ts). This page stays open as
   // the HISTORY of the plans each person filed here before, to read only (the owner's words for the first
   // managers who moved, 2026-10-17: "only able to see their historical plans").
-  const workspace = await getEmployeePlansWorkspace(access);
-  const ownPlans = workspace.plans.filter((plan) => hrIdsMatch(plan.employeeHrId, workspace.currentEmployee?.hrId));
-  // A link to somebody ELSE's plan (an approver's notice) still opens the full review workspace — the
-  // history below is only ever his own plans.
-  const openedPlan = selectedPlanId ? workspace.plans.find((plan) => plan.id === selectedPlanId) ?? null : null;
-  const reviewsSomeoneElse = openedPlan !== null && !ownPlans.some((plan) => plan.id === openedPlan.id);
+  const ownPlans = await loadOwnPlanHistory(access);
+  if (ownPlans && (!selectedPlanId || ownPlans.some((plan) => plan.id === selectedPlanId))) {
+    return <OwnPlanHistory openPlanId={selectedPlanId ?? null} plans={ownPlans} />;
+  }
 
-  if (workspace.plansInPhoenixCrm && !reviewsSomeoneElse) {
-    return (
-      <EmployeePortalPageShell
-        badge="Planning"
-        description="The plans you filed here before weekly plans moved to Phoenix CRM. They are kept to read only."
-        title="Weekly / Monthly Plan history"
-      >
-        <PlansHistory openPlanId={openedPlan?.id ?? null} plans={ownPlans} />
-      </EmployeePortalPageShell>
-    );
+  // A link to somebody ELSE's plan (an approver's notice) still opens the full review workspace, and only that
+  // waits for it: it reads the company's plans and scores his own. A plan he may not see leaves him on his history.
+  const workspace = await getEmployeePlansWorkspace(access);
+  const reviewsSomeoneElse = workspace.plans.some(
+    (plan) => plan.id === selectedPlanId && !hrIdsMatch(plan.employeeHrId, access.hrId),
+  );
+  if (ownPlans && !reviewsSomeoneElse) {
+    return <OwnPlanHistory openPlanId={null} plans={ownPlans} />;
   }
 
   return (
