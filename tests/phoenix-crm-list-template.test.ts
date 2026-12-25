@@ -105,6 +105,9 @@ function checkRow(): void {
   const international = parseTemplateRow(3, cells({ phone: "0020 100 123 4567" }));
   assert.equal(international.kind === "row" ? international.value.phone : null, "+201001234567", "and a 00 prefix becomes a +");
   assert.equal(parseTemplateRow(3, cells({ phone: "12" })).kind, "refused", "a phone too short to be one is refused");
+  assert.equal(parseTemplateRow(3, cells({ phone: "0100000000" })).kind, "refused", "and so is one digit repeated (owner, 2026-12-26)");
+  const zeroLost = parseTemplateRow(3, cells({ phone: "1001234567" }));
+  assert.equal(zeroLost.kind === "row" ? zeroLost.value.phone : null, "01001234567", "the first 0 Excel dropped is put back");
   assert.equal(good.value.whereToFind, "Above the pharmacy");
 
   assert.equal(parseTemplateRow(2, {}).kind, "blank", "the sheet's spare rows are skipped in silence");

@@ -53,6 +53,7 @@ import {
   DEVICE_CLOCK_TOLERANCE_MINUTES,
   deviceClockSkewMinutes,
   dropReasonLabel,
+  isSavedCustomerPhone,
   parseCustomerPhone,
   parseDropDraft,
   parseGrade,
@@ -3128,8 +3129,9 @@ export async function renameCustomer(
   // The visit form's "Speciality missing" step sends the type and speciality alone (owner, 2026-11-19: the
   // rep is asked for it before his next visit): the name, the phone and the board check are not touched.
   if (body.kindOnly === true) return saveKindOnly(seat.seatId, isTest, customerId, body);
-  const phone = Object.prototype.hasOwnProperty.call(body, "phone") ? parseCustomerPhone(body.phone) : null;
-  if (phone && !phone.ok) throw validationError(phone.error);
+  const phone = Object.prototype.hasOwnProperty.call(body, "phone")
+    ? await phoneOnFileOrTyped(seat.seatId, isTest, customerId, body.phone)
+    : null;
   // The type and the speciality, kept apart (owner, 2026-11-19). A form that offers the Type sends its key;
   // a page loaded before it existed leaves the type as it was and moves only the speciality, as before.
   const kind = Object.prototype.hasOwnProperty.call(body, "customerType") ? await renameKindOf(customerId, body) : null;
@@ -3145,7 +3147,7 @@ export async function renameCustomer(
       // Picked from the one list, or an "Other" text — folded into the list name it spells.
       speciality: kind ? kind.speciality : normalizeSpeciality(body.speciality),
       allow_same_name: body.allowSameName === true,
-      ...(phone?.ok ? { phone: phone.value } : {}),
+      ...(phone ? { phone: phone.value } : {}),
     },
   });
   if (kind) await saveCustomerKind(customerId, kind);
@@ -3189,6 +3191,32 @@ async function renameKindOf(customerId: string, body: Record<string, unknown>): 
  * Only the type and speciality, on a customer of this seat: the visit form asks for them first when a
  * customer still owes one. Unlike the correction screen this save IS the whole request, so a failure throws.
  */
+/**
+ * The phone a "change the details" screen sends. A number the rule refuses is still accepted when it is
+ * the one already on file: the box opens with it, so a rep correcting the speciality of a customer whose
+ * old number is wrong is not held up by a phone he never touched. The read happens only then.
+ */
+async function phoneOnFileOrTyped(
+  seatId: string,
+  isTest: boolean,
+  customerId: string,
+  typed: unknown,
+): Promise<{ value: string | null }> {
+  const phone = parseCustomerPhone(typed);
+  if (phone.ok) return { value: phone.value };
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_customers")
+    .select("phone")
+    .eq("id", customerId)
+    .eq("seat_id", seatId)
+    .eq("is_test", isTest)
+    .maybeSingle();
+  if (error) throw toQueryError(error);
+  const saved = text((data as Row | null)?.phone);
+  if (isSavedCustomerPhone(typed, saved)) return { value: saved };
+  throw validationError(phone.error);
+}
+
 async function saveKindOnly(
   seatId: string,
   isTest: boolean,
@@ -3423,8 +3451,7 @@ export async function setPharmacyDetails(
   const setsPhone = "phone" in body;
   const setsPin = "pin" in body;
   if (!setsPhone && !setsPin) throw validationError("Capture the pharmacy's location, or write the phone, then save.");
-  const phone = parseCustomerPhone(body.phone);
-  if (!phone.ok) throw validationError(phone.error);
+  const phone = await phoneOnFileOrTyped(seat.seatId, isTest, String(body.customerId).toLowerCase(), body.phone);
   const pin = parsePharmacyPin(body.pin);
   if (!pin.ok) throw validationError(pin.error);
   const result = await callPhoenixCrm<Row>("phoenix_crm_set_pharmacy_details", {

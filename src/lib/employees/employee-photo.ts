@@ -27,7 +27,9 @@ import { normalizeHrId } from "@/lib/auth/permissions";
 import { canonicalHrIdForDisplay } from "@/lib/hr-id";
 import { normalizeEmployeePhoto } from "@/lib/employees/photo-normalize";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
+import { SEASON_PHOTO_FOLDER, seasonPhotoName, wornPhoto } from "@/lib/employees/season-photos";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { seasonNow } from "@/lib/theme/season";
 
 export const EMPLOYEE_PHOTOS_BUCKET = "employee-photos";
 const MAX_EMPLOYEE_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -92,6 +94,43 @@ async function fetchEmployeePhotoMap(): Promise<Map<string, PhotoMapEntry> | nul
   return map;
 }
 
+// The dressed pictures there are (season-photos.ts): file name -> when it was made. One listing every five minutes, and
+// only while the season lasts. A listing that fails leaves everybody in their own photo, never without one.
+const DRESSED_TTL_MS = 5 * 60_000;
+/** One picture a person, and fewer than half as many people as this. */
+const DRESSED_LIMIT = 500;
+let dressedCache: { value: Map<string, number>; expiresAt: number } | null = null;
+let inFlightDressed: Promise<void> | null = null;
+
+async function loadDressedPhotos(): Promise<void> {
+  if (!seasonNow(null) || (dressedCache && dressedCache.expiresAt > Date.now())) return;
+  inFlightDressed ??= (async () => {
+    const value = new Map<string, number>();
+    let ttl = DRESSED_TTL_MS;
+    try {
+      const { data, error } = await getSupabaseAdmin().storage.from(EMPLOYEE_PHOTOS_BUCKET).list(SEASON_PHOTO_FOLDER, { limit: DRESSED_LIMIT });
+      if (error) ttl = PHOTO_MAP_TTL_MS;
+      for (const file of data ?? []) value.set(file.name, Date.parse(file.updated_at ?? "") || 0);
+    } catch {
+      ttl = PHOTO_MAP_TTL_MS;
+    }
+    dressedCache = { value, expiresAt: Date.now() + ttl };
+  })().finally(() => {
+    inFlightDressed = null;
+  });
+  await inFlightDressed;
+}
+
+type DressedPhoto = { path: string; madeAt: number; bundled: boolean };
+
+/** This person's photo of this moment in the season's clothes, or null: out of the season, or none was made from it. */
+function dressedPhotoFor(key: string, entry: PhotoMapEntry | undefined, hrId: string | null | undefined): DressedPhoto | null {
+  if (!seasonNow(null) || (!entry && !employeeProfileImageForHrId(hrId))) return null;
+  const name = seasonPhotoName(key, entry?.path ?? null);
+  const madeAt = dressedCache?.value.get(name);
+  return madeAt === undefined ? null : { bundled: !entry, madeAt, path: `${SEASON_PHOTO_FOLDER}/${name}` };
+}
+
 /**
  * Cached map of normalized HR ID -> uploaded photo metadata. Defensive: if the
  * column/bucket does not exist yet (pre-migration) the query fails and we fall
@@ -118,6 +157,16 @@ export async function getEmployeePhotoMap(): Promise<Map<string, PhotoMapEntry>>
   return inFlightPhotoMap;
 }
 
+/**
+ * The same map for a page that DRAWS the people: the dressed pictures are listed beside it, so resolveEmployeePhotoSrc
+ * answers without waiting. The staff list itself asks only getEmployeePhotoMap; a leave or a payroll step has no use for
+ * what anybody wears.
+ */
+export async function getShownPhotoMap(): Promise<Map<string, PhotoMapEntry>> {
+  const [map] = await Promise.all([getEmployeePhotoMap(), loadDressedPhotos()]);
+  return map;
+}
+
 function cacheBust(updatedAt: string | null): string {
   if (!updatedAt) return "";
   const ts = Date.parse(updatedAt);
@@ -128,16 +177,29 @@ function photoRouteFor(hrId: string, updatedAt: string | null): string {
   return `/api/employees/${encodeURIComponent(String(hrId).trim())}/photo${cacheBust(updatedAt)}`;
 }
 
+/** Versioned by the moment it was made, so a picture made again is asked for again. */
+const dressedRouteFor = (hrId: string, dressed: DressedPhoto): string =>
+  wornPhoto(`/api/employees/${encodeURIComponent(String(hrId).trim())}/photo?v=${dressed.madeAt}`, seasonNow(null));
+
 /**
  * Returns the same-origin route URL for an employee's uploaded photo, or null
  * when the employee has not uploaded one (caller should then fall back to the
- * bundled static photo / initials).
+ * bundled static photo / initials). While the season lasts it is the photo in its
+ * clothes, and a bundled photo that has been dressed answers here too.
  */
 export async function uploadedEmployeePhotoUrl(hrId: string | null | undefined): Promise<string | null> {
   const key = normalizeHrId(hrId);
   if (!key) return null;
-  const map = await getEmployeePhotoMap();
-  const entry = map.get(key);
+  const entry = (await getShownPhotoMap()).get(key);
+  const dressed = dressedPhotoFor(key, entry, hrId);
+  if (dressed) return dressedRouteFor(String(hrId), dressed);
+  return entry ? photoRouteFor(String(hrId), entry.updatedAt) : null;
+}
+
+/** The uploaded photo exactly as it is on file: where it is changed or removed, and where a card is framed that prints it. */
+export async function storedEmployeePhotoUrl(hrId: string | null | undefined): Promise<string | null> {
+  const key = normalizeHrId(hrId);
+  const entry = key ? (await getEmployeePhotoMap()).get(key) : undefined;
   return entry ? photoRouteFor(String(hrId), entry.updatedAt) : null;
 }
 
@@ -153,6 +215,8 @@ export function resolveEmployeePhotoSrc(
   const key = normalizeHrId(hrId);
   if (key) {
     const entry = photoMap.get(key);
+    const dressed = dressedPhotoFor(key, entry, hrId);
+    if (dressed) return dressedRouteFor(String(hrId), dressed);
     if (entry) return photoRouteFor(String(hrId), entry.updatedAt);
   }
   return employeeProfileImageForHrId(hrId);
@@ -292,4 +356,19 @@ export async function streamEmployeePhoto(
   if (error || !data) return null;
   const bytes = Buffer.from(await data.arrayBuffer());
   return { bytes, contentType: data.type || "image/jpeg" };
+}
+
+/** The dressed picture the route may give for this person now, with its validator, or null. */
+export async function dressedEmployeePhoto(hrId: string): Promise<{ path: string; etag: string; bundled: boolean } | null> {
+  const key = normalizeHrId(hrId);
+  if (!key) return null;
+  const dressed = dressedPhotoFor(key, (await getShownPhotoMap()).get(key), hrId);
+  if (!dressed) return null;
+  const name = dressed.path.split("/").pop()?.replace(/[^A-Za-z0-9._-]/g, "") ?? "";
+  return { bundled: dressed.bundled, etag: `"${name}-${dressed.madeAt}"`, path: dressed.path };
+}
+
+export async function streamDressedPhoto(path: string): Promise<Buffer | null> {
+  const { data, error } = await getSupabaseAdmin().storage.from(EMPLOYEE_PHOTOS_BUCKET).download(path);
+  return error || !data ? null : Buffer.from(await data.arrayBuffer());
 }

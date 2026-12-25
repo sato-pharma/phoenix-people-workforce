@@ -132,7 +132,7 @@ function Picture({ snapshot }: { snapshot: MyMapSnapshot }) {
   const place = snapshotFrame(snapshot.points, WIDTH, HEIGHT, 14);
   const points = [...snapshot.points].sort((left, right) => DRAW_ORDER[left.layer] - DRAW_ORDER[right.layer]);
   return (
-    <svg aria-label="Where the validated customers are" className="phx-light-island block h-auto w-full border border-slate-200" role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+    <svg aria-label="Where the validated customers are" className="phx-light-island block h-auto w-full grow border border-slate-200" role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
       <rect fill="#f8fafc" height={HEIGHT} width={WIDTH} x={0} y={0} />
       {points.map((point, index) => {
         const spot = place(point);
@@ -198,7 +198,8 @@ export function MyMapSnapshotView({
     <Shell frame={frame}>
       <div className="@container">
         <div className="grid min-w-0 gap-px bg-slate-200 @xl:grid-cols-2">
-          <div className="min-w-0 bg-white p-3">
+          {/* The map grows to the height of the figures beside it, which are the taller half on a tablet. */}
+          <div className="flex min-w-0 flex-col bg-white p-3">
             <MyMapCardMap points={snapshot.points}>
               <Picture snapshot={snapshot} />
             </MyMapCardMap>

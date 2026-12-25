@@ -117,8 +117,10 @@ type Coach = { message: string; reachable: boolean | null };
 type TeamSort = "name" | "low" | "high";
 type TeamBucket = "all" | "ahead" | "close" | "behind" | "none";
 
-/** Keyboard focus: a square orange outline, the same one the shared chips draw. */
-const FOCUS_RING = phxSelectClassName;
+/** Keyboard focus: a square orange outline, the same one the shared chips draw. An outline and nothing else: from
+ *  6 October to 25 December 2026 this held a whole select box's look, and it drew every button here as a wide white field. */
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-500";
 
 /** A white text box or select: slate hairline, orange focus ring, square. */
 const FIELD = phxFieldClassName;
@@ -790,7 +792,7 @@ export function MakeItHappenPlanner({
                   {busy === "suggest" ? "Phoenix is building your plan" : "Press here and Phoenix will Make It Happen"}
                 </button>
                 <button
-                  className={cn("inline-flex items-center gap-1.5 px-3 py-3 text-xs font-bold", SECONDARY_BUTTON, FOCUS_RING)}
+                  className={cn("inline-flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-bold", SECONDARY_BUTTON, FOCUS_RING)}
                   disabled={busy !== null || Object.keys(units).length === 0}
                   onClick={clearForecast}
                   type="button"
@@ -982,7 +984,7 @@ export function MakeItHappenPlanner({
                     />
                   </label>
                   <button
-                    className={cn("inline-flex h-10 items-center gap-1.5 px-4 text-sm font-bold", PRIMARY_BUTTON, FOCUS_RING)}
+                    className={cn("inline-flex h-10 items-center justify-center gap-1.5 px-4 text-sm font-bold", PRIMARY_BUTTON, FOCUS_RING)}
                     aria-busy={busy === "save"}
                     disabled={busy !== null}
                     onClick={() => savePlan(false)}
@@ -993,7 +995,7 @@ export function MakeItHappenPlanner({
                   </button>
                   {activePlanId ? (
                     <button
-                      className={cn("inline-flex h-10 items-center gap-1.5 px-4 text-sm font-bold", SECONDARY_BUTTON, FOCUS_RING)}
+                      className={cn("inline-flex h-10 items-center justify-center gap-1.5 px-4 text-sm font-bold", SECONDARY_BUTTON, FOCUS_RING)}
                       disabled={busy !== null}
                       onClick={() => savePlan(true)}
                       type="button"

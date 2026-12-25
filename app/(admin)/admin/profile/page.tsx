@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { displayTitleForAccount } from "@/lib/auth/account-job-titles";
 import { SECOND_STEP_SWITCHED_ON, secondStepRequiredForRole } from "@/lib/auth/second-step";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { uploadedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
+import { storedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { BreakableCode } from "@/components/ui/breakable-code";
@@ -116,7 +116,7 @@ export default async function AdminProfilePage({
 
   let uploadedPhoto: string | null = null;
   if (profile?.hrId) {
-    uploadedPhoto = await uploadedEmployeePhotoUrl(profile.hrId).catch(() => null);
+    uploadedPhoto = await storedEmployeePhotoUrl(profile.hrId).catch(() => null);
   }
   const staticPhoto = profile?.hrId ? employeeProfileImageForHrId(profile.hrId) : null;
   const currentPhotoUrl = uploadedPhoto ?? staticPhoto;

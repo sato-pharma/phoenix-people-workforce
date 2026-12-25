@@ -426,7 +426,7 @@ function VisitCard({ detail, visit }: { detail: DetailDoor; visit: VisitRow }) {
 /** Five columns totalling 100%. No location column: nobody reads a distance on this tab. */
 function VisitTable({ detail, visits }: { detail: DetailDoor; visits: ReadonlyArray<VisitRow> }) {
   return (
-    <CrmTable columns={["12%", "22%", "20%", "30%", "16%"]}>
+    <CrmTable columns={["12%", "20%", "17%", "28%", "23%"]}>
       <thead>
         <tr>
           <th className={crmThClassName} scope="col">

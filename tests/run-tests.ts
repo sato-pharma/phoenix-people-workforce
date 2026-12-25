@@ -893,6 +893,7 @@ import { runDirectChannelTests } from "./direct-channel.test.ts";
 import { runDirectOrdersLandOnTheirOwnAreaTests } from "./direct-orders-land-on-their-own-area.test.ts";
 import { runSosResolveBrickPrecedenceTests } from "./sos-resolve-brick-precedence.test.ts";
 import { runSosAddressFirstBrickTests } from "./sos-address-first-brick.test.ts";
+import { runNormalizerRamcoBranchTests } from "./normalizer-ramco-branch.test.ts";
 import { runAddressBrickFindingTests } from "./address-brick-finding.test.ts";
 import { runOutstationExpenseScreensTests } from "./outstation-expense-screens.test.ts";
 import {
@@ -2920,6 +2921,7 @@ import { runUploadBlockedWordsTests } from "./upload-blocked-words.test.ts";
 import { runUploadTotalsTablesFitTests } from "./upload-totals-tables-fit.test.ts";
 import { runSamePharmacyBrickTests } from "./same-pharmacy-brick.test.ts";
 import { runEgdListsMatchTests } from "./egd-lists-match.test.ts";
+import { runIbnSinaOneBrickTests } from "./ibn-sina-one-brick.test.ts";
 import { runSalesUploadAnalyzeMatchesCommitTests } from "./sales-upload-analyze-matches-commit.test.ts";
 import { runSalesUploadReceiptConfidentialityTests } from "./sales-upload-receipt-confidentiality.test.ts";
 import { runRetentionRiskDetectorTests } from "./retention-risk-detector.test.ts";
@@ -3710,6 +3712,7 @@ import { runEmptyPictureTests } from "./empty-picture.test.ts";
 import { runLivingPhoenixTests } from "./living-phoenix.test.ts";
 import { runHallTorchesTests } from "./hall-torches.test.ts";
 import { runSeasonChristmasTests } from "./season-christmas.test.ts";
+import { runSeasonPhotosTests } from "./season-photos.test.ts";
 import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
 import { runWordsAreNeverCutTests } from "./words-are-never-cut.test.ts";
 
@@ -5649,6 +5652,7 @@ await runTest(
 await runTest("monthly sales run", runMonthlySalesRunTests);
 await runTest("sos resolveBrick precedence (area must not beat customer brick)", runSosResolveBrickPrecedenceTests);
 await runTest("sos address-first brick (the customer address outranks the label and the stored map)", runSosAddressFirstBrickTests);
+await runTest("normalizer Ramco branch (the delivering branch settles a district name two cities share)", runNormalizerRamcoBranchTests);
 await runTest("outstation expense screens (HR's cut shows, rejected claims leave Claimed, payroll's ledger reads untouched)", runOutstationExpenseScreensTests);
 await runTest("employee 360 personnel chapter (incentive and device values: the person, their managers, the CEO, the Super Admin)", runEmployee360PersonnelRecordsTests);
 await runTest("wrong-town finder (longer names and other towns flagged; the importer unchanged; a ruling is on the row read)", runAddressBrickFindingTests);
@@ -14408,6 +14412,7 @@ await runTest("Sales Upload on a blocked file says only the steps that apply: no
 await runTest("the totals tables on Sales Upload and Bulk Import never cut a heading or a figure: each figure column has a fixed width that holds it, the table turns to cards by its own box and not the window, and two stand side by side only when both fit", runUploadTotalsTablesFitTests);
 await runTest("Sales Upload suggests the brick a blocked pharmacy already has at another distributor: the same code and name in a sister list, the same name and address anywhere, never a name alone at another company, never ticked for him, and never from El Qema", runSamePharmacyBrickTests);
 await runTest("a pharmacy EGD Branch and EGD's own list share stays on one brick: a person's save in one list sets the other, by the whole name and one code, at a ruling's confidence with its history, and a machine's save never does", runEgdListsMatchTests);
+await runTest("a pharmacy the owner ruled on in one of Ibn Sina's lists keeps that brick in the others too: before the district the sheet prints, never for another company or another pharmacy on the same number, stored as a copy and not as a ruling, and a failed read stops the sheet", runIbnSinaOneBrickTests);
 await runTest("an applicant's email address that cannot receive mail (24 Dec 2026, \"Build item 117\"): the careers form refuses it and names the likely right one, the WhatsApp bot asks for a working one and saves the answer, every doubt passes, nobody HR has closed or is writing to is asked, and only the part after the @ is looked up", runApplicantEmailTests);
 await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
 await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
@@ -14416,6 +14421,7 @@ await runTest("an empty screen's picture is chosen by its own words, a failed re
 await runTest("the sign-in page's living phoenix, the hall's and the phone's: his first moment is the still picture, no mood tears him, moves his feet or takes him off his canvas, each lid closes on a real eye, it is shut for a password and only peeks when it is shown, and less movement means the still picture", runLivingPhoenixTests);
 await runTest("the hall's two torches: their fire never jumps and the wall never flashes, it stands on its rim, the phoenix never hides it, it is only fire, and it stays still for less movement", runHallTorchesTests);
 await runTest("Phoenix in its Christmas dress: it ends by itself at the first moment of 10 January 2027 in Cairo, offers and shared pages never wear it, nothing of it stays without its attribute, every picture is there, and words stay as clear as they were", runSeasonChristmasTests);
+await runTest("everybody's photo in the season's clothes: the photo on file is never changed, a new photo is never shown in an old one's hat, only an address that asks is given a dressed picture, and out of the season there is none", runSeasonPhotosTests);
 await runTest("no desktop table cuts a heading inside a word on a laptop: every fixed column holds its longest word at the size both shells force", runTableHeadingsKeepWordsWholeTests);
 await runTest("🔒 the whole-words golden rule: a row of tiles is never narrower than its longest word on a phone, a tablet or a desk, no new row chooses its columns from the window, nothing breaks at any letter, and every dropdown draws its whole value", runWordsAreNeverCutTests);
 await runTest("the approvals tab: every approval's chart is drawn whole with no box over another, every chart is on a page, none is on a screen a medical rep opens in the CRM, and the hiring and payroll charts match the code that decides", runApprovalChartsTests);

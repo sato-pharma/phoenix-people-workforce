@@ -5,7 +5,7 @@ import { MyMilestones } from "@/components/employee-portal/my-milestones";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canUseEmployeePortalMilestones } from "@/lib/employee-portal/navigation";
-import { uploadedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
+import { storedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { listEmployeeMilestones, type MyMilestoneEntry } from "@/lib/milestones/service";
@@ -43,7 +43,7 @@ export default async function EmployeePortalMilestonesPage() {
       // The cards and his photo are independent reads, so they go together (1 Nov 2026).
       const [milestoneEntries, uploadedPhoto] = await Promise.all([
         listEmployeeMilestones(access.hrId),
-        uploadedEmployeePhotoUrl(access.hrId),
+        storedEmployeePhotoUrl(access.hrId),
       ]);
       entries = milestoneEntries;
       photoUrl = uploadedPhoto ?? employeeProfileImageForHrId(access.hrId);
