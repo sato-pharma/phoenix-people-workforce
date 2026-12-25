@@ -139,6 +139,15 @@ export function runAttendanceExceptionNotesTests() {
     "an untouched review box must send no notes key at all",
   );
 
+  // ── The form offers no status, because the server keeps none ───────────────
+  // Until 25 Dec 2026 it offered "Approved (suppress deduction immediately)" and chose it by default, while the route
+  // saves every new exception as pending: HR could believe a deduction had stopped when it had not.
+  const create = manager.slice(manager.indexOf("function submitForm()"), manager.indexOf("function review("));
+  assert.ok(create.includes('fetch("/api/attendance/exceptions"'), "submitForm is the create path");
+  assert.doesNotMatch(create, /\bstatus:/, "the form sends no status, for the route would not keep it");
+  assert.doesNotMatch(manager, /<option value="(?:approved|pending|rejected)">/, "and offers none to choose");
+  assert.match(manager, /saved as Pending, and the deduction stays until you press Approve/, "it says what happens instead");
+
   // ── The create path is deliberately untouched ─────────────────────────────
   // saveAttendanceException is a create-or-replace of the dispute itself: the filer's payload IS
   // the whole record, so writing notes unconditionally there is correct, not the same bug.
