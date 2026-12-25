@@ -30,6 +30,17 @@ const STREET_WORDS = new Set(
 // A place name with fewer characters than this (spaces aside) is too common a word to identify a brick.
 const MIN_PLACE_LETTERS = 5;
 
+// Brick names too common to say where a pharmacy is, so they neither answer nor veto. "صيدلية الزهور" is a
+// flower name: 42 mapped pharmacies carried it on 25 Dec 2026, in 20 bricks from Alexandria to Aswan, and
+// ONE was in the Nasr City brick الزهور (owner, that day: "Fix الزهور"). As a veto it was no better: every
+// city has a حى الزهور, so it silenced right answers. address-brick.ts refuses the same word (NEVER_EVIDENCE).
+const TOO_COMMON_PLACES = new Set(["الزهور"].map((name) => foldCustomerNameText(name)));
+
+/** The brick's whole name says nothing about where a pharmacy is, so neither the name step nor the AI answers it. */
+export function isTooCommonPlace(brickName: string): boolean {
+  return TOO_COMMON_PLACES.has(foldCustomerNameText(brickName));
+}
+
 export type PlaceBrick = { brickId: string; brickName: string; areaCode: string };
 
 export type PlaceGazetteer = {
@@ -52,7 +63,7 @@ export function buildPlaceGazetteer(bricks: readonly PlaceBrick[]): PlaceGazette
     // A brick named "X - Y" is known by its whole name and by the part before the dash.
     for (const part of new Set([full, full.split(" - ")[0]])) {
       const phrase = foldCustomerNameText(part).replace(/\s+\d+$/, "").trim(); // "النزهه 2" -> "النزهه"
-      if (phrase.replace(/\s/g, "").length < MIN_PLACE_LETTERS) continue;
+      if (phrase.replace(/\s/g, "").length < MIN_PLACE_LETTERS || TOO_COMMON_PLACES.has(phrase)) continue;
       const set = phraseBricks.get(phrase);
       if (set) set.add(brickId);
       else phraseBricks.set(phrase, new Set([brickId]));

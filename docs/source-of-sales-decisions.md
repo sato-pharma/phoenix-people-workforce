@@ -274,6 +274,16 @@ spread by today's area shares on every read, and the address remap's moves reach
 each month too. Nothing was published or locked when he ruled (0 live publication rows, 0 locks of
 38). The stored attribution net for January to September is rewritten once after the deploy.
 
+**الزهور names no place (owner, 25 Dec 2026: "Fix الزهور").** One Nasr City brick carries the name, and so do a
+district, a street or a compound in most cities, and dozens of pharmacies. Twelve pharmacies had been filed there
+by the word and were moved that day as his rulings: two in عزبة النخل by the importer's reading of the address, five
+in Port Said, Gleem and Ismailia whose own name holds the word (the name step), four in Port Said where the AI
+matched it in the address (its stored answers still say so), and one more in Port Said with no record of how.
+All three readings now refuse it. Old rule against new on all 109,840 active rows: the importer's answer changed on
+2 rows, both of those عزبة النخل ones; the name step had answered الزهور 23 times and been wrong 23 times, and the
+word had silenced 38 other answers, 35 of them the exact brick the pharmacy is on. A pharmacy that really is in that
+brick is placed by its label, by the same address as a mapped one, or by hand.
+
 ## One door for the import's money rules (14 Nov 2026, audit REC-008)
 
 Three screens load a distributor's sales: Monthly Import (`/sales/import`), the Sales Upload (`/sales/upload`) and the Source Normalizer (`/sales/normalizer`). They reach two writers:
