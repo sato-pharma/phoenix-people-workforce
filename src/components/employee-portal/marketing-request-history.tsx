@@ -242,7 +242,8 @@ function HistoryMobileCard({ row }: { row: MarketingApproverHistoryRow }) {
             Customer: {row.customerName} · {row.requesterRole}
           </p>
         </div>
-        <Badge className="shrink-0" variant={OUTCOME_VARIANT[row.outcome]}>
+        {/* A waiting label names its stage and can be wider than the card: it wraps, never runs out. */}
+        <Badge className="h-auto max-w-full shrink-0 whitespace-normal text-left" variant={OUTCOME_VARIANT[row.outcome]}>
           <Icon className="mr-1 h-3 w-3" />
           {row.outcomeLabel}
         </Badge>

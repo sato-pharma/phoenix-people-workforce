@@ -622,7 +622,7 @@ function DeclaredFilingsPanel({
           {groups.map((group) => (
             <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5" key={group.label}>
               <FolderInput aria-hidden className="h-3.5 w-3.5 shrink-0 text-orange-600" />
-              <span className="whitespace-nowrap text-sm font-bold text-slate-950">{group.label}</span>
+              <span className="min-w-0 break-words text-sm font-bold text-slate-950">{group.label}</span>
               <span
                 className={`whitespace-nowrap border border-orange-200 bg-orange-50 px-1.5 text-phx-2xs font-black tabular-nums text-orange-800 ${adminChipDepthClassName}`}
               >

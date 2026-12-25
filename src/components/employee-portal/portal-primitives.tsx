@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Card } from "@/components/ui/card";
 import { EmptyPicture } from "@/components/ui/empty-picture";
 import { cn } from "@/lib/utils";
@@ -227,17 +228,19 @@ export function PortalRecordCard({
 export function PortalRecordFields({
   fields,
 }: {
-  fields: Array<{ label: ReactNode; value: ReactNode }>;
+  /** `wide` gives a field the whole row, for a word half a phone card cannot hold ("Pharmacovigilance"). */
+  fields: Array<{ label: ReactNode; value: ReactNode; wide?: boolean }>;
 }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {fields.map((field, index) => (
-        <div className="rounded border border-slate-100 bg-slate-50 px-2.5 py-2" key={index}>
+        <div className={cn("rounded border border-slate-100 bg-slate-50 px-2.5 py-2", field.wide && "col-span-2")} key={index}>
           <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">
             {field.label}
           </dt>
           <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">
-            {field.value}
+            {/* An email address wraps after its "@" or a dot, never inside a name. */}
+            {typeof field.value === "string" && field.value.includes("@") ? <BreakableCode value={field.value} /> : field.value}
           </dd>
         </div>
       ))}

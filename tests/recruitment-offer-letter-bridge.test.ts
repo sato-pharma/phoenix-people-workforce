@@ -340,12 +340,12 @@ export function runRecruitmentOfferLetterBridgeTests() {
       "offer.candidateEmail must be rendered on BOTH the desktop row and the mobile card - it was "
         + `on the table only, and a name alone cannot tell two offers apart. Found ${shown.length}`,
     );
-    // No ellipsis, and a break that actually works on an address: an email has no space to break
-    // at, so `break-words` alone leaves it overflowing its card at 375px.
+    // No ellipsis, and it wraps after the "@" or a dot. `break-all` cut the address inside a name on a
+    // phone, so two addresses could not be told apart at a glance (25 Dec 2026).
     assert.match(
       composer,
-      /className="mt-0\.5 break-all text-xs text-slate-500">\{offer\.candidateEmail\}/,
-      "the card's address must be break-all and never truncated - a half-shown address defeats the "
+      /className="mt-0\.5 break-words text-xs text-slate-500"><BreakableCode value=\{offer\.candidateEmail\} \/>/,
+      "the card's address must wrap at its joints and never be truncated - a half-shown address defeats the "
         + "whole point of showing it, which is telling two addresses apart",
     );
   }
