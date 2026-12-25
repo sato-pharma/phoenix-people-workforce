@@ -160,6 +160,7 @@ import {
   recordingsByVisitFrom,
 } from "@/lib/phoenix-crm/server/visit-recordings";
 import { RECORDED_VISIT_REP_NOTE, type RecordingReviewStatus } from "@/lib/phoenix-crm/visit-recording-rules";
+import { signPhotoForVisit } from "@/lib/phoenix-crm/sign-photo-request";
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
 import { prepareDoubleVisitRequest, raiseDoubleVisitRequestFromVisit } from "@/lib/phoenix-crm/server/double-visit-requests";
 import { loadPlanHolidays } from "@/lib/phoenix-crm/server/plan-holidays";
@@ -802,6 +803,12 @@ export type VisitCustomerOption = {
     sharedPlaceId?: string | null;
     /** Today's receiving hours at this place, or "Does not receive this day". */
     todayWindows: string;
+    /**
+     * This clinic waits on a new signboard photo, and what to photograph differently (owner, 25 Dec 2026:
+     * "Show it on the visit", sign-photo-request.ts). Absent on every other place, on a building's point, and
+     * on a manager's form: only the territory's own rep may take the photo.
+     */
+    signboardRetake?: string;
   }>;
   /**
    * What he discussed with this customer last time, and when — null when there is no earlier visit.
@@ -1499,6 +1506,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
         capturedAt: place.capturedAt,
         sharedPlaceId: place.sharedPlaceId ?? null,
         todayWindows: describeDayWindows(place.timings, today, ramadan),
+        ...signPhotoForVisit(place, enteredAs),
       })),
       plannedToday: planned.has(customerId),
       plannedOtherDays: plannedOtherDays.get(customerId) ?? [],

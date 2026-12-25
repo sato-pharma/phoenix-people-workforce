@@ -61,6 +61,8 @@ import { VisitDetailEdit, visitDetailEditedText } from "@/components/phoenix-crm
 import { markVisitsCanBeHeld } from "@/components/phoenix-crm/visit-hold-signal";
 import { preloadVisitOutboxEngine, useHeldVisits } from "@/components/phoenix-crm/visit-outbox-client";
 import { VisitOutboxNote } from "@/components/phoenix-crm/visit-outbox-note";
+import type { ListNotice } from "@/components/phoenix-crm/list-screen-kit";
+import { SignPhotoAfterVisit } from "@/components/phoenix-crm/sign-photo-ask";
 import type { CrmStep } from "@/components/phoenix-crm/step-form";
 import { loadVisitFlowScreens, preloadVisitFlowScreens, useVisitFlowScreens } from "@/components/phoenix-crm/visit-flow-load";
 import type { VisitFormPart } from "@/components/phoenix-crm/visit-log-form";
@@ -78,6 +80,7 @@ import { movedDayReason } from "@/lib/phoenix-crm/offplan-day";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { offPlanBlock } from "@/lib/phoenix-crm/offplan-cap-rules";
+import { SIGN_PHOTO_BUTTON, signPhotosAfterVisit, type SignPhotoRequest } from "@/lib/phoenix-crm/sign-photo-request";
 import { outOfListVisitNote, unplannedKindLabel } from "@/lib/phoenix-crm/unplanned-rules";
 import type { DayActivityRow, SavedVisit, VisitCustomerOption, VisitDayView, VisitFormView, VisitRow } from "@/lib/phoenix-crm/view-types";
 import { recordingReviewRepLabel } from "@/lib/phoenix-crm/visit-recording-rules";
@@ -556,13 +559,54 @@ function VisitTable({ detail, visits }: { detail: DetailDoor; visits: ReadonlyAr
 }
 
 /** What the day screen says after a save. */
-type SavedState = { kind: "visit"; visit: SavedVisit; customerName: string } | { kind: "activity"; label: string; halfDay: boolean };
+type SavedState =
+  | { kind: "visit"; visit: SavedVisit; customerName: string; signPhotos: SignPhotoRequest[] }
+  | { kind: "activity"; label: string; halfDay: boolean }
+  /** The new signboard photo he took right after the visit. */
+  | { kind: "sign_photo"; notice: ListNotice };
+
+/** The new signboard photo being taken, over the day screen. */
+type SignPhotoStep = SignPhotoRequest & { customerName: string };
+
+/** The camera for it, from Add visit's own download (visit-flow-load.ts): never part of the day list's. */
+function SignPhotoRetake({ onBack, onDone, seatId, step, test }: { onBack: () => void; onDone: (notice: ListNotice) => void; seatId: string; step: SignPhotoStep; test: boolean }) {
+  const flow = useVisitFlowScreens();
+  if (!flow.screens) {
+    return (
+      <CrmPanel>
+        <CrmBackBar backLabel="Visits" onBack={onBack} title={SIGN_PHOTO_BUTTON} />
+        {flow.failed ? <CrmLoadError message="The camera could not open on this signal. Try again." onRetry={flow.retry} /> : <CrmLoading label="Opening the camera" />}
+      </CrmPanel>
+    );
+  }
+  const { SignboardRetakeForm } = flow.screens;
+  return (
+    <SignboardRetakeForm
+      address={step.where}
+      advice={step.advice}
+      backLabel="Visits"
+      customerName={step.customerName}
+      onBack={onBack}
+      onDone={onDone}
+      placeId={step.placeId}
+      seatId={seatId}
+      test={test}
+    />
+  );
+}
 
 function SavedNote({ onOpenList, saved }: { onOpenList?: () => void; saved: SavedState }) {
   if (saved.kind === "activity") {
     return (
       <CrmNote title={`Recorded: ${saved.label}${saved.halfDay ? " · half day" : ""}`} tone="good">
         Your manager can see the day. It changes none of your figures.
+      </CrmNote>
+    );
+  }
+  if (saved.kind === "sign_photo") {
+    return (
+      <CrmNote title={saved.notice.title} tone={saved.notice.tone}>
+        {saved.notice.message}
       </CrmNote>
     );
   }
@@ -1295,6 +1339,7 @@ export function VisitsTab({
   const [visitDay, setVisitDay] = useState<string | null>(null);
   const [step, setStep] = useState<AddStep | null>(null);
   const [saved, setSaved] = useState<SavedState | null>(null);
+  const [signPhoto, setSignPhoto] = useState<SignPhotoStep | null>(null);
   const day = useCrmGet<VisitDayView>(crmUrl("/api/phoenix-crm/visits", { date, seatId, test }), "day");
   const view = day.data;
   // What this phone is holding for this territory (visit-resend-rules.ts), and the one he chose to log again.
@@ -1369,6 +1414,7 @@ export function VisitsTab({
     setHandoffSeen(handoff);
     if (handoff && !holdsWork(step)) {
       setSaved(null);
+      setSignPhoto(null);
       setDate(null);
       setStep({ name: "open", customerId: handoff.customerId, customerName: handoff.customerName });
       if (form.data) form.reload();
@@ -1383,6 +1429,7 @@ export function VisitsTab({
     setSeenNonce(nonce);
     if (nonce > 0 && step === null) {
       setSaved(null);
+      setSignPhoto(null);
       setDate(null);
       setStep({ name: "start" });
       if (form.data) form.reload();
@@ -1392,7 +1439,7 @@ export function VisitsTab({
     if (seenNonce > 0) onAddHandled?.();
   }, [onAddHandled, seenNonce]);
 
-  const working = step !== null;
+  const working = step !== null || signPhoto !== null;
   useEffect(() => {
     onWorkChange?.(working);
   }, [onWorkChange, working]);
@@ -1438,7 +1485,8 @@ export function VisitsTab({
         waitingIds={waitingCustomerIds(held, seatId)}
         onSaved={(visit, customerName) => {
           closeFlow();
-          setSaved({ kind: "visit", visit, customerName });
+          const places = form.data?.customers.find((customer) => customer.customerId === visit.customerId)?.places ?? [];
+          setSaved({ kind: "visit", visit, customerName, signPhotos: signPhotosAfterVisit(visit, places) });
           setDate(null);
           day.reload();
           // It is not on this day at all — it is in My single visits, which is a sibling panel.
@@ -1448,6 +1496,23 @@ export function VisitsTab({
         resource={form}
         seatId={seatId}
         step={step}
+        test={test}
+      />
+    );
+  }
+
+  if (signPhoto) {
+    return (
+      <SignPhotoRetake
+        onBack={() => setSignPhoto(null)}
+        onDone={(notice) => {
+          setSignPhoto(null);
+          setSaved({ kind: "sign_photo", notice });
+          // The form still holds the request he has just answered.
+          form.reload();
+        }}
+        seatId={seatId}
+        step={signPhoto}
         test={test}
       />
     );
@@ -1543,6 +1608,13 @@ export function VisitsTab({
         {saved ? (
           <div className="px-4 pt-4 sm:px-5">
             <SavedNote onOpenList={onOpenList} saved={saved} />
+            {saved.kind === "visit" ? (
+              <SignPhotoAfterVisit
+                customerName={saved.customerName}
+                onTake={(request) => setSignPhoto({ ...request, customerName: saved.customerName })}
+                requests={saved.signPhotos}
+              />
+            ) : null}
           </div>
         ) : null}
 
