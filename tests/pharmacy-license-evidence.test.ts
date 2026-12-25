@@ -567,14 +567,10 @@ export async function runPharmacyLicenseEvidenceTests() {
       new URL("../src/lib/direct-orders/pharmacy-validation.ts", import.meta.url),
       "utf8",
     );
-    const licenceSigning = validationSource.slice(
-      validationSource.indexOf("const licensePath = row.license_storage_path"),
-      validationSource.indexOf("licenseUrl = signedLicense?.signedUrl"),
-    );
-    assert.ok(licenceSigning.length > 0, "the licence signing block must still exist");
-    assert.match(
+    const licenceSigning = [...validationSource.matchAll(/signedLink\((.+), row\.license_storage_path\)/g)].map((call) => call[1]);
+    assert.deepEqual(
       licenceSigning,
-      /\.from\(PHARMACY_LICENSE_BUCKET\)/,
+      ["PHARMACY_LICENSE_BUCKET"],
       "the licence must be signed from the licence bucket — `storage_bucket` on that row describes the STOREFRONT photo and always will",
     );
 
