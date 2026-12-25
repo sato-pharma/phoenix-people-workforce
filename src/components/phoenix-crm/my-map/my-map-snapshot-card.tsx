@@ -205,7 +205,7 @@ export function MyMapSnapshotView({
             <ul aria-label="What the colours mean" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
               {(["AM", "PM", "Pharmacy"] as const).map((layer) => (
                 <li className="flex items-center gap-1.5 text-phx-xs font-semibold text-slate-600" key={layer}>
-                  <span aria-hidden className="inline-block h-2.5 w-2.5" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
+                  <span aria-hidden className="phx-light-island inline-block h-2.5 w-2.5" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
                   {layer === "Pharmacy" ? "Pharmacies" : layer}
                 </li>
               ))}

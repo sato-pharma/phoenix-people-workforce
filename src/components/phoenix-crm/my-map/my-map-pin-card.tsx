@@ -47,7 +47,7 @@ export function customerMeta(customer: MyMapCustomer, pin: MyMapPin | null): str
 export function MyMapLayerTag({ layer }: { layer: MyMapPin["layer"] }) {
   return (
     <>
-      <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 self-center" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
+      <span aria-hidden className="phx-light-island inline-block h-2.5 w-2.5 shrink-0 self-center" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
       <CrmPill tone="info">{MY_MAP_LAYER_LABEL[layer]}</CrmPill>
     </>
   );

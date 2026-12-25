@@ -130,11 +130,44 @@
       [class*="bg-emerald-"],
       [class*="bg-rose-"],
       [class*="from-"],
+      [style*="background-color"],
       [style*="linear-gradient"]
-    ):not(.phx-honour-strip *, .phx-sigcard *, nav *) {
+    ):not(.phx-honour-strip *, .phx-sigcard *, nav *, [style*="width"]) {
     background-color: transparent !important;
     background-image: var(--phx-line-edge) !important;
     box-shadow: none !important;
+  }
+
+  /* The short line at the foot of a figure card (Incentive's Base salary was blue, Basic salary violet). */
+  html.dark .employee-portal-shell .h-1.w-12[style*="linear-gradient"] {
+    background: linear-gradient(90deg, #a1250f, #ce4717 45%, #f7a159) !important;
+  }
+
+  /* ── The band under a page's name ───────────────────────────────────────────────────────────────
+     Its navy edge and the blue light in its corner were the last cold colours on every page. The grid
+     stays, with the wings' own orange at the top right. */
+  html.dark .employee-portal-command-header.employee-portal-command-grid {
+    border-color: var(--phx-line, #2c2c31);
+    background-image:
+      radial-gradient(120% 150% at 88% -35%, rgba(206, 71, 23, 0.16), transparent 44%),
+      linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 28px 28px, 28px 28px;
+  }
+
+  /* A chart's axis words carry their slate as an inline fill, which no attribute rule reaches. */
+  html.dark .employee-portal-shell .recharts-cartesian-axis-tick-value {
+    fill: var(--phx-ink-faint, #b39d91) !important;
+  }
+
+  /* The palest step of a hue is a dark panel here, so a word written in it (the count on a chosen orange
+     tab) vanished. As words it is only ever used on a filled ground: it stays pale. */
+  html.dark .employee-portal-shell
+    :is(
+      .text-orange-50, .text-orange-100, .text-orange-200, .text-amber-200, .text-rose-100, .text-rose-200,
+      .text-red-100, .text-emerald-200, .text-sky-100, .text-sky-200, .text-indigo-200
+    ) {
+    color: #f9dcc4;
   }
 
   /* A row whose edge is its own border, not a separate rule (the Line · Joined · Reports to row). */

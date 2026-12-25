@@ -31,7 +31,7 @@ export const AreaList = memo(function AreaList({ onPick, picked, view }: { onPic
             </span>
             <span className="mt-1.5 flex items-center gap-3">
               <span aria-hidden="true" className="h-1.5 min-w-0 flex-1 bg-slate-100">
-                <span className="block h-full" style={{ backgroundColor: achievementHex(area.achievement), width: `${columnShare(area.value, most) * 100}%` }} />
+                <span className="phx-light-island block h-full" style={{ backgroundColor: achievementHex(area.achievement), width: `${columnShare(area.value, most) * 100}%` }} />
               </span>
               <span className={cn("shrink-0 text-xs font-bold tabular-nums", achievementTone(area.achievement))}>
                 {area.achievement === null ? "No target" : formatPct(area.achievement)}
@@ -71,7 +71,7 @@ export const PeopleOut = memo(function PeopleOut({ day, minute, onPick, picked }
 export function Swatch({ colour, label }: { colour: string; label: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span aria-hidden="true" className="inline-block size-3 shrink-0" style={{ backgroundColor: colour }} />
+      <span aria-hidden="true" className="phx-light-island inline-block size-3 shrink-0" style={{ backgroundColor: colour }} />
       {label}
     </span>
   );
