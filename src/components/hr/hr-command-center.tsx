@@ -70,14 +70,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { HrCommandCharts } from "@/components/hr/hr-command-charts";
 import { HrMyRecord } from "@/components/hr/hr-my-record";
 import { HrOnVacationToday } from "@/components/hr/hr-on-vacation-today";
 import { HrTodayPanel } from "@/components/hr/hr-today-panel";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
 import { PhoenixIdentityStrip } from "@/components/phoenix-signature-card/PhoenixIdentityStrip";
 import { type HrFunctionKey } from "@/lib/auth/hr-functions";
 import type { HrCommandCenterData, HrCommandGroup, HrCommandTile } from "@/lib/hr/command-center";
@@ -323,6 +321,7 @@ function HiredWindowPicker({ window: current }: { window: { fromIso: string; toI
 export function HrCommandCenter({
   data,
   identity,
+  notices,
 }: {
   data: HrCommandCenterData;
   /**
@@ -331,6 +330,8 @@ export function HrCommandCenter({
    * strip and the chip can never disagree about whose account this is.
    */
   identity: HrCommandCenterIdentity;
+  /** The home page's two notices, decided and drawn by the server with the page: `<HomeNoticeCards />`. */
+  notices: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(false);
@@ -480,8 +481,7 @@ export function HrCommandCenter({
         title={identity.roleLabel}
       />
 
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      {notices}
 
       {/* ── Who is on a vacation today, by name (owner, 2026-09-29). It is the same kind of fact as
           the day panel — today's reality rather than a monthly figure — and it sits above the
