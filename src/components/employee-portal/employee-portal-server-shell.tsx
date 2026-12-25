@@ -14,6 +14,7 @@ import { displayTitleForAccount } from "@/lib/auth/account-job-titles";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isForbiddenError } from "@/lib/auth/server";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
+import { PORTAL_MENU_COOKIE, portalMenuOpenFrom } from "@/lib/employee-portal/portal-menu-cookie";
 import { getEmployeePortalShellData } from "@/lib/employee-portal/service";
 import { isNavItemLockedFor, resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
 import { portalRowsFor, recentModuleLaunches, tellAboutLaunchesAfterResponse } from "@/lib/navigation/module-launch-store";
@@ -164,8 +165,9 @@ export async function EmployeePortalServerShell({
   // An ordinary browser carries neither, so the web portal renders exactly as before. This is a
   // display hint, never a credential — see NATIVE_WEB_APP_SHELL_COOKIE and
   // phoenixNativeClientUserAgentMarker.
+  const cookieStore = await cookies();
   const appShell =
-    (await cookies()).get(NATIVE_WEB_APP_SHELL_COOKIE)?.value === "1" ||
+    cookieStore.get(NATIVE_WEB_APP_SHELL_COOKIE)?.value === "1" ||
     (requestHeaders.get("user-agent") ?? "").includes(phoenixNativeClientUserAgentMarker);
   const lockedModuleForPage = lockedModuleKeys.length
     ? resolveLockedModuleForPath(requestedPath, lockedModuleKeys)
@@ -189,6 +191,7 @@ export async function EmployeePortalServerShell({
         data={data}
         disableSessionGuard={disableSessionGuard}
         lockedModuleKeys={lockedModuleKeys}
+        menuOpen={portalMenuOpenFrom(cookieStore.get(PORTAL_MENU_COOKIE)?.value)}
         newPages={pagesStillNew(launches)}
         visibility={visibility}
       >

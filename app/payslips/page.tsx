@@ -1,4 +1,5 @@
 import { WalletCards } from "lucide-react";
+import { cookies } from "next/headers";
 
 import { AdminInsightChip, AdminPageHero } from "@/components/admin/admin-design-system";
 import { MedicalRepPayrollPage } from "@/components/employee-portal/employee-portal-dashboard-dynamic";
@@ -13,6 +14,7 @@ import { employeeHasActiveDeviceMapping } from "@/lib/attendance/device-user-map
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
+import { PORTAL_MENU_COOKIE, portalMenuOpenFrom } from "@/lib/employee-portal/portal-menu-cookie";
 import { getPayslipPortalData } from "@/lib/employee-portal/service";
 import { pushIdentityOf } from "@/lib/notifications/push-identity";
 import { personalMailboxConnected } from "@/lib/personal-mailbox/service";
@@ -114,8 +116,10 @@ export default async function PayslipsPage() {
     );
   }
 
+  const menuOpen = portalMenuOpenFrom((await cookies()).get(PORTAL_MENU_COOKIE)?.value);
+
   return (
-    <EmployeePortalChrome data={{ ...data, mailboxConnected, pushHrId: pushIdentityOf(access) }} visibility={visibility}>
+    <EmployeePortalChrome data={{ ...data, mailboxConnected, pushHrId: pushIdentityOf(access) }} menuOpen={menuOpen} visibility={visibility}>
       {/* Same name, badge and look as /employee-portals/payslips, which a rep reaches from the
           sidebar — a payslip notification lands here instead, and must not open a different page. */}
       <EmployeePortalPageShell

@@ -21,6 +21,7 @@ import {
   waitingQueues,
   type PortalChromeSection,
 } from "../src/lib/employee-portal/portal-chrome.ts";
+import { PORTAL_MENU_COOKIE, portalMenuCookie, portalMenuOpenFrom } from "../src/lib/employee-portal/portal-menu-cookie.ts";
 import { shownDefaultBottomNavHrefs } from "../src/components/employee-portal/employee-portal-nav-registry.ts";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -276,7 +277,34 @@ export function runPortalGodmodeChromeTests() {
   //
   // Both are pinned: each is a one-line default a later edit could flip in passing, and neither
   // failure shows up in a test that only renders the markup.
-  assert.match(layout, /function getEmployeeSidebarCollapsedServerSnapshot\(\) \{\s*return true;/, "the rail is collapsed by default");
+  assert.equal(portalMenuOpenFrom(undefined), false, "the rail is collapsed by default");
+  assert.equal(portalMenuOpenFrom("anything else"), false, "and for a cookie nobody here wrote");
+  assert.match(layout, /menuOpen = false,/, "a page that says nothing draws it collapsed");
+
+  // THE MENU ARRIVES AS THIS BROWSER LEFT IT (owner, 25 Dec 2026: "fix the side menu"). Its state lives in the
+  // browser's storage, so the server drew every page folded and the menu opened a second later, narrowing the
+  // page and moving everything on it. The browser repeats it in a cookie, and the server draws it that way.
+  assert.match(
+    layout,
+    /useSyncExternalStore\(\s*subscribeToEmployeeSidebarCollapsed,\s*getEmployeeSidebarCollapsedSnapshot,\s*\(\) => !menuOpen,\s*\);/,
+    "the first drawing is the server's: the state the cookie gave, never a fixed one",
+  );
+  assert.match(layout, /useEffect\(\(\) => tellServerAboutEmployeeSidebar\(collapsed\), \[collapsed\]\);/, "every page and every fold tells the server, so an old choice reaches it on the first visit");
+  assert.match(layout, /document\.cookie = portalMenuCookie\(!collapsed, window\.location\.protocol === "https:"\);/, "in the one cookie, written the one way");
+  assert.match(layout, /<EmployeePortalSidebar activePathOverride=\{activePathOverride\} menuOpen=\{menuOpen\} visibility=\{visibility\} \/>/, "the frame hands the menu what the server read");
+  for (const [page, read] of [
+    ["../src/components/employee-portal/employee-portal-server-shell.tsx", "menuOpen={portalMenuOpenFrom(cookieStore.get(PORTAL_MENU_COOKIE)?.value)}"],
+    ["../app/payslips/page.tsx", "portalMenuOpenFrom((await cookies()).get(PORTAL_MENU_COOKIE)?.value)"],
+  ] as const) {
+    assert.ok(stripComments(readFileSync(new URL(page, import.meta.url), "utf8")).includes(read), `${page} draws the frame with the menu as it was left`);
+  }
+  for (const open of [true, false]) {
+    const [pair = "", ...attributes] = portalMenuCookie(open, true).split("; ");
+    assert.equal(pair.split("=")[0], PORTAL_MENU_COOKIE);
+    assert.equal(portalMenuOpenFrom(pair.split("=")[1]), open, "what the browser writes is what the server reads");
+    assert.deepEqual(attributes, ["path=/", "max-age=31536000", "samesite=lax", "secure"], "on every page, for a year, on this site only");
+  }
+  assert.ok(!portalMenuCookie(true, false).includes("secure"), "a local copy of the app, without https, keeps it too");
   assert.match(layout, /return stored === null \? true : stored === "true";/, "a device with no stored fold opens the rail collapsed");
   assert.match(menu, /const collapsedSections = collapsePreferenceSet \? storedCollapsedSections : defaultCollapsedSections;/, "the default fold set applies only until this device chooses");
   assert.match(

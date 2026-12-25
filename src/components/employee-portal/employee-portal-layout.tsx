@@ -144,6 +144,7 @@ import {
   togglePinnedHref,
   waitingQueues,
 } from "@/lib/employee-portal/portal-chrome";
+import { portalMenuCookie } from "@/lib/employee-portal/portal-menu-cookie";
 import {
   readStoredListNow,
   useCollapsePreferenceSet,
@@ -206,8 +207,13 @@ function getEmployeeSidebarCollapsedSnapshot() {
   }
 }
 
-function getEmployeeSidebarCollapsedServerSnapshot() {
-  return true;
+/** Repeats the menu's state for the server, which draws the next page with it (portal-menu-cookie.ts). */
+function tellServerAboutEmployeeSidebar(collapsed: boolean) {
+  try {
+    document.cookie = portalMenuCookie(!collapsed, window.location.protocol === "https:");
+  } catch {
+    // Cookies refused: the next page is drawn folded and opens by itself, as it always did.
+  }
 }
 
 /** Fold or unfold the desktop sidebar — from its buttons and from the `[` shortcut alike. */
@@ -2024,9 +2030,12 @@ export function EmployeePortalTopNav({
 
 export function EmployeePortalSidebar({
   activePathOverride,
+  menuOpen = false,
   visibility,
 }: {
   activePathOverride?: string;
+  /** How this browser left the menu, read by the server from its cookie: what the page is drawn with. */
+  menuOpen?: boolean;
   visibility: EmployeePortalNavVisibility;
 }) {
   const currentPathname = usePathname();
@@ -2036,8 +2045,9 @@ export function EmployeePortalSidebar({
   const collapsed = useSyncExternalStore(
     subscribeToEmployeeSidebarCollapsed,
     getEmployeeSidebarCollapsedSnapshot,
-    getEmployeeSidebarCollapsedServerSnapshot,
+    () => !menuOpen,
   );
+  useEffect(() => tellServerAboutEmployeeSidebar(collapsed), [collapsed]);
   const [filter, setFilter] = useState("");
   const [pinnedHrefs, setPinnedHrefs] = useBottomNavPreference();
   const lockedModuleKeys = useLockedModuleKeys();
@@ -2374,6 +2384,7 @@ export function EmployeePortalChrome({
   data,
   disableSessionGuard = false,
   lockedModuleKeys,
+  menuOpen,
   newPages,
   visibility,
 }: {
@@ -2396,6 +2407,8 @@ export function EmployeePortalChrome({
    * would not look broken; it would look UNLOCKED, which is the one thing this must never show.
    */
   lockedModuleKeys?: readonly string[];
+  /** Whether this browser left the desktop menu open (portal-menu-cookie.ts); folded when nobody says. */
+  menuOpen?: boolean;
   /** The pages live for less than 72 hours, for the small dot (new-page-dot.tsx). */
   newPages?: readonly NewPage[];
   visibility: EmployeePortalNavVisibility;
@@ -2614,7 +2627,7 @@ export function EmployeePortalChrome({
           />
         )}
         <div className="relative mx-auto flex w-full max-w-[1580px] items-start gap-4 px-3 py-4 sm:px-4 sm:py-5 lg:gap-4 lg:py-7 lg:pl-8 lg:pr-4">
-          {focusMode ? null : <EmployeePortalSidebar activePathOverride={activePathOverride} visibility={visibility} />}
+          {focusMode ? null : <EmployeePortalSidebar activePathOverride={activePathOverride} menuOpen={menuOpen} visibility={visibility} />}
           <div className="flex min-w-0 flex-1 flex-col">
             {/* pb-[8.5rem] clears the phone bar AND the action button floating above it. It must
                 match the .employee-portal-mobile-safe rule in enterprise-shell.tsx, which only
