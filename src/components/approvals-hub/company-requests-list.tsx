@@ -190,7 +190,7 @@ export function CompanyRequestsList({ items, emptyLabel, exportTitle, exportShee
                   {item.requestDate ? ` · ${cairoDate(item.requestDate)}` : ""}
                 </p>
               </div>
-              <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+              <div className="flex max-w-full flex-wrap items-center gap-2">
                 <span
                   className={`rounded-full px-2 py-0.5 text-phx-2xs font-black uppercase tracking-wide ${TONE_CLASSES[item.statusTone]}`}
                 >

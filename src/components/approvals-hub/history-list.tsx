@@ -172,7 +172,7 @@ export function HistoryList({ items, emptyLabel, exportTitle, exportSheetName, s
                   {showDecidedBy && item.decidedByName ? ` · Decided by ${item.decidedByName}` : ""}
                 </p>
               </div>
-              <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+              <div className="flex max-w-full flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2 py-0.5 text-phx-2xs font-black uppercase tracking-wide ${decisionPill(item.decision)}`}>
                   {item.decision}
                 </span>
