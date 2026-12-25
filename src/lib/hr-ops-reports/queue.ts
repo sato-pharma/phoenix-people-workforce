@@ -10,7 +10,7 @@
 
 import { parsePeriodKey, periodEnd, periodTitle } from "./periods";
 import { reportProgress, type ReportProgress } from "./rules";
-import { getLinesForReports, listReports } from "./store";
+import { getAnswerableLinesForReports, getLinesForReports, listReports } from "./store";
 import { HR_OPS_STATUS_LABELS, type HrOpsReportKind, type HrOpsReportRow, type HrOpsReportStatus } from "./types";
 
 /** How many of the newest reports the Overview's chart plots. */
@@ -30,9 +30,15 @@ export type HrOpsQueueReport = {
   progress: ReportProgress;
 };
 
-export type HrOpsReportsQueue = {
+/**
+ * A report as the landing page counts it. It has no `total` and no `carried`: only the rows with a flag or a review
+ * are read for it, so those two would be wrong. The report's own page reads every row and shows them.
+ */
+export type HrOpsQueueWork = Omit<HrOpsQueueReport, "progress"> & { progress: Omit<ReportProgress, "carried" | "total"> };
+
+export type HrOpsReportsQueue<Report extends HrOpsQueueWork = HrOpsQueueWork> = {
   /** Newest first: every report still open, then the most recent decided ones up to the chart's reach. */
-  reports: HrOpsQueueReport[];
+  reports: Report[];
   summary: {
     /** Reports still with her. */
     inReview: number;
@@ -62,7 +68,7 @@ function shortLabel(report: Pick<HrOpsReportRow, "kind" | "period_key">): string
 export function buildQueue(
   reports: readonly HrOpsReportRow[],
   lines: ReadonlyArray<{ report_id: string } & Parameters<typeof reportProgress>[0][number]>,
-): HrOpsReportsQueue {
+): HrOpsReportsQueue<HrOpsQueueReport> {
   const byReport = new Map<string, Array<Parameters<typeof reportProgress>[0][number]>>();
   for (const line of lines) {
     const list = byReport.get(line.report_id) ?? [];
@@ -112,12 +118,28 @@ export async function loadReportList(input: { limit?: number } = {}): Promise<Hr
  * The live queue. Throws when the tables cannot be read (a 503 HrOpsReportsError when they do not
  * exist yet) — the Overview's `safe()` turns that into "Daily & Weekly Reports could not be read",
  * never into a zero.
+ *
+ * It read every row of up to 40 reports to count about one in ten (25 Dec 2026: 8,539 rows, ten requests one after
+ * another, 2.4 s, more with every report). It reads the rows that count.
  */
 export async function loadHrOpsReportsQueue(): Promise<HrOpsReportsQueue> {
   const recent = await listReports({ limit: 40 });
   const open = recent.filter((report) => report.status !== "decided");
   const decided = recent.filter((report) => report.status === "decided").slice(0, Math.max(0, QUEUE_CHART_REPORTS - open.length));
   const chosen = [...open, ...decided].sort((left, right) => right.period_key.localeCompare(left.period_key) || right.built_at.localeCompare(left.built_at));
-  const lines = await getLinesForReports(chosen.map((report) => report.id), LINE_FACTS, true);
-  return buildQueue(chosen, lines as unknown as Parameters<typeof buildQueue>[1]);
+  const lines = await getAnswerableLinesForReports(chosen.map((report) => report.id), LINE_FACTS);
+  const { reports, summary } = buildQueue(chosen, lines as unknown as Parameters<typeof buildQueue>[1]);
+  return {
+    reports: reports.map(({ progress, ...report }) => ({
+      ...report,
+      progress: {
+        decided: progress.decided,
+        flagged: progress.flagged,
+        reviewed: progress.reviewed,
+        toDecide: progress.toDecide,
+        toReview: progress.toReview,
+      },
+    })),
+    summary,
+  };
 }

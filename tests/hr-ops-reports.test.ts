@@ -630,8 +630,8 @@ function testDecidedElsewhere() {
   const queueSource = code("src/lib/hr-ops-reports/queue.ts");
   assert.equal(
     (queueSource.match(/getLinesForReports\(.*, LINE_FACTS, true\)/g) ?? []).length,
-    2,
-    "both of the queue's reads ask for the marks",
+    1,
+    "the report list asks for the marks; the landing page's read always has them (tests/hr-operations-overview.test.ts)",
   );
   assert.match(code("src/lib/hr-ops-reports/review.ts"), /withDecidedElsewhere\(/);
   assert.match(code("src/lib/hr-ops-reports/decide.ts"), /settleOtherReports\(/, "deciding a day settles the other report that held it");
