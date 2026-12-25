@@ -23,6 +23,7 @@ import {
   readListedDaysSharingSettledWeeks,
   recentDoubleVisitDays,
   SETTLED_WEEK_READ_LIMITS,
+  settledWeekStretches,
   startFocusDayReaders,
   type DoubleVisitDayReaders,
   type MirrorVisitRow,
@@ -445,14 +446,15 @@ async function runSettledWeekTests() {
     }
   }
 
-  // Each settled week is read once, whole, whoever asks. Everything from 21 Sep is read live on every open.
+  // Each settled week is read once, whole, whoever asks, and the weeks nobody holds come back together. Everything
+  // from 21 Sep is read live on every open.
   _resetSharedReadCache();
   const firstManager: DoorFilter[] = [];
   await shareOver(MONTH, ["2026-09-02", "2026-09-03", "2026-09-08", "2026-09-15", "2026-09-22", "2026-09-28"], firstManager);
   assert.deepEqual(
     firstManager.filter((call) => !call.visitDates).map((call) => [call.dateFrom, call.dateTo]).sort(),
-    [["2026-08-31", "2026-09-06"], ["2026-09-07", "2026-09-13"], ["2026-09-14", "2026-09-20"]],
-    "the first manager reads each settled week whole, a Monday to a Sunday",
+    [["2026-08-31", "2026-09-20"]],
+    "RED the first manager reads his three settled weeks in one request, a Monday to a Sunday",
   );
   assert.deepEqual(firstManager.flatMap((call) => call.visitDates ?? []), ["2026-09-22", "2026-09-28"], "and his recent days live");
   const secondManager: DoorFilter[] = [];
@@ -460,6 +462,32 @@ async function runSettledWeekTests() {
   assert.deepEqual(secondManager.flatMap((call) => call.visitDates ?? []), ["2026-09-28"], "another manager asks only for the recent day");
   assert.equal(secondManager.length, 1, "and for no settled week");
   assert.deepEqual([...new Set(second.map((row) => row.visit_date))].sort(), ["2026-09-03", "2026-09-07", "2026-09-28"], "a week's other days stay out of his rows");
+
+  // Each week is kept on its own: the next manager asks only for the one nobody holds. A week that came along between
+  // two asked-for ones is not kept, so it is asked for when somebody wants it.
+  _resetSharedReadCache();
+  await shareOver(MONTH, ["2026-09-08"]);
+  const missingOne: DoorFilter[] = [];
+  const three = await shareOver(MONTH, ["2026-09-02", "2026-09-08", "2026-09-15"], missingOne);
+  assert.deepEqual(missingOne.map((call) => [call.dateFrom, call.dateTo]), [["2026-08-31", "2026-09-20"]], "RED one request for the two he lacks");
+  assert.deepEqual(three, await readListedDayRuns(["2026-09-02", "2026-09-08", "2026-09-15"], WINDOW, async (filter) => doorRead(MONTH, filter)), "RED and no visit is counted twice for a week that came along");
+  const heldNow: DoorFilter[] = [];
+  await shareOver(MONTH, ["2026-09-02", "2026-09-08", "2026-09-15"], heldNow);
+  assert.deepEqual(heldNow, [], "RED and all three are held for the hour");
+
+  // Two managers opening at once share what the first asked for.
+  _resetSharedReadCache();
+  const atOnce: DoorFilter[] = [];
+  const [one, two] = await Promise.all([shareOver(MONTH, ["2026-09-02", "2026-09-08"], atOnce), shareOver(MONTH, ["2026-09-08"], atOnce)]);
+  assert.equal(atOnce.length, 1, "RED the second waits for the first's read");
+  assert.deepEqual(two, one.filter((row) => row.visit_date === "2026-09-08"), "and gets his own day of it");
+
+  // A stretch is a quarter at most, so a year is four requests and none grows with the calendar.
+  const mondays = Array.from({ length: 49 }, (_, at) => new Date(Date.UTC(2026, 0, 5 + at * 7)).toISOString().slice(0, 10));
+  assert.deepEqual(settledWeekStretches([...mondays].reverse()).map((stretch) => stretch.length), [13, 13, 13, 10], "RED every week once, in order, thirteen at most");
+  assert.deepEqual(settledWeekStretches(mondays).flat(), mondays);
+  assert.deepEqual(settledWeekStretches(["2026-01-05", "2026-03-30", "2026-04-06"]), [["2026-01-05", "2026-03-30"], ["2026-04-06"]], "a stretch is measured by the calendar, not by how many weeks it holds");
+  assert.deepEqual(settledWeekStretches([]), []);
 
   // Up to an hour late, never later: his word, pinned to the millisecond.
   assert.equal(SETTLED_WEEK_READ_LIMITS.ttlMs, 3_600_000, "the owner chose one hour on 3 Nov 2026");
