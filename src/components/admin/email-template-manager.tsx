@@ -29,6 +29,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { codeOrWords, humanizeCode } from "@/lib/format/code-label";
 import { plural } from "@/lib/format/plural";
 
@@ -912,8 +913,8 @@ export function EmailTemplateManager({
                     <span className="text-phx-xs font-black uppercase tracking-[0.24em] text-[#FB923C]">{systemIdentity.appName} HR System</span>
                     <LockedHint label="Brand line shared by every system email." />
                   </div>
-                  <input
-                    className="mt-2 w-full border-0 bg-transparent text-[25px] font-black leading-tight text-white outline-none placeholder:text-phx-ink-soft"
+                  <WrappingInput
+                    className="mt-2 min-h-0 border-0 bg-transparent p-0 text-[25px] font-black leading-tight text-white focus:ring-0 placeholder:text-phx-ink-soft"
                     onChange={(event) => updateDraft("subject", event.target.value)}
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => dropVariable(event, "subject")}
@@ -923,8 +924,8 @@ export function EmailTemplateManager({
                     title="This headline is also the subject employees see in their inbox."
                     value={draft.subject}
                   />
-                  <input
-                    className="mt-2 w-full border-0 bg-transparent text-sm text-[#DBEAFE] outline-none placeholder:text-phx-ink-2"
+                  <WrappingInput
+                    className="mt-2 min-h-0 border-0 bg-transparent p-0 text-sm text-[#DBEAFE] focus:ring-0 placeholder:text-phx-ink-2"
                     onChange={(event) => updateDraft("previewText", event.target.value)}
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => dropVariable(event, "previewText")}
@@ -957,8 +958,8 @@ export function EmailTemplateManager({
                     variables={templateVariables}
                   />
                   <div className="px-5 py-3" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
-                    <input
-                      className="w-full border-0 bg-transparent text-phx-lg text-[#111827] outline-none placeholder:text-phx-ink-faint"
+                    <WrappingInput
+                      className="min-h-0 border-0 bg-transparent p-0 text-phx-lg text-[#111827] focus:ring-0 placeholder:text-phx-ink-faint"
                       onChange={(event) => updateDraft("closingText", event.target.value)}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={(event) => dropVariable(event, "closingText")}
@@ -984,7 +985,7 @@ export function EmailTemplateManager({
               <details className={cn(adminSoftPanelClassName, "p-4")}>
                 <summary className="cursor-pointer text-sm font-black text-phx-ink">More settings (internal name, plain text copy)</summary>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <Field label="Friendly email name"><Input value={draft.templateName} onChange={(event) => updateDraft("templateName", event.target.value)} /></Field>
+                  <Field label="Friendly email name"><WrappingInput value={draft.templateName} onChange={(event) => updateDraft("templateName", event.target.value)} /></Field>
                 </div>
                 <div className="mt-3">
                   <Field label="Plain text copy (generated automatically from the email body)">

@@ -80,6 +80,7 @@ export function SalaryReportTable({
     <>
       <div className="border border-phx-line bg-white">
         <PortalResponsiveDataList
+          breakpoint="xl"
           empty={
             <p className="px-4 py-8 text-center text-sm text-text-secondary">No salary rows match the current filters.</p>
           }
@@ -114,6 +115,7 @@ export function SalaryReportTable({
           }}
           renderTable={() => (
             <PortalDesktopTable
+              breakpoint="xl"
               cols={
                 <colgroup>
                   <col className="w-[14.2%]" />

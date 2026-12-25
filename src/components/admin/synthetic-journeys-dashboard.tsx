@@ -405,7 +405,7 @@ pnpm run synthetic:save-report`}
                     <p className="min-w-0 break-words text-sm font-black text-slate-900">{result.journeyName}</p>
                     <StatusPill status={result.status} />
                   </div>
-                  <p className="break-words font-mono text-xs text-slate-500">{result.route}</p>
+                  <p className="break-words font-mono text-xs text-slate-500"><BreakableCode value={result.route} /></p>
                   <p className="text-xs text-slate-600">{formatDuration(result.durationMs)} · {formatDateTime(result.createdAt)}</p>
                   {result.failureReason ? <p className="break-words text-xs text-slate-700">{result.failureReason}</p> : null}
                   {result.recommendation ? <p className="break-words text-xs text-slate-500">{result.recommendation}</p> : null}

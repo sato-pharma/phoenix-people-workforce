@@ -329,7 +329,7 @@ export function runDirectOrderInvoicePrefillTests() {
     );
     assert.match(
       capture,
-      /placeholder=\{line\.read\.qty == null \? "not read — type it" : undefined\}/,
+      /placeholder=\{line\.read\.qty == null \? "Not read" : undefined\}/,
       "a quantity that did not read must be TYPEABLE, not a dead line: the product matched, so only one number is missing and the rest of the reading is still worth having",
     );
     assert.match(

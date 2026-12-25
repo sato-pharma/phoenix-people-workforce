@@ -159,7 +159,7 @@ function ScreeningAnswersCell({ row }: { row: CvLibraryRow }) {
       {/* Two questions can carry the same wording (a retired one and its replacement), so the wording is no key. */}
       {row.screeningAnswers.map((entry, index) => (
         <div className="mb-1.5 last:mb-0" key={index}>
-          <div className="break-words text-phx-2xs font-bold uppercase tracking-wider text-slate-400">
+          <div className="break-words text-phx-xs font-bold text-slate-500">
             {entry.label}
           </div>
           <div className="break-words font-semibold text-phx-ink">{entry.answer}</div>

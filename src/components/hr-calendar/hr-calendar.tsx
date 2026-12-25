@@ -527,7 +527,7 @@ export function HrCalendar({ canPrintCards, initialData, initialError, quality }
               <Input
                 className="pl-9"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Name, HR ID, manager"
+                placeholder="Name or ID"
                 value={query}
               />
             </span>
