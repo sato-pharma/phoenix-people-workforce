@@ -296,9 +296,9 @@ function detailText(customer: ListCustomer, variant: CustomerListVariant): strin
   return placesDaysText(customer);
 }
 
-/** The phone card's one meta line: the list and the grade, the two the table gives their own ink. */
+/** The card's one meta line: the speciality the table has a column for, then the list and the grade. */
 function cardMetaText(customer: ListCustomer): string {
-  return `${listText(customer.listType)} · ${listRowFacts(customer).grade.text}`;
+  return [customer.speciality?.trim(), listText(customer.listType), listRowFacts(customer).grade.text].filter(Boolean).join(" · ");
 }
 
 /**
@@ -878,9 +878,12 @@ export function CustomerListBoard({
                               text={variant === "dropped" ? detailText(customer, variant) : listRowFacts(customer).address.text}
                             />
                           </p>
-                          <p className="break-words text-xs font-semibold leading-5 text-slate-500" dir="auto">
-                            {listRowFacts(customer).brick.text}
-                          </p>
+                          {/* An unvalidated customer owes both, and one "Set when you validate" says so for the two. */}
+                          {listRowFacts(customer).brick.text === listRowFacts(customer).address.text ? null : (
+                            <p className="break-words text-xs font-semibold leading-5 text-slate-500" dir="auto">
+                              {listRowFacts(customer).brick.text}
+                            </p>
+                          )}
                           {/* The same two the table gained: who stands beside him, and when the
                               iReports360 plans say he is seen. */}
                           <NearbyLine neighbourhood={neighbourhoods.of.get(customer.customerId) ?? null} />

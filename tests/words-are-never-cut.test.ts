@@ -224,6 +224,7 @@ export function runWordsAreNeverCutTests() {
     assert.equal(/<CrmTable[^>]*from="920"/.test(source), /<CrmCardsOnPhone until="920"/.test(source), `${file}: a table and its cards change over at the same width`);
   }
   assert.match(crmUi, /STAT_ROWS = \{ 3: "phx-tiles-3up", 4: "phx-tiles-4", 5: "phx-tiles-5" \}/, "Phoenix CRM's figures choose their row from its own width");
+  assert.match(cachedReadFile("src/components/phoenix-crm/customer-list-board.tsx"), /function cardMetaText\([^)]*\): string \{\s*return \[customer\.speciality\?\.trim\(\),/, "the List's card, which a tablet shows too, names the doctor's speciality as the table does");
   assert.match(crmUi, /<div className="min-w-0 sm:grow sm:basis-2\/5">\s*\{eyebrow \?/, "a panel's buttons keep their width beside a long description");
   assert.match(cachedReadFile("src/components/sales/make-it-happen/make-it-happen-planner.tsx"), /const FOCUS_RING =\s*"focus-visible:/, "Make It Happen's buttons take an outline, never a field's whole look");
   const younis = stripComments(cachedReadFile("src/components/younis/younis-screen.tsx"));
