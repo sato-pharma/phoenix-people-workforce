@@ -44,8 +44,8 @@ import {
   collapseDuplicateVisitSubmissions,
   getEffectiveExcludedAgentCrmIds,
   isCrmDoubleVisitRow,
-  queryVisits,
 } from "@/lib/crm/reads";
+import { readCompanyVisitRows, type CompanyVisitRow } from "@/lib/crm/company-visit-rows";
 import { markDegraded } from "@/lib/cache/serve-uncached";
 import { CATCH_ALL_CONTACT_CRM_ID } from "@/lib/crm/call-rate";
 import { isPhoenixNativeVisitRow } from "@/lib/crm/phoenix-team-starts";
@@ -62,49 +62,9 @@ import { tidyAllCapitalsName } from "@/lib/employees/display-name";
 
 import { hrKey } from "./attribution";
 import type { ReviewWindow } from "../period";
-import { periodMonthEnd } from "../period-format";
 
-/**
- * The columns the fold needs.
- *
- * `ampm` and `speciality` joined the projection on 2026-09-26, for the AM · PM · Pharmacies golden
- * rule: the bucket is decided by the visited contact's own speciality, and only then by the period
- * tag. Both are narrow columns.
- *
- * `comment` is still deliberately OUT. It is the one big text column on this table and pulling it
- * across a window would multiply the payload for a label only the vendor's `-30` code consults —
- * and that code carries no contact, so it is the one row shape `speciality` cannot answer for. It is
- * read by a SECOND, narrow query instead (`loadUnlabelledFieldComments` below), the same shape
- * crm/sfe-field-analytics.ts uses. Measured on production for 2026-07 → 2026-09: 325 `-30` rows in
- * all, so the second read is nothing.
- */
-const VISIT_COLUMNS =
-  "agent_crm_id, agent_hr_id, agent_name, ampm, contact_crm_id, crm_save_date, crm_visit_id, " +
-  "double_crm_id, double_hr_id, double_name, double2_hr_id, double2_name, is_unplanned, speciality, visit_date, visit_type";
-
-/** Just enough to route the vendor's unlabelled field visit, keyed back by `crm_visit_id`. */
+/** The vendor's unlabelled field visit carries no contact, so its own comment is all that can say what it was. */
 const UNLABELLED_FIELD_VISIT_TYPE = -30;
-const UNLABELLED_COMMENT_COLUMNS = "comment, crm_visit_id";
-
-type VisitRow = {
-  agent_crm_id: number | null;
-  agent_hr_id: string | null;
-  agent_name: string | null;
-  ampm: string | null;
-  contact_crm_id: number | null;
-  crm_save_date: string | null;
-  crm_visit_id: number | null;
-  double_crm_id: number | null;
-  double_hr_id: string | null;
-  double_name: string | null;
-  double2_hr_id: string | null;
-  double2_name: string | null;
-  /** Phoenix CRM's own planned/unplanned mark; null on an iReports360 row. */
-  is_unplanned?: boolean | null;
-  speciality: string | null;
-  visit_date: string | null;
-  visit_type: number | null;
-};
 
 export type VisitAgentFact = {
   period: string;
@@ -213,40 +173,17 @@ const EMPTY: VisitsLoad = {
 };
 
 export async function loadVisitFacts(window: ReviewWindow): Promise<VisitsLoad> {
-  let raw: VisitRow[] = [];
+  let raw: CompanyVisitRow[] = [];
   let excludedCrmIds: number[] = [];
-  let unlabelledComments: { comment: string | null; crm_visit_id: number | null }[] = [];
   try {
-    [raw, excludedCrmIds, unlabelledComments] = await Promise.all([
-      // Collapse is applied below rather than by the door, so the number removed can be reported.
-      queryVisits<VisitRow>({
-        columns: VISIT_COLUMNS,
-        dateFrom: `${window.from}-01`,
-        dateTo: periodMonthEnd(window.to),
-        includeResignedAgents: true,
-      }),
-      getEffectiveExcludedAgentCrmIds(),
-      // The `-30` rows only, and only their comment. That code carries no contact, so its bucket can
-      // be read from nothing else; every other row is answered by `speciality`, which is already in
-      // the main projection. Narrow on purpose — see VISIT_COLUMNS.
-      queryVisits<{ comment: string | null; crm_visit_id: number | null }>({
-        columns: UNLABELLED_COMMENT_COLUMNS,
-        dateFrom: `${window.from}-01`,
-        dateTo: periodMonthEnd(window.to),
-        includeResignedAgents: true,
-        visitTypes: [UNLABELLED_FIELD_VISIT_TYPE],
-      }),
-    ]);
+    // One request a month for the whole company, departed agents included (rule 1). The collapse is applied below
+    // rather than by the read, so the number removed can be reported.
+    [raw, excludedCrmIds] = await Promise.all([readCompanyVisitRows(window.periods), getEffectiveExcludedAgentCrmIds()]);
   } catch {
     // A missing mirror or a transient read must read as "no data", which the coverage layer then
     // states in words. It must never read as a month in which nobody visited anybody. Marked, so
     // the five-minute bundle cache serves it to this render only (src/lib/cache/serve-uncached.ts).
     return markDegraded({ ...EMPTY });
-  }
-
-  const commentByVisitId = new Map<number, string | null>();
-  for (const row of unlabelledComments) {
-    if (row.crm_visit_id != null) commentByVisitId.set(row.crm_visit_id, row.comment ?? null);
   }
 
   const rows = collapseDuplicateVisitSubmissions(raw);
@@ -285,13 +222,10 @@ export async function loadVisitFacts(window: ReviewWindow): Promise<VisitsLoad> 
         ? row.contact_crm_id
         : null;
     // The one authority for AM · PM · Pharmacies. `comment` is only consulted for the vendor's
-    // unlabelled `-30` field visit, which carries no contact — hence the narrow second read.
+    // unlabelled `-30` field visit, which carries no contact; the read hands over no other row's comment.
     const countBucket: VisitCountBucket = visitCountBucket({
       ampm: row.ampm,
-      comment:
-        row.visit_type === UNLABELLED_FIELD_VISIT_TYPE && row.crm_visit_id != null
-          ? commentByVisitId.get(row.crm_visit_id) ?? null
-          : null,
+      comment: row.visit_type === UNLABELLED_FIELD_VISIT_TYPE ? row.comment : null,
       speciality: row.speciality,
       visit_type: row.visit_type,
     });

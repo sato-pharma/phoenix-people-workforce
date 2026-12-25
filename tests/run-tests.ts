@@ -1004,6 +1004,7 @@ import { runTargetsRollupAchievementTests } from "./targets-rollup-achievement.t
 import { runClosingAndTargetsAgreeTests } from "./closing-and-targets-agree.test.ts";
 import { runBusinessReviewPortalScopeTests } from "./business-review-portal-scope.test.ts";
 import { runBusinessReviewWindowAndCoverageTests } from "./business-review-window-and-coverage.test.ts";
+import { runBusinessReviewVisitRowsTests } from "./business-review-visit-rows.test.ts";
 import { runBusinessReviewMonthEndTests } from "./business-review-month-end.test.ts";
 import { runBusinessReviewFitsTheScreenTests } from "./business-review-fits-the-screen.test.ts";
 import { runBusinessReviewRepFrontendTests } from "./business-review-rep-frontend.test.ts";
@@ -4316,6 +4317,7 @@ await runTest("phoenix hr reply template", runPhoenixHrReplyTemplateTests);
 await runTest("platform metrics", runPlatformMetricsTests);
 await runTest("/admin reads only what it shows (platform sections, no geocoding of non-places)", runAdminLandingSlimReadsTests);
 await runTest("the attendance report given a team reads that team alone, and holds the company report's own rows", runAttendanceReportScopedPeopleTests);
+await runTest("the Business Review reads a month of visits in one request, and counts what the day-by-day read counts", runBusinessReviewVisitRowsTests);
 await runTest("the national sales manager's calendar reads his own line alone, and holds the company build's own rows", runNsmTeamCalendarOwnLineTests);
 await runTest("Phoenix CRM Team Calendar: the managers' days are read together, once a visit, and no planned customer is read to be counted", runPhoenixCrmTeamCalendarManagerDaysTests);
 await runTest("expense metrics", runExpenseMetricsTests);
