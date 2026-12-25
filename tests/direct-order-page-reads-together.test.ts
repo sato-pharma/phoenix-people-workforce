@@ -113,11 +113,12 @@ async function everyReadStartsWhenItCan(): Promise<void> {
     assert.equal(detail?.pharmacyEvidence?.id, "claim-1", "RED the order's own claim wins over a newer one on the same shop");
     assert.equal(detail?.pharmacyEvidence?.requestedByName, "Manager Two");
     assert.match(detail?.pharmacyEvidence?.licenseUrl ?? "", /pharmacy-licenses\/venue-1\/licence\.jpg/);
-    assert.deepEqual(detail?.venueValidationPhotos.map((card) => card.photoUrl?.match(/sign\/(.*)\?/)?.[1]), [
+    const cards = detail?.venueValidationPhotos ?? [];
+    assert.ok(cards.length >= 5, "every photo of the shop, its doctor and its claims is a card");
+    assert.deepEqual(cards.map((card) => card.photoUrl?.match(/sign\/(.*)\?/)?.[1]), [
       "marketing-evidence/pharmacy/shop.jpg", "marketing-evidence/pharmacy/shop-2.jpg", "marketing-evidence/customer/doctor.jpg",
       "direct-order-evidence/venue-1/claim-2.jpg", "direct-order-evidence/venue-1/claim-1.jpg", undefined,
-    ].slice(0, detail?.venueValidationPhotos.length), "RED each card carries its own photo");
-    assert.ok((detail?.venueValidationPhotos.length ?? 0) >= 5);
+    ].slice(0, cards.length), "RED each card carries its own photo");
     assert.equal(detail?.samePharmacyMarketingRequests?.uses.length, 1, "the same-pharmacy flag is raised");
     assert.equal(detail?.pharmacyHistory.length, 1, "the earlier order, never the one being decided");
     assert.equal(detail?.orderInvoice?.requesterSlots?.limit, 5, "the requester's slots are counted for a new shop");
@@ -136,7 +137,7 @@ async function onlyWhatTheOrderAndTheViewerCallFor(): Promise<void> {
   });
   await withPostgrestStandIn(database({ direct_order_requests: [order({ status: "approved", paid_amount: 100 })] }), async (seen) => {
     const { detail, paymentNotice } = await loadDirectOrderPage(boss(), ORDER);
-    assert.deepEqual([detail?.returnComment, detail?.collectionHistory.map((entry) => [entry.amount, entry.byName])], [null, [[100, "Manager Two"]]], "an approved order lists its payments by name");
+    assert.deepEqual([detail?.returnComment, detail?.collectionHistory?.map((entry) => [entry.amount, entry.byName])], [null, [[100, "Manager Two"]]], "an approved order lists its payments by name");
     assert.equal(paymentNotice, null, "RED a decided order carries no debt notice");
     assert.ok(!seen.some((entry) => String(entry.params.get("select")).startsWith("id,product_code,product_name,sales_value,remaining")), "and the debt is not read");
   });
