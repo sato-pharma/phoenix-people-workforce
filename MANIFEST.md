@@ -112,6 +112,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/payroll-law-audit/more.mjs` | 2676 | `f4e97730d47a7f76` |
 | `scripts/payroll-law-audit/people.mjs` | 2011 | `a56f0a1955a02690` |
 | `scripts/payroll-law-audit/tax.mjs` | 3420 | `c8d5ab47fb5709ab` |
+| `scripts/phoenix-claude-key-to-railway.ps1` | 9784 | `d8760b10acac81cf` |
 | `scripts/phoenix-dev-speed.ps1` | 6500 | `65f4b74bb9051427` |
 | `scripts/phoenix-heavy-work-tuneup.ps1` | 9609 | `85e6646d2c665b38` |
 | `scripts/phoenix-primary-follow.mjs` | 4559 | `044d733d7dfff041` |
@@ -192,6 +193,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/scrub-staging-passwords.mjs` | 7200 | `a3bb820a598b2381` |
 | `scripts/slowness-sentinel-watch.ps1` | 2519 | `4523c5301ee076e8` |
 | `scripts/slowness-sentinel.mjs` | 17031 | `65ae4c4297738ba7` |
+| `scripts/sos-magic-key-to-railway.ps1` | 9466 | `1d32b085cb961c0f` |
 | `scripts/spare-address.ps1` | 13224 | `cef9aa2ce196b2a7` |
 | `scripts/spare-archive-copy.ps1` | 8897 | `6cabed07f39e6913` |
 | `scripts/spare-archive-links.mjs` | 10798 | `2d3591cf4584ef41` |
