@@ -116,13 +116,13 @@ export function SalaryReportTable({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[20%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[12%]" />
+                  <col className="w-[17.5%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[12.6%]" />
+                  <col className="w-[13.8%]" />
+                  <col className="w-[13.1%]" />
+                  <col className="w-[13%]" />
                   <col className="w-[10%]" />
                 </colgroup>
               }
