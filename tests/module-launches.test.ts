@@ -84,6 +84,13 @@ export async function runModuleLaunchStoreTests() {
       assert.equal(await tellAboutLaunches(as("PM-1", { seatView: {} as AccessContext["seatView"] }), [page], launches), 0, "looking at a person's Phoenix sends that person nothing");
       assert.equal(bell().length, 0);
 
+      // Phoenix's health check signs in with a login no employee stands behind; the database refuses a notice for it.
+      assert.equal(await tellAboutLaunches(as("admin-hr", { role: "Super Admin" }), [page], launches), 0, "a login with no employee record is told nothing");
+      assert.equal(bell().length, 0, "and no notice is written under a name that is not an employee's");
+      const asked = seen.length;
+      assert.equal(await tellAboutLaunches(as("admin-hr", { role: "Super Admin" }), [page], launches), 0);
+      assert.equal(seen.length, asked, "and its next page asks the database nothing");
+
       assert.equal(await tellAboutLaunches(as("PM-1"), [page], launches), 1);
       assert.deepEqual([bell().length, bell()[0]!.subject, bell()[0]!.employee_hr_id, bell()[0]!.action_url], [1, "Market Watch is now live", "PM-1", page.href]);
       assert.equal(await tellAboutLaunches(as("PM-1"), [page], launches), 0, "told once");
