@@ -7,7 +7,6 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { systemUiText } from "@/config/system-settings";
 import { cn } from "@/lib/utils";
 import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
-import { isLaunchNotice } from "@/lib/navigation/module-launches";
 
 /**
  * The notifications panel's BODY: the header with its three actions, the module filter and the
@@ -19,7 +18,6 @@ import { isLaunchNotice } from "@/lib/navigation/module-launches";
  */
 
 export type InAppNotificationView = {
-  actionLabel?: string;
   category: string;
   details?: Array<{ label: string; value: string }>;
   href: string | null;
@@ -27,6 +25,8 @@ export type InAppNotificationView = {
   isRead?: boolean;
   message: string;
   module?: string | null;
+  /** The server's answer: this reader must act, and has not yet (src/lib/notifications/notice-asks.ts). */
+  needsAction?: boolean;
   primaryText?: string;
   priority?: string;
   readAt?: string | null;
@@ -36,8 +36,6 @@ export type InAppNotificationView = {
   statusLabel?: string;
   title: string;
 };
-
-const pendingStatuses = new Set(["pending", "scheduled", "awaiting", "action_required"]);
 
 /** Cairo wall-clock, whatever zone the device is on — the instant is one this app stamped. */
 function formatNotificationTime(value: string | null) {
@@ -64,16 +62,6 @@ function notificationCodeLabel(code: string) {
         : `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
     )
     .join(" ");
-}
-
-/** A notification needs action when it has an action, links somewhere, or is pending. A new page is news, not a task. */
-function isActionRequired(notification: InAppNotificationView) {
-  if (isLaunchNotice(notification)) return false;
-  return (
-    Boolean(notification.actionLabel) ||
-    Boolean(notification.href) ||
-    pendingStatuses.has(String(notification.status ?? "").toLowerCase())
-  );
 }
 
 export type InAppNotificationsPanelProps = {
@@ -112,7 +100,7 @@ export function InAppNotificationsPanel({
     ? notifications
     : notifications.filter((notification) => (notification.module || notification.category) === moduleFilter);
   const hasVisibleNotifications = visibleNotifications.length > 0;
-  const actionRequiredCount = visibleNotifications.filter((notification) => !notification.isRead && isActionRequired(notification)).length;
+  const actionRequiredCount = visibleNotifications.filter((notification) => !notification.isRead && notification.needsAction).length;
 
   const panelText = {
     border: isAdminMode ? "border-[#333333]" : "border-phx-line",
@@ -246,7 +234,6 @@ export function InAppNotificationsPanel({
           </div>
         ) : (
           visibleNotifications.map((notification) => {
-            const actionRequired = isActionRequired(notification);
             const content = (
               // Read rows are marked by a muted border and the dot losing its accent — NOT by
               // opacity, which dimmed the text itself and made an already-read notification
@@ -315,7 +302,7 @@ export function InAppNotificationsPanel({
                           {notification.statusLabel}
                         </span>
                       ) : null}
-                      {actionRequired ? (
+                      {notification.needsAction ? (
                         <span className="rounded bg-[#FEF2F2] px-2 py-0.5 text-phx-2xs font-black uppercase tracking-[0.12em] text-[#B91C1C]">
                           Action required
                         </span>
