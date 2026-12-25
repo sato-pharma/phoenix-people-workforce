@@ -1,11 +1,11 @@
 ---
 paths:
-  - "src/lib/crm/{shared-windows,reps-list,reps-list-board,contact-trade,rep-kpi-reports-data,region-brick}.ts"
+  - "src/lib/crm/{shared-windows,reps-list,reps-list-board,reps-weekly-plans-board,plan-board,contact-trade,rep-kpi-reports-data,region-brick}.ts"
   - "src/lib/cache/shared-read.ts"
   - "src/lib/direct-orders/service.ts"
   - "src/lib/marketing-requests/service.ts"
   - "tests/{shared-read-cache,reps-list,phoenix-crm-board-reads,crm-reports-read-phoenix}*"
-  - "supabase/migrations/*{crm_contact_roster,phx_crm_board_reads}*"
+  - "supabase/migrations/*{crm_contact_roster,phx_crm_board_reads,phx_crm_week_plans}*"
 ---
 
 # Module memory — Field CRM — how a board reads: the shared minute-old copies and the one-statement functions
@@ -30,6 +30,7 @@ that used to arrive stopped arriving.
 - 🔴 **THE REGION → BRICK MAP AND THE TRADE COUNTERPARTIES ARE SHARED COPIES THE WRITES DROP, AND THE KPI PANEL SHARES ITS COPY ONLY WHEN THE CALLER OPTS IN** (1 Nov 2026). `CRM_REGION_BRICK_MAP`, `CRM_TRADE_COUNTERPARTIES` and `CRM_OPEN_ASSIGNMENTS` live in `src/lib/crm/shared-windows.ts` beside the roster: a saved mapping calls `refreshSharedRegionBrickMap`, a direct order or marketing request submitted or decided calls `refreshSharedTradeCounterparties`, and an applied list change drops the open assignments with the roster. `loadPanelRows({ reuseRecentWindow: true })` is for display boards only — the system audit and every decision read live. A write that forgets its refresh leaves a board a minute stale. Pinned by `tests/phoenix-crm-board-reads.test.ts`.
 - 🔴 **A DIRECT ORDER OR A MARKETING REQUEST SUBMITTED OR DECIDED DROPS THE SHARED TRADE COUNTERPARTIES (`refreshSharedTradeCounterparties`) BEFORE IT ANSWERS** (1 Nov 2026, the speed root cause). The Reps List board reads which pharmacies trade from a minute-old shared copy (`CRM_TRADE_COUNTERPARTIES`) instead of six whole-table reads per open, so `src/lib/direct-orders/service.ts` and `src/lib/marketing-requests/service.ts` load this module: a write there that forgets its refresh leaves that board a minute stale. Pinned by `tests/phoenix-crm-board-reads.test.ts`.
 - 🔴 **A MARKETING REQUEST REACHES ITS DOCTOR ON THE REPS LIST THROUGH THE DOCTOR-LIST LINK FIRST** (owner, 2026-11-10: "link all marketing requests with reps lists, the historical requests and the upcoming"). `loadMarketingDoctorContacts` reads `marketing_customers.phoenix_crm_customer_id` (validation's pick, or the hourly doctor-list check's match) and binds rule 1 on `coalesce(reference_contact_crm_id, own_contact_crm_id)`, beside any old `crm_code`; name and area guessing is only for a customer with neither. 10 of 93 requests bound by id before, 56 after. Pinned by `tests/reps-list.test.ts`.
+- 🔴 **THE REPS WEEKLY PLANS TAB READS ITS WEEK FROM ONE FUNCTION, `phx_crm_week_plans` — NEVER THE PLANNED CALLS THEMSELVES** (25 Dec 2026). `getWeeklyPlansForWeek` (`plan-board.ts`) read 14 days each side of the week for the whole company and folded the calls in the app: 54 requests, 22,144 rows, 4.5 to 7 s for 86 plans. The function answers one tuple per plan in under a second and says what `summarisePlans` says: a plan belongs to the week it STARTS in, its status is the most recently synced row's, the scope goes in as `p_agent_hr_ids` (null = everyone). Change one, change both. The page walk stays only as the PGRST202 fallback. The 6-day margin is what keeps a plan already running out of a second week. The page timer's `/admin/reps-list` readings are the smoke test's (this tab, six runs a day), not people's. Pinned by `tests/phoenix-crm-board-reads.test.ts` block 7.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

@@ -195,7 +195,11 @@ export async function getRepsWeeklyPlansBoard(input: {
     start: weekStart,
   };
 
-  const cascade = await buildRepsCascade({ params: input.params, scope: input.scope });
+  // Side by side: the week's plans need the viewer's scope and the week, never the cascade.
+  const [cascade, weekPlans] = await Promise.all([
+    buildRepsCascade({ params: input.params, scope: input.scope }),
+    getWeeklyPlansForWeek({ scope: input.scope, weekEnd: week.end, weekStart: week.start }),
+  ]);
 
   const base = {
     days: [] as PlanDoctorDay[],
@@ -217,13 +221,11 @@ export async function getRepsWeeklyPlansBoard(input: {
     return { ...base, counts: countRepPlanStatuses([]), reps: [], selected: null };
   }
 
-  // ONE read for the whole week across the viewer's reach, then matched in memory on the NUMERIC
+  // `weekPlans` is ONE read for the whole week across the viewer's reach, matched in memory on the NUMERIC
   // agent id. Never on `agent_hr_id`: hr ids are mixed case in this database, and an under-returning
   // join here would tell a district manager his rep filed nothing — an accusation, and the worst
   // direction for this particular error to fall in. The one exception is a plan with NO CRM id (a rep
   // hired after the cutover), matched on the canonical hr id — see `indexWeekPlansByRep`.
-  const weekPlans = await getWeeklyPlansForWeek({ scope: input.scope, weekEnd: week.end, weekStart: week.start });
-
   const plansFor = indexWeekPlansByRep(weekPlans);
 
   const withPlanStatus = (rep: RepsListRep): RepsWeeklyPlanRep => {
