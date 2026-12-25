@@ -219,6 +219,8 @@ const HAND_MODULES = [
       "src/lib/business-review/**",
       "src/components/business-review/**",
       "app/**/business-review/**",
+      "src/lib/crm/company-visit-rows.ts",
+      "supabase/migrations/*phx_crm_visit_rows*",
       "tests/*business-review*",
     ],
     keywords: ["business review", "review pack", "coverage banner", "district cards", "earners"],

@@ -241,7 +241,7 @@ fold splits off is in its parent's group by itself.
 | `sales-closing-exports` — Monthly Closing — the exports, the premium workbook and the Performance Review pack | `src/lib/sales/{closing-consolidated-premium-export,closing-export-filename,closing-export-payload,closing-matrix-without-office,closing-performance-review,closing-performance-review-access,closing-performance-review-export,closing-performance-review-portal,closing-performance-review-regions,closing-performance-review-scope,closing-ranking-dress,closing-rep-ranking,closing-rep-ranking-export,closing-rep-ranking-filter,closing-rep-ranking-legacy-shape,closing-rep-ranking-line,closing-rep-ranking-workbook,closing-review-sheets,closing-workbook-lock,monthly-closing-consolidated-export,monthly-closing-export,rankings,rankings-page,sales-workbook-kit}.ts` and 8 more |
 | `sales-closing-sql` — Sales — how the closing's database functions are written | `supabase/migrations/*{closing,store_split,rollup,factory_price,exclude_codes,exec_customers,customer_sales}*` and 1 more |
 | `sales-attribution` — Attribution, achievement, targets and sales territory | `src/lib/sales/territory/**` and 9 more |
-| `sales-business-review` — The Business Review — its pages, coverage notes and portal tallies | `src/lib/business-review/**` and 3 more |
+| `sales-business-review` — The Business Review — its pages, coverage notes and portal tallies | `src/lib/business-review/**` and 5 more |
 | `sales-make-it-happen` — Make It Happen — the forecast planner, its team list and its Excel and PDF | `src/lib/sales/make-it-happen/**` and 3 more |
 
 ### 13. Sales: Source of Sales and weekly sales (6)
