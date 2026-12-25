@@ -177,7 +177,7 @@ export async function loadPhoenixWorkEvidencePrivateCalendarItems(
     );
     if (selected.size === 0) return { items: [], ready: true };
 
-    const days = await loadPhoenixWorkEvidenceDays({ end, start });
+    const days = await loadPhoenixWorkEvidenceDays({ end, hrIds: employeeHrIds, start });
     const items: PrivateCalendarItem[] = [];
     const besideAManager = days.filter((day) => {
       const key = normalizedKey(day.hrId);
