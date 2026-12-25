@@ -2382,6 +2382,7 @@ import { runPhoenixCrmPlanBoardTests } from "./phoenix-crm-plan-board.test.ts";
 import { runPhoenixCrmRefuseValidationTests } from "./phoenix-crm-refuse-validation.test.ts";
 import { runPhoenixCrmSuperAdminApprovalIsFinalTests } from "./phoenix-crm-super-admin-approval-is-final.test.ts";
 import { runPhoenixCrmApprovedBuildingHospitalTests } from "./phoenix-crm-approved-building-hospital.test.ts";
+import { runPhoenixCrmOwnBuildingTests } from "./phoenix-crm-own-building.test.ts";
 import { runPhoenixCrmBuildingRejectClosesReviewsTests } from "./phoenix-crm-building-reject-closes-reviews.test.ts";
 import { runPhoenixCrmPlaceNotesTests } from "./phoenix-crm-place-notes.test.ts";
 import { runPhoenixCrmPlaceChecksSpeedTests } from "./phoenix-crm-place-checks-speed.test.ts";
@@ -9543,6 +9544,10 @@ await runTest(
 await runTest(
   "Phoenix CRM: approving a hospital's building validates the hospital on the rep's list, dated with that approval",
   runPhoenixCrmApprovedBuildingHospitalTests,
+);
+await runTest(
+  "Phoenix CRM: a customer who is the building needs only the photo of its sign, never a timetable that lists other people",
+  runPhoenixCrmOwnBuildingTests,
 );
 
 await runTest(

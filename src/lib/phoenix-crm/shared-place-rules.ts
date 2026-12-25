@@ -323,6 +323,12 @@ export const SEATED_PLACE_PHOTO_HINT =
   "Photograph the schedule on the wall. One photo covers everybody who receives in this building — you will not be asked for it again.";
 /** The note that stands in place of the camera once the building's board is on file. */
 export const SEATED_PLACE_PHOTO_ON_FILE = "The timetable of this building is already on file.";
+/**
+ * In place of the camera when the building IS the customer (`own-building-rules.ts`, owner, 25 Dec 2026): the
+ * photo of its sign, taken when the building was added, is all that is needed.
+ */
+export const OWN_BUILDING_TITLE = "No timetable needed.";
+export const OWN_BUILDING_NOTE = "This building is the customer itself, and the photo of its sign is already saved. Enter the days and hours next.";
 /** The way back to the camera when the board on the wall has been replaced: the old photos stop counting. */
 export const SEATED_PLACE_PHOTO_REPLACE = "Replace the timetable — photograph it again";
 

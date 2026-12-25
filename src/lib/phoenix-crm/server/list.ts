@@ -180,6 +180,8 @@ import {
 import {
   canDecideSharedPlaces,
   effectiveSeatedPhoto,
+  ownBuildingCheck,
+  ownBuildingPlacePayload,
   kindOf,
   seatedDraftOf,
   seatedPlacePayload,
@@ -200,6 +202,7 @@ import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib
 import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { restampVisitLocationsQuietly } from "@/lib/phoenix-crm/server/visit-locations";
 import {
+  APPROVED_BUILDING_BASIS,
   SEATING_AWAY_CODE,
   SEATING_AWAY_FROM_BUILDING,
   type SeatedPlaceDraft,
@@ -348,6 +351,12 @@ export type ListPlace = {
    * can say which of the two things the customer is waiting for. Undefined on a place that stands alone.
    */
   venueHeld?: boolean;
+  /**
+   * The building this customer IS (a hospital, `own-building-rules.ts`) has not been confirmed yet, so the customer
+   * waits for the building and for nothing the rep could do. A place of its own, never a seat, so it carries no
+   * `sharedPlaceId`. Not a measurement, so the rep keeps it. Undefined everywhere else.
+   */
+  ownBuildingHeld?: boolean;
   /** The two raw readings, kept beside the fixed point for good. Null where one was not measured. */
   pinReading?: PlaceReading | null;
   photoReading?: PlaceReading | null;
@@ -822,7 +831,14 @@ export function mapPlaceRow(row: Row): ListPlace {
     photoReading: readingOf(row.photo_lat, row.photo_lon, row.photo_accuracy_meters),
     moved: text(row.moved_at) ? { at: String(row.moved_at), reason: text(row.move_reason) } : null,
     signboardRetake: signboardRetakeWaiting({ retake: row.signboard_retake })?.advice ?? null,
+    ...(ownBuildingNotApproved(row.trusted_basis) ? { ownBuildingHeld: true } : {}),
   };
+}
+
+/** Its own building's place, written before anybody approved that building: the approval fills `approved_at`. */
+function ownBuildingNotApproved(basis: unknown): boolean {
+  const stored = basis !== null && typeof basis === "object" ? (basis as Row) : null;
+  return stored?.kind === APPROVED_BUILDING_BASIS && !text(stored.approved_at);
 }
 
 function readingOf(lat: unknown, lon: unknown, accuracy: unknown): PlaceReading | null {
@@ -876,7 +892,7 @@ function mapPharmacyPin(row: Row, names: PeopleNames): PharmacyPin | null {
 // check carries every sign's transcription, and the List needs only the one sentence the rep reads.
 const PLACE_COLUMNS =
   "id, customer_id, label, address, brick_id, brick_name, brick_distance_km, brick_lookup, area_code, area_name, region_code, region_name, zone, lat, lon, accuracy_meters, timings, photo_path, captured_at, device_skew_minutes, " +
-  "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, signboard_retake:signboard_check->retake";
+  "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, trusted_basis, signboard_retake:signboard_check->retake";
 const CUSTOMER_COLUMNS =
   "id, list_type, name, customer_type, speciality, grade, potential_grade, origin, reference_contact_crm_id, own_contact_crm_id, status, validated_at, validated_by_hr_id, dropped_reason, dropped_note, status_changed_at, reopened_at, primary_pharmacy_name, phone, intake_where, intake_note, intake_timings, full_name_held, " +
   // A pinned pharmacy's own location (2026-10-09). Every one is nullable and null on every doctor.
@@ -2856,7 +2872,13 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
   let timetablePages: { append: boolean; firstPhotoPath: string; sharedPlaceId: string; pages: SeatedSchedule["pages"] } | null = null;
   // Held by the signboard ALONE — then the system re-reads it before the Super Admin is asked.
   let heldBySignboard = false;
-  if (seated && venue) {
+  // 🔴 A CUSTOMER WHO IS THE BUILDING IS NOT SEATED IN IT (owner, 25 Dec 2026): a hospital is named by the sign over
+  // its door, never on a timetable of the people inside it. He takes a place of his own from the building's photo,
+  // and no board is asked, read or held against him.
+  const ownBuilding = seated && venue ? await ownBuildingCheck(venue, subject) : null;
+  if (seated && venue && ownBuilding) {
+    payload.place = ownBuildingPlacePayload(venue, seated, ownBuilding);
+  } else if (seated && venue) {
     // Which photograph this seating is saved against: the one he just took, or the BUILDING's own
     // board, already on file (owner, 2026-10-10 — "ask him for only one timetable, not for every
     // doctor"). It is read from the VENUE, never from the body, and it is the same value
@@ -3465,7 +3487,9 @@ export async function addPlace(
   let matched: Row | null = null;
   let holdRecord: Row | null = null;
   let heldBySignboard = false;
-  if (seated && venue) {
+  // The customer who is the building takes a place of his own here too, with no timetable (`validateCustomer`).
+  const ownBuilding = seated && venue ? await ownBuildingCheck(venue, subject) : null;
+  if (seated && venue && !ownBuilding) {
     // Neither Google nor the signboard, for the reason `validateCustomer`'s seated branch records in
     // full: both are judged on the customer's name at HIS door, and this door is the building's.
     //
@@ -3496,7 +3520,12 @@ export async function addPlace(
       actor_hr_id: viewer.hrId,
       is_test: isTest,
       customer_id: customerId,
-      place: seated && venue ? await seatedPlacePayload(venue, seated) : await (placeRowRead ?? placePayload(place as PlaceDraft, seat)),
+      place:
+        seated && venue
+          ? ownBuilding
+            ? ownBuildingPlacePayload(venue, seated, ownBuilding)
+            : await seatedPlacePayload(venue, seated)
+          : await (placeRowRead ?? placePayload(place as PlaceDraft, seat)),
       ...(matched ? { google: matched } : {}),
       ...(holdRecord ? { hold_review: holdRecord } : {}),
     },

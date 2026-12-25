@@ -115,7 +115,7 @@ import { SCHEDULE_RETAKE_CODE, scheduleHeldText, type ScheduleHeldBecause } from
 import { awaitsValidation, listMovesFor, type ListMove } from "@/lib/phoenix-crm/list-request-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { sameSpotCustomers } from "@/lib/phoenix-crm/same-spot-rules";
-import { SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
+import { SEATED_PLACE_NO_PHOTO, SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
 import { TIMETABLE_ADD_NO_PHOTO } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { weekTimingsText } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmGrade, PhoenixCrmListType, PhoenixCrmRequestKind } from "@/lib/phoenix-crm/types";
@@ -501,8 +501,8 @@ function retakeTimetable(photo: CapturedPhoto | null) {
     releaseTimetableExtras(current.addedPhotos);
     // A photo he was ADDING to the board on file is taken again, and the board on file stays (owner,
     // 25 Nov 2026: "I don't want to replace it"); the refusal names which photo it was.
-    if (current.addingToTimetable) return { ...current, photo: null, extraPhotos: [], addedPhotos: [null], timetableRetakes: current.timetableRetakes + 1 };
-    return { ...current, photo: null, extraPhotos: [], replacingTimetable: true, timetableRetakes: current.timetableRetakes + 1 };
+    if (current.addingToTimetable) return { ...current, ownBuilding: false, photo: null, extraPhotos: [], addedPhotos: [null], timetableRetakes: current.timetableRetakes + 1 };
+    return { ...current, ownBuilding: false, photo: null, extraPhotos: [], replacingTimetable: true, timetableRetakes: current.timetableRetakes + 1 };
   };
 }
 
@@ -768,6 +768,10 @@ export function ValidateScreen({
       } else if (door === "shared" && code === SCHEDULE_RETAKE_CODE) {
         setSeated(retakeTimetable(photo));
         goStep(4);
+      } else if (door === "shared" && messageOf(error) === SEATED_PLACE_NO_PHOTO) {
+        // The building's sign answered for him when he chose it and no longer does: the camera opens.
+        setSeated((current) => ({ ...current, ownBuilding: false }));
+        goStep(4);
       } else if (door === "shared" && code === SEATING_AWAY_CODE) {
         setSeated(chooseTheBuildingAgain(photo));
         goStep(3);
@@ -814,7 +818,9 @@ export function ValidateScreen({
       ? { label: "Building", description: `${SHARED_PLACE_TITLE} they are in`, title: `Choose the ${SHARED_PLACE_TITLE.toLowerCase()}` }
       : { label: "Signboard", description: "A live photo", title: "Photograph the signboard" },
     shared
-      ? { label: "Timetable", description: "The board on the wall", title: "Photograph the timetable" }
+      ? seated.ownBuilding
+        ? { label: "Timetable", description: "Not needed here", title: "No timetable needed" }
+        : { label: "Timetable", description: "The board on the wall", title: "Photograph the timetable" }
       : { label: "Location", description: "Where you stand", title: "Capture the location" },
     { label: "Hours", description: "Days and hours", title: "Days and hours" },
     { label: "Save", description: "Check and save", title: isNew ? "Check and save the customer" : "Check and validate the customer" },
@@ -849,7 +855,7 @@ export function ValidateScreen({
       const owner =
         asked === SEATED_PLACE_NO_VENUE || asked === SEATED_PLACE_NO_SESSION
           ? 3
-          : asked === TIMETABLE_ADD_NO_PHOTO || (!seated.photo && (seated.replacingTimetable || !seated.timetableOnFile))
+          : asked === TIMETABLE_ADD_NO_PHOTO || (!seated.ownBuilding && !seated.photo && (seated.replacingTimetable || !seated.timetableOnFile))
             ? 4
             : 5;
       return owner === at ? asked : null;
@@ -1085,6 +1091,11 @@ export function ValidateScreen({
       {step >= 3 ? (
         shared ? (
           <SharedPlaceEditor
+            customer={{
+              customerId: carried?.customerId ?? null,
+              listType: subjectFacts?.listType ?? listType,
+              name: customerName,
+            }}
             disabled={saving}
             firstStep={1}
             idPrefix="phoenix-crm-validate-seated"
@@ -1126,7 +1137,9 @@ export function ValidateScreen({
           ) : null}
           <p className="mt-3 text-xs font-semibold leading-5 text-slate-500">
             {shared
-              ? "The timetable photo and the days and hours become this customer’s real record, at the location captured for the building, and its visits start counting."
+              ? seated.ownBuilding
+                ? "The photo of the building’s sign and the days and hours become this customer’s real record, at the location captured for the building, and its visits start counting."
+                : "The timetable photo and the days and hours become this customer’s real record, at the location captured for the building, and its visits start counting."
               : "The signboard photo, the location and the days and hours become this customer’s real record, and its visits start counting."}
           </p>
           {isNew ? (
@@ -1445,6 +1458,8 @@ export function AddPlaceScreen({
       }
       if (door === "shared" && code === SCHEDULE_RETAKE_CODE) {
         setSeated(retakeTimetable(photo));
+      } else if (door === "shared" && messageOf(error) === SEATED_PLACE_NO_PHOTO) {
+        setSeated((current) => ({ ...current, ownBuilding: false }));
       } else if (door === "shared" && code === SEATING_AWAY_CODE) {
         setSeated(chooseTheBuildingAgain(photo));
       } else if (photo && code?.startsWith("phoenix_crm_photo_")) {
@@ -1478,6 +1493,7 @@ export function AddPlaceScreen({
 
       {door === "shared" ? (
         <SharedPlaceEditor
+          customer={{ customerId: customer.customerId, listType: customer.listType, name: customer.name }}
           disabled={saving}
           firstStep={1}
           idPrefix="phoenix-crm-add-place-seated"

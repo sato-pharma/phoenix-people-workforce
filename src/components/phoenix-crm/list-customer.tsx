@@ -162,12 +162,14 @@ export function CustomerScreen({
   const notConfirmed = customer.locationCheck === "not_confirmed";
   // 🔴 A customer the Super Admin moved into a polyclinic is waiting for the BUILDING's timetable, never
   // for a photo of his own door: offering Validate would capture a second place and undo the move.
-  const seatedPending = pending && !checking && !notConfirmed && customer.places.some((place) => place.sharedPlaceId);
+  // 🔴 A HOSPITAL WAITING FOR ITS OWN BUILDING (owner, 25 Dec 2026) waits the same way: nothing to photograph again.
+  const ownBuildingHeld = pending && customer.places.some((place) => place.ownBuildingHeld);
+  const seatedPending = pending && !checking && !notConfirmed && customer.places.some((place) => place.sharedPlaceId || place.ownBuildingHeld);
   const seatedBoardOnFile = customer.places.some((place) => place.sharedPlaceId && place.venueTimetableOnFile);
   // 🔴 THE BUILDING ITSELF IS NOT CONFIRMED YET (owner, 2026-10-14): the customer is saved and visited like
   // any other and joins the KPIs when it is. There is no timetable to photograph — his own seating already
   // brought the building's board — so the button below is not offered, and the words are about the building.
-  const seatedVenueHeld = customer.places.some((place) => place.sharedPlaceId && place.venueHeld);
+  const seatedVenueHeld = ownBuildingHeld || customer.places.some((place) => place.sharedPlaceId && place.venueHeld);
   const canValidateThis = pending && !checking && customer.referenceContactCrmId !== null && view.canValidateReference;
   const offerValidate = canValidateThis && !seatedPending;
   const requests = sortRequests(
@@ -329,8 +331,10 @@ export function CustomerScreen({
           </CrmNote>
         ))}
         {seatedPending && seatedVenueHeld ? (
-          <CrmNote className="mt-3" title="Waiting for this polyclinic to be confirmed" tone="info">
-            This customer is in a polyclinic that is not confirmed yet. Their visits are saved, and they join the KPIs once the polyclinic is confirmed.
+          <CrmNote className="mt-3" title={ownBuildingHeld ? "Waiting for this building to be confirmed" : "Waiting for this polyclinic to be confirmed"} tone="info">
+            {ownBuildingHeld
+              ? "The building is not confirmed yet. Your visits here are saved, and they join the KPIs once it is confirmed."
+              : "This customer is in a polyclinic that is not confirmed yet. Their visits are saved, and they join the KPIs once the polyclinic is confirmed."}
           </CrmNote>
         ) : null}
         {seatedPending && !seatedVenueHeld ? (
