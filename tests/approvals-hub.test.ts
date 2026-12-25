@@ -169,6 +169,11 @@ export function runApprovalsHubTests() {
   assert.equal(slaTone(2, 3), "due", "leave request 1 day from threshold is flagged 'due'");
   assert.equal(slaTone(3, 3), "overdue", "leave request at the threshold is overdue");
   assert.equal(slaTone(5, 3), "overdue", "leave request past the threshold stays overdue");
+  // On a phone the tags drop under the name instead of leaving it 38px and breaking it mid-word (25 Dec 2026).
+  for (const list of ["approvals-workspace", "company-requests-list", "history-list"]) {
+    const source = readFileSync(`src/components/approvals-hub/${list}.tsx`, "utf8");
+    assert.match(source, /flex flex-wrap items-center justify-between[^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<div className="min-w-0 flex-1 basis-40">/, `${list}: a request's name keeps 160px before its tags`);
+  }
   // The number beside "Overdue" is the wait. "Overdue 5d" was read as five days LATE (25 Dec 2026).
   assert.equal(overdueWaitLabel(5, true), "Overdue, waiting 5 working days", "leave says it counts working days");
   assert.equal(overdueWaitLabel(2), "Overdue, waiting 2 days", "an excuse counts calendar days");
