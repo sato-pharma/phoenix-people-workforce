@@ -38,7 +38,9 @@ export function LivingPhoenix({ leaving, peeking, refused }: { leaving: boolean;
   }, []);
 
   useEffect(() => {
-    const typing: PhoenixMood = field === "login-password" ? (peeking ? "peek" : "private") : field === "login-id" ? "watching" : "rest";
+    // Pressing Show moves the focus from the box to its button, and he has to see it pressed.
+    const atPassword = field === "login-password" || field === "login-show-password";
+    const typing: PhoenixMood = atPassword ? (peeking ? "peek" : "private") : field === "login-id" ? "watching" : "rest";
     mood.current = leaving ? "leaving" : refused ? "refused" : typing;
     if (refused) refusedUntil.current = performance.now() + SHAKES_FOR;
   }, [field, leaving, peeking, refused]);

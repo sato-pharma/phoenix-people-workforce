@@ -135,6 +135,11 @@ function stillIsEnough() {
   assert.match(source, /<Image [^>]*src=\{systemAssets\.loginPhoenix\}/, "the still picture is in the page the server sends");
   assert.match(source, /prefers-reduced-motion: reduce/, "a person who asked for less movement gets the still picture");
   assert.match(source, /aria-hidden="true"/, "and a screen reader is told nothing by either");
+  // He goes by where the focus is, and pressing Show moves it to the button: without both names he looks away instead.
+  const page = readFileSync("src/components/auth/premium-login-page.tsx", "utf8");
+  for (const field of ["login-id", "login-password", "login-show-password"]) {
+    assert.ok(source.includes(`"${field}"`) && page.includes(`id="${field}"`), `he knows ${field} by the name the page gives it`);
+  }
 }
 
 export async function runLivingPhoenixTests() {

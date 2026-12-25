@@ -607,6 +607,7 @@ function AccessPanel({
                 <button
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   className={styles.show}
+                  id="login-show-password"
                   type="button"
                   onClick={onTogglePassword}
                 >

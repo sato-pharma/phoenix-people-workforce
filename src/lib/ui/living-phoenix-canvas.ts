@@ -72,7 +72,7 @@ void main() {
   // the tail runs a little under the wing and the neck a little under the head, so no seam opens where they stand still
   float under = part == 0 ? 5.0 : 0.0;
   float tail = within(on.y - tailLine(on.x) + under) * within(${TAIL_RIGHT.toFixed(1)} - on.x + under);
-  float neck = part == 1 ? (on.x < 562.0 || on.x > 688.0 ? 2.0 : -20.0) : 0.0;
+  float neck = part == 1 ? (on.x < 562.0 ? 2.0 : -20.0) : 0.0;
   float skull = within(on.x - crestLine(on.y)) * within(${HEAD_RIGHT.toFixed(1)} - on.x) * within(${HEAD_FOOT.toFixed(1)} - on.y + neck);
   float shown = part == 0 ? tail : part == 1 ? (1.0 - tail) * (1.0 - skull) : skull;
   if (part == 2 && head > 0) {
