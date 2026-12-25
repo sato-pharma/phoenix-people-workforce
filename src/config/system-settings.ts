@@ -19,6 +19,7 @@ export const systemIdentity = {
 export const systemAssets = {
   iconLogo: "/brand/phoenix-bird-icon.png",
   loginEmblem: "/brand/phoenix-login-emblem.png",
+  sharedLink: "/brand/phoenix-bird/shared-link.jpg",
   adminSidebarBadge: "/brand/phoenix-admin-intelligence-badge.png",
   // Full admin sidebar lockup (phoenix emblem + wordmark on black). Renders as the
   // expanded admin sidebar header in place of the icon + "PHOENIX / Workforce · Admin"
@@ -531,24 +532,7 @@ export const systemUiText = {
   notificationsSubtitle: "Only updates assigned to you.",
   internalMessageComposerDescription: "Send inside Phoenix Workforce and optionally email the recipient.",
   login: {
-    tagline: "People. Performance. Intelligence.",
-    statement: "Phoenix is more than a system",
-    statementSuffix: "it's your partner in performance and growth.",
-    motto: "Rise. Learn. Rebuild.",
-    features: [
-      {
-        description: "Data-driven intelligence at your fingertips.",
-        title: "Performance Insights",
-      },
-      {
-        description: "Enterprise-grade security you can trust.",
-        title: "Secure & Reliable",
-      },
-      {
-        description: "Empowering teams to achieve more.",
-        title: "Built for Excellence",
-      },
-    ],
+    tagline: "CRM - Sales - HR and more",
   },
   sidebar: {
     employeePortalKicker: "Portal",

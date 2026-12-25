@@ -10,6 +10,7 @@ import { runEpdaOwnerExceptionTests } from "./epda-owner-exception.test.ts";
 import { runClosingOfficeRespreadTests } from "./closing-office-respread.test.ts";
 import { runOfficeOwnerExceptionTests } from "./office-owner-exception.test.ts";
 import { runClosingStoreSplitGeographyStampTests } from "./closing-store-split-geography-stamp.test.ts";
+import { runClosingFirstOpenReadsTests } from "./closing-first-open-reads.test.ts";
 import { runTargetsViewScopeTests } from "./targets-view-scope.test.ts";
 import { runRepTargetsTests } from "./rep-targets.test.ts";
 import { runRepTargetGapTests } from "./rep-target-gap.test.ts";
@@ -3678,6 +3679,9 @@ import { runPagedListTests } from "./paged-list.test.ts";
 
 import { runPageNotFoundTests } from "./page-not-found.test.ts";
 import { runAdminCommandCenterBoardTests } from "./admin-command-center-board.test.ts";
+import { runEmptyPictureTests } from "./empty-picture.test.ts";
+import { runLivingPhoenixTests } from "./living-phoenix.test.ts";
+import { runHallTorchesTests } from "./hall-torches.test.ts";
 import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
 
 const testDurationsMs: { name: string; durationMs: number }[] = [];
@@ -3858,6 +3862,10 @@ await runTest(
 await runTest(
   "closing store-split cache keys on the geography version stamp (a direct SQL geography re-stamp changes the key, a missing stamp falls back to the hour bucket, and every table the split reads bumps it)",
   runClosingStoreSplitGeographyStampTests,
+);
+await runTest(
+  "a published closing's first open reads no sales row for the downloads' EPDA figures, and takes the CNS Office share from the columns the rule reads — the same net to the last decimal; an open month is still worked out from whole rows",
+  runClosingFirstOpenReadsTests,
 );
 await runTest("targets view scope (read-only DM/RM/NSM by AREA code, writes stay sales:import)", runTargetsViewScopeTests);
 await runTest("rep targets (a Medical Rep's own targets: self-bounded, published sales only, units within one product)", runRepTargetsTests);
@@ -14328,6 +14336,9 @@ await runTest("an applicant's email address that cannot receive mail (24 Dec 202
 await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
 await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
 await runTest("the admin Command Center: one feather for every seat with the open ones at the wing tips, a person on probation is counted once, no door is offered twice, and what waits comes first on plain white", runAdminCommandCenterBoardTests);
+await runTest("an empty screen's picture is chosen by its own words, a failed read is never dressed as finished work, and no phoenix picture reaches a job offer, a joining form or a shared page", runEmptyPictureTests);
+await runTest("the sign-in page's living phoenix, the hall's and the phone's: his first moment is the still picture, no mood tears him, moves his feet or takes him off his canvas, each lid closes on a real eye, it is shut for a password and only peeks when it is shown, and less movement means the still picture", runLivingPhoenixTests);
+await runTest("the hall's two torches: their fire never jumps and the wall never flashes, it stands on its rim, the phoenix never hides it, it is only fire, and it stays still for less movement", runHallTorchesTests);
 await runTest("no desktop table cuts a heading inside a word on a laptop: every fixed column holds its longest word at the size both shells force", runTableHeadingsKeepWordsWholeTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);

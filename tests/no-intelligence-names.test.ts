@@ -40,8 +40,6 @@ const NEW_ADDRESS = "/admin/roi-dashboard";
 const KEPT: readonly string[] = [
   // The sign-in slogan, the sentence beside it and the app's own description.
   "src/config/system-settings.ts · A premium workforce intelligence foundation for Phoenix.",
-  "src/config/system-settings.ts · People. Performance. Intelligence.",
-  "src/config/system-settings.ts · Data-driven intelligence at your fingertips.",
   // The two coaching skills, and the sample row that shows one of them in the email template preview.
   "src/lib/coaching/constants.ts · Business Intelligence",
   "src/lib/coaching/rep-development/vocabulary.ts · Competitor intelligence (knowledge)",

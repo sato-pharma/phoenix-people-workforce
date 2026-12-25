@@ -46,6 +46,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyPicture } from "@/components/ui/empty-picture";
 import { PremiumTooltip } from "@/components/ui/premium-tooltip";
 import { CountUpNumber } from "@/components/ui/count-up";
 import { cardHoverClass } from "@/components/ui/motion";
@@ -513,8 +514,9 @@ export function EmptyStateCard({
 }) {
   return (
     <Card className="rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-10 text-center shadow-[0_12px_34px_rgba(15,23,42,0.05)]">
-      <p className="mt-4 text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{title}</p>
-      <p className="mt-2 text-sm text-slate-600">{message}</p>
+      <EmptyPicture message={message} title={title} />
+      <p className="mt-4 text-balance text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{title}</p>
+      <p className="mt-2 text-balance text-sm text-slate-600">{message}</p>
     </Card>
   );
 }

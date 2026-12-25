@@ -24,6 +24,7 @@ import { filterMonthlyClosingMatrix } from "@/lib/sales/monthly-distributor-impo
 import { buildClosingEngineFill, previousPeriod } from "@/lib/sales/closing-engine-data";
 import { loadClosingPerformanceReview } from "@/lib/sales/closing-performance-review";
 import { type ClosingDetailRow, loadMonthlyClosingDetails } from "@/lib/sales/monthly-closing-details";
+import { loadClosingEpdaUnits } from "@/lib/sales/closing-store-split-net";
 import { loadMonthlyClosingPartsWithStoreSplit } from "@/lib/sales/monthly-closing-with-store-split";
 import { loadMonthlySourceCoverage } from "@/lib/sales/source-coverage";
 
@@ -147,7 +148,7 @@ export async function loadClosingExportPayload(
   const matrix = filterMonthlyClosingMatrix(parts.combined, selection.filter);
 
   const priorPeriod = previousPeriod(matrix.period);
-  const [priorParts, details, coverage] = await Promise.all([
+  const [priorParts, details, coverage, epdaUnits] = await Promise.all([
     priorPeriod
       ? loadMonthlyClosingPartsWithStoreSplit({ line: matrix.line, period: priorPeriod }).catch(() => null)
       : Promise.resolve(null),
@@ -165,6 +166,7 @@ export async function loadClosingExportPayload(
       unpaged: true,
     }).catch(() => null),
     loadMonthlySourceCoverage(matrix.line, matrix.period, selection.access).catch(() => null),
+    loadClosingEpdaUnits(matrix.line, matrix.period).catch(() => null),
   ]);
 
   // Checked against what it RETURNED — see the header note. A prior matrix for the wrong month is
@@ -198,7 +200,7 @@ export async function loadClosingExportPayload(
       priorMatrix,
       review,
     }),
-    epdaUnits: parts.epdaUnits ?? null,
+    epdaUnits,
     line: matrix.line,
     matrix,
     office,
