@@ -1405,7 +1405,7 @@ const HAND_MODULES = [
   {
     id: "prospection",
     title: "Phoenix CRM — Prospection: the free map of who a rep has not got yet",
-    scope: "The map of hospitals, clinics and doctors in a rep's own area who are on none of our reps' lists (owner, 25 Dec 2026): the Overture file it is loaded from, how a place is sorted and which are left out, how somebody we already have is recognised, and the two pages.",
+    scope: "The map of hospitals, clinics and doctors in a rep's own area who are on none of our reps' lists (owner, 25 Dec 2026): the Overture file it is loaded from, how a place is sorted and which are left out, what each line is shown, how somebody we already have is recognised, how a rep's area and a manager's region are marked, and the two pages.",
     globs: [
       "src/lib/prospection/**",
       "src/components/prospection/**",

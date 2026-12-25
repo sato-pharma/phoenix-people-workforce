@@ -40,6 +40,8 @@ import {
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
+  type MapAreaLayerHandle,
+  type MapAreaShape,
   type MapPointLayerHandle,
   type MapPointShape,
 } from "@/lib/google-maps/browser";
@@ -77,16 +79,19 @@ type LiveMap = GoogleMapHandle & {
 
 type Ctors = { Marker: NonNullable<GoogleMapsApi["Marker"]>; Bounds: GoogleMapsApi["LatLngBounds"] };
 
-/** The view that holds every pin shown: one pin is centred close up, more are fitted with a margin. */
-function fitTo(map: LiveMap, ctors: Ctors, pins: ReadonlyArray<DrawnPin>) {
-  if (pins.length === 0) return;
-  if (pins.length === 1 || !ctors.Bounds) {
+/** The view that holds every pin shown and the areas marked: one pin alone is centred close up, more are fitted with a margin. */
+function fitTo(map: LiveMap, ctors: Ctors, pins: ReadonlyArray<DrawnPin>, areas: ReadonlyArray<MapAreaShape>) {
+  const borders = areas.flatMap((area) => area.polygons.map((polygon) => polygon[0]));
+  if (pins.length === 0 && borders.length === 0) return;
+  if ((pins.length === 1 && borders.length === 0) || !ctors.Bounds) {
+    if (pins.length === 0) return;
     map.setCenter?.({ lat: pins[0].lat, lng: pins[0].lon });
     map.setZoom?.(15);
     return;
   }
   const bounds = new ctors.Bounds();
   for (const pin of pins) bounds.extend({ lat: pin.lat, lng: pin.lon });
+  for (const border of borders) for (const [lng, lat] of border) bounds.extend({ lat, lng });
   map.fitBounds(bounds, 48);
 }
 
@@ -131,6 +136,7 @@ function padded(bounds: GeoBounds): GeoBounds {
   return { north: bounds.north + lat, south: bounds.south - lat, east: bounds.east + lon, west: bounds.west - lon };
 }
 
+const NO_AREAS: ReadonlyArray<MapAreaShape> = [];
 const GROUP_ID = "group|";
 /** The widest count tile and its outline: two tiles this far apart do not touch. */
 const TILE_STEP_PX = 39;
@@ -164,6 +170,7 @@ function groupPoint(group: MapGroup<DrawnPin> & { atLat: number; atLon: number }
 }
 
 export function MyMapCanvas({
+  areas = NO_AREAS,
   failedWords = "The map could not load. The list below still holds every customer.",
   fitKey,
   focus,
@@ -172,6 +179,8 @@ export function MyMapCanvas({
   pickedId,
   pins,
 }: {
+  /** Areas to mark under the pins. */
+  areas?: ReadonlyArray<MapAreaShape>;
   /** Said in the map's place when it does not load. */
   failedWords?: string;
   /** What is shown; the view is fitted again only when this changes. */
@@ -187,6 +196,7 @@ export function MyMapCanvas({
   const mapRef = useRef<{ element: HTMLDivElement; map: LiveMap } | null>(null);
   const ctorRef = useRef<Ctors | null>(null);
   const layerRef = useRef<MapPointLayerHandle | null>(null);
+  const areaLayerRef = useRef<MapAreaLayerHandle | null>(null);
   const meMarkerRef = useRef<GoogleMarkerHandle | null>(null);
   const fittedKeyRef = useRef<string | null>(null);
   const focusedRef = useRef<number | null>(null);
@@ -257,6 +267,8 @@ export function MyMapCanvas({
             map.setZoom?.(Math.min((map.getZoom?.() ?? 11) + 2, 18));
           },
         });
+        // After the pins, so the areas and their names find them and go beneath them.
+        if (googleMaps.AreaLayer) areaLayerRef.current = new googleMaps.AreaLayer({ map });
         map.addListener?.("idle", () => {
           const next = readView(map);
           if (!next) return;
@@ -278,10 +290,14 @@ export function MyMapCanvas({
   useEffect(() => {
     const live = mapRef.current;
     const ctors = ctorRef.current;
-    if (!ready || !live || !ctors || pins.length === 0 || fittedKeyRef.current === fitKey) return;
+    if (!ready || !live || !ctors || (pins.length === 0 && areas.length === 0) || fittedKeyRef.current === fitKey) return;
     fittedKeyRef.current = fitKey;
-    fitTo(live.map, ctors, pins);
-  }, [fitKey, pins, ready]);
+    fitTo(live.map, ctors, pins, areas);
+  }, [areas, fitKey, pins, ready]);
+
+  useEffect(() => {
+    if (ready) areaLayerRef.current?.setData(areas);
+  }, [areas, ready]);
 
   // Bring one pin into view.
   useEffect(() => {
@@ -308,6 +324,7 @@ export function MyMapCanvas({
   useEffect(
     () => () => {
       layerRef.current?.setMap(null);
+      areaLayerRef.current?.setMap(null);
       meMarkerRef.current?.setMap?.(null);
     },
     [],
@@ -344,7 +361,7 @@ export function MyMapCanvas({
   const showAll = () => {
     const live = mapRef.current;
     const ctors = ctorRef.current;
-    if (live && ctors) fitTo(live.map, ctors, pins);
+    if (live && ctors) fitTo(live.map, ctors, pins, areas);
   };
 
   return (

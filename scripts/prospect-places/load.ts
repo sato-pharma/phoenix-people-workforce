@@ -1,6 +1,6 @@
 /**
  * Loads the Prospection map from the file `read-overture.py` wrote: sorts it by `src/lib/prospection/open-places.ts`,
- * writes the new release, then removes the rows of any older one, so the table is always one whole release.
+ * writes it, then removes every row this run did not write, so the table is always one whole release, sorted one way.
  *
  *     node scripts/run-ts.mjs --env scripts/prospect-places/load.ts <places.json> <release>            a dry run
  *     node scripts/run-ts.mjs --env scripts/prospect-places/load.ts <places.json> <release> --apply    writes
@@ -37,14 +37,15 @@ if (places.length < (before.count ?? 0) * LEAST_SHARE_OF_BEFORE) throw new Error
 if (!process.argv.includes("--apply")) {
   console.log("dry run: nothing written. Add --apply to write.");
 } else {
+  const written = new Date().toISOString();
   for (let at = 0; at < places.length; at += PAGE) {
-    const rows = places.slice(at, at + PAGE).map((place) => ({ ...place, release, updated_at: new Date().toISOString() }));
+    const rows = places.slice(at, at + PAGE).map((place) => ({ ...place, release, updated_at: written }));
     const { error } = await database.from("prospect_places").upsert(rows, { onConflict: "id" });
     if (error) throw error;
   }
-  const old = await database.from("prospect_places").delete({ count: "exact" }).neq("release", release);
+  const old = await database.from("prospect_places").delete({ count: "exact" }).lt("updated_at", written);
   if (old.error) throw old.error;
   const after = await database.from("prospect_places").select("id", { count: "exact", head: true }).eq("release", release);
   if (after.error) throw after.error;
-  console.log(`written: ${after.count} places of ${release}; ${old.count ?? 0} of older releases removed`);
+  console.log(`written: ${after.count} places of ${release}; ${old.count ?? 0} older rows removed`);
 }

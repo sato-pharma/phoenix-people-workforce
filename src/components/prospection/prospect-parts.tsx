@@ -36,7 +36,7 @@ export function KindTag({ kind }: { kind: ProspectKind }) {
 }
 
 function specialityText(place: Prospect): string | null {
-  return place.kind === "hospital" ? null : place.speciality ?? "Speciality not stated";
+  return place.speciality ?? (place.kind === "hospital" ? null : "Speciality not stated");
 }
 
 function CallLink({ place }: { place: Prospect }) {
@@ -67,6 +67,7 @@ function Where({ place }: { place: Prospect }) {
           Brick: <bdi>{place.brick}</bdi>
         </span>
       ) : null}
+      {place.area ? <span className="block break-words">{`Area: ${place.area}`}</span> : null}
     </>
   );
 }
@@ -154,7 +155,7 @@ export function ProspectList({ onShow, places }: { onShow: (id: string) => void;
                   <KindTag kind={place.kind} />
                 </div>
               </td>
-              <td className={crmTdClassName}>{specialityText(place) ?? "Hospital"}</td>
+              <td className={crmTdClassName}>{specialityText(place) ?? "General hospital"}</td>
               <td className={crmTdClassName}>
                 <Where place={place} />
               </td>

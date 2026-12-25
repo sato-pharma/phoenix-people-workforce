@@ -34,7 +34,7 @@ export default async function ProspectionPage({ searchParams }: PageProps) {
       title="Prospection"
     >
       <CrmSurfaceProvider surface="portal">
-        <ProspectionScreen canAdd={view.scope === "rep"} key={view.seatId} view={view} />
+        <ProspectionScreen canAdd={view.scope === "rep"} key={view.shownId} view={view} />
       </CrmSurfaceProvider>
     </EmployeePortalPageShell>
   );

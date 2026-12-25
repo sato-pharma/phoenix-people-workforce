@@ -3,7 +3,8 @@
  * (`scripts/prospect-places/load.ts`) runs it over the whole file once a release, and the test calls it directly.
  *
  * The open map files everything medical in one box, and its own tag is often wrong (a pharmacy as an outpatient clinic,
- * a doctor's rooms as a hospital). So THE PLACE'S OWN NAME DECIDES FIRST, and its tag only when the name says nothing.
+ * a doctor's rooms as a hospital). So THE PLACE'S OWN NAME DECIDES: what it is, and what it treats when it says so. Its tag
+ * is asked only what a doctor or a clinic treats, and only when the name is silent about it.
  *
  * 🔴 ONLY WHAT OUR LINES VISIT. A dentist, a laboratory, a pharmacy, a beauty or eye centre, a physiotherapist and a
  * gynaecologist are left out here, never hidden on the screen.
@@ -58,7 +59,7 @@ export function foldPlaceName(value: string): string {
 }
 
 const NOT_FOR_US =
-  /بيطر|حيوان|صيدلي|معمل|معامل|مختبر|تحاليل|اشعه|اسنان|سنان|هوليود|بصريات|نظارات|عيون|رمد|ليزك|تجميل|ليزر|تخسيس|نحافه|سمنه|تغذيه|طبيعي|تاهيل|تخاطب|سماعات|اطراف صناعيه|مستلزمات|مستحضرات|شركه|تامين|اكاديمي|كليه|جامعه (?!.*مستشف)|معهد فني|نقابه|شعر|بشره|جلديه|نساء|توليد|عقم|حقن مجهري|عظام|مفاصل|عمود فقري|غضروف|اورام|علاج الالم|حجامه|اعشاب|اسعاف|تمريض|دار مسنين|رعايه مسنين|عياده الكترونيه|سياحه|تدريب|كورس|\b(?:vet|veterinary|pharmac\w*|labs?|laborator\w*|radiolog\w*|scans?|x ?ray|dent\w*|orthodon\w*|teeth|asnan|smile|optic\w*|eyes?|vision|lasik|ophthal\w*|cosmet\w*|beauty|pretty|glow|body|laser|slim\w*|diet\w*|nutrition\w*|physio\w*|physical therapy|rehab\w*|speech|hearing|prosthe\w*|suppl\w*|equipment|company|insurance|academy|college|faculty|syndicate|spa|hair|skin|derma\w*|gyn\w*|obstet\w*|fertility|ivf|women|ortho\w*|spine|joint|bone|oncolog\w*|cancer|pain|herbal|ambulance|nursing|travel|training|courses?|gym|fitness)\b/;
+  /اصدقاء مستشف|علاقات العامه|تثقيف|بيطر|حيوان|صيدلي|معمل|معامل|مختبر|تحاليل|اشعه|اسنان|سنان|هوليود|بصريات|نظارات|عيون|رمد|ليزك|تجميل|ليزر|تخسيس|نحافه|سمنه|تغذيه|طبيعي|تاهيل|تخاطب|سماعات|اطراف صناعيه|مستلزمات|مستحضرات|شركه|تامين|اكاديمي|كليه|جامعه (?!.*مستشف)|معهد فني|نقابه|شعر|بشره|جلديه|نساء|توليد|عقم|خصوب|انابيب|حقن مجهري|عظام|مفاصل|عمود فقري|غضروف|اورام|علاج الالم|حجامه|اعشاب|اسعاف|تمريض|دار مسنين|رعايه مسنين|عياده الكترونيه|سياحه|تدريب|كورس|\b(?:vet|veterinary|pharmac\w*|labs?|laborator\w*|radiolog\w*|scans?|x ?ray|dent\w*|orthodon\w*|teeth|asnan|smile|optic\w*|eyes?|vision|lasik|ophthal\w*|cosmet\w*|plastic|aesthet\w*|beauty|pretty|glow|body|laser|slim\w*|diet\w*|nutrition\w*|physio\w*|physical therapy|rehab\w*|speech|hearing|prosthe\w*|suppl\w*|equipment|company|insurance|academy|college|faculty|syndicate|spa|hair|skin|derma\w*|gyn\w*|obstet\w*|fertility|ivf|women|ortho\w*|spine|joint|bone|oncolog\w*|cancer|pain|herbal|ambulance|nursing|travel|training|courses?|gym|fitness)\b/;
 
 const CATEGORY_NOT_FOR_US =
   /dent|orthodon|laborator|cosmet|dermatolog|plastic|suppl|appliance|physical_therapy|physio|vision|eye|optomet|optic|ophthal|lasik|obstet|gynec|fertil|reproduct|matern|midwi|oncolog|orthop|podiat|chiro|naturo|acupunct|speech|psychotherapy|counsel|food|massage|hair|spa|veterin|pharmac|insurance|school|research|blood|ambulance|nursing|hospice|sleep|sport|weight|diet|nutrition|prosth|hearing|audio|radiolog|imaging|diagnos|paternity|tattoo|medical_service_organization/;
@@ -67,6 +68,7 @@ const CATEGORY_NOT_FOR_US =
 const PAIRED_WORDS: ReadonlyArray<readonly [RegExp, ProspectSpeciality]> = [
   [/(?:مخ|اعصاب|عصبيه).*(?:اطفال)|اطفال.*(?:مخ|اعصاب)|p(?:a)?ediatric neuro/, "Neuropedia"],
   [/جراح\S*(?: \S+){0,3} (?:ال|وال|و)?(?:مخ|اعصاب)|neuro ?surg/, "Neuro Surgery"],
+  [/قسطر\S* (?:ال)?اوعيه/, "Vascular Surgery"],
 ];
 
 /** One word, one speciality. A name that says two keeps the FIRST, as the reps' own lists do (`speciality-list.ts`). */
@@ -74,13 +76,13 @@ const SPECIALITY_WORDS: ReadonlyArray<readonly [RegExp, ProspectSpeciality]> = [
   [/حضان|nicu|neonat|حديثي الولاده/, "NICU"],
   [/اطفال|p(?:a)?ediatr|\bkids?\b|\bchild/, "Pediatrics"],
   [/(?:^| )(?:ال|لل|وال)?(?:انف|اذن|حنجره)(?: |$)|\bent\b|ear nose|otolaryng/, "ENT"],
-  [/نفسي|ادمان|psychiat|addiction/, "Psychiatry"],
+  [/نفسي|ادمان|psych|addiction/, "Psychiatry"],
   [/(?:^| )(?:ال|لل|وال|و)?(?:مخ|اعصاب)(?: |$)|neuro/, "Neurology"],
   [/صدر|رئه|تنفسي|\bchest\b|pulmon|respirat|asthma/, "Chest"],
-  [/اوعيه دمويه|دوالي|vascular|\bvein/, "Vascular Surgery"],
+  [/اوعيه (?:ال)?دمويه|دوالي|vascular|\bvein/, "Vascular Surgery"],
   [/(?:^| )(?:ال|لل|وال|و)?قلب(?: |$)|قسطره|cardi|\bheart\b/, "Cardiology"],
   [/مسالك|ذكوره|urolog|androlog/, "Urology"],
-  [/جهاز هضمي|الهضمي|كبد|مناظير|gastro|hepat|\bliver\b|digestive/, "Gastroenterologist"],
+  [/جهاز هضمي|الهضمي|كبد|gastro|hepat|\bliver\b|digestive/, "Gastroenterologist"],
   [/(?:^| )(?:ال|لل|وال|و)?(?:كلي|كلوي)(?: |$)|nephro|\bkidney|\brenal\b|dialysis/, "Nephrology"],
   [/حميات|متوطنه|tropical|fever/, "Tropical Medicine"],
   [/باطن|سكر|غدد|روماتيزم|internal med|internist|diabet|endocrin|rheumat/, "Internal Medicine"],
@@ -90,6 +92,8 @@ const SPECIALITY_WORDS: ReadonlyArray<readonly [RegExp, ProspectSpeciality]> = [
 const BROAD_WORDS: ReadonlyArray<readonly [RegExp, ProspectSpeciality]> = [
   [/جراح|\bsurg/, "General Surgery"],
   [/ممارس|طب الاسره|طبيب الاسره|general practi|family (?:medicine|doctor|practice)/, "General Practitioner"],
+  // Everybody who operates has an endoscope (الاذن, المسالك, الجراحه العامه): it names a man's work only when it stands alone.
+  [/مناظير/, "Gastroenterologist"],
 ];
 
 const SPECIALITY_CATEGORIES: ReadonlyArray<readonly [RegExp, ProspectSpeciality]> = [
@@ -108,7 +112,7 @@ const SPECIALITY_CATEGORIES: ReadonlyArray<readonly [RegExp, ProspectSpeciality]
 ];
 
 const SAYS_HOSPITAL = /مستشف|\bhospitals?\b/;
-const SAYS_DOCTOR = /(?:^| )(?:د|ا د|ا م د|دكتور\S*|الدكتور\S*|dr|prof|doctor|استاذ|استشاري|اخصائي)(?: |$)/;
+const SAYS_DOCTOR = /(?:^| )(?:د|ا د|اد|ا م د|دكتور\S*|الدكتور\S*|dr|prof|doctor|استاذ|استشاري|اخصائي)(?: |$)/;
 const SAYS_CLINIC = /عياد|مركز|مجمع|مستوصف|وحده|\bclinics?\b|cent(?:er|re)|polyclinic|medical/;
 /** Words that say only what a place is: a name made of nothing else names nobody. */
 const KIND_WORDS = new Set(
@@ -128,7 +132,22 @@ function specialityOf(folded: string, category: string): ProspectSpeciality | nu
   return null;
 }
 
-function kindOf(folded: string, category: string): ProspectKind | null {
+/** What a hospital can be given to alone: a children's, a psychiatric or a heart hospital is not everybody's visit. */
+const HOSPITAL_OF_ONE: ReadonlySet<ProspectSpeciality> = new Set(["Cardiology", "Chest", "ENT", "Nephrology", "Neuro Surgery", "Neurology", "NICU", "Pediatrics", "Psychiatry", "Urology", "Vascular Surgery"]);
+
+/**
+ * The one speciality a hospital is named for, or null for a general one. Fever, liver and day-surgery hospitals stay
+ * general: on 25 Dec 2026 all three lines had them on their lists.
+ */
+function hospitalSpecialityOf(folded: string): ProspectSpeciality | null {
+  const named = [...PAIRED_WORDS, ...SPECIALITY_WORDS].filter(([words]) => words.test(folded)).map(([, speciality]) => speciality);
+  if (named.length === 0 || named.some((speciality) => !HOSPITAL_OF_ONE.has(speciality))) return null;
+  const speciality = specialityOf(folded, "");
+  // A kidney hospital is a urologist's house too, and he is the one a line of ours visits.
+  return speciality === "Nephrology" ? "Urology" : speciality;
+}
+
+function kindOf(folded: string): ProspectKind | null {
   const hospitalAt = folded.search(SAYS_HOSPITAL);
   const doctorAt = folded.search(SAYS_DOCTOR);
   const clinicAt = folded.search(SAYS_CLINIC);
@@ -137,7 +156,9 @@ function kindOf(folded: string, category: string): ProspectKind | null {
   if (doctorAt >= 0) return "doctor";
   if (clinicAt >= 0) return "clinic";
   if (hospitalAt >= 0) return "hospital";
-  return /doctors_office|pediatric_clinic|ear_nose|internal_medicine|neurolog|cardio|urolog|gastro|pulmon|psychiatr|family_practice|endocrin|nephro/.test(category) ? "doctor" : null;
+  // 🔴 A name that says nothing medical is out, whatever the tag: read one by one on 25 Dec 2026, 143 stood on their tag
+  // alone and most were shops, a hotel and a billiards cafe.
+  return specialityOf(folded, "") ? "doctor" : null;
 }
 
 /** An Egyptian number as it is dialled here, or null: a foreign or broken one helps nobody at a door. */
@@ -163,9 +184,9 @@ export function sortOpenPlace(row: OpenPlaceRow): SortedPlace | null {
   const folded = foldPlaceName(name);
   if (NOT_FOR_US.test(folded)) return null;
   if (folded.split(" ").filter((word) => word.length > 1 && !KIND_WORDS.has(word)).length === 0) return null;
-  const kind = kindOf(folded, category);
+  const kind = kindOf(folded);
   if (!kind) return null;
-  const speciality = kind === "hospital" ? null : specialityOf(folded, category);
+  const speciality = kind === "hospital" ? hospitalSpecialityOf(folded) : specialityOf(folded, category);
   // The tag rules a place out only while its name says nothing of what it treats.
   if (kind !== "hospital" && !speciality && CATEGORY_NOT_FOR_US.test(category)) return null;
   const address = [tidy(row.address), tidy(row.town)].filter((part): part is string => Boolean(part));

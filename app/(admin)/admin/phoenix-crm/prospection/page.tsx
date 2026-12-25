@@ -29,13 +29,13 @@ export default async function PhoenixCrmProspectionPage({ searchParams }: PagePr
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Hospitals, clinics and doctors on the free public map who are on none of our reps' lists. Choose a territory to see what its rep sees."
+        description="Hospitals, clinics and doctors on the free public map who are on none of our reps' lists. Choose a region or a territory: each line sees only the specialities it visits."
         eyebrow="CRM"
         icon={<UserSearch className="h-3.5 w-3.5" />}
         title="Prospection"
       />
       <CrmSurfaceProvider surface="admin">
-        <ProspectionScreen canAdd={false} key={view.seatId} view={view} />
+        <ProspectionScreen canAdd={false} key={view.shownId} view={view} />
       </CrmSurfaceProvider>
     </div>
   );

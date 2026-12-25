@@ -86,6 +86,21 @@ export type MapPointLayerHandle = {
   setMap(map: GoogleMapHandle | null): void;
 };
 
+/** One area marked on the map: its border, a light tint inside it, and its name where one is given. */
+export type MapAreaShape = {
+  /** "outer" is the thick border, "inner" a thin one inside it. */
+  edge: "inner" | "outer";
+  name: string | null;
+  /** Each piece: its closed border as [lng, lat] pairs, then any hole in it. */
+  polygons: Array<Array<Array<[number, number]>>>;
+};
+
+/** Every area of a screen, drawn under its pins. It takes no press: the pins and the map keep theirs. */
+export type MapAreaLayerHandle = {
+  setData(areas: ReadonlyArray<MapAreaShape>): void;
+  setMap(map: GoogleMapHandle | null): void;
+};
+
 type GoogleHeatmapLayerHandle = {
   setMap(map: GoogleMapHandle | null): void;
   setData(data: unknown): void;
@@ -97,6 +112,8 @@ type GoogleGeocoderResult = {
 };
 
 export type GoogleMapsApi = {
+  /** The open map engine's layer for the areas a screen marks. Google never had one, so it is optional. */
+  AreaLayer?: new (options: { map?: GoogleMapHandle | null }) => MapAreaLayerHandle;
   Geocoder?: new () => { geocode(input: { address: string }): Promise<GoogleGeocoderResult> };
   /** The open map engine's hexagon layer (H3 cells). Google never had one, so it is optional. */
   HexLayer?: new (options: { hexagons?: MapHexagonShape[]; map?: GoogleMapHandle | null }) => MapHexLayerHandle;

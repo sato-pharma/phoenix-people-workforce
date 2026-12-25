@@ -35,6 +35,8 @@ import type {
   GooglePolylineHandle,
   MapCameraView,
   MapHexagonShape,
+  MapAreaLayerHandle,
+  MapAreaShape,
   MapHexLayerHandle,
   MapPointLayerHandle,
   MapPointShape,
@@ -113,6 +115,39 @@ const MAP_EDGE_CLASS = "maplibregl-map";
  * repainted the pins (blue to brown, orange to cream) while the legend beside them kept its colours (25 Dec 2026).
  */
 const MAP_LIGHT_CLASS = "phx-light-island";
+
+/** The border of a marked area: near-black, so it is no pin's colour. */
+const AREA_INK = "#0f172a";
+
+/**
+ * Where an area's name may stand: its middle, then up to four lines above or below it and a letter or two aside, the
+ * nearest first (in letters, right and down). It stays centred over its area: a name hung on one side ran off the edge
+ * of a phone's map.
+ */
+const NAME_SIDES = [
+  ...["center", [0, 0]],
+  ...[1, 1.75, 2.5, 3.25, 4].flatMap((off) => [0, -2, 2].flatMap((aside) => ["bottom", [aside, -off], "top", [aside, off]])),
+];
+
+/** Where an area's name is written: the middle of its largest piece. */
+function middleOf(polygons: MapAreaShape["polygons"]): [number, number] {
+  let best = { size: -1, x: 0, y: 0 };
+  for (const [border] of polygons) {
+    let twice = 0;
+    let x = 0;
+    let y = 0;
+    for (let at = 0; at < border.length - 1; at += 1) {
+      const [x1, y1] = border[at];
+      const [x2, y2] = border[at + 1];
+      const cross = x1 * y2 - x2 * y1;
+      twice += cross;
+      x += (x1 + x2) * cross;
+      y += (y1 + y2) * cross;
+    }
+    if (Math.abs(twice) > best.size && twice !== 0) best = { size: Math.abs(twice), x: x / (3 * twice), y: y / (3 * twice) };
+  }
+  return [best.x, best.y];
+}
 
 let modulePromise: Promise<MapLibreModule> | null = null;
 
@@ -834,6 +869,112 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
     }
   }
 
+  let areaSequence = 0;
+
+  /**
+   * THE AREAS A SCREEN MARKS (25 Dec 2026): a border and a light tint, all from one source. The tint lies under the
+   * map's own words, and the borders and names under the pins, so no pin is ever hidden. A name steps aside for the pins
+   * and for the other names, and with no free side it waits for a closer look: a word is never half covered.
+   */
+  class OpenAreaLayer implements MapAreaLayerHandle {
+    private readonly id: string;
+    private areas: ReadonlyArray<MapAreaShape> = [];
+    private attached: OpenMap | null = null;
+    private drawn = false;
+
+    constructor(options: { map?: GoogleMapHandle | null } = {}) {
+      areaSequence += 1;
+      this.id = `phoenix-areas-${areaSequence}`;
+      if (options.map instanceof OpenMap) this.setMap(options.map);
+    }
+
+    private collection() {
+      return {
+        features: this.areas.flatMap((area) => {
+          if (area.polygons.length === 0) return [];
+          const shape = {
+            geometry: { coordinates: area.polygons, type: "MultiPolygon" as const },
+            properties: { edge: area.edge },
+            type: "Feature" as const,
+          };
+          if (!area.name) return [shape];
+          return [shape, { geometry: { coordinates: middleOf(area.polygons), type: "Point" as const }, properties: { name: area.name }, type: "Feature" as const }];
+        }),
+        type: "FeatureCollection" as const,
+      };
+    }
+
+    private layers(): Array<{ id: string } & Record<string, unknown>> {
+      const line = (edge: MapAreaShape["edge"], paint: Record<string, unknown>) => ({
+        filter: ["==", ["get", "edge"], edge],
+        id: `${this.id}-${edge}`,
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": AREA_INK, ...paint },
+        source: this.id,
+        type: "line",
+      });
+      return [
+        { filter: ["==", ["get", "edge"], "outer"], id: `${this.id}-tint`, paint: { "fill-color": AREA_INK, "fill-opacity": 0.06 }, source: this.id, type: "fill" },
+        line("inner", { "line-opacity": 0.75, "line-width": 1.5 }),
+        line("outer", { "line-width": 3 }),
+        {
+          filter: ["has", "name"],
+          id: `${this.id}-names`,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Bold"],
+            "text-max-width": 9,
+            "text-size": 13,
+            "text-variable-anchor-offset": NAME_SIDES,
+          },
+          paint: { "text-color": AREA_INK, "text-halo-color": "#ffffff", "text-halo-width": 2 },
+          source: this.id,
+          type: "symbol",
+        },
+      ];
+    }
+
+    setData(areas: ReadonlyArray<MapAreaShape>): void {
+      this.areas = areas;
+      const map = this.attached;
+      if (!map || map.removed || !this.drawn) return;
+      (map.native.getSource(this.id) as GeoJSONSource | undefined)?.setData(this.collection() as unknown as GeoJsonData);
+    }
+
+    setMap(map: GoogleMapHandle | null): void {
+      const next = map instanceof OpenMap && !map.removed ? map : null;
+      if (next === this.attached) return;
+      this.detach();
+      if (!next) return;
+      this.attached = next;
+      next.whenStyled(() => {
+        if (this.attached !== next || this.drawn || next.removed) return;
+        const native = next.native;
+        const styled = native.getStyle().layers ?? [];
+        const words = styled.find((layer) => layer.type === "symbol")?.id;
+        const pins = styled.find((layer) => layer.id.startsWith("phoenix-points-"))?.id;
+        native.addSource(this.id, { data: this.collection() as unknown as GeoJsonData, type: "geojson" });
+        for (const layer of this.layers()) {
+          native.addLayer(layer as unknown as LayerSpecification, layer.type === "fill" ? words : pins);
+        }
+        // Pins take no notice of words by themselves; here they hold their ground, so a name moves off them.
+        if (pins) native.setLayoutProperty(pins, "icon-ignore-placement", false);
+        this.drawn = true;
+      });
+    }
+
+    private detach(): void {
+      const map = this.attached;
+      this.attached = null;
+      const wasDrawn = this.drawn;
+      this.drawn = false;
+      if (!map || !wasDrawn || map.removed) return;
+      const native = map.native;
+      for (const { id } of this.layers()) if (native.getLayer(id)) native.removeLayer(id);
+      if (native.getSource(this.id)) native.removeSource(this.id);
+    }
+  }
+
   let pointSequence = 0;
 
   /**
@@ -988,6 +1129,7 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
   }
 
   return {
+    AreaLayer: OpenAreaLayer,
     HexLayer: OpenHexLayer,
     InfoWindow: OpenInfoWindow,
     LatLng: OpenLatLng,

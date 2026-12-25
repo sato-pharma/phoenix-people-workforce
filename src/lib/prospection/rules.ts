@@ -11,6 +11,7 @@
  */
 
 import { MY_MAP_LAYER_COLOUR } from "@/lib/phoenix-crm/my-map-rules";
+import type { AreaPolygon } from "@/lib/prospection/area-marks";
 import type { ProspectKind, ProspectSpeciality } from "@/lib/prospection/open-places";
 
 export const PROSPECT_KINDS: readonly ProspectKind[] = ["hospital", "clinic", "doctor"];
@@ -19,12 +20,26 @@ export const PROSPECT_KIND_ONE: Record<ProspectKind, string> = { clinic: "Clinic
 /** My map's own colours, so orange is a hospital and blue a doctor on both; a clinic is neither, and green is a pharmacy. */
 export const PROSPECT_KIND_COLOUR: Record<ProspectKind, string> = { clinic: "#86198f", doctor: MY_MAP_LAYER_COLOUR.PM, hospital: MY_MAP_LAYER_COLOUR.AM };
 
-/** What each line's reps visit, read from their validated lists on 25 Dec 2026: every speciality with ten or more. */
+/**
+ * 🔒 WHAT EACH LINE'S REPS VISIT, AND ALL THEY ARE SHOWN (owner, 25 Dec 2026: "not every line see everything … sees only
+ * the specialties they visit"). Read from their own lists that day: every speciality at least a third of the line's
+ * reps have on their list. The next one down is on fewer than a quarter of them. NICU goes with Pediatrics.
+ */
 export const LINE_SPECIALITIES: Readonly<Record<string, readonly ProspectSpeciality[]>> = {
-  anti_infective: ["Internal Medicine", "ENT", "Neurology", "Urology", "Chest", "General Surgery", "General Practitioner", "Vascular Surgery", "Gastroenterologist"],
-  cns: ["Internal Medicine", "Neurology", "ENT", "Chest", "Psychiatry", "Neuro Surgery", "General Practitioner", "Neuropedia", "Gastroenterologist", "Cardiology"],
-  pedia: ["Pediatrics", "ENT", "Internal Medicine", "Chest", "General Practitioner", "Gastroenterologist", "NICU", "Neuropedia"],
+  anti_infective: ["Internal Medicine", "ENT", "Neurology", "Urology", "Chest", "General Surgery", "General Practitioner", "Vascular Surgery"],
+  cns: ["Internal Medicine", "Neurology", "ENT", "Chest", "Psychiatry", "Neuro Surgery", "General Practitioner", "Neuropedia"],
+  pedia: ["Pediatrics", "Internal Medicine", "ENT", "Chest", "General Practitioner", "NICU"],
 };
+
+/** Whether a line is shown this place: what it visits, a general hospital, or a door the map says nothing about. */
+export function lineVisits(lineCode: string | null, speciality: ProspectSpeciality | null): boolean {
+  return speciality === null || (LINE_SPECIALITIES[lineCode ?? ""] ?? []).includes(speciality);
+}
+
+/** A doctor or a clinic whose speciality the map does not say: never mixed into what the line visits. */
+export function isUnstated(place: { kind: ProspectKind; speciality: ProspectSpeciality | null }): boolean {
+  return place.kind !== "hospital" && place.speciality === null;
+}
 
 export type ProspectRow = {
   address: string | null;
@@ -39,23 +54,30 @@ export type ProspectRow = {
 };
 
 export type Prospect = Omit<ProspectRow, "release"> & {
+  /** Whose area it stands in, said when a whole region is on the map. */
+  area: string | null;
   brick: string | null;
-  /** His line visits this speciality, or the map does not say which it is. A hospital always fits. */
-  fits: boolean;
 };
 
-export type ProspectTerritory = { line: string | null; name: string; people: string; seatId: string };
+/** What a reader can put on the map: one rep's territory, or a whole region of them. */
+export type ProspectChoice = { group: string; id: string; kind: "region" | "territory"; name: string; people: string };
+
+/** An area as the map marks it: the region's own border is the thick one, each rep's area inside it a thin one. */
+export type ProspectMark = { edge: "inner" | "outer"; name: string | null; polygons: AreaPolygon[] };
 
 export type ProspectionView = {
+  /** Every territory and region this reader may open; one choice needs no picker. */
+  choices: ProspectChoice[];
   lineName: string | null;
+  marks: ProspectMark[];
   /** Places of the open map left out because one of our reps already has them. */
   onOurLists: number;
   places: Prospect[];
   /** The map's release day, for the credit under it. */
   release: string | null;
   scope: "manager" | "rep";
-  seatId: string | null;
-  territories: ProspectTerritory[];
+  /** The choice on the map: a territory's seat, or the seat of the manager whose region it is. */
+  shownId: string | null;
   /** Why there is nothing to draw, in words. */
   unavailable: "map" | "no_area" | "no_territory" | null;
 };
