@@ -40,7 +40,7 @@ function database(published = true): StandIn {
       monthly_closing_publications: published
         ? [{ id: 1, normalized_line: "anti infective", period: MONTH, unpublished_at: null }, { id: 2, normalized_line: "cns", period: MONTH, unpublished_at: null }]
         : [],
-      sos_even_split_customers: [{ client_code: "C-23", official_line: "CNS" }],
+      sos_even_split_customers: [{ active: true, client_code: "C-23", official_line: "CNS" }],
       sos_even_split_roster: ["A1", "A3"].map((area) => ({ area_code: area, client_code: "C-23", official_line: "CNS", period: MONTH, weight: 1 })),
       source_of_sales_areas: ["A1", "A2", "A3"].map((area) => ({ active: true, area_code: area, area_name: `Area ${area}`, region_code: "R1" })),
       source_of_sales_blocks: [],
