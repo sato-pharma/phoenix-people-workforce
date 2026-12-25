@@ -15242,6 +15242,62 @@ $$;
 ALTER FUNCTION public.phoenix_crm_places_line_twin_follow() OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_places_sign_days(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_places_sign_days() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_hours boolean;
+  v_before jsonb;
+  v_after jsonb;
+begin
+  if tg_op = 'INSERT' then
+    -- The same clinic on another line's list keeps the sign's days as its source holds them.
+    if new.sign_timings is null and new.point_source = 'line_twin' and (new.trusted_basis ->> 'source_place_id') is not null then
+      select pl.sign_timings into new.sign_timings
+      from public.phoenix_crm_places pl
+      where pl.id = (new.trusted_basis ->> 'source_place_id')::uuid;
+    end if;
+    return new;
+  end if;
+
+  -- The sign's own door writes the days and the mark together; it is the only one that touches the mark.
+  if new.timings is not distinct from old.timings
+    or new.sign_timings is distinct from old.sign_timings
+    or jsonb_typeof(old.sign_timings -> 'days') is distinct from 'array' then
+    return new;
+  end if;
+
+  v_hours := coalesce((old.sign_timings ->> 'hours')::boolean, false);
+  select jsonb_agg(distinct w.item order by w.item) into v_before
+  from (
+    select case when v_hours
+        then jsonb_build_array(t -> 'weekday', t -> 'startMinute', coalesce(t -> 'endMinute', 'null'::jsonb))
+        else jsonb_build_array(t -> 'weekday') end as item
+    from jsonb_array_elements(old.timings) as t
+    where coalesce(t ->> 'season', 'normal') = 'normal'
+  ) w;
+  select jsonb_agg(distinct w.item order by w.item) into v_after
+  from (
+    select case when v_hours
+        then jsonb_build_array(t -> 'weekday', t -> 'startMinute', coalesce(t -> 'endMinute', 'null'::jsonb))
+        else jsonb_build_array(t -> 'weekday') end as item
+    from jsonb_array_elements(new.timings) as t
+    where coalesce(t ->> 'season', 'normal') = 'normal'
+  ) w;
+  if v_after is distinct from v_before then
+    raise exception 'phoenix_crm:sign_days_fixed';
+  end if;
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_places_sign_days() OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_plan_day_status(uuid, date, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -20982,6 +21038,66 @@ ALTER FUNCTION public.phoenix_crm_set_shared_place_no_timetable(p jsonb) OWNER T
 --
 
 COMMENT ON FUNCTION public.phoenix_crm_set_shared_place_no_timetable(p jsonb) IS 'Declare that a polyclinic or centre has no timetable, or take that back, and write the trail row with it. Sets or clears the two marker columns on the building and nothing else. Answers outcome written | missing | retired | unchanged.';
+
+--
+-- Name: phoenix_crm_set_sign_timings(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_set_sign_timings(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_actor text := upper(nullif(trim(coalesce(p ->> 'actor_hr_id', '')), ''));
+  v_timings jsonb := p -> 'timings';
+  v_sign jsonb := p -> 'sign_timings';
+  v_seat text;
+  v_place public.phoenix_crm_places%rowtype;
+begin
+  if v_actor is null or nullif(p ->> 'place_id', '') is null
+    or jsonb_typeof(v_timings) is distinct from 'array' or jsonb_array_length(v_timings) = 0
+    or jsonb_typeof(v_sign) is distinct from 'object' then
+    raise exception 'phoenix_crm:bad_input';
+  end if;
+
+  select pl.seat_id into v_seat from public.phoenix_crm_places pl where pl.id = (p ->> 'place_id')::uuid;
+  if v_seat is null then
+    raise exception 'phoenix_crm:place_not_found';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('phoenix_crm:seat:' || v_seat));
+
+  select pl.* into v_place
+  from public.phoenix_crm_places pl
+  where pl.id = (p ->> 'place_id')::uuid
+  for update;
+  if v_place.status <> 'active' then
+    return jsonb_build_object('place_id', v_place.id, 'skipped', 'not_active');
+  end if;
+  -- The days were worked out from the row as the caller read it; a rep who saved since then is read again.
+  if p ? 'expected_timings' and (p -> 'expected_timings') is distinct from v_place.timings then
+    return jsonb_build_object('place_id', v_place.id, 'skipped', 'changed_since');
+  end if;
+
+  update public.phoenix_crm_places pl
+  set timings = v_timings,
+      sign_timings = v_sign,
+      updated_at = now()
+  where pl.id = v_place.id;
+
+  insert into public.phoenix_crm_list_events (seat_id, customer_id, place_id, event_type, actor_hr_id, details, is_test)
+  values (
+    v_place.seat_id, v_place.customer_id, v_place.id, 'place_days_from_sign', v_actor,
+    jsonb_build_object(
+      'before', jsonb_build_object('timings', v_place.timings, 'sign_timings', v_place.sign_timings),
+      'after', jsonb_build_object('timings', v_timings, 'sign_timings', v_sign)
+    ),
+    v_place.is_test
+  );
+  return jsonb_build_object('place_id', v_place.id, 'customer_id', v_place.customer_id, 'set', true);
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_set_sign_timings(p jsonb) OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_set_team_start(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -75020,6 +75136,7 @@ CREATE TABLE public.phoenix_crm_places (
     session text,
     trusted_basis jsonb,
     admin_photo_by_hr_id text,
+    sign_timings jsonb,
     CONSTRAINT phoenix_crm_places_accuracy CHECK (((accuracy_meters IS NULL) OR (accuracy_meters >= (0)::numeric))),
     CONSTRAINT phoenix_crm_places_address CHECK (((address IS NULL) OR (char_length(address) <= 200))),
     CONSTRAINT phoenix_crm_places_brick_lookup CHECK ((brick_lookup = ANY (ARRAY['matched'::text, 'none_nearby'::text, 'could_not_look'::text]))),
@@ -75113,6 +75230,12 @@ COMMENT ON COLUMN public.phoenix_crm_places.session IS 'AM or PM for a place sea
 --
 
 COMMENT ON COLUMN public.phoenix_crm_places.admin_photo_by_hr_id IS 'Who uploaded the photo of a place the Super Admin validated for a rep (phoenix_crm_admin_photo_validations); null on every other place.';
+
+--
+-- Name: COLUMN phoenix_crm_places.sign_timings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_places.sign_timings IS 'The days and hours read from this clinic''s own sign. While it holds "days", the normal days in timings are fixed: phoenix_crm_set_sign_timings alone changes them. Null = the rep''s own days.';
 
 --
 -- Name: phoenix_crm_plan_activities; Type: TABLE; Schema: public; Owner: postgres
@@ -99144,6 +99267,12 @@ CREATE TRIGGER phoenix_crm_pharmacy_links_cap BEFORE INSERT OR UPDATE OF removed
 CREATE TRIGGER phoenix_crm_places_line_twin_follow AFTER UPDATE OF status, lat, lon ON public.phoenix_crm_places FOR EACH ROW WHEN (((old.point_source <> 'line_twin'::text) AND ((old.status IS DISTINCT FROM new.status) OR (old.lat IS DISTINCT FROM new.lat) OR (old.lon IS DISTINCT FROM new.lon)))) EXECUTE FUNCTION public.phoenix_crm_places_line_twin_follow();
 
 --
+-- Name: phoenix_crm_places phoenix_crm_places_sign_days; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_places_sign_days BEFORE INSERT OR UPDATE OF timings ON public.phoenix_crm_places FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_places_sign_days();
+
+--
 -- Name: phoenix_crm_day_activities phoenix_crm_rep_entry_days_day_activity; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -113377,6 +113506,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_places_line_twin_follow() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_places_line_twin_follow() TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_places_sign_days(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_places_sign_days() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_places_sign_days() TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_plan_day_status(p_plan_id uuid, p_day date, p_as_of timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113795,6 +113931,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_set_primary_pharmacy(p jsonb) TO servic
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_set_shared_place_no_timetable(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_set_shared_place_no_timetable(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_set_sign_timings(p jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_set_sign_timings(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_set_sign_timings(p jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_set_team_start(p jsonb); Type: ACL; Schema: public; Owner: postgres

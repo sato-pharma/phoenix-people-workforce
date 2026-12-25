@@ -118,6 +118,7 @@ import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { sameSpotCustomers } from "@/lib/phoenix-crm/same-spot-rules";
 import { SEATED_PLACE_LOADING, SEATED_PLACE_NO_PHOTO, SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
 import { TIMETABLE_ADD_NO_PHOTO } from "@/lib/phoenix-crm/timetable-pages-rules";
+import { fixedDaysProblem } from "@/lib/phoenix-crm/sign-timings-rules";
 import { weekTimingsText } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmGrade, PhoenixCrmListType, PhoenixCrmRequestKind } from "@/lib/phoenix-crm/types";
 import type { ListCustomer, ListPlace, TerritoryListView, ValidateResult } from "@/lib/phoenix-crm/view-types";
@@ -1615,14 +1616,16 @@ function EditPlaceForm({
     label: place.label ?? "",
     timings: place.timings,
   }));
-  const otherDays = useOtherDaysQuestion(draft.timings);
+  // The clinic's own sign gave its days: there is no other day to ask him about, and none to change.
+  const fixed = place.fixedDays ?? null;
+  const otherDays = useOtherDaysQuestion(draft.timings, fixed !== null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const name = placeName(place, index);
 
   async function save() {
     if (saving) return;
-    const gap = placeDraftProblem(draft, { needsPhoto: false });
+    const gap = placeDraftProblem(draft, { needsPhoto: false }) ?? fixedDaysProblem(draft.timings, place.timings, fixed);
     if (gap) {
       setProblem(gap);
       return;
@@ -1651,7 +1654,7 @@ function EditPlaceForm({
       onDone({ tone: "good", title: `Days and hours saved: ${placeName({ label, zone: place.zone, brickName: place.brickName }, index)}`, message: customer.name });
     } catch (error) {
       const code = errorCodeOf(error);
-      if (code === "phoenix_crm_place_not_found" || code === "phoenix_crm_place_retired") reload();
+      if (code === "phoenix_crm_place_not_found" || code === "phoenix_crm_place_retired" || code === "phoenix_crm_sign_days_fixed") reload();
       setProblem(messageOf(error));
       setSaving(false);
     }
@@ -1666,7 +1669,12 @@ function EditPlaceForm({
           <CrmPhotoThumb alt={`Signboard photo: ${customer.name}`} caption={`${customer.name} · ${name} · ${cairoStamp(place.capturedAt)}`} path={place.photoPath} />
           <p className="min-w-0 flex-1 break-words text-xs font-semibold leading-5 text-slate-600">
             {place.photoPath ? "Signboard photo and location taken" : "Location set"} {cairoStamp(place.capturedAt)}. {place.photoPath ? "They are" : "It is"}{" "}
-            this clinic&apos;s fixed record; the days and hours and the clinic&apos;s name are yours to change.
+            this clinic&apos;s fixed record.{" "}
+            {fixed
+              ? fixed.hours
+                ? "The days and hours come from the clinic's own sign. The Ramadan hours and the clinic's name are yours to change."
+                : "The days come from the clinic's own sign. The hours and the clinic's name are yours to change."
+              : "The days and hours and the clinic's name are yours to change."}
           </p>
         </div>
       </CrmBlock>
@@ -1676,6 +1684,7 @@ function EditPlaceForm({
         customerName={customer.name}
         disabled={saving}
         firstStep={1}
+        fixedDays={fixed}
         idPrefix={`phoenix-crm-place-${place.placeId}`}
         location={{
           address: place.address,
@@ -1693,7 +1702,7 @@ function EditPlaceForm({
         value={draft}
       />
 
-      <SaveBar busy={saving} label="Save the days and hours" onCancel={onBack} onSave={() => void save()} problem={problem}>
+      <SaveBar busy={saving} label={fixed?.hours ? "Save" : "Save the days and hours"} onCancel={onBack} onSave={() => void save()} problem={problem}>
         {otherDays.day !== null ? (
           <OtherDaysQuestion
             className="mb-3"

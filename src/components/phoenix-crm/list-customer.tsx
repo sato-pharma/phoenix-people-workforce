@@ -1090,7 +1090,7 @@ function PlaceCard({
       </div>
 
       <div className="mt-3 border-t border-slate-100 pt-3">
-        <TimingsReadout timings={place.timings} />
+        <TimingsReadout fixed={place.fixedDays ?? null} timings={place.timings} />
       </div>
 
       {place.signboardRetake ? (
@@ -1150,7 +1150,7 @@ function PlaceCard({
             <>
               {editsHours ? (
                 <CrmButton onClick={() => onOpen({ name: "edit-place", customerId: customer.customerId, placeId: place.placeId })} size="sm">
-                  Change days and hours
+                  {place.fixedDays ? (place.fixedDays.hours ? "Change Ramadan hours or name" : "Change the hours") : "Change days and hours"}
                 </CrmButton>
               ) : null}
               {view.canMovePlaces ? (

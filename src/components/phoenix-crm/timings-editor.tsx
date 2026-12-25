@@ -10,6 +10,9 @@
  *
  * Every change is checked with the same rules the server applies (src/lib/phoenix-crm/timings.ts), so
  * an overlap or a slip like "2:00 to 1:00" is caught while the rep is still at the clinic.
+ *
+ * When the clinic's own sign gave the days (`fixed`, owner, 25 Dec 2026) they are shown and not offered: no
+ * remove button and no other day to pick. Hours the sign does not give, and the Ramadan hours, stay open.
  */
 
 import { useState } from "react";
@@ -27,6 +30,7 @@ import {
   resolveEndMinute,
   sortTimings,
 } from "@/lib/phoenix-crm/timings";
+import type { FixedDays } from "@/lib/phoenix-crm/sign-timings-rules";
 import type { PhoenixCrmSeason, PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
 import { cn } from "@/lib/utils";
 
@@ -117,13 +121,20 @@ function SeasonTimings({
   );
 }
 
+/** Whose days these are, in the clinic's words and never a word about the rep. */
+function SignSource({ fixed }: { fixed: FixedDays | null }) {
+  if (!fixed) return null;
+  return <p className="text-sm font-semibold text-slate-600">{fixed.hours ? "Days and hours from the clinic's own sign." : "Days from the clinic's own sign."}</p>;
+}
+
 /** A place's saved days and hours, read only: the normal hours, then the Ramadan ones. */
-export function TimingsReadout({ timings }: { timings: ReadonlyArray<PhoenixCrmTiming> }) {
+export function TimingsReadout({ fixed = null, timings }: { fixed?: FixedDays | null; timings: ReadonlyArray<PhoenixCrmTiming> }) {
   return (
     <div className="grid min-w-0 gap-3">
       <div className="grid gap-2">
         <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Receives visits</p>
         <SeasonTimings season="normal" timings={timings} />
+        <SignSource fixed={fixed} />
       </div>
       <div className="grid gap-2">
         <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">In Ramadan</p>
@@ -135,19 +146,24 @@ export function TimingsReadout({ timings }: { timings: ReadonlyArray<PhoenixCrmT
 
 export function TimingsEditor({
   disabled = false,
+  fixed = null,
   idPrefix,
   onChange,
   ramadanNote,
   value,
 }: {
   disabled?: boolean;
+  /** The days the clinic's own sign gave; null when they are his to set. */
+  fixed?: FixedDays | null;
   /** Keeps the inputs' ids unique when two editors are on one screen. */
   idPrefix: string;
   onChange: (next: PhoenixCrmTiming[]) => void;
   ramadanNote?: string | null;
   value: ReadonlyArray<PhoenixCrmTiming>;
 }) {
-  const [season, setSeason] = useState<PhoenixCrmSeason>("normal");
+  // With the ordinary week whole on the sign, only the Ramadan hours are left to write.
+  const ramadanOnly = fixed?.hours === true;
+  const [season, setSeason] = useState<PhoenixCrmSeason>(ramadanOnly ? "ramadan" : "normal");
   const [days, setDays] = useState<number[]>([]);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -212,7 +228,8 @@ export function TimingsEditor({
     <div className="grid min-w-0 gap-4">
       <div className="grid gap-2">
         <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Receives visits</p>
-        <SeasonTimings disabled={disabled} onRemove={remove} season="normal" timings={value} />
+        <SeasonTimings disabled={disabled} onRemove={ramadanOnly ? undefined : remove} season="normal" timings={value} />
+        <SignSource fixed={fixed} />
       </div>
       <div className="grid gap-2">
         <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">In Ramadan</p>
@@ -221,42 +238,48 @@ export function TimingsEditor({
       </div>
 
       <div className="grid min-w-0 gap-3 border border-dashed border-slate-300 bg-slate-50/60 p-3">
-        <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Which hours">
-          {(["normal", "ramadan"] as const).map((option) => (
-            <button
-              aria-checked={season === option}
-              className={cn(
-                "min-h-10 rounded-none border px-3 text-sm font-black",
-                season === option ? "border-orange-500 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600",
-              )}
-              disabled={disabled}
-              key={option}
-              onClick={() => {
-                setSeason(option);
-                setError(null);
-              }}
-              role="radio"
-              type="button"
-            >
-              {option === "normal" ? "Normal hours" : `Ramadan hours${ramadanCount ? ` (${ramadanCount})` : ""}`}
-            </button>
-          ))}
-        </div>
+        {ramadanOnly ? null : (
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Which hours">
+            {(["normal", "ramadan"] as const).map((option) => (
+              <button
+                aria-checked={season === option}
+                className={cn(
+                  "min-h-10 rounded-none border px-3 text-sm font-black",
+                  season === option ? "border-orange-500 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600",
+                )}
+                disabled={disabled}
+                key={option}
+                onClick={() => {
+                  setSeason(option);
+                  // Days picked for the Ramadan week may not be on the sign.
+                  if (fixed) setDays([]);
+                  setError(null);
+                }}
+                role="radio"
+                type="button"
+              >
+                {option === "normal" ? "Normal hours" : `Ramadan hours${ramadanCount ? ` (${ramadanCount})` : ""}`}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="grid gap-1.5">
           <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Days that share this hour</p>
           <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
             {PHOENIX_CRM_WEEKDAY_ORDER.map((weekday) => {
               const selected = days.includes(weekday);
+              // A day the sign does not give is not his to add; the Ramadan week is his own.
+              const notOnSign = season === "normal" && fixed !== null && !fixed.days.includes(weekday);
               return (
                 <button
                   aria-label={PHOENIX_CRM_WEEKDAY_NAMES[weekday]}
                   aria-pressed={selected}
                   className={cn(
-                    "min-h-10 rounded-none border px-1 text-sm font-black transition",
+                    "min-h-10 rounded-none border px-1 text-sm font-black transition disabled:opacity-40",
                     selected ? "border-orange-500 bg-orange-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
                   )}
-                  disabled={disabled}
+                  disabled={disabled || notOnSign}
                   key={weekday}
                   onClick={() => toggleDay(weekday)}
                   type="button"
