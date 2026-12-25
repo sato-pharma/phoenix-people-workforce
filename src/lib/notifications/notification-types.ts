@@ -456,6 +456,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "system", eventType: "database_host_low_root_disk", label: "The database server is low on disk space", sentFrom: ["src/lib/observability/db-host-alert.ts"] },
   { module: "system", eventType: "database_restarted", label: "The database restarted", sentFrom: ["src/lib/observability/database-restart-alert.ts"] },
   { module: "system", eventType: "new_app_error", label: "A new error in Phoenix, the first time it appears", sentFrom: ["src/lib/error-monitor/new-error-alert.ts"] },
+  { module: "system", eventType: "saved_key_in_use", label: "A key you saved is in use on the website and the background worker", sentFrom: ["src/lib/observability/saved-key-notice.ts"] },
   { module: "system", eventType: "github_workflow_overdue", label: "A scheduled build job has not run on time", sentFrom: ["src/lib/observability/github-workflow-watch-alert.ts"] },
   { module: "system", eventType: "search_console_not_indexed", label: "A careers page is not on Google, or Search Console has not let Phoenix in", sentFrom: ["src/lib/observability/search-console-index-watch-alert.ts"] },
   { module: "system", eventType: "fuel_price_changed", label: "Petrol prices changed, with what the per-km rate would become", sentFrom: ["src/lib/outstation/fuel-price-watch.ts"] },

@@ -241,6 +241,9 @@ export const notificationDeliveryMaxAttempts = 5;
  */
 export const DELIVERY_CLAIM_GRACE_MS = 5 * 60 * 1000;
 
+/** A claim another send took and has not finished — or never will, if that send died: its key then never delivers. */
+export const DELIVERY_IN_PROGRESS_REASON = "Delivery already in progress.";
+
 export const ORPHANED_DELIVERY_CLAIM_REASON =
   "The send was interrupted (a restart or deploy) before this delivery was filled in - nothing to re-send.";
 
@@ -2234,7 +2237,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
     const idempotencyKey = `${eventKey}:${channel}:${recipient.userId ?? recipient.hrId ?? "unknown"}`;
     const claim = await claimDelivery({ channel, eventId, idempotencyKey, recipient });
     if (!claim.claimed) {
-      deliveries.push({ channel, idempotencyKey, reason: claim.alreadySent ? "Delivery already sent." : "Delivery already in progress.", status: "skipped" });
+      deliveries.push({ channel, idempotencyKey, reason: claim.alreadySent ? "Delivery already sent." : DELIVERY_IN_PROGRESS_REASON, status: "skipped" });
       continue;
     }
 

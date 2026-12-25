@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getDeployRevision } from "@/lib/observability/deploy-identity";
 import { readUrgentDeployRevision } from "@/lib/observability/urgent-deploy-marker";
+import { processStartedAt } from "@/lib/platform/process-start";
 
 // Liveness probe for the platform / uptime checks. Intentionally does NO dependency work
 // (no DB, no network) — it only proves the container is up and serving HTTP. Public and
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 // `revision` cannot say whether a new value is live; a `startedAt` after the change can (18 Nov 2026: a key
 // swap could not be confirmed from here). Taken from the process's own uptime, once, so it is the process's
 // start and not the first request's.
-const STARTED_AT = new Date(Math.floor((Date.now() - process.uptime() * 1000) / 1000) * 1000).toISOString();
+const STARTED_AT = processStartedAt();
 
 export async function GET() {
   return NextResponse.json(

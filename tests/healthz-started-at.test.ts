@@ -27,6 +27,7 @@ export async function runHealthzStartedAtTests() {
   );
 
   const source = stripComments(readFileSync("app/api/healthz/route.ts", "utf8"));
-  assert.ok(source.includes("process.uptime()"), "taken from the process's uptime");
+  assert.ok(source.includes("const STARTED_AT = processStartedAt();"), "taken from the shared process start");
+  assert.ok(stripComments(readFileSync("src/lib/platform/process-start.ts", "utf8")).includes("process.uptime()"), "which reads the process's uptime");
   assert.ok(source.includes("startedAt: STARTED_AT"), "computed once, at load, not per request");
 }
