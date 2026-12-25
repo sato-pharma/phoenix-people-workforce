@@ -152,11 +152,19 @@ export function runWordsAreNeverCutTests() {
 
   // The words in a row that wraps, and the browser's own dropdown (both were cut on a phone, 25 Dec 2026).
   assert.match(sheet, /\.flex-wrap > \.flex-1\.min-w-0:not\(\[class\*="basis-"\]\) \{\s*flex-basis: min\(100%, 10rem\);/, "words beside buttons keep 10rem, so the button wraps and not the year");
-  const dropdown = /@supports \(appearance: base-select\) \{([\s\S]*)\n\}/.exec(sheet)?.[1] ?? "";
-  assert.match(dropdown, /^\s*select:is\(\.w-full,[^)]*\):not\(\[multiple\], \[size\], \.opacity-0\) \{[^}]*appearance: base-select;[^}]*overflow-wrap: break-word;[^}]*white-space: normal;/, "a dropdown given a width draws its whole choice");
-  const heights = /:is\((\.h-8[^)]*)\):not/.exec(dropdown)?.[1].split(", ") ?? [];
+  const dropdown = sheet.slice(sheet.indexOf("select:is("), sheet.indexOf("@media screen and (width < 80rem)"));
+  const block = (query: string) => dropdown.split(`\n${query} {\n`)[1]?.split("\n}\n")[0] ?? "";
+  const everyAge = dropdown.slice(0, dropdown.indexOf("\n@supports"));
+  const givenWidth = "select:is(.w-full, .max-w-full, .w-16, .w-24, .w-32, .w-44, .w-56):not([multiple], [size], .opacity-0) {";
+  assert.match(everyAge.split(givenWidth)[1] ?? "", /^[^}]*overflow-wrap: break-word;[^}]*white-space: normal;/, "a dropdown given a width draws its whole choice, in a browser of any age");
+  assert.ok(block("@supports (appearance: base-select)").includes(`${givenWidth}\n    appearance: base-select;`), "a new browser lets the page draw it");
+  // An iPhone before iOS 27 resets the box's height and padding while it draws the box itself, so two lines were cut.
+  const older = block("@supports not (appearance: base-select)");
+  assert.ok(older.includes(`${givenWidth}\n    appearance: none;`), "an older one hands the box over, so its height grows with the words");
+  assert.match(older, /:not\(\[multiple\], \[size\], \.opacity-0, \.appearance-none\) \{[^}]*padding-inline-end: [^}]*background-image: linear-gradient/, "and the page draws the arrow it lost, unless the control has its own");
+  const heights = /:is\((\.h-8[^)]*)\):not/.exec(everyAge)?.[1].split(", ") ?? [];
   assert.ok(heights.length >= 7, "a dropdown's height becomes its least height");
-  for (const height of heights) assert.ok(dropdown.includes(`select${height} {\n    min-height: `), `a ${height} dropdown keeps that height for one line`);
+  for (const height of heights) assert.ok(everyAge.includes(`select${height} {\n  min-height: `), `a ${height} dropdown keeps that height for one line`);
 
   // ── 2. No new row of tiles chooses its columns from the window ───────────────────────────────────────────────
   assert.deepEqual(tooManyAcross("grid grid-cols-2 gap-2 lg:grid-cols-6 xl:grid-cols-12"), ["lg:grid-cols-6", "xl:grid-cols-12"], "the row that cut ATTENDANCE is refused");
