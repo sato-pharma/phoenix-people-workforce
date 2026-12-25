@@ -1375,6 +1375,15 @@ export async function runPrivateCalendarTests() {
   // rows past 8, a sent review request shows at once, and a phone gets a compact month instead of
   // one-letter lines.
   assert.match(privateCalendarUiSource, /<KeyFigures\b/, "the key figures count every kind, visits AM · PM · Pharmacies apart");
+  // The boxes follow the calendar's OWN width, and a label breaks between words only (owner, 2026-12-25):
+  // with the menu open the window still read "xl", and twelve boxes cut "Attendance" into "ATTE / NDA / NCE".
+  const keyFiguresSource = privateCalendarUiSource.slice(privateCalendarUiSource.indexOf("function KeyFigure("), privateCalendarUiSource.indexOf("function TeamSummaryPanel("));
+  assert.ok(keyFiguresSource.length > 1000, "the key figures block must be found, or the two checks below prove nothing");
+  assert.match(keyFiguresSource, /className="@container" id="private-calendar-key-figures"/, "the boxes measure the calendar, not the window");
+  assert.doesNotMatch(keyFiguresSource, /(?:sm|md|lg|xl|min-\[\d+px\]):grid-cols-/, "a key-figure grid must not take its columns from the window's width");
+  const keyFigureLabel = /<span className="([^"]*uppercase[^"]*)">\{label\}<\/span>/.exec(keyFiguresSource)?.[1] ?? "";
+  assert.ok(keyFigureLabel, "the key figure's label must be found");
+  assert.doesNotMatch(keyFigureLabel, /overflow-wrap:anywhere|break-all|truncate/, "a key figure's label is never cut inside a word");
   assert.doesNotMatch(privateCalendarUiSource, /filteredExceptions\.slice\(0, 8\)\.map/, "the exception strip must not silently cap at 8");
   assert.match(privateCalendarUiSource, /Show all \$\{filteredExceptions\.length\}/, "the strip must offer every exception past the first 8");
   assert.match(

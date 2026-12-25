@@ -34,8 +34,7 @@ import {
 import { IdentityCard } from "@/components/employee-portal/identity-card";
 import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
 import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
-import { RepKpiMonthPicker } from "@/components/employee-portal/rep-kpi-month-picker";
-import { RepHonourStrip } from "@/components/employee-portal/rep-honour-strip";
+import { RepIdentityPanel } from "@/components/employee-portal/rep-identity-panel";
 import { RepTodayPlanPanel, RepTodayUnreadNote } from "@/components/employee-portal/rep-today-plan-panel";
 import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
 import { DsmCommandCenter } from "@/components/employee-portal/dashboards/dsm-command-center";
@@ -350,10 +349,14 @@ async function BandInterviews({ interviews }: { interviews: Streamed<PortalMyInt
 }
 
 export function PortalIdentityBand({
+  details,
   myInterviews,
   planAdherence,
   shell,
 }: {
+  /** What stands directly under the banner instead of the shared Line / Joined / Reports To rows. Only the
+   * Medical Rep's landing passes it: his rank and his KPI month live in the same piece as his details. */
+  details?: React.ReactNode;
   /** This person's own upcoming interviews. REQUIRED, like planAdherence, so no landing surface can
    * silently drop the card: every call site passes snapshot.myInterviews, and the card itself
    * renders nothing when the list is empty (which it is for almost everyone). */
@@ -364,7 +367,7 @@ export function PortalIdentityBand({
   return (
     <>
       <IdentityCard data={shell} />
-      <ProfileIntelBar shell={shell} />
+      {details ?? <ProfileIntelBar shell={shell} />}
       {/* Each fills in on its own, and draws nothing until it does: most people have neither card, so a
           placeholder here would be an empty square for nearly everyone (2026-11-01, "fix the portal home
           slow opens"). Suspense adds no element, so they stay direct children of the caller's rhythm. */}
@@ -1344,25 +1347,19 @@ function MedicalRepCommandCenter({
 
   return (
     <div className="mx-auto w-full space-y-2" dir="auto">
-      <PortalIdentityBand shell={shell} planAdherence={snapshot.planAdherence} myInterviews={snapshot.myInterviews} />
-      {/* 🔒 ABOVE the context bar, at the TOP of the page and the FULL width of it — the owner's own
-          placement, 2026-10-03: "no, put it above Medical Representative / Field Performance". It
-          first shipped tucked under the four tiles, on the reasoning that the rank is earned by the
-          percentage printed above it; he moved it here, and this is where it stays. An honour is the
-          first thing he wants the rep to see, not a footnote to a keycard. It also no longer belongs
-          beside that keycard: the badge ranks the whole published window and the keycard shows one
-          month. Renders nothing at all when the rep is outside both bands, which is most reps most
-          months — by design, so for them the page simply goes on to the KPI month, nothing moves. */}
-      {/* 🔒 ONE STRIP — his rank in the company, his rank in his line, and the buttons that take the
-          card with him. Owner, 2026-10-03, after the first build: "the page became so crowded. I want
-          only a strip telling the rank in company and line, then buttons telling the export or share.
-          That simple, easy cake — not all over-engineered." It replaced two full-width medals and a
-          separate export panel, ~330px of a phone before he reached his own keycards. Renders nothing
-          when he is outside both bands, which is most reps most months — so it streams with NO
-          placeholder: a shimmer for a strip most reps never get would promise them a rank. */}
-      <Suspense fallback={null}>
-        <RepHonourCard standing={cards.rankStanding} />
-      </Suspense>
+      {/* 🔒 HIS RANK, HIS DETAILS AND THE KPI MONTH ARE ONE PIECE, directly under his banner (owner, 25 Dec
+          2026, drawn down with him from nine samples). The rank streams: until it lands, and for good when he
+          is outside both bands, the same panel draws his details with no figure and no promise of one. */}
+      <PortalIdentityBand
+        shell={shell}
+        planAdherence={snapshot.planAdherence}
+        myInterviews={snapshot.myInterviews}
+        details={
+          <Suspense fallback={<RepIdentityPanel kpiMonth={kpiMonth} kpiMonthOptions={kpiMonthOptions} shell={shell} standing={null} />}>
+            <RepHonourCard kpiMonth={kpiMonth} kpiMonthOptions={kpiMonthOptions} shell={shell} standing={cards.rankStanding} />
+          </Suspense>
+        }
+      />
       {/* The Field Coaching Reports shared with him that wait for his acknowledgement (owner, 20 Dec 2026:
           "Add the rep card"). Under its own Suspense with no placeholder: it renders nothing when none
           waits, which is most reps most days, and the landing never waits for it. */}
@@ -1373,8 +1370,7 @@ function MedicalRepCommandCenter({
       ) : null}
       {/* 🔒 NO "MEDICAL REPRESENTATIVE · FIELD PERFORMANCE" BAR — removed at the owner's instruction,
           2026-10-03: "remove this section, Medical Representative / Field Performance". The rep's
-          landing goes straight from the identity rows (and his rank strip, when he has one) to his KPI
-          month and keycards. The bar is still used by the other roles' landings; only this one dropped it.
+          landing goes straight from his identity panel to his keycards. The bar is still used by the other roles' landings; only this one dropped it.
           Do not put it back as a "section header" for the keycards. */}
 
       {/* Same reason: two columns only when the row itself has the width for them — and only when
@@ -1388,12 +1384,9 @@ function MedicalRepCommandCenter({
       <div className="@container">
         <div className="group/rep-day grid gap-2 @3xl:has-[>[data-rep-day]]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-2">
-            {/* The month these four tiles are showing, and the box that changes it (owner, 2026-10-01).
-                It sits directly ABOVE them and nowhere else on the page, because it governs exactly
-                these four — not his day, not his double visits, not the alert rows, all of which stay
-                on the real calendar. One row, one label, one control: no hero, no sentence. */}
-            <RepKpiMonthPicker month={kpiMonth} options={kpiMonthOptions} />
-
+            {/* The box that names these four tiles' month is the last line of his identity panel, above. It
+                governs exactly these four — not his day, not his double visits, not the alert rows, all of
+                which stay on the real calendar (owner, 2026-10-01). */}
             {/* Four measurements, no ornament. Coverage and frequency stand apart on purpose: they
                 disagree by design — production has run 68% coverage against 39% frequency in one month —
                 and any blend of them hides exactly the gap they exist to expose.
@@ -1524,9 +1517,19 @@ async function RepDayColumn({ plan }: { plan: Promise<RepTodayPlan | RepTodayUnr
   );
 }
 
-async function RepHonourCard({ standing }: { standing: Promise<PortalHomeSnapshot["mrRankStanding"]> }) {
+async function RepHonourCard({
+  kpiMonth,
+  kpiMonthOptions,
+  shell,
+  standing,
+}: {
+  kpiMonth: string;
+  kpiMonthOptions: PortalHomeSnapshot["kpiMonthOptions"];
+  shell: EmployeePortalShellData;
+  standing: Promise<PortalHomeSnapshot["mrRankStanding"]>;
+}) {
   const mrRankStanding = await standing;
-  return <RepHonourStrip standing={mrRankStanding} />;
+  return <RepIdentityPanel kpiMonth={kpiMonth} kpiMonthOptions={kpiMonthOptions} shell={shell} standing={mrRankStanding} />;
 }
 
 async function RepAchievementCard({ sales, kpiMonth }: { sales: Promise<PortalHomeRepSales>; kpiMonth: string }) {
