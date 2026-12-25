@@ -35,7 +35,7 @@ export function runAdminFilterFieldsLineUpTests() {
   // At 1024px, the narrowest screen that gets the table, it is 808px wide and ORGANIZATION with its
   // padding needs 126px of that: 15.6%. Below 1024px the same people show as cards.
   const directoryTable = between(employees, "<PortalDesktopTable", "</PortalDesktopTable>");
-  const widths = [...directoryTable.matchAll(/<col className="w-\[(\d+)%\]"/g)].map((match) => Number(match[1]));
+  const widths = [...directoryTable.matchAll(/<col className="w-\[(\d+(?:\.\d+)?)%\]"/g)].map((match) => Number(match[1]));
   assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, `the seven columns share the whole row: ${widths.join(" + ")}`);
   const headings = [...directoryTable.matchAll(/<th\b[^>]*>([^<]+)<\/th>/g)].map((match) => match[1]);
   assert.ok(widths[headings.indexOf("Organization")] >= 16, "the Organization column is wide enough for its own name");

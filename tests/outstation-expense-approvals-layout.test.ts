@@ -145,7 +145,7 @@ export function runOutstationExpenseApprovalsLayoutTests() {
   // The list: cards on a phone (drawn first), a fixed table on a desktop, twenty at a time.
   const cardsAt = list.indexOf('<div className="divide-y divide-slate-100 md:hidden">');
   assert.ok(cardsAt > 0 && cardsAt < list.indexOf("<CrmTable"), "HEADLINE: phone cards, then the fixed desktop table");
-  assert.ok(list.includes('<CrmTable columns={["25%", null, "9.5%", "14%", "25%"]}>'), "HEADLINE: five named columns that fit the panel");
+  assert.ok(list.includes('<CrmTable columns={["25%", null, "10%", "14%", "25%"]}>'), "HEADLINE: five named columns that fit the panel");
   assert.ok(list.includes("const PAGE_ROWS = 20;") && list.includes("<CrmShowMore "), "and twenty rows at a time");
   assert.ok(list.includes("<TripLine claim={claim} />"), "a desktop row prints the trip's dates and route");
   assert.equal((parts.match(/\{displayPlace\(claim\.(?:from|to)\)\}/g) ?? []).length, 2, "HEADLINE: From and To in words, never the plus-code prefix");

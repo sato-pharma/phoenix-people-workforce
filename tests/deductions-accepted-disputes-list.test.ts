@@ -284,7 +284,7 @@ export async function runDeductionsAcceptedDisputesListTests(): Promise<void> {
     assert.match(tab, /if \(rows === null\) \{[\s\S]{0,400}could not be loaded/, "an unread list says so in words");
     const view = tab.slice(tab.indexOf("function AcceptedDisputes("), tab.indexOf("export function DisputesTab("));
     assert.match(view, /<table className="w-full table-fixed border-collapse">\s*<colgroup>/, "a fixed-layout table with its columns declared");
-    const shares = Array.from(view.matchAll(/<col className="w-\[(\d+)%\]" \/>/g)).map((match) => Number(match[1]));
+    const shares = Array.from(view.matchAll(/<col className="w-\[(\d+(?:\.\d+)?)%\]" \/>/g)).map((match) => Number(match[1]));
     assert.equal(shares.length, 5, "five columns");
     assert.equal(
       shares.reduce((sum, share) => sum + share, 0),
