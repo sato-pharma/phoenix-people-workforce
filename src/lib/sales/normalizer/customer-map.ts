@@ -7,6 +7,7 @@ import { writeMappingAudit, writeMappingAuditBatch, type MappingAuditEntry } fro
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import { egdMatchNote, matchEgdLists } from "@/lib/sales/normalizer/egd-lists-match";
+import { IBN_SINA_ONE_BRICK_SOURCE } from "@/lib/sales/normalizer/ibn-sina-one-brick";
 import { BACKFILL_MAX_MAPPINGS, backfillCustomerRows } from "@/lib/sales/normalizer/mapping";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
 import type { CustomerBrickCorrection } from "@/lib/sales/normalizer/types";
@@ -709,7 +710,8 @@ export async function addCustomerMapRow(input: {
 // customer's brick directly (direct id or territory/brick-name text, never via the stored crosswalk —
 // see engine.ts's customerBrickCorrections). When that disagrees with (or is missing from) the stored
 // mapping, this keeps the crosswalk in sync so future rows for that customer resolve correctly even
-// when the territory text is blank or not yet a known alias. Source is "sheet-verified" so it's
+// when the territory text is blank or not yet a known alias. Source is "sheet-verified" (or, when it followed
+// the owner's ruling in another Ibn Sina list, IBN_SINA_ONE_BRICK_SOURCE) so it's
 // distinguishable in the Mapping Database from manual/admin-import/normalizer/auto entries. Called
 // only from a CONFIRMED import commit (persistNormalizedBatch), never from an Analyze/preview pass.
 export async function applyCustomerBrickCorrections(
@@ -743,6 +745,7 @@ export async function applyCustomerBrickCorrections(
   }
   if (error) throw new SalesWorkflowError("persist_failed", error.message, 500);
 
+  const followedRuling = rows.filter((r) => r.source === IBN_SINA_ONE_BRICK_SOURCE).length;
   await writeAuditLog({
     actorLoginId: options.actorLoginId,
     entityId: "source_of_sales_customer_map",
@@ -750,6 +753,7 @@ export async function applyCustomerBrickCorrections(
     newValues: {
       source: "sheet_verified_correction",
       count: rows.length,
+      followed_ruling: followedRuling,
       corrections: corrections.slice(0, 50).map((c) => ({
         distributor: c.distributorCode,
         customer: c.customerCode,
@@ -758,6 +762,7 @@ export async function applyCustomerBrickCorrections(
       })),
     },
     summary: `Sheet-verified brick correction — ${rows.length} customer${rows.length === 1 ? "" : "s"} updated from live upload data`
+      + (followedRuling > 0 ? `; ${followedRuling} of them follow your ruling in another Ibn Sina list` : "")
       + (skippedOwnerVerified > 0 ? `; ${skippedOwnerVerified} left untouched (owner-verified, confidence=100).` : "."),
   });
   // Audit only what was actually written. A correction skipped as owner-verified changed nothing,
@@ -913,7 +918,7 @@ export function selectCorrectionRows(
       distributor_code: distributorCode,
       mapped_by: actorLoginId,
       region_code: brick.regionCode,
-      source: "sheet-verified",
+      source: c.source === "ruling" ? IBN_SINA_ONE_BRICK_SOURCE : "sheet-verified",
     });
   }
   return { rows, skipped, skippedOwnerVerified };

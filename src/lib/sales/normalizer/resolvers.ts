@@ -79,7 +79,8 @@ export type BrickResolution = { areaCode: string; brickId: string; regionCode: s
 // address is the first source of trust"; it replaces the 2026-07-07 order, which put the territory
 // label first):
 //  1. a direct Phoenix brick id the sheet already carries,
-//  2. an OWNER RULING — a stored mapping at confidence 100 — which nothing below overrides,
+//  2. an OWNER RULING — a stored mapping at confidence 100 — which nothing below overrides; his ruling on
+//     this customer itself first, then on the same pharmacy in another of Ibn Sina's lists,
 //  3. a brick named in the customer's ADDRESS (address-brick.ts), when it disagrees with 4–6,
 //  4. a territory text (brick name / district) via the territory alias — unless the distributor's own
 //     branch says the place is in another region (branch-regions.ts),
@@ -102,6 +103,8 @@ export function resolveBrick(
     customerIsBranch?: boolean;
     customerKey?: string | null;
     distributorCode?: string | null;
+    // The brick he ruled for this pharmacy in another of its distributor's lists (ibn-sina-one-brick.ts).
+    ruledElsewhereBrickId?: string | null;
     territoryValues?: (string | null | undefined)[];
   },
   maps: Crosswalks,
@@ -126,6 +129,10 @@ export function resolveBrick(
   );
   if (stored && ownerVerified) {
     return { areaCode: stored.areaCode, brickId: stored.brickId, regionCode: stored.regionCode, source: "customer" };
+  }
+  const ruledElsewhere = input.ruledElsewhereBrickId ? maps.brickById.get(input.ruledElsewhereBrickId) : undefined;
+  if (ruledElsewhere) {
+    return { areaCode: ruledElsewhere.areaCode, brickId: ruledElsewhere.brickId, regionCode: ruledElsewhere.regionCode, source: "ruled-elsewhere" };
   }
   // 4–6 give the baseline; 3) the address replaces it only when it names a different brick.
   const baseline = resolveFromLabelOrMap(input, maps);

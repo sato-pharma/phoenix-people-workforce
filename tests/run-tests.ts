@@ -2921,6 +2921,7 @@ import { runUploadBlockedWordsTests } from "./upload-blocked-words.test.ts";
 import { runUploadTotalsTablesFitTests } from "./upload-totals-tables-fit.test.ts";
 import { runSamePharmacyBrickTests } from "./same-pharmacy-brick.test.ts";
 import { runEgdListsMatchTests } from "./egd-lists-match.test.ts";
+import { runIbnSinaOneBrickTests } from "./ibn-sina-one-brick.test.ts";
 import { runSalesUploadAnalyzeMatchesCommitTests } from "./sales-upload-analyze-matches-commit.test.ts";
 import { runSalesUploadReceiptConfidentialityTests } from "./sales-upload-receipt-confidentiality.test.ts";
 import { runRetentionRiskDetectorTests } from "./retention-risk-detector.test.ts";
@@ -14410,6 +14411,7 @@ await runTest("Sales Upload on a blocked file says only the steps that apply: no
 await runTest("the totals tables on Sales Upload and Bulk Import never cut a heading or a figure: each figure column has a fixed width that holds it, the table turns to cards by its own box and not the window, and two stand side by side only when both fit", runUploadTotalsTablesFitTests);
 await runTest("Sales Upload suggests the brick a blocked pharmacy already has at another distributor: the same code and name in a sister list, the same name and address anywhere, never a name alone at another company, never ticked for him, and never from El Qema", runSamePharmacyBrickTests);
 await runTest("a pharmacy EGD Branch and EGD's own list share stays on one brick: a person's save in one list sets the other, by the whole name and one code, at a ruling's confidence with its history, and a machine's save never does", runEgdListsMatchTests);
+await runTest("a pharmacy the owner ruled on in one of Ibn Sina's lists keeps that brick in the others too: before the district the sheet prints, never for another company or another pharmacy on the same number, stored as a copy and not as a ruling, and a failed read stops the sheet", runIbnSinaOneBrickTests);
 await runTest("an applicant's email address that cannot receive mail (24 Dec 2026, \"Build item 117\"): the careers form refuses it and names the likely right one, the WhatsApp bot asks for a working one and saves the answer, every doubt passes, nobody HR has closed or is writing to is asked, and only the part after the @ is looked up", runApplicantEmailTests);
 await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
 await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
