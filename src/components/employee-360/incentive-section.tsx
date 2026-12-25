@@ -3,8 +3,8 @@ import { Suspense } from "react";
 
 import { Card } from "@/components/ui/card";
 import type { AccessContext } from "@/lib/auth/permissions";
-import type { Employee360Scope, Employee360SubjectRow } from "@/lib/employee-360/access";
-import { loadEmployee360PersonIncentive, type SubjectSignIn } from "@/lib/employee-360/personnel-records";
+import type { Employee360SubjectRow } from "@/lib/employee-360/access";
+import type { Employee360IncentiveRead } from "@/lib/employee-360/personnel-records";
 import type { PersonIncentiveFigures } from "@/lib/employee-360/person-incentive";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { loadShownIncentiveHistory, type ShownIncentiveHistoryRow } from "@/lib/incentives/shown-figures-store";
@@ -124,17 +124,18 @@ export function IncentiveFigures({
   );
 }
 
-async function LoadedIncentive(props: {
+type IncentiveSectionProps = {
   access: AccessContext;
   target: Employee360SubjectRow;
-  scope: Employee360Scope;
-  signIn: SubjectSignIn;
-}) {
-  let figures: PersonIncentiveFigures | null = null;
-  try {
-    figures = await loadEmployee360PersonIncentive(props);
-  } catch (error) {
-    logPortalFailure({ route: "/employee-360", module: "employee-360-incentive", role: props.access.role, hrId: props.access.hrId }, error);
+  /** Already being read since the page began (startEmployee360Incentive). */
+  incentive: Employee360IncentiveRead;
+};
+
+async function LoadedIncentive(props: IncentiveSectionProps) {
+  const read = await props.incentive.figures;
+  const figures: PersonIncentiveFigures | null = read.ok ? read.value : null;
+  if (!read.ok) {
+    logPortalFailure({ route: "/employee-360", module: "employee-360-incentive", role: props.access.role, hrId: props.access.hrId }, read.error);
   }
   // The stored figures (REC-066) are the Super Admin's read alone (owner, 14 Nov 2026).
   let shownHistory: ShownIncentiveHistoryRow[] | null | undefined;
@@ -151,12 +152,7 @@ async function LoadedIncentive(props: {
  * The incentive section, streamed: the rest of the report is on screen while this one reads. The page
  * passes it to the view only for a viewer the gate admitted, and the loader asks the gate again.
  */
-export function Employee360IncentiveSection(props: {
-  access: AccessContext;
-  target: Employee360SubjectRow;
-  scope: Employee360Scope;
-  signIn: SubjectSignIn;
-}) {
+export function Employee360IncentiveSection(props: IncentiveSectionProps) {
   return (
     <Suspense
       fallback={

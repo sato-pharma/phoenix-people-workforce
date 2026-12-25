@@ -4,11 +4,14 @@ import { readFileSync } from "node:fs";
 import type { AccessContext, PhoenixRole } from "../src/lib/auth/permissions.ts";
 import { canViewPersonMoney, subjectHasIncentiveTab } from "../src/lib/employee-360/access.ts";
 import { personIncentiveFigures } from "../src/lib/employee-360/person-incentive.ts";
+import { startEmployee360Incentive } from "../src/lib/employee-360/personnel-records.ts";
+import { sectionValue, startSection } from "../src/lib/employee-360/section-read.ts";
 import type { MedicalRepPortalData } from "../src/lib/employee-portal/service.ts";
+import { stripComments } from "./support/comment-strip.ts";
 
 // Employee 360's personnel chapter (owner, 2026-11-03, "build 4"). Who may see another person's
 // incentive and device values was his multiple-choice answer: "Also their managers".
-export function runEmployee360PersonnelRecordsTests() {
+export async function runEmployee360PersonnelRecordsTests() {
   const source = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
   const viewer = (role: PhoenixRole, hrId: string | null, scope: AccessContext["scope"] = "self"): AccessContext => ({
@@ -100,7 +103,12 @@ export function runEmployee360PersonnelRecordsTests() {
     incentiveLoader.indexOf("throw forbiddenError(") < incentiveLoader.indexOf("getEmployeePortalIncentiveData("),
     "the refusal comes before the read",
   );
-  assert.match(records, /async \(\) => money && \(await canAccess\(access, "incentive", "read"\)\)/, "no incentive section unless the gate passed");
+  assert.match(
+    records,
+    /if \(!canViewPersonMoney\(access, target, scope\) \|\| !\(await canAccess\(access, "incentive", "read"\)\)\) return null;\s*const signIn = await readSubjectSignIn\(/,
+    "no incentive section, and no read of the sign-in, unless the gate passed",
+  );
+  assert.match(records, /guarded<SubjectSignIn>\("Incentive", \(\) => true, \(\) => incentive\.signIn\)/, "the chapter's sign-in is the gated one, and a failed read still names the section");
   assert.match(records, /\(await getProbationRows\(access\)\)\.find\(/, "probation stays the viewer's own list");
   // Caught by a live read: normalizeHrId is lower case and the column is not, so an eq found nobody
   // and every report silently had no incentive section at all.
@@ -117,6 +125,54 @@ export function runEmployee360PersonnelRecordsTests() {
     assert.match(body, /personnel=\{personnel\}/, `${page}: passes it to the view`);
     assert.match(body, /personnel\.incentiveSignIn \? \(\s*<Employee360IncentiveSection/, `${page}: the section is built only past the gate`);
   }
+
+  // ── 4a. Every section starts with the profile, the incentive included (25 Dec 2026) ───────────────
+  // A rep's own report waited three times over: the figures, then CRM and personnel, then the incentive.
+  for (const page of [
+    "app/(admin)/employee-360/[hrId]/page.tsx",
+    "app/employee-portals/employee-360/[hrId]/page.tsx",
+    "app/employee-portals/employee-360/page.tsx",
+  ]) {
+    const body = stripComments(source(page));
+    const profile = body.indexOf("getEmployee360Profile(target.hrId");
+    assert.ok(profile > 0, `${page}: reads the profile`);
+    for (const read of [
+      "startEmployee360Incentive({ access, target, scope",
+      "loadEmployee360PersonnelRecords({ access, target, scope",
+      "loadEmployee360CrmInsights({",
+      "getEmployee360TeamLifecycle({",
+      "getTrainingManagerAnalytics({",
+      "getPmMarketingRoi(target.hrId",
+    ]) {
+      const at = body.indexOf(read);
+      assert.ok(at > 0 && at < profile, `${page}: ${read} starts before the profile is waited for`);
+    }
+    assert.match(body, /<Employee360IncentiveSection access=\{access\} incentive=\{incentive\} target=\{target\} \/>/, `${page}: the section draws the read already running`);
+  }
+
+  // A viewer the gate refuses starts nothing at all: no sign-in is read and no figure is computed.
+  const realFetch = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = (async () => {
+    asked += 1;
+    throw new Error("the refused viewer's page asked the database");
+  }) as typeof fetch;
+  try {
+    const refused = startEmployee360Incentive({ access: viewer("Medical Rep", "R-2"), target: rep, scope: tree } as unknown as Parameters<typeof startEmployee360Incentive>[0]);
+    assert.equal(await refused.signIn, null);
+    assert.deepEqual(await refused.figures, { ok: true, value: null });
+    assert.equal(asked, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  // A section's failure is a value, carrying its error for the log, never a rejection nobody is waiting for.
+  const failure = new Error("not read");
+  const failed = await startSection(() => Promise.reject(failure));
+  assert.deepEqual(failed, { ok: false, error: failure });
+  assert.equal(sectionValue(failed), null);
+  assert.equal((await startSection(() => { throw failure; })).ok, false, "a read that throws before it begins is held too");
+  assert.equal(sectionValue(await startSection(async () => 7)), 7);
 
   // ── 4b. Whose leave: the leave screen's own rule, because every seat holds leave:read for itself ──
   assert.match(records, /canAccess\(access, "leave", "read"\)\) && \(await canViewEmployeeLeaveRecord\(access, target\.hrId\)\)/);

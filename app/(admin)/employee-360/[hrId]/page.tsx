@@ -10,7 +10,8 @@ import { guardSeatPage } from "@/lib/auth/seat-page-guard";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { buildEmployee360Scope, canViewEmployee360Subject } from "@/lib/employee-360/access";
 import { getEmployee360Profile } from "@/lib/employee-360/deep-service";
-import { loadEmployee360PersonnelRecords } from "@/lib/employee-360/personnel-records";
+import { loadEmployee360PersonnelRecords, startEmployee360Incentive } from "@/lib/employee-360/personnel-records";
+import { sectionValue, startSection } from "@/lib/employee-360/section-read";
 import { getEmployee360TeamHealth, type TeamHealthSummary } from "@/lib/employee-360/team-health";
 import { getEmployee360TeamLifecycle, type TeamLifecycleSummary } from "@/lib/employee-360/team-lifecycle";
 import { getTrainingManagerAnalytics, type TrainingManagerAnalytics } from "@/lib/employee-360/tm-analytics";
@@ -146,8 +147,44 @@ export default async function Employee360DetailPage({
     }
   }
 
+  const isFieldManager =
+    roleCategory === "district-manager" ||
+    roleCategory === "regional-manager" ||
+    roleCategory === "national-sales-manager";
+  const window360 = { from: period.current.from, to: period.current.to };
+
+  // THE SECTIONS START WITH THE PROFILE (25 Dec 2026), as they already do on the portal's [hrId]: only Team
+  // Health reads anything out of it. Same reads, same arguments — only the start time moved.
+  const teamLifecycleRead = isFieldManager
+    ? startSection(() => getEmployee360TeamLifecycle({ subjectHrId: target.hrId, teamHrIds, employees: rows, window: window360 }))
+    : null;
+  const tmAnalyticsRead =
+    roleCategory === "training-manager"
+      ? startSection(() => getTrainingManagerAnalytics({ tmHrId: target.hrId, employees: rows, window: window360 }))
+      : null;
+  const pmMarketingRead =
+    roleCategory === "product-manager"
+      ? startSection(() => getPmMarketingRoi(target.hrId, access, new Date().toISOString()))
+      : null;
+  // Phoenix CRM: plan compliance and visit frequency by grade, read in the subject's own scope.
+  const crmInsightsRead = startSection(() =>
+    loadEmployee360CrmInsights({
+      viewerAccess: access,
+      subjectHrId: target.hrId,
+      category: roleCategory,
+      from: period.current.from,
+      to: period.current.to,
+    }),
+  );
+  // The Team Coaching Skills Survey (owner, 2026-10-31) — managers only. Never read when the viewer is
+  // the person rated, and the service refuses that case again on its own.
+  const skillsSurveyRead =
+    isSkillsSurveyMember(target) && !isSkillsSurveySubject(access, target.hrId)
+      ? startSection(() => getSkillsSurveyHistoryForMember(access, target.hrId))
+      : null;
+  const incentive = startEmployee360Incentive({ access, target, scope });
   // Never rejects: each section inside it fails on its own and is named on the page.
-  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope });
+  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope, incentive });
 
   let summary: Awaited<ReturnType<typeof getEmployee360Profile>> | null = null;
   let previous: Awaited<ReturnType<typeof getEmployee360Summary>> | null = null;
@@ -197,109 +234,45 @@ export default async function Employee360DetailPage({
     );
   }
 
+  const profile = summary;
+  const [teamHealthResult, teamLifecycleResult, tmAnalyticsResult, pmMarketingResult, crmInsightsResult, skillsSurveyResult, personnel] =
+    await Promise.all([
+      // Team Health — coaching coverage of a field manager's own reps (DM/RM/NSM), from the profile's double
+      // visits. PMs have no reps; Training Managers get their own richer analysis.
+      isFieldManager
+        ? startSection(() =>
+            getEmployee360TeamHealth({
+              teamHrIds,
+              employees: rows,
+              window: window360,
+              dvRepHrIds: (profile.leadership?.byRep ?? []).filter((r) => r.doubleVisits > 0).map((r) => r.hrId),
+            }),
+          )
+        : null,
+      // Team Compliance — weekly plans, field discipline & probation of the manager's reps.
+      teamLifecycleRead,
+      // Training Manager god-mode analytics — coverage/neglect/concentration + verdict.
+      tmAnalyticsRead,
+      // PM / Group PM: ROI on the marketing requests they submitted.
+      pmMarketingRead,
+      crmInsightsRead,
+      skillsSurveyRead,
+      personnelRead,
+    ]);
+
   // A section whose read fails says so on the page; it never silently disappears.
   const unreadSections: string[] = [];
-
-  // Team Health — coaching coverage of a field manager's own reps (DM/RM/NSM).
-  // PMs have no reps; Training Managers get their own richer analysis.
-  let teamHealth: TeamHealthSummary | null = null;
-  if (
-    summary &&
-    (roleCategory === "district-manager" ||
-      roleCategory === "regional-manager" ||
-      roleCategory === "national-sales-manager")
-  ) {
-    try {
-      teamHealth = await getEmployee360TeamHealth({
-        teamHrIds,
-        employees: rows,
-        window: { from: period.current.from, to: period.current.to },
-        // Reps this manager double-visited (from the leadership activity already loaded).
-        dvRepHrIds: (summary.leadership?.byRep ?? []).filter((r) => r.doubleVisits > 0).map((r) => r.hrId),
-      });
-    } catch {
-      teamHealth = null;
-      unreadSections.push("Team Development");
-    }
-  }
-
-  // Team Compliance — weekly plans, field discipline & probation of the manager's
-  // reps (same leader scope as Team Development above).
-  let teamLifecycle: TeamLifecycleSummary | null = null;
-  if (
-    summary &&
-    (roleCategory === "district-manager" ||
-      roleCategory === "regional-manager" ||
-      roleCategory === "national-sales-manager")
-  ) {
-    try {
-      teamLifecycle = await getEmployee360TeamLifecycle({
-        subjectHrId: target.hrId,
-        teamHrIds,
-        employees: rows,
-        window: { from: period.current.from, to: period.current.to },
-      });
-    } catch {
-      teamLifecycle = null;
-      unreadSections.push("Team Compliance");
-    }
-  }
-
-  // Training Manager god-mode analytics — coverage/neglect/concentration + verdict
-  // across the whole active-Medical-Rep pool.
-  let tmAnalytics: TrainingManagerAnalytics | null = null;
-  if (summary && roleCategory === "training-manager") {
-    try {
-      tmAnalytics = await getTrainingManagerAnalytics({
-        tmHrId: target.hrId,
-        employees: rows,
-        window: { from: period.current.from, to: period.current.to },
-      });
-    } catch {
-      tmAnalytics = null;
-      unreadSections.push("Training-Manager Effectiveness");
-    }
-  }
-
-  // PM / Group PM: ROI on the marketing requests they submitted.
-  let pmMarketing: PmMarketingSummary | null = null;
-  if (summary && roleCategory === "product-manager") {
-    try {
-      pmMarketing = await getPmMarketingRoi(target.hrId, access, new Date().toISOString());
-    } catch {
-      pmMarketing = null;
-      unreadSections.push("Marketing ROI");
-    }
-  }
-
-  // Phoenix CRM: plan compliance and visit frequency by grade, read in the subject's own scope.
-  let crmInsights: Employee360CrmInsights | null = null;
-  if (summary) {
-    try {
-      crmInsights = await loadEmployee360CrmInsights({
-        viewerAccess: access,
-        subjectHrId: target.hrId,
-        category: roleCategory,
-        from: period.current.from,
-        to: period.current.to,
-      });
-    } catch {
-      crmInsights = unreadCrmInsights(roleCategory);
-    }
-  }
-
-  // The Team Coaching Skills Survey (owner, 2026-10-31) — managers only. Never read when the viewer is
-  // the person rated, and the service refuses that case again on its own.
-  let skillsSurveyHistory: Awaited<ReturnType<typeof getSkillsSurveyHistoryForMember>> = null;
-  if (summary && isSkillsSurveyMember(target) && !isSkillsSurveySubject(access, target.hrId)) {
-    try {
-      skillsSurveyHistory = await getSkillsSurveyHistoryForMember(access, target.hrId);
-    } catch {
-      unreadSections.push("Team Coaching Skills Survey");
-    }
-  }
-
-  const personnel = await personnelRead;
+  if (teamHealthResult && !teamHealthResult.ok) unreadSections.push("Team Development");
+  if (teamLifecycleResult && !teamLifecycleResult.ok) unreadSections.push("Team Compliance");
+  if (tmAnalyticsResult && !tmAnalyticsResult.ok) unreadSections.push("Training-Manager Effectiveness");
+  if (pmMarketingResult && !pmMarketingResult.ok) unreadSections.push("Marketing ROI");
+  if (skillsSurveyResult && !skillsSurveyResult.ok) unreadSections.push("Team Coaching Skills Survey");
+  const teamHealth: TeamHealthSummary | null = sectionValue(teamHealthResult);
+  const teamLifecycle: TeamLifecycleSummary | null = sectionValue(teamLifecycleResult);
+  const tmAnalytics: TrainingManagerAnalytics | null = sectionValue(tmAnalyticsResult);
+  const pmMarketing: PmMarketingSummary | null = sectionValue(pmMarketingResult);
+  const crmInsights: Employee360CrmInsights = crmInsightsResult.ok ? crmInsightsResult.value : unreadCrmInsights(roleCategory);
+  const skillsSurveyHistory = sectionValue(skillsSurveyResult);
 
   const comparison: Employee360Comparison | null = previous
     ? {
@@ -339,7 +312,7 @@ export default async function Employee360DetailPage({
         personnel={personnel}
         incentiveSection={
           personnel.incentiveSignIn ? (
-            <Employee360IncentiveSection access={access} scope={scope} signIn={personnel.incentiveSignIn} target={target} />
+            <Employee360IncentiveSection access={access} incentive={incentive} target={target} />
           ) : null
         }
       />
