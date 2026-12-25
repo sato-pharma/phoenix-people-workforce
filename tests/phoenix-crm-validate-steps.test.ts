@@ -19,7 +19,7 @@ export function runPhoenixCrmValidateStepsTests() {
 
   // ── One step form, six steps, never the long page ──────────────────────────────────────────────
   assert.ok(validate.includes("<CrmStepForm"), "the validate screen wears the shared step form");
-  assert.equal((validate.match(/\{ label: "/g) ?? []).length, 8, "six steps are named, the polyclinic and clinic doors each naming their own third and fourth");
+  assert.equal((validate.match(/\{ label: "/g) ?? []).length, 9, "six steps are named, the polyclinic and clinic doors each naming their own third and fourth, and a hospital's own building saying its timetable is not needed");
   for (const label of ["Customer", "Where", "Building", "Signboard", "Timetable", "Location", "Hours", "Save"]) {
     assert.ok(validate.includes(`label: "${label}"`), `the rail names the ${label} step`);
   }

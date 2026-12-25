@@ -679,7 +679,7 @@ function placeNameHasListWord(name: string | null, placeAxis: boolean): boolean 
 }
 
 /** The words of a place's name the signboard comparison counts: `distinctiveWords`, short forms one way. */
-function placeWordsOnSign(text: string): string[] {
+export function placeWordsOnSign(text: string): string[] {
   return [
     ...new Set(
       distinctiveWords(placeTextOneWay(text))
@@ -694,7 +694,7 @@ function placeWordsOnSign(text: string): string[] {
  * "الانباتكلا" its "الأنبا تكلا". Two NEIGHBOURING words written as one must equal the other side's word in
  * full; nothing is ever looked for inside a longer word. Returns what the joined pairs add to the words read.
  */
-function placeWordsJoined(customerName: string, read: string): string[] {
+export function placeWordsJoined(customerName: string, read: string): string[] {
   const neighbours = (text: string) => {
     const words = normalizeContactName(placeTextOneWay(text)).split(" ").filter(Boolean);
     return words.slice(1).map((word, index) => ({ joined: placeWordsOnSign(`${words[index]}${word}`), parts: [words[index], word] }));

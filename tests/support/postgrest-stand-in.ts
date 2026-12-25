@@ -7,6 +7,7 @@ import tls from "node:tls";
 import { clearModuleLockCache } from "../../src/lib/auth/module-locks.ts";
 import { clearPermissionMatrixCache } from "../../src/lib/auth/permissions.ts";
 import { invalidateEmployeeDirectoryCache } from "../../src/lib/employees/employee-directory.ts";
+import { clearNationalHolidayCache } from "../../src/lib/vacation/national-holidays.ts";
 
 /**
  * ONE in-memory PostgREST for the behaviour tests (REC-078 / REC-079, phase 2).
@@ -22,8 +23,9 @@ import { invalidateEmployeeDirectoryCache } from "../../src/lib/employees/employ
  *    503 (or what the test's own `outbound` says that service answers — still from memory), and
  *    http/https/net/tls are refused outright (an SMTP or socket path cannot slip past);
  *  - no environment file is read, and the two Supabase settings are the stand-in's own;
- *  - the permission matrix, the module locks and the employee directory are dropped before and after,
- *    so nothing cached from the stand-in leaks into a later test in the same shard.
+ *  - the permission matrix, the module locks, the employee directory and the public holidays are dropped
+ *    before and after, so nothing cached from the stand-in leaks into a later test in the same shard, and a
+ *    calendar an earlier test could not reach never refuses the leave a later one files (25 Dec 2026).
  *
  * It understands the filters these suites send (eq, neq, is, in, gt, gte, lt, lte, like, ilike,
  * not.<op>, or=(…), and=(…)), order on several columns, limit/offset, exact counts, single-row
@@ -397,7 +399,7 @@ export async function withPostgrestStandIn(
   };
   const savedEnv = Object.keys(settings).map((name) => [name, env[name]] as const);
   const realFetch = globalThis.fetch;
-  const resets = [clearPermissionMatrixCache, clearModuleLockCache, invalidateEmployeeDirectoryCache, ...(options.resets ?? [])];
+  const resets = [clearPermissionMatrixCache, clearModuleLockCache, invalidateEmployeeDirectoryCache, clearNationalHolidayCache, ...(options.resets ?? [])];
 
   const record = (entry: Omit<Seen, "params" | "headers"> & { params?: URLSearchParams; headers?: Headers }) => {
     const full: Seen = { headers: new Headers(), params: new URLSearchParams(), ...entry };

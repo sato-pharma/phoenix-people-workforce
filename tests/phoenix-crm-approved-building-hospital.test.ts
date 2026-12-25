@@ -56,7 +56,8 @@ function checkHospital(): void {
   assert.match(body, /pl\.customer_id = v_customer\.id and pl\.status = 'active'\)/, "a hospital with a place in use is left alone");
   assert.match(body, /pl\.photo_path = v_venue\.photo_path and pl\.shared_place_id is null\)/, "a photo already used for a place never makes the approval itself fail");
 
-  const update = body.slice(body.indexOf("update public.phoenix_crm_customers c set status = 'active'"));
+  // The last of two: the first is the hospital a rep already put in its own building (phoenix-crm-own-building.test.ts).
+  const update = body.slice(body.lastIndexOf("update public.phoenix_crm_customers c set status = 'active'"));
   const statement = update.slice(0, update.indexOf(";"));
   assert.match(statement, /validated_at = v_venue\.decided_at/, "validated on the day the building was approved");
   assert.match(statement, /status_changed_at = v_venue\.decided_at/, "and so is its change of status");

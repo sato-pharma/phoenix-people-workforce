@@ -40,7 +40,7 @@
 import { Building2, CalendarClock, ImagePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { crmPost, crmUrl, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
+import { crmPost, crmPostWithin, crmUrl, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
 import { releaseCapturedPhoto } from "@/components/phoenix-crm/captured-photo";
 import { CaptureLocation, type CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { LivePhotoCapture, type CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
@@ -66,6 +66,9 @@ import type { SilentFix } from "@/components/phoenix-crm/use-silent-fix";
 import { PLACE_PRECISION_NOTE, PLACE_TEXT_MAX, SIGNBOARD_FRAME_NOTE } from "@/lib/phoenix-crm/entry-rules";
 import { SCHEDULE_UPLOAD_NOTE, scheduleUploadAllowed } from "@/lib/phoenix-crm/schedule-rules";
 import {
+  OWN_BUILDING_NOTE,
+  OWN_BUILDING_TITLE,
+  SEATED_PLACE_LOADING,
   SEATED_PLACE_NO_PHOTO,
   SEATED_PLACE_NO_SESSION,
   SEATED_PLACE_NO_VENUE,
@@ -116,6 +119,9 @@ export type SharedPlaceChoice = {
   timetableRefusedToday?: number;
 };
 
+/** How long the building's answer is waited for before AM or PM and the timetable are asked as before. */
+const OWN_BUILDING_WAIT_MS = 10_000;
+
 /** What the rep fills in to seat a customer. No photo of a sign, no pin, no location. */
 export type SeatedDraftState = {
   sharedPlaceId: string | null;
@@ -131,6 +137,16 @@ export type SeatedDraftState = {
   extraPhotos: TimetableExtraSlots;
   /** Whether the chosen building already has its timetable on file. Set from the picker's own rows. */
   timetableOnFile: boolean;
+  /**
+   * The chosen building IS this customer (a hospital, a centre), so the photo of its sign is enough and no
+   * timetable is asked (owner, 25 Dec 2026). The server's answer, asked when the building is chosen.
+   */
+  ownBuilding: boolean;
+  /**
+   * That answer is still on its way for the building just chosen. AM or PM and the timetable camera wait for it: on
+   * a slow line they used to be offered to a hospital first, then taken back.
+   */
+  askingBuilding: boolean;
   /** He pressed "the timetable changed", so a fresh photograph is required even though one is on file. */
   replacingTimetable: boolean;
   /**
@@ -153,7 +169,7 @@ export function seatedSessionOf(listType: string | null | undefined): "AM" | "PM
 }
 
 export function emptySeatedDraft(timings: ReadonlyArray<PhoenixCrmTiming> = [], session: "AM" | "PM" | null = null): SeatedDraftState {
-  return { sharedPlaceId: null, photo: null, extraPhotos: [], timetableOnFile: false, replacingTimetable: false, addingToTimetable: false, addedPhotos: [], timings: [...timings], label: "", session, timetableRetakes: 0 };
+  return { sharedPlaceId: null, photo: null, extraPhotos: [], timetableOnFile: false, ownBuilding: false, replacingTimetable: false, addingToTimetable: false, addedPhotos: [], timings: [...timings], label: "", session, timetableRetakes: 0, askingBuilding: false };
 }
 
 /**
@@ -164,13 +180,15 @@ export function emptySeatedDraft(timings: ReadonlyArray<PhoenixCrmTiming> = [], 
  */
 export function seatedDraftProblem(draft: SeatedDraftState): string | null {
   if (!draft.sharedPlaceId) return SEATED_PLACE_NO_VENUE;
+  if (draft.askingBuilding) return SEATED_PLACE_LOADING;
   if (!draft.session) return SEATED_PLACE_NO_SESSION;
   // 🔴 ASKED ONCE PER BUILDING (owner, 2026-10-10). A photo is required of the FIRST customer seated
   // in a venue, and of a rep who said the board changed — never of the second doctor behind a door
   // whose timetable is already on file. The server re-decides it from the venue's own stored path, so
   // a stale `timetableOnFile` here can only ask for one photo too many, never let one too few through.
-  if (!draft.photo && (draft.replacingTimetable || !draft.timetableOnFile)) return SEATED_PLACE_NO_PHOTO;
-  if (!draft.photo && draft.addingToTimetable && timetableExtraPaths(draft.addedPhotos).length === 0) return TIMETABLE_ADD_NO_PHOTO;
+  // 🔴 AND NEVER OF THE CUSTOMER WHO IS THE BUILDING: a hospital is named by its sign, not by a timetable.
+  if (!draft.ownBuilding && !draft.photo && (draft.replacingTimetable || !draft.timetableOnFile)) return SEATED_PLACE_NO_PHOTO;
+  if (!draft.ownBuilding && !draft.photo && draft.addingToTimetable && timetableExtraPaths(draft.addedPhotos).length === 0) return TIMETABLE_ADD_NO_PHOTO;
   const checked = parseTimings(timingsToDrafts(draft.timings));
   return checked.ok ? null : checked.error;
 }
@@ -439,6 +457,7 @@ function CaptureVenue({
 export type SharedPlaceEditorPart = "venue" | "photo" | "timings" | "details";
 
 export function SharedPlaceEditor({
+  customer,
   disabled = false,
   firstStep,
   idPrefix,
@@ -450,6 +469,8 @@ export function SharedPlaceEditor({
   test,
   value,
 }: {
+  /** Who is being seated: an AM customer may be the building itself, which the server answers. */
+  customer: { customerId: string | null; listType: string | null | undefined; name: string };
   disabled?: boolean;
   /** The number of this editor's first step on the screen ("2 · Polyclinic or centre"). */
   firstStep: number;
@@ -483,6 +504,39 @@ export function SharedPlaceEditor({
   useEffect(() => {
     if (value.timetableRetakes > 0) reloadVenues();
   }, [reloadVenues, value.timetableRetakes]);
+  // 🔴 IS THIS CUSTOMER THE BUILDING ITSELF? (owner, 25 Dec 2026: a hospital needs only a photo of its sign.) The
+  // server answers from the sign it read when the building was added, and decides again on Save. No answer (a lost
+  // call) asks for the timetable, as before.
+  const { customerId, listType, name: customerName } = customer;
+  const buildingId = value.sharedPlaceId;
+  const mayBeTheBuilding = listType === "AM" && customerName.trim() !== "";
+  useEffect(() => {
+    if (!buildingId || !mayBeTheBuilding) {
+      // He went back and changed who this is: an answer about somebody else never stands.
+      onChange((draft) => (draft.ownBuilding || draft.askingBuilding ? { ...draft, ownBuilding: false, askingBuilding: false } : draft));
+      return;
+    }
+    let current = true;
+    crmPostWithin<boolean>("/api/phoenix-crm/shared-places", { action: "own_building", customerId, customerName, listType, seatId, sharedPlaceId: buildingId, test }, "ownBuilding", OWN_BUILDING_WAIT_MS)
+      .then((answer) => {
+        if (!current) return;
+        onChange((draft) => {
+          if (draft.sharedPlaceId !== buildingId) return draft;
+          // Its place is its own and follows its list, so AM or PM is not a question for it: it is an AM customer.
+          return answer === true ? { ...draft, askingBuilding: false, ownBuilding: true, session: "AM" } : { ...draft, askingBuilding: false, ownBuilding: false };
+        });
+      })
+      .catch(() => {
+        // No answer in time: he is asked as before, never left waiting on it.
+        if (current) onChange((draft) => (draft.askingBuilding ? { ...draft, askingBuilding: false } : draft));
+      });
+    return () => {
+      current = false;
+    };
+    // The parent's setter may be a new function each render; what is asked is who, and which building. A save that was
+    // sent back for a timetable asks once more, so the camera is never left hidden behind an answer that has changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buildingId, customerId, customerName, listType, mayBeTheBuilding, seatId, test, value.timetableRetakes]);
   // The picker's own answer, which is the live one: `value.timetableOnFile` was written when the
   // choice was made and a reload can have brought a board in since.
   const timetableOnFile = Boolean(chosen?.schedulePhotoPath) || value.timetableOnFile;
@@ -505,7 +559,7 @@ export function SharedPlaceEditor({
           // choose him even if the system is still checking"): leaving it unchosen is what sent the rep
           // to "Choose the polyclinic or centre this customer receives in." on Save.
           // A building nobody has been seated in yet has no timetable on file, so the camera opens.
-          onChange((current) => ({ ...withoutTimetableAdds(current), sharedPlaceId, timetableOnFile: false, replacingTimetable: false }));
+          onChange((current) => ({ ...withoutTimetableAdds(current), sharedPlaceId, timetableOnFile: false, askingBuilding: mayBeTheBuilding, ownBuilding: false, replacingTimetable: false }));
           venues.reload();
         }}
         seatId={seatId}
@@ -543,10 +597,13 @@ export function SharedPlaceEditor({
                   onChange={(sharedPlaceId: string) =>
                     onChange((current) => ({
                       ...withoutTimetableAdds(current),
+                      // Choosing the building he is already on asks nothing new, so nothing waits.
+                      askingBuilding: sharedPlaceId === current.sharedPlaceId ? current.askingBuilding : mayBeTheBuilding,
                       sharedPlaceId,
                       // Whether this building's board is already on file travels with the choice, so
                       // `seatedDraftProblem` can ask for a photo without reading the picker's rows.
                       timetableOnFile: Boolean(list.find((venue) => venue.sharedPlaceId === sharedPlaceId)?.schedulePhotoPath),
+                      ownBuilding: sharedPlaceId === current.sharedPlaceId && current.ownBuilding,
                       replacingTimetable: false,
                     }))
                   }
@@ -565,7 +622,9 @@ export function SharedPlaceEditor({
                   It is not here — add the building
                 </CrmButton>
               </div>
-              {chosen ? (
+              {chosen && value.askingBuilding ? (
+                <CrmLoading label="Loading the building" />
+              ) : chosen && !value.ownBuilding ? (
                 <div className="mt-3">
                   <CrmChoice
                     columns={2}
@@ -613,6 +672,12 @@ export function SharedPlaceEditor({
             // The stamp burned into the photo is the BUILDING's name, so the venue has to be chosen
             // before the camera can open. It replaces the old "write the customer's name first" gate.
             <p className="text-sm font-semibold text-slate-500">Choose the polyclinic or centre first. Its name is printed on the photo.</p>
+          ) : value.askingBuilding ? (
+            <CrmLoading label="Loading the building" />
+          ) : value.ownBuilding ? (
+            <CrmNote title={OWN_BUILDING_TITLE} tone="info">
+              {OWN_BUILDING_NOTE}
+            </CrmNote>
           ) : timetableOnFile && !value.replacingTimetable && !value.photo && value.addingToTimetable ? (
             // 🔴 ADD, NEVER REPLACE (owner, 25 Nov 2026: "replace the current timetable or ... add to what
             // exists"). The board on file and its photos stay; these become its next photos.
@@ -706,7 +771,7 @@ export function SharedPlaceEditor({
         <CrmBlock className="border-t border-slate-100" title={`${timingsStep} · Days and hours`}>
           <p className="mb-3 flex min-w-0 items-start gap-2 text-sm font-medium leading-6 text-slate-600">
             <CalendarClock aria-hidden className="mt-1 h-4 w-4 shrink-0 text-slate-500" />
-            <span className="min-w-0 break-words">Enter the hours this customer receives in this building, as the timetable shows them.</span>
+            <span className="min-w-0 break-words">{value.ownBuilding ? "Enter the days and hours this customer receives visits." : "Enter the hours this customer receives in this building, as the timetable shows them."}</span>
           </p>
           <TimingsEditor
             disabled={disabled}

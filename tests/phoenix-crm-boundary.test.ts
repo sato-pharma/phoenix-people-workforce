@@ -1307,6 +1307,11 @@ const LATER_MIGRATIONS = [
   // The Customer potential summary in one read (owner, 25 Dec 2026: "Fix Customer Potential"): one NEW read-only
   // function, phoenix_crm_potential_summary_rows. It replaces nothing; the three separate reads are its fallback.
   "supabase/migrations/20261225025834_phoenix_crm_potential_summary_rows.sql",
+  // A customer who is the building needs no timetable (owner, 25 Dec 2026: "Do both"): phoenix_crm_insert_place,
+  // phoenix_crm_validate_customer, phoenix_crm_validate_building_own_customer and phoenix_crm_restore_shared_place are
+  // REPLACED, each from the body production held that day, and this is the last replacer of all four. It adds no table
+  // and no function, and replaces nothing save_visit depends on.
+  "supabase/migrations/20261225122810_phoenix_crm_account_in_its_own_building.sql",
 ];
 
 /**

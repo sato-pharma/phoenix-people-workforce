@@ -65,8 +65,9 @@ import { addedPagesRefusal } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { tellDecisionComment } from "@/lib/phoenix-crm/server/place-notes";
 import { countTimetableRefusalsByVenue, recordRefusedReading } from "@/lib/phoenix-crm/server/refused-readings";
 import { readPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
+import { buildingSignNamesCustomer } from "@/lib/phoenix-crm/own-building-rules";
 import { restampVisitLocationsQuietly } from "@/lib/phoenix-crm/server/visit-locations";
-import { buildingSignboardNow, signboardDoorHolds, signboardHoldRecord, type PhoenixCrmSignboardCheck } from "@/lib/phoenix-crm/signboard-rules";
+import { buildingSignboardNow, jsonbSafe, signboardDoorHolds, signboardHoldRecord, type PhoenixCrmSignboardCheck } from "@/lib/phoenix-crm/signboard-rules";
 import {
   parseSeatedPlaceDraft,
   parseSharedPlaceDraft,
@@ -83,6 +84,7 @@ import { placePoint } from "@/lib/phoenix-crm/entry-rules";
 import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
 import { buildingRefusalReason, VALIDATION_REASON_REQUIRED } from "@/lib/phoenix-crm/validation-feedback";
 import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
+import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -221,9 +223,9 @@ const SHARED_PLACE_COLUMNS =
   "schedule_photo_path, schedule_photo_captured_at, schedule_photo_by_hr_id, " +
   "created_by_hr_id, is_test";
 
-/** The building's two door readings, asked only when a rep is seating a customer in it. */
+/** The building's two door readings and what its sign was read as, asked only when a rep is seating a customer in it. */
 const SHARED_PLACE_READING_COLUMNS =
-  "photo_lat, photo_lon, photo_accuracy_meters, pin_lat, pin_lon, pin_accuracy_meters, point_source";
+  "photo_lat, photo_lon, photo_accuracy_meters, pin_lat, pin_lon, pin_accuracy_meters, point_source, signboard_check";
 
 /**
  * What the plan's refusal needs to NAME a venue: `sharedPlaceId → name and kind`.
@@ -514,6 +516,9 @@ export type SeatingVenue = {
   scheduleExtraPhotoPaths: string[];
   /** Its readings at the door, to ask whether a rep seating here is in it. Never copied onto the seated row. */
   readings: ValidatedPlaceReading;
+  /** The photo of its sign, and what was read on it: the customer who IS this building is validated from them. */
+  doorPhotoPath: string;
+  signboardCheck: unknown;
 };
 
 /**
@@ -556,6 +561,8 @@ export async function sharedPlaceForSeating(input: {
     accuracyMeters: numberOrNull(row.accuracy_meters),
     schedulePhotoPath: text(row.schedule_photo_path),
     scheduleExtraPhotoPaths: await timetableExtraPathsOf(text(row.schedule_photo_path), input.isTest),
+    doorPhotoPath: String(row.photo_path ?? ""),
+    signboardCheck: row.signboard_check ?? null,
     readings: {
       id: String(row.id),
       lat: numberOrNull(row.lat) ?? 0,
@@ -650,6 +657,65 @@ export async function seatedPlacePayload(venue: SeatingVenue, seated: SeatedPlac
     ...venue.location,
     timings: seated.timings,
   };
+}
+
+// ── The customer who IS the building ────────────────────────────────────────────────────────────
+
+/**
+ * 🔴 THE BUILDING'S SIGN NAMES THIS CUSTOMER, SO NO TIMETABLE IS ASKED (owner, 25 Dec 2026: a hospital needs only a
+ * photo of its sign). Answers the check his own place keeps, or null when he is somebody else, a PM customer, or the
+ * sign was never read — and then the timetable is asked exactly as before.
+ *
+ * One door photo is one customer's own place (`phoenix_crm_places_photo_uidx`), so a second customer the same sign
+ * names is asked for the timetable instead of meeting a refusal about a photo he did not take. The customer already
+ * standing here is let through: the database answers that he is already in this building.
+ */
+export async function ownBuildingCheck(
+  venue: SeatingVenue,
+  subject: { name: string; listType: PhoenixCrmListType; customerId: string | null } | null,
+): Promise<PhoenixCrmSignboardCheck | null> {
+  if (!subject || !venue.doorPhotoPath) return null;
+  const check = buildingSignNamesCustomer({
+    customerName: subject.name,
+    listType: subject.listType,
+    photoBrick: text(venue.location.brick_name),
+    stored: venue.signboardCheck,
+  });
+  if (!check) return null;
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_places")
+    .select("customer_id, status")
+    .eq("photo_path", venue.doorPhotoPath)
+    .is("shared_place_id", null)
+    .limit(1);
+  throwIfError(error);
+  const taken = ((data ?? []) as Row[])[0];
+  if (taken && !(taken.status === "active" && text(taken.customer_id) === subject.customerId)) return null;
+  return check;
+}
+
+/**
+ * The place of the customer who is the building, as `phoenix_crm_insert_place` reads it: which building, the hours
+ * and the room. Every reading, the photo and the brick are copied from the building's row by the database.
+ */
+export function ownBuildingPlacePayload(venue: SeatingVenue, seated: SeatedPlaceDraft, check: PhoenixCrmSignboardCheck): Row {
+  return {
+    own_building_id: venue.sharedPlaceId,
+    label: seated.label,
+    timings: seated.timings,
+    signboard_check: jsonbSafe(check),
+  };
+}
+
+/** Asked when a building is chosen, so the rep's screen never opens the timetable camera for a hospital. */
+export async function customerIsTheBuilding(viewer: PhoenixCrmViewer, raw: unknown): Promise<boolean> {
+  const body = record(raw);
+  const { seat, isTest } = territoryForValidation(viewer, body.seatId, readTestFlag(body.test));
+  const name = text(body.customerName);
+  if (!name || body.listType !== "AM") return false;
+  const venue = await sharedPlaceForSeating({ seatId: seat.seatId, isTest, sharedPlaceId: String(body.sharedPlaceId ?? "") });
+  const customerId = isUuid(body.customerId) ? String(body.customerId).toLowerCase() : null;
+  return (await ownBuildingCheck(venue, { name, listType: "AM", customerId })) !== null;
 }
 
 /** The draft, parsed, or null when this body is not a seating at all. */

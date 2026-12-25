@@ -4,7 +4,7 @@ import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { phoenixCrmFailure, searchOf } from "@/lib/phoenix-crm/server/http";
-import { createSharedPlace, loadSharedPlacesFor } from "@/lib/phoenix-crm/server/shared-places";
+import { createSharedPlace, customerIsTheBuilding, loadSharedPlacesFor } from "@/lib/phoenix-crm/server/shared-places";
 import { addVenueTimetable, addVenueTimetablePages } from "@/lib/phoenix-crm/server/venue-timetable";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
@@ -47,6 +47,12 @@ export async function POST(request: Request) {
     if (body?.action === "timetable_pages") {
       const timetablePages = await addVenueTimetablePages(viewer, body);
       return NextResponse.json({ success: true, timetablePages });
+    }
+    // Is this customer the building itself (a hospital)? Then its sign answers and no timetable is asked (owner,
+    // 25 Dec 2026). Writes nothing; a POST so the customer's name is never in a web address.
+    if (body?.action === "own_building") {
+      const ownBuilding = await customerIsTheBuilding(viewer, body);
+      return NextResponse.json({ ownBuilding, success: true });
     }
     const sharedPlace = await createSharedPlace(viewer, body);
     return NextResponse.json({ sharedPlace, success: true });

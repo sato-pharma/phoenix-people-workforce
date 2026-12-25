@@ -71,7 +71,7 @@ import {
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { planPatternRows } from "@/lib/phoenix-crm/plan-pattern";
 import { LOCATION_CHECKING_PILL, LOCATION_NOT_CONFIRMED_PILL } from "@/lib/phoenix-crm/google-place-rules";
-import { listRowAction, requestKindLabel, type ListRowAction } from "@/lib/phoenix-crm/list-request-rules";
+import { listRowAction, requestKindLabel, type ListRowAction, waitsForOwnBuilding } from "@/lib/phoenix-crm/list-request-rules";
 import type { ListCustomer } from "@/lib/phoenix-crm/view-types";
 import { brickTintMap, neighbourTint, type BrickTint } from "@/components/phoenix-crm/brick-tints";
 
@@ -237,9 +237,9 @@ function rowPills(customer: ListCustomer, variant: CustomerListVariant, marked =
     // offers Open rather than Validate, so this pill is the only thing saying why.
     return (
       <>
-        {customer.locationCheck === "checking" ? <CrmPill tone="info">{LOCATION_CHECKING_PILL}</CrmPill> : null}
+        {customer.locationCheck === "checking" || waitsForOwnBuilding(customer) ? <CrmPill tone="info">{LOCATION_CHECKING_PILL}</CrmPill> : null}
         {customer.locationCheck === "not_confirmed" ? <CrmPill tone="orange">{LOCATION_NOT_CONFIRMED_PILL}</CrmPill> : null}
-        {marked && customer.locationCheck !== "checking" ? <CrmPill tone="orange">Validate first</CrmPill> : null}
+        {marked && customer.locationCheck !== "checking" && !waitsForOwnBuilding(customer) ? <CrmPill tone="orange">Validate first</CrmPill> : null}
         {customer.needsFullName ? <CrmPill tone="bad">{FULL_NAME_NEEDED_TAG}</CrmPill> : null}
         {customer.kindMissing ? <CrmPill tone="orange">{KIND_MISSING_PILL}</CrmPill> : null}
         {waitingPills(customer)}

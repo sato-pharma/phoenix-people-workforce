@@ -13174,14 +13174,77 @@ declare
   v_place_id uuid;
   v_source text := coalesce(p_place ->> 'point_source', 'pin');
   v_shared uuid := nullif(p_place ->> 'shared_place_id', '')::uuid;
+  -- 2026-12-25: the building that IS this account (never beside a seat).
+  v_own uuid := nullif(p_place ->> 'own_building_id', '')::uuid;
   v_photo text := nullif(trim(coalesce(p_place ->> 'photo_path', '')), '');
   v_venue public.phoenix_crm_shared_places%rowtype;
   v_session text := nullif(trim(coalesce(p_place ->> 'session', '')), '');
 begin
   if jsonb_typeof(p_place) is distinct from 'object'
     or jsonb_typeof(p_place -> 'timings') is distinct from 'array'
-    or v_photo is null then
+    or (v_photo is null and v_own is null) then
     raise exception 'phoenix_crm:bad_input';
+  end if;
+
+  -- 🔴 2026-12-25 (owner, "Do both"): THE BUILDING IS THE ACCOUNT ITSELF. Its door photo is this account's own
+  -- photo, so nothing is photographed again and no timetable is asked. A place of its OWN, never a seat: a seat's
+  -- photograph is the building's timetable. Every reading is copied from the building's row under its lock, and
+  -- nothing about the place is taken from the phone but the hours and the optional name of the room.
+  if v_own is not null then
+    if v_shared is not null
+      or not exists (select 1 from public.phoenix_crm_customers c where c.id = p_customer_id and c.list_type = 'AM') then
+      raise exception 'phoenix_crm:bad_input';
+    end if;
+    select s.* into v_venue
+    from public.phoenix_crm_shared_places s
+    where s.id = v_own and s.seat_id = p_seat_id and s.is_test = p_is_test
+    for update;
+    if not found then
+      raise exception 'phoenix_crm:shared_place_not_found';
+    end if;
+    if v_venue.status = 'retired' then
+      raise exception 'phoenix_crm:shared_place_retired';
+    end if;
+    if exists (
+      select 1 from public.phoenix_crm_places pl
+      where pl.customer_id = p_customer_id and pl.status = 'active'
+        -- Its own place here, or a seat it was given before 2026-12-25: one account is in one building once.
+        and (pl.photo_path = v_venue.photo_path or pl.shared_place_id = v_own)
+    ) then
+      raise exception 'phoenix_crm:already_seated';
+    end if;
+    -- One place of its own per photo (phoenix_crm_places_photo_uidx), said in words rather than as a broken index.
+    if exists (
+      select 1 from public.phoenix_crm_places pl where pl.photo_path = v_venue.photo_path and pl.shared_place_id is null
+    ) then
+      raise exception 'phoenix_crm:photo_used';
+    end if;
+
+    insert into public.phoenix_crm_places (
+      customer_id, seat_id, label, address, zone, brick_id, brick_name, brick_distance_km, brick_lookup,
+      area_code, area_name, region_code, region_name, lat, lon, accuracy_meters,
+      pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, photo_captured_at,
+      point_source, moved_at, moved_by_hr_id, move_reason, photo_path, captured_at, device_skew_minutes,
+      signboard_check, timings, created_by_hr_id, is_test, trusted_basis
+    )
+    values (
+      p_customer_id, p_seat_id, nullif(trim(coalesce(p_place ->> 'label', '')), ''), v_venue.address, v_venue.zone,
+      v_venue.brick_id, v_venue.brick_name, v_venue.brick_distance_km, v_venue.brick_lookup,
+      v_venue.area_code, v_venue.area_name, v_venue.region_code, v_venue.region_name, v_venue.lat, v_venue.lon,
+      v_venue.accuracy_meters, v_venue.pin_lat, v_venue.pin_lon, v_venue.pin_accuracy_meters,
+      v_venue.photo_lat, v_venue.photo_lon, v_venue.photo_accuracy_meters, v_venue.photo_captured_at,
+      v_venue.point_source, v_venue.moved_at, v_venue.moved_by_hr_id, v_venue.move_reason, v_venue.photo_path,
+      v_venue.captured_at, v_venue.device_skew_minutes,
+      case when jsonb_typeof(p_place -> 'signboard_check') = 'object' then p_place -> 'signboard_check' else v_venue.signboard_check end,
+      p_place -> 'timings', upper(trim(p_actor_hr_id)), p_is_test,
+      jsonb_build_object(
+        'kind', 'approved_building', 'shared_place_id', v_venue.id, 'by', 'building_sign',
+        'approved_by_hr_id', v_venue.decided_by_hr_id, 'approved_at', v_venue.decided_at
+      )
+    )
+    returning id into v_place_id;
+
+    return jsonb_build_object('place_id', v_place_id, 'captured_at', v_venue.captured_at);
   end if;
   -- A caller that names no source sent one reading, the pin, in lat/lon — exactly as before today.
   -- 'shared_place' joins the three: the point was copied from a venue this place must name.
@@ -13231,7 +13294,11 @@ begin
       select 1
       from public.phoenix_crm_places pl
       where pl.customer_id = p_customer_id
-        and pl.shared_place_id = v_shared
+        -- 2026-12-25: nor a seat beside the place of its own the same building already gave this account.
+        and (
+          pl.shared_place_id = v_shared
+          or (pl.trusted_basis ->> 'kind' = 'approved_building' and pl.trusted_basis ->> 'shared_place_id' = v_shared::text)
+        )
         and pl.status = 'active'
     ) then
       raise exception 'phoenix_crm:already_seated';
@@ -17419,7 +17486,7 @@ begin
 
   -- Exactly the places that rejection retired — see the header on why this is `retired_at`.
   for v_seated in
-    select pl.id as place_id, pl.customer_id, pl.label, pl.schedule_check, pl.is_test,
+    select pl.id as place_id, pl.customer_id, pl.label, pl.schedule_check, pl.is_test, pl.shared_place_id as seated_in,
            c.name as customer_name, c.status as customer_status
     from public.phoenix_crm_places pl
     join public.phoenix_crm_customers c on c.id = pl.customer_id
@@ -17475,7 +17542,10 @@ begin
             and exists (select 1 from public.phoenix_crm_places pl where pl.id = r.place_id and pl.status = 'active')
         )
         or (
-          (v_venue.schedule_photo_path is null or (v_seated.schedule_check ->> 'verdict') in ('other_name', 'no_schedule'))
+          -- 2026-12-25: a timetable holds a SEAT. The account this building is has a place of its own, whose
+          -- photograph is the door, so it comes back with the building.
+          v_seated.seated_in is not null
+          and (v_venue.schedule_photo_path is null or (v_seated.schedule_check ->> 'verdict') in ('other_name', 'no_schedule'))
           and not exists (
             select 1 from public.phoenix_crm_validation_reviews r
             where r.place_id = v_seated.place_id and r.status = 'approved'
@@ -22111,6 +22181,7 @@ declare
   v_matches integer;
   v_place_id uuid;
   v_review_id uuid;
+  v_waiting uuid;
 begin
   -- The caller holds the seat's lock and the building's row.
   select s.* into v_venue from public.phoenix_crm_shared_places s where s.id = p_shared_place_id;
@@ -22118,6 +22189,45 @@ begin
     or v_venue.photo_path is null then
     return null;
   end if;
+
+  -- 2026-12-25: the account a rep already put in this building from its own door photo, while the building was
+  -- still being checked, waits for this approval and nothing else. Credited to that rep, dated with the approval.
+  select pl.id, pl.customer_id into v_place_id, v_waiting
+  from public.phoenix_crm_places pl
+  join public.phoenix_crm_customers c on c.id = pl.customer_id
+  where pl.trusted_basis ->> 'kind' = 'approved_building' and pl.trusted_basis ->> 'shared_place_id' = v_venue.id::text
+    and pl.status = 'active' and pl.is_test = v_venue.is_test and c.status = 'pending'
+  order by pl.created_at
+  limit 1;
+  if v_waiting is not null then
+    if exists (
+      select 1 from public.phoenix_crm_validation_reviews r
+      where r.customer_id = v_waiting and r.status = 'pending'
+        and exists (select 1 from public.phoenix_crm_places pl where pl.id = r.place_id and pl.status = 'active')
+    ) then
+      return null;
+    end if;
+    update public.phoenix_crm_customers c
+    set status = 'active', validated_at = v_venue.decided_at,
+        validated_by_hr_id = (select pl.created_by_hr_id from public.phoenix_crm_places pl where pl.id = v_place_id),
+        reopened_at = null, status_changed_at = v_venue.decided_at, updated_at = now()
+    where c.id = v_waiting and c.status = 'pending'
+    returning c.* into v_customer;
+    -- The place was written before anybody had approved the building: it says who did now.
+    update public.phoenix_crm_places pl
+    set trusted_basis = pl.trusted_basis || jsonb_build_object('approved_by_hr_id', v_venue.decided_by_hr_id, 'approved_at', v_venue.decided_at)
+    where pl.id = v_place_id;
+    insert into public.phoenix_crm_list_events (seat_id, customer_id, place_id, event_type, actor_hr_id, details, is_test)
+    values (
+      v_venue.seat_id, v_waiting, v_place_id, 'customer_validated', v_venue.decided_by_hr_id,
+      jsonb_build_object('why', 'shared_place_approved', 'shared_place_id', v_venue.id, 'shared_place_name', v_venue.name),
+      v_venue.is_test
+    );
+    return jsonb_build_object(
+      'customer_id', v_waiting, 'customer_name', v_customer.name, 'place_id', v_place_id, 'own_building', true
+    );
+  end if;
+
   v_key := public.phoenix_crm_fold_name(v_venue.name);
   if coalesce(v_key, '') = '' then
     return null;
@@ -22277,10 +22387,11 @@ begin
 
   -- 🔴 READ UNDER THE SEAT'S LOCK, which phoenix_crm_decide_shared_place takes too, so an approval cannot
   -- land between this read and the insert below and leave a customer pending in an approved building.
-  if nullif(p -> 'place' ->> 'shared_place_id', '') is not null then
+  -- 2026-12-25: and the building that is this account itself is asked the same (`own_building_id`).
+  if coalesce(nullif(p -> 'place' ->> 'shared_place_id', ''), nullif(p -> 'place' ->> 'own_building_id', '')) is not null then
     select (s.status = 'held') into v_venue_held
     from public.phoenix_crm_shared_places s
-    where s.id = (p -> 'place' ->> 'shared_place_id')::uuid;
+    where s.id = coalesce(nullif(p -> 'place' ->> 'shared_place_id', ''), nullif(p -> 'place' ->> 'own_building_id', ''))::uuid;
     v_venue_held := coalesce(v_venue_held, false);
   end if;
   v_validate_now := v_hold is null and not v_venue_held;
@@ -22569,7 +22680,7 @@ begin
   values (
     v_seat, v_customer.id, (v_place ->> 'place_id')::uuid, v_event, v_actor,
     jsonb_build_object('mode', v_mode, 'reference_contact_crm_id', v_customer.reference_contact_crm_id)
-      || case when v_event = 'customer_pending' then jsonb_build_object('why', 'venue_held', 'shared_place_id', p -> 'place' ->> 'shared_place_id') else '{}'::jsonb end
+      || case when v_event = 'customer_pending' then jsonb_build_object('why', 'venue_held', 'shared_place_id', coalesce(nullif(p -> 'place' ->> 'shared_place_id', ''), p -> 'place' ->> 'own_building_id')) else '{}'::jsonb end
       || case when v_google is not null then jsonb_build_object('google', v_google) else '{}'::jsonb end,
     v_is_test
   );
