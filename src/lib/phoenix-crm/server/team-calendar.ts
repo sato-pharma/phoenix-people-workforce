@@ -207,7 +207,7 @@ export async function loadTeamCalendar(
     ),
     describeManagers(viewer, managers),
     productManagersOnGrid.then((productManagers) => describeProductManagers(viewer, productManagers)),
-    productManagersOnGrid.then((productManagers) => loadManagerDays(managers, productManagers, new Set(seatIds), isTest, bounds)),
+    loadManagerDays(managers, productManagersOnGrid, new Set(seatIds), isTest, bounds),
     // 🔴 THE PRIVATE CALENDAR'S ENTRIES, ON EVERY ROW (owner, 2026-11-27: "every single entry … must appear in both
     //    calendars"). The approved plan, the outstation trip, the excuse, the office attendance, the interview, the
     //    national holiday and the admin-verified correction were on a person's private calendar and nowhere here —
@@ -458,27 +458,35 @@ async function describeProductManagers(viewer: PhoenixCrmViewer, productManagers
  * 🔴 ANY MIX OF COMPANIONS (owner, 2026-10-27): a manager past the visit's three fixed places is on
  *    `phoenix_crm_visit_companions` alone, so his visits are found there too, and every row's companions
  *    are read once (`loadVisitCompanionIds`) and handed to the same two rules.
+ *
+ * 🔴 THE READS START TOGETHER (25 Dec 2026, "Fix the calendar"). The own visits, the visits naming them and the
+ *    companion rows ran one after another, all behind the product managers' lookup, and were the last thing the
+ *    whole-company calendar waited for. Seat managers are read at once, product managers as soon as they are known; the
+ *    folding below still runs over everybody's rows together, so a visit two of them rode counts once for each.
  */
-async function loadManagerDays(
+export async function loadManagerDays(
   managers: readonly ChainMember[],
-  productManagers: readonly ScopeProductManager[],
+  productManagersRead: Promise<readonly ScopeProductManager[]>,
   territorySeatIds: ReadonlySet<string>,
   isTest: boolean,
   bounds: { from: string; to: string },
 ): Promise<CalendarVisitDay[]> {
-  if (managers.length === 0 && productManagers.length === 0) return [];
   const seatOf = new Map(managers.map((member) => [member.hrId, member.seat.seatId]));
+  const seatManagersRead = readManagerVisits([...seatOf.keys()], false, isTest, bounds);
+  // Only keeps a refusal from going unhandled if the lookup below fails first; awaiting it still throws.
+  seatManagersRead.catch(() => undefined);
+  const productManagers = await productManagersRead;
+  if (managers.length === 0 && productManagers.length === 0) return [];
   const productManagerIds = new Set<string>();
   for (const manager of productManagers) {
     if (seatOf.has(manager.hrId)) continue;
     seatOf.set(manager.hrId, productManagerRowKey(manager.hrId));
     productManagerIds.add(manager.hrId);
   }
-  const hrIds = [...seatOf.keys()];
+  const read = await Promise.all([seatManagersRead, readManagerVisits([...productManagerIds], true, isTest, bounds)]);
   const fold = newVisitFold();
 
-  const own = await loadManagerOwnVisitDays({ end: bounds.to, isTest, managerHrIds: hrIds, start: bounds.from });
-  for (const day of own) {
+  for (const day of read.flatMap((part) => part.own)) {
     const seatId = seatOf.get(day.hrId);
     if (!seatId) continue;
     const at = `${seatId}|${day.date}`;
@@ -498,37 +506,9 @@ async function loadManagerDays(
   }
 
   const seen = new Set<string>();
-  // Every (part, slot) read is independent, so they run side by side (performance brief, 2026-10-23) — the
-  // tab used to wait on three passes over the view one after another. The rows are still folded in the
-  // same order as before, so the `seen` de-dupe keeps exactly the same visit.
-  const reads: Array<{ column: "id" | "manager_hr_id" | "senior_hr_id" | "product_manager_hr_id"; asked: string[] }> = [];
-  for (const part of chunk(hrIds, 100)) {
-    for (const column of ["manager_hr_id", "senior_hr_id", "product_manager_hr_id"] as const) {
-      // The product-manager slot is asked of the product managers only, and not at all when none is drawn.
-      const asked = column === "product_manager_hr_id" ? part.filter((hrId) => productManagerIds.has(hrId)) : part;
-      if (asked.length > 0) reads.push({ column, asked });
-    }
-  }
-  // A companion past the fixed places is found by visit id — the view carries the visit's own id.
-  for (const part of chunk(await loadVisitIdsWithCompanions(hrIds), 150)) reads.push({ column: "id", asked: part });
-  const results = await Promise.all(
-    reads.map(({ column, asked }) =>
-      fetchAllRowsKeyset<Row>(
-        () =>
-          getSupabaseAdmin()
-            .from("phoenix_crm_countable_visits_with_history")
-            .select("id, seat_id, visit_date, list_type, pharmacy_name, customer_validated, kind, manager_hr_id, senior_hr_id, product_manager_hr_id")
-            .eq("is_test", isTest)
-            .gte("visit_date", bounds.from)
-            .lte("visit_date", bounds.to)
-            .in(column, asked),
-        { cursorColumn: "id", cursorOf: (row) => String(row.id) },
-      ),
-    ),
-  );
-  const companionsOf = await loadVisitCompanionIds(results.flat().map((row) => String(row.id)));
+  const companionsOf = new Map(read.flatMap((part) => [...part.companionsOf]));
   {
-    for (const rows of results) {
+    for (const { rows } of read) {
       for (const row of rows) {
         const day = cleanDay(row.visit_date);
         if (!day || !territorySeatIds.has(String(row.seat_id ?? ""))) continue;
@@ -553,6 +533,41 @@ async function loadManagerDays(
     }
   }
   return visitDaysOf(fold);
+}
+
+/**
+ * Everything `loadManagerDays` folds for these people: their own single visits, every rep visit that names them in one of
+ * its places or as a companion, and who else was on each. A visit found twice comes back twice; the fold counts it once.
+ */
+async function readManagerVisits(hrIds: readonly string[], areProductManagers: boolean, isTest: boolean, bounds: { from: string; to: string }) {
+  type Slot = "id" | "manager_hr_id" | "senior_hr_id" | "product_manager_hr_id";
+  const readBy = (column: Slot, asked: string[]) =>
+    fetchAllRowsKeyset<Row>(
+      () =>
+        getSupabaseAdmin()
+          .from("phoenix_crm_countable_visits_with_history")
+          .select("id, seat_id, visit_date, list_type, pharmacy_name, customer_validated, kind, manager_hr_id, senior_hr_id, product_manager_hr_id")
+          .eq("is_test", isTest)
+          .gte("visit_date", bounds.from)
+          .lte("visit_date", bounds.to)
+          .in(column, asked),
+      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+    );
+  // The product-manager slot is asked of the product managers only, and not at all when none is drawn.
+  const slots: Slot[] = areProductManagers ? ["manager_hr_id", "senior_hr_id", "product_manager_hr_id"] : ["manager_hr_id", "senior_hr_id"];
+  const visitRows = async (): Promise<Row[]> => {
+    const parts = await Promise.all([
+      ...chunk([...hrIds], 100).flatMap((part) => slots.map((column) => readBy(column, part))),
+      // A companion past the fixed places is found by visit id — the view carries the visit's own id.
+      loadVisitIdsWithCompanions(hrIds, bounds).then(async (ids) => (await Promise.all(chunk(ids, 150).map((part) => readBy("id", part)))).flat()),
+    ]);
+    return parts.flat();
+  };
+  const [own, found] = await Promise.all([
+    loadManagerOwnVisitDays({ end: bounds.to, isTest, managerHrIds: hrIds, start: bounds.from }),
+    visitRows().then(async (rows) => ({ companionsOf: await loadVisitCompanionIds(rows.map((row) => String(row.id))), rows })),
+  ]);
+  return { own, ...found };
 }
 
 /** A working day that was not a call — Phoenix's replacement for his pink `CP` (Campaign). */

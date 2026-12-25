@@ -219,6 +219,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/team-calendar.ts": 4,
     "src/lib/phoenix-crm/server/team.ts": 1,
     "src/lib/phoenix-crm/server/unplanned.ts": 2,
+    // Which visits a manager joined inside a window (25 Dec 2026): it finds ids and judges nothing, and the Team Calendar it
+    // serves counts the history on purpose, so the copied visits stay in.
+    "src/lib/phoenix-crm/server/visit-companions.ts": 1,
     "src/lib/phoenix-crm/server/visit-detail-edit.ts": 1,
     "src/lib/phoenix-crm/server/visit-edit.ts": 1,
     "src/lib/phoenix-crm/server/visit-recordings.ts": 3,

@@ -977,7 +977,7 @@ export async function loadPrivateCalendarEntriesForPhoenixCrm(
     settle(loadAttendanceItems(people, start, end), none),
     settle(loadVacationItems(people, start, end), none),
     settle(loadExcuseItems(people, start, end), none),
-    settle(loadPlanPrivateCalendarItems(people, start, end), none),
+    settle(loadPlanPrivateCalendarItems(people, start, end, { customerCounts: false }), none),
     settle(loadOutstationTripPrivateCalendarItems(people, start, end), none),
     settle(loadInterviewPrivateCalendarItems(people, start, end), none),
     settle(loadDayRecordPrivateCalendarItems(people, start, end), none),
