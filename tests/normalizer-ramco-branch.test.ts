@@ -32,14 +32,14 @@ function crosswalks(extra: Partial<Crosswalks> = {}): Crosswalks {
     brickById: new Map([
       brick("SHARKIA", "الابراهيمية", "D24", "D2"), brick("ALEX", "الإبراهيميه", "AB2", "AB"),
       brick("DOWNTOWN", "رشدى", "CA5", "CA"), brick("ROUSHDY", "ش رشدى", "AB2", "AB"),
-      brick("DAKAHLIA", "الظهرية", "D21", "D2"), brick("ZAHRIYA", "الظاهرية", "AB1", "AB"),
+      brick("DAKAHLIA", "الظهرية", "D21", "D2"), brick("ZAHRIYA", "الظاهرية", "AB1", "AB"), brick("HAGAR", "حجر النواتية", "AB1", "AB"),
       brick("SOHAG", "دار السلام -سوهاج", "UE6", "UE"), brick("CAIRO", "دار السلام", "GZ5", "GZ"),
       brick("SAHEL", "الساحل", "CA6", "CA"), brick("SELIM", "ساحل سليم", "UE4", "UE"),
       brick("NOZHA", "النزهه", "AB2", "AB"), brick("NOZHA-ST", "ش النزهه", "CA2", "CA"),
       brick("NEW-NOZHA", "النزهه الجديدة", "CA1", "CA"), brick("SADAT", "مدينة السادات", "D13", "D1"),
     ].map((b) => [b.brickId, b])),
     customerBrickByCanonicalKey: new Map(),
-    customerBrickByKey: new Map([["RM 777", "SADAT"], ["RM 888", "SHARKIA"], ["RM 666", "NEW-NOZHA"], ["RM 555", "SHARKIA"]]),
+    customerBrickByKey: new Map([["RM 777", "SADAT"], ["RM 888", "SHARKIA"], ["RM 666", "NEW-NOZHA"], ["RM 555", "SHARKIA"], ["RM 444", "HAGAR"]]),
     ownerVerifiedCustomerKeys: new Set(["RM 888"]),
     productAliasByKey: new Map(),
     productByCanonicalCode: new Map(),
@@ -81,6 +81,7 @@ export function runNormalizerRamcoBranchTests() {
   assert.equal(placed({ address: "الشارع العام - ساحل سليم", branch: "أسيوط", label: "الساحل" }), "SELIM", "the address names the town inside the zone");
   assert.equal(placed({ branch: "الإسكندرية غرب", code: "777", label: "السادات" }), "SADAT", "a pharmacy already mapped keeps its brick, so a person's pick is not asked for again");
   assert.equal(placed({ branch: "شرق", code: "666", label: "النزهه" }), "NEW-NOZHA", "a brick saved inside the zone stands");
+  assert.equal(placed({ branch: "الإسكندرية شرق", code: "444", label: "الضاهرية" }), "HAGAR", "🔴 and it outranks a namesake, which is only a reading of the label");
   assert.equal(placed({ branch: "الإسكندرية شرق", code: "555", label: "الابراهيمية" }), "ALEX", "🔴 one saved in the wrong city moves with the next file");
   const asked = read({ address: "5 ش المدرسة - النزهه", branch: "شرق", label: "النزهه" });
   assert.equal(asked.coded.length, 0, "🔴 an East Cairo pharmacy is filed neither in Alexandria's النزهه nor on a Nasr City street of the name");
