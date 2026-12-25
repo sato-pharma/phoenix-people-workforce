@@ -52,9 +52,58 @@ export const DARK = {
   paper: "#0b0b0c",
   surface: "#151517",
   surface2: "#1d1d20",
-  ink: "#ffffff",
+  ink: "#f8ece4",
   line: "#2c2c31",
   lineStrong: "#3d3d44",
+};
+
+/**
+ * THE WINGS' COLOURS. Owner, 25 Dec 2026, looking at the portal in dark mode: "the black is good but the
+ * other colors are so noisy", then, over his own picture of the phoenix's wings, "use these colors". The
+ * page had yellow, green, pink, blue and a full-strength orange side by side. Every value below was
+ * MEASURED off that picture (its twelve main colours), so the dark theme is one warm family on the same
+ * neutral black: cream words, and gold, sand, vermilion and crimson where a colour means something.
+ */
+export const WING = {
+  cream: "#f8ece4",
+  creamDeep: "#eddacc",
+  sand: "#e0c1ad",
+  taupe: "#c49f8d",
+  clay: "#a17261",
+  bark: "#604039",
+  night: "#2c1512",
+  gold: "#f7a159",
+  orange: "#ec752e",
+  vermilion: "#ce4717",
+  crimson: "#a1250f",
+  blood: "#680d06",
+};
+
+/**
+ * What each hue of the light palette becomes. Good news is the gold feather, waiting is the pale one,
+ * short of target is vermilion, refused is crimson; a decorative hue is one of the quiet feathers.
+ *   word  the hue written as text, 7:1 or better on every dark ground (orange 6.5:1)
+ *   fill  a bar, a dot, a chart block (the light 400 and 500)
+ *   deep  a filled badge or button that carries WHITE words (the light 600 to 950), 4.6:1 or better
+ *   line  the 400 and 500 as a word or a hairline, where the fill itself is too dark to read
+ */
+const GOOD = { word: "#fcc07f", pale: "#fdd9b0", fill: WING.gold, deep: "#9a5a1f" };
+const WAIT = { word: WING.creamDeep, pale: "#f3e4d9", fill: WING.sand, deep: "#8a5f45" };
+const BRAND = { word: "#f69058", line: "#f69058", pale: "#f9b591", fill: WING.vermilion, deep: WING.vermilion };
+const REFUSED = { word: "#f7a08c", line: "#f7a08c", pale: "#fac3b6", fill: "#b8321a", deep: WING.crimson };
+const QUIET_TAUPE = { word: null, pale: null, fill: WING.taupe, deep: "#7a5245" };
+const QUIET_CLAY = { word: null, line: WING.taupe, pale: null, fill: WING.clay, deep: WING.bark };
+const QUIET_COPPER = { word: null, pale: null, fill: "#d9a07a", deep: "#85583a" };
+const QUIET_CORAL = { word: null, pale: null, fill: "#ec9a80", deep: "#93412c" };
+export const FEATHERS = {
+  green: GOOD, emerald: GOOD, lime: GOOD,
+  amber: WAIT, yellow: WAIT,
+  orange: BRAND,
+  red: REFUSED, rose: REFUSED,
+  blue: QUIET_TAUPE, sky: QUIET_TAUPE,
+  indigo: QUIET_CLAY, violet: QUIET_CLAY, purple: QUIET_CLAY,
+  cyan: QUIET_COPPER, teal: QUIET_COPPER,
+  fuchsia: QUIET_CORAL, pink: QUIET_CORAL,
 };
 
 /** The --phx- tokens the portal's components read, set to the same strong grounds. */
@@ -64,54 +113,52 @@ export const DARK_PHX_TOKENS = {
   "--phx-surface": DARK.surface,
   "--phx-surface-2": DARK.surface2,
   "--phx-ink": DARK.ink,
-  "--phx-ink-2": "#dedee2",
-  "--phx-ink-soft": "#b8b8bf",
-  "--phx-ink-faint": "#9a9aa3",
+  "--phx-ink-2": WING.creamDeep,
+  "--phx-ink-soft": "#cdb8ab",
+  "--phx-ink-faint": "#b39d91",
   "--phx-line": DARK.line,
   "--phx-line-strong": DARK.lineStrong,
-  // One orange, the brand's own #F05A1A, for every button, tab and rule, with white words on it the
-  // way the "New" button has them; tokens.css's dark set paired a paler orange with BLACK words, so the
-  // Apply button and the New button beside it were two different oranges with two different inks.
-  "--phx-accent": "#f05a1a",
-  "--phx-accent-hover": "#ff7033",
-  "--phx-accent-press": "#d94e12",
+  // One accent, the wings' vermilion, for every button and tab, with white words on it at 4.6:1 (the
+  // brand's own #F05A1A held 3.4:1 and was the loudest thing on black).
+  "--phx-accent": WING.vermilion,
+  "--phx-accent-hover": "#db5522",
+  "--phx-accent-press": "#b53c12",
   "--phx-accent-soft": DARK.surface2,
-  "--phx-accent-line": "#f05a1a",
+  "--phx-accent-line": WING.vermilion,
   "--phx-accent-ink": "#ffffff",
   "--phx-ok-bg": DARK.surface2,
   "--phx-warn-bg": DARK.surface2,
   "--phx-danger-bg": DARK.surface2,
   "--phx-info-bg": DARK.surface2,
   // globals.css paints slate-400 words on a dark band in this slate-blue; in dark mode the band's pale
-  // grey is the page's own faint grey, with no blue cast.
-  "--phx-pale-on-dark": "#9a9aa3",
+  // grey is the page's own faint ink, with no blue cast.
+  "--phx-pale-on-dark": "#b39d91",
 };
 
 // Tailwind 4.2 added mauve, olive, mist and taupe — greys too, so they turn over with the rest.
 export const NEUTRALS = ["slate", "gray", "zinc", "neutral", "stone", "mauve", "olive", "mist", "taupe"];
 /** The mid greys inside a band that is dark in both modes: plain, at 6:1 and up on its ground. 600 and up
     are left alone: on a band they are fills (a bg-slate-600 table head), not words. */
-export const BAND_GREY = { 400: "#9a9aa3", 500: "#b0b0b8" };
+export const BAND_GREY = { 400: "#b39d91", 500: "#cdb8ab" };
 
-/** The grey ramp turned over onto the dark grounds: 50-300 are panels and lines, 400 up is text — neutral, no cast. */
+/** The grey ramp turned over onto the dark grounds: 50-300 are panels and lines, neutral; 400 up is text, the wings' cream. */
 export const NEUTRAL_DARK = {
   50: DARK.surface2,
   100: "#232327",
   200: DARK.line,
   300: DARK.lineStrong,
-  400: "#a9a9b2",
-  500: "#c6c6cd",
-  600: "#dedee2",
-  700: "#ededf0",
-  800: "#f7f7f8",
-  900: "#ffffff",
-  950: "#ffffff",
+  400: "#b39d91",
+  500: "#cdb8ab",
+  600: WING.creamDeep,
+  700: "#f3e4d9",
+  800: WING.cream,
+  900: WING.cream,
+  950: WING.cream,
 };
 
 /**
- * The hues that carry a MEANING (done, late, refused, money) keep their colour as bright text; every
- * other hue is decoration, and its text turns white so orange stays the only accent. Fills from 400
- * up keep their own hue everywhere (chart bars, dots, filled buttons).
+ * The hues that carry a MEANING (done, late, refused, money) are written in their feather's colour; every
+ * other hue is decoration, and its text turns to the ink.
  */
 export const STATUS_HUES = ["red", "rose", "orange", "amber", "yellow", "green", "emerald"];
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
@@ -144,15 +191,17 @@ export function paletteFamilies(palette) {
 /** The dark value of one palette colour: what --color-<family>-<step> becomes under html.dark. */
 export function darkValue(family, step, palette) {
   if (NEUTRALS.includes(family)) return NEUTRAL_DARK[step];
-  const at = (s) => palette.get(`${family}-${s}`);
+  if (!palette.has(`${family}-${step}`)) return undefined;
   // 50-300 are the pale panels, chips and hairlines: neutral, never a muddy tint of the hue.
   if (step <= 300) return NEUTRAL_DARK[step];
-  // The app darkens orange-500 to 58% for white words on light paper; on black that is a dim brown, so
-  // the orange WORDS and lines from 500 up take orange-400. Orange FILLS are set to the brand orange below.
-  if (family === "orange" && step >= 500) return { 500: at(400), 600: at(400), 700: at(400), 800: at(300), 900: at(200), 950: at(100) }[step];
-  if (step === 400 || step === 500) return at(step);
-  if (STATUS_HUES.includes(family)) return { 600: at(300), 700: at(300), 800: at(200), 900: at(100), 950: at(50) }[step];
-  return NEUTRAL_DARK[step];
+  const feather = FEATHERS[family];
+  if (!feather) return NEUTRAL_DARK[step];
+  // As a WORD or a line, 400 and 500: an orange, a red or a violet fill is too dark to read, so those three
+  // take a lighter feather there; every bg-<hue>-400/500 is set by its own rule.
+  if (step === 400 || step === 500) return feather.line ?? feather.fill;
+  if (!STATUS_HUES.includes(family)) return NEUTRAL_DARK[step];
+  if (step === 600 || step === 700) return feather.word;
+  return step === 800 ? feather.pale : WING.cream;
 }
 
 // ---------------------------------------------------------------- colour maths (for the scan and the test)
@@ -312,13 +361,15 @@ export function neutralTwin(text) {
   return `#${hex}${hex}${hex}`;
 }
 
-/** The one orange FILL in dark mode: the header's "New" button. Its hover is a step lighter. */
-export const BRAND_ORANGE = "#f05a1a";
-/** The thin accent rules (a card's top edge, an underline): the lighter brand orange, which holds 3:1 as a 1-3px line. */
-export const BRAND_ORANGE_RULE = "#f47b20";
-export const BRAND_ORANGE_HOVER = "#ff7033";
+/** The one accent FILL in dark mode: the header's "New" button. Its hover is a step lighter. */
+export const BRAND_ORANGE = WING.vermilion;
+/** The thin accent rules (an underline, an icon): the lighter orange feather, which holds 3:1 as a 1-3px line. */
+export const BRAND_ORANGE_RULE = WING.orange;
+export const BRAND_ORANGE_HOVER = "#db5522";
+/** The brand's own orange as the LIGHT page writes it: how a hard-coded orange fill is recognised. */
+const LIGHT_BRAND_ORANGE = "#f47b20";
 
-/** An orange darker than the brand orange (orange-600 to -900, #c2410c, #ea580c): brown on black. */
+/** A brand orange fill, or one darker (#f47b20, #f05a1a, #c2410c, #ea580c): in dark it is the one accent. */
 export function isDeepOrange(c) {
   if (!c) return false;
   const [r, g, b] = [c.r / 255, c.g / 255, c.b / 255];
@@ -326,7 +377,7 @@ export function isDeepOrange(c) {
   const d = max - Math.min(r, g, b);
   if (max !== r || d < 0.35) return false;
   const h = ((((g - b) / d) % 6) * 60 + 360) % 360;
-  return h >= 12 && h <= 34 && luminance(c) < luminance(parseColor(BRAND_ORANGE)) + 0.005;
+  return h >= 12 && h <= 34 && luminance(c) < luminance(parseColor(LIGHT_BRAND_ORANGE)) + 0.005;
 }
 
 const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
@@ -361,18 +412,49 @@ export function isMeaningHue(text) {
   return h <= 75 || (h >= 85 && h <= 165) || h >= 330;
 }
 
+/** The palette family a hard-coded colour belongs to, read from its hue; null for a grey. */
+export function hueFamily(text) {
+  const c = parseColor(text);
+  if (!c) return null;
+  const max = Math.max(c.r, c.g, c.b);
+  const d = max - Math.min(c.r, c.g, c.b);
+  if (d < 45) return null;
+  const h = (((max === c.r ? ((c.g - c.b) / d) % 6 : max === c.g ? (c.b - c.r) / d + 2 : (c.r - c.g) / d + 4) * 60) + 360) % 360;
+  if (h < 12 || h >= 342) return "red";
+  if (h < 29) return "orange";
+  if (h < 75) return "amber";
+  if (h < 165) return "green";
+  if (h < 192) return "teal";
+  if (h < 232) return "blue";
+  if (h < 300) return "violet";
+  return "pink";
+}
+
+/** A brand mark's own colour (WhatsApp, LinkedIn, Facebook): never repainted. */
+const BRAND_MARKS = new Set(["#25d366", "#1da851", "#128c7e", "#075e54", "#0a66c2", "#1877f2"]);
+
 /**
- * A big coloured FILL (a chart bar, a status block) seen on black. Owner, 18 Dec 2026, on the rebuilt
- * theme: "its fucken awful" — the full-strength emerald and yellow bars were the loudest thing on the
- * page. On a black ground the same hue reads right a step darker and less saturated: 10 points of
- * lightness off and 72% of the chroma (emerald-500 becomes oklch(59.6% 0.122 162)). The orange accent
- * is the one fill left at full strength, so it stays the brightest colour on screen.
+ * The feather a hard-coded colour turns into. `shape` keeps two shades of one hue apart in a chart: a pale
+ * one leans to cream, a very dark one to bark. `deep` carries white words. `word` is null for a decorative
+ * hue, whose words are the plain ink.
  */
-export function deepFill(value) {
-  const m = String(value).match(/^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/);
-  if (!m) return value;
-  const L = Math.max(48, Number(m[1]) - 10);
-  return `oklch(${L.toFixed(1)}% ${(Number(m[2]) * 0.72).toFixed(3)} ${Number(m[3]).toFixed(2)})`;
+export function featherOf(hex, kind) {
+  if (BRAND_MARKS.has(hex.toLowerCase())) return null;
+  const family = hueFamily(hex);
+  if (!family) return null;
+  const feather = FEATHERS[family];
+  if (kind !== "shape") return feather[kind] ?? null;
+  const base = family === "orange" ? WING.orange : feather.fill;
+  const L = luminance(parseColor(hex));
+  if (L > 0.5) return mixHex(base, WING.cream, 0.4);
+  if (L < 0.09) return mixHex(base, WING.bark, 0.4);
+  return base;
+}
+
+function mixHex(a, b, share) {
+  const [x, y] = [parseColor(a), parseColor(b)];
+  const at = (k) => x[k] * (1 - share) + y[k] * share;
+  return toHex({ r: at("r"), g: at("g"), b: at("b") });
 }
 
 /** Every hex colour written anywhere in src/ and app/ — the values a drawing's fill= and stroke= can carry. */
@@ -391,12 +473,17 @@ export function scanHexLiterals(root) {
 /**
  * The dark value of a drawing's hard-coded colour (an SVG map, a chart's axis, a halo), by what the
  * element is: a pale ground or halo becomes the raised dark ground; a near-black word becomes white and
- * a near-black shape keeps its depth without the navy cast; a mid colour that would vanish on black is
- * lifted — words to 7:1, shapes to 3:1 — and a decorative hue loses its colour so orange stays the accent.
+ * a near-black shape keeps its depth without the navy cast; a coloured one is its feather (featherOf); a
+ * mid grey that would vanish on black is lifted — words to 7:1, shapes to 3:1.
  */
 export function drawingColour(hex, kind) {
   const c = parseColor(hex);
   const L = luminance(c);
+  if (BRAND_MARKS.has(hex.toLowerCase())) return null;
+  if (hueFamily(hex) && L >= 0.03 && L < 0.75) {
+    if (kind !== "text") return featherOf(hex, "shape");
+    return featherOf(hex, "word") ?? NEUTRAL_DARK[600];
+  }
   if (kind === "text") {
     if (L >= 0.6) return null;
     if (L < 0.06) return DARK.ink;
@@ -472,13 +559,19 @@ export function buildPortalDarkCss(root) {
   for (const family of NEUTRALS) for (const [step, value] of Object.entries(BAND_GREY)) if (palette.has(`${family}-${step}`)) bandGreys.push(`  --color-${family}-${step}: ${value};`);
   // The same band's orange words (a table head's "Medical rep" in orange-700) were brown at 3.7:1; they
   // take the orange the rest of the page writes in. Every orange FILL in dark mode is set by its own rule.
-  for (const step of [600, 700, 800]) bandGreys.push(`  --color-orange-${step}: ${palette.get("orange-400")};`);
+  for (const step of [600, 700, 800]) bandGreys.push(`  --color-orange-${step}: ${FEATHERS.orange.word};`);
 
   // Restore: an element with a strong fill gets the light palette back, for itself and its contents.
   const restore = [];
   for (const family of families) {
     const steps = NEUTRALS.includes(family) ? STRONG_FILL.neutral : STRONG_FILL.hue;
     for (const step of steps) if (palette.has(`${family}-${step}`)) restore.push(`.bg-${family}-${step}`);
+  }
+  // A bright feather (gold, sand, taupe) is a LIGHT ground: what is written inside it takes the light page's
+  // dark ink back. Its white words are turned dark by portal-dark-design.css.
+  for (const family of families) {
+    if (NEUTRALS.includes(family) || ["orange", "red", "rose"].includes(family)) continue;
+    for (const step of [400, 500]) if (palette.has(`${family}-${step}`)) restore.push(`.bg-${family}-${step}`);
   }
   restore.push(".bg-black", ".from-slate-950", ".from-slate-900", ".employee-portal-shell thead th");
 
@@ -511,21 +604,29 @@ export function buildPortalDarkCss(root) {
       continue;
     }
     if ((m = base.match(/^bg-orange-(500|600|700|800|900)(?:\/(\d+))?$/))) {
-      // A deep orange FILL (a button, a call-to-action block, a progress bar) reads BROWN on black. In
-      // dark every orange fill is the one Phoenix button orange — the header's own "New" — and a hover
-      // is a step lighter, never darker.
+      // In dark every orange fill (a button, a call-to-action block, a progress bar) is the one accent, and
+      // a hover is a step lighter, never darker.
       push(token, `background-color: ${withAlpha(token.includes("hover:") ? BRAND_ORANGE_HOVER : BRAND_ORANGE, m[2] ? Number(m[2]) : 100)};`);
       continue;
     }
-    if ((m = base.match(/^bg-([a-z]+)-(400|500)(?:\/(\d+))?$/)) && !NEUTRALS.includes(m[1]) && m[1] !== "orange" && palette.has(`${m[1]}-${m[2]}`)) {
-      // A big coloured fill (a chart bar, a status block) a step deeper on black — deepFill() says why.
-      push(token, `background-color: ${withAlpha(deepFill(palette.get(`${m[1]}-${m[2]}`)), m[3] ? Number(m[3]) : 100)};`);
+    if ((m = base.match(/^bg-([a-z]+)-(400|500|600|700|800|900|950)(?:\/(\d+))?$/)) && m[1] !== "orange" && FEATHERS[m[1]] && palette.has(`${m[1]}-${m[2]}`)) {
+      // A coloured fill is its feather: the bright one for a bar or a dot (400, 500), the deep one where
+      // white words sit on it (600 up). A hover is a step lighter.
+      const feather = FEATHERS[m[1]][Number(m[2]) <= 500 ? "fill" : "deep"];
+      push(token, `background-color: ${withAlpha(token.includes("hover:") ? mixHex(feather, WING.cream, 0.12) : feather, m[3] ? Number(m[3]) : 100)};`);
       continue;
     }
     if ((m = base.match(/^border(?:-([trblxy]))?-([a-z]+)-(300|400|500|600|700)(?:\/(\d+))?$/)) && !NEUTRALS.includes(m[2]) && !STATUS_HUES.includes(m[2]) && palette.has(`${m[2]}-${m[3]}`)) {
       // A decorative hue's edge (a blue top rule on one card of four) is a plain line: orange is the accent.
       const prop = { t: "border-top-color", r: "border-right-color", b: "border-bottom-color", l: "border-left-color", x: "border-inline-color", y: "border-block-color" }[m[1]] ?? "border-color";
       push(token, `${prop}: ${DARK.lineStrong};`);
+      continue;
+    }
+    if ((m = base.match(/^border(?:-([trblxy]))?-([a-z]+)-(600|700|800)(?:\/(\d+))?$/)) && STATUS_HUES.includes(m[2]) && palette.has(`${m[2]}-${m[3]}`)) {
+      // The edge of a filled button (border-emerald-600 bg-emerald-600) sits on an element that has the light
+      // palette back, so it is named here: its feather, a shade brighter than the fill it frames.
+      const prop = { t: "border-top-color", r: "border-right-color", b: "border-bottom-color", l: "border-left-color", x: "border-inline-color", y: "border-block-color" }[m[1]] ?? "border-color";
+      push(token, `${prop}: ${withAlpha(FEATHERS[m[2]].fill, m[4] ? Number(m[4]) : 100)};`);
       continue;
     }
     if ((m = base.match(/^shadow-([a-z]+)-\d{2,3}(?:\/\d+)?$/)) && !NEUTRALS.includes(m[1])) {
@@ -543,18 +644,19 @@ export function buildPortalDarkCss(root) {
         hexTokens.push(`.${escapeClass(base)}`);
         // A near-black fill (a rail, a band, a drawer) loses its navy cast like the grey bands above.
         if (lum < 0.03) push(token, `background-color: ${neutralTwin(m[2])};`);
-        // A deep orange hex fill (#c2410c, #ea580c) is the brand button orange, as for bg-orange-700.
+        // A brand orange hex fill (#f05a1a, #c2410c) is the one accent, as for bg-orange-700.
         else if (isDeepOrange(c)) push(token, `background-color: ${BRAND_ORANGE};`);
+        else if (featherOf(m[2], "deep")) push(token, `background-color: ${lum > 0.2 ? featherOf(m[2], "fill") : featherOf(m[2], "deep")};`);
       } else if (m[1] === "bg" && alpha === 100 && isDeepOrange(c)) {
         push(token, `background-color: ${token.includes("hover:") ? BRAND_ORANGE_HOVER : BRAND_ORANGE};`);
       }
       else if (m[1] === "text" && lum < 0.06) push(token, `color: ${DARK.ink};`);
-      // A mid-dark hex word (#c2410c, #0879b8) read like a palette class: lifted to 7:1, and a
-      // decorative hue loses its colour so orange stays the only accent.
+      // A mid-dark hex word (#c2410c, #0879b8) reads like a palette class: its feather's word, or the ink.
       else if (m[1] === "text" && lum < 0.6 && contrast(c, parseColor(DARK.surface)) < 6.5) {
         const up = lift(m[2], 7);
-        push(token, `color: ${withAlpha(isMeaningHue(m[2]) ? up : neutralTwin(up), alpha)};`);
+        push(token, `color: ${withAlpha(featherOf(m[2], "word") ?? (hueFamily(m[2]) ? NEUTRAL_DARK[600] : neutralTwin(up)), alpha)};`);
       }
+      else if (m[1] === "border" && isDeepOrange(c)) push(token, `border-color: ${withAlpha(BRAND_ORANGE, alpha)};`);
       else if (m[1] === "border" && lum >= 0.7) push(token, `border-color: ${DARK.line};`);
       continue;
     }

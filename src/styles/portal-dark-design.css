@@ -10,7 +10,8 @@
        styles, so no class rule reaches it;
      · the photo frame: a white mat with an orange GLOW, which on black is a halo;
      · the Sato marks, whose on-light file has a navy word that vanishes on black;
-     · thin decorative rules in blue, sky or indigo: orange is the only accent.
+     · the LINES: a card's edge, a progress bar and a chart column are shaded like a feather, dark at
+       the root and bright at the tip, and the script name is shaded the same way.
 
    Owner, 18 Dec 2026, on the first two versions: "the colours don't suit at all and there's no
    contrast", then "its fucken awful … don't accept any point if it is less than 9.5 out of 10".
@@ -37,11 +38,22 @@
   html.dark .phx-sigcard-divider {
     background: linear-gradient(180deg, transparent, #3d3d44 20%, #3d3d44 80%, transparent) !important;
   }
+  /* The script name is SHADED (owner, 25 Dec 2026: "make the lines grading, shaded script"): cream at the
+     head of the letters, gold at their foot. The colour underneath is the cream, so a browser that cannot
+     clip a ground to words still writes the name. */
   html.dark .phx-sigcard-name {
-    color: #ffffff !important;
+    color: #f8ece4 !important;
+  }
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    html.dark .phx-sigcard-name > span {
+      background-image: linear-gradient(178deg, #fffaf5 18%, #f8ece4 42%, #f9bd85 68%, #f7a159 88%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
   }
   html.dark .phx-sigcard-code {
-    color: #b8b8bf !important;
+    color: #cdb8ab !important;
     opacity: 1 !important;
   }
   html.dark .phx-sigcard-wave {
@@ -49,10 +61,10 @@
   }
 
   /* ── The photo frame ────────────────────────────────────────────────────────────────────────────
-     A plain orange frame on a dark mat. The gold-to-orange gradient border and the three orange glow
+     One shaded frame on a dark mat, gold at the top and crimson at the foot. The gold-to-orange gradient border and the three orange glow
      rings are a halo on black. */
   html.dark .phx-portrait {
-    background-image: linear-gradient(#1d1d20, #1d1d20), linear-gradient(#f47b20, #f47b20) !important;
+    background-image: linear-gradient(#1d1d20, #1d1d20), linear-gradient(160deg, #f7a159, #ce4717 55%, #680d06) !important;
     box-shadow: none !important;
   }
 
@@ -83,14 +95,28 @@
       .text-slate-200, .text-slate-300, .text-gray-200, .text-gray-300, .text-zinc-200, .text-zinc-300,
       .text-neutral-200, .text-neutral-300, .text-stone-200, .text-stone-300
     ) {
-    color: var(--phx-ink-faint, #9a9aa3);
+    color: var(--phx-ink-faint, #b39d91);
   }
 
-  /* ── Thin decorative rules ──────────────────────────────────────────────────────────────────────
-     A 1–4px rule in a decorative hue (the blue top edge on one KPI card of four) takes the orange
-     accent. A wider fill in the same hue (a chart series, a legend swatch) keeps its own colour. */
+  /* ── The lines, shaded like a feather ───────────────────────────────────────────────────────────
+     Owner, 25 Dec 2026, over his picture of the wings: "use these colors", then "premium polish, make the
+     lines grading". Dark at the root, bright at the tip, with no glow and no shadow. Two kinds of line:
+
+       · an EDGE is decoration (a card's top rule, the rule under the top bar): it catches the light at its
+         start and fades into the card's own hairline, so a page of cards is not a page of orange rules;
+       · a BAR says something (progress, a chart column): it keeps its own feather, shaded along its length. */
+  html.dark {
+    --phx-line-edge: linear-gradient(90deg, #ce4717 0%, #f7a159 14%, #a1562f 38%, #3a2a25 74%, #2c2c31 100%);
+    --phx-line-band: linear-gradient(90deg, #2c1512 0%, #a1250f 18%, #ce4717 34%, #f7a159 50%, #ce4717 66%, #a1250f 82%, #2c1512 100%);
+    --phx-shade-gold: #a4541b, #f7a159 72%, #fcc88f;
+    --phx-shade-sand: #8a6252, #e0c1ad 72%, #f8ece4;
+    --phx-shade-vermilion: #7a1808, #ce4717 66%, #ec752e;
+    --phx-shade-crimson: #4a0a05, #a1250f 60%, #ce4717;
+    --phx-shade-taupe: #604039, #c49f8d 78%, #eddacc;
+  }
+
   html.dark .employee-portal-shell
-    :is(.h-px, .h-0\.5, .h-1, .h-\[2px\], .h-\[3px\], .w-px, .w-0\.5, .w-1, .w-\[2px\], .w-\[3px\]):is(
+    :is(.h-px, .h-0\.5, .h-\[2px\], .h-\[3px\]):is(.w-full, .inset-x-0, .left-0):is(
       [class*="bg-sky-"],
       [class*="bg-blue-"],
       [class*="bg-indigo-"],
@@ -98,30 +124,95 @@
       [class*="bg-purple-"],
       [class*="bg-cyan-"],
       [class*="bg-teal-"],
-      [class*="bg-\[\#0879b8\]"]
-    ):not(.phx-honour-strip *) {
-    background-color: #f47b20;
+      [class*="bg-orange-"],
+      [class*="bg-amber-"],
+      [class*="bg-emerald-"],
+      [class*="bg-rose-"],
+      [class*="from-"],
+      [style*="linear-gradient"]
+    ):not(.phx-honour-strip *, .phx-sigcard *, nav *) {
+    background-color: transparent !important;
+    background-image: var(--phx-line-edge) !important;
+    box-shadow: none !important;
   }
 
-  /* The same thin rules drawn as a gradient: the sky → orange → emerald edge under the top bar and
-     on the shell, the loading bar, and the small blue or violet underlines a KPI card paints inline.
-     On black three hues in 3px read as a rainbow; they become the one orange rule. */
+  /* A row whose edge is its own border, not a separate rule (the Line · Joined · Reports to row). */
+  html.dark .employee-portal-shell .border-t-orange-500 {
+    border-top-color: transparent;
+    background-image: var(--phx-line-edge);
+    background-origin: border-box;
+    background-size: 100% 2px;
+    background-repeat: no-repeat;
+  }
+
+  /* His honour strip keeps its two rules, its grid and its layout; in dark its blue pair wears the wings,
+     brightest over the ranking in the middle. */
+  html.dark .phx-honour-strip > span.h-\[3px\] {
+    background-color: transparent !important;
+    background-image: var(--phx-line-band) !important;
+  }
+
+  /* Bars: the filled part of a track carries its share as an inline width (or height, for a column). */
+  html.dark .employee-portal-shell [style*="width"]:is(.bg-emerald-400, .bg-emerald-500, .bg-green-500, .bg-green-600, .bg-emerald-600) {
+    background-image: linear-gradient(90deg, var(--phx-shade-gold));
+  }
+  html.dark .employee-portal-shell [style*="width"]:is(.bg-amber-400, .bg-amber-500, .bg-yellow-400, .bg-yellow-500) {
+    background-image: linear-gradient(90deg, var(--phx-shade-sand));
+  }
+  html.dark .employee-portal-shell [style*="width"]:is(.bg-orange-400, .bg-orange-500, .bg-orange-600, .bg-\[\#F05A1A\], .bg-\[\#f47b20\]) {
+    background-image: linear-gradient(90deg, var(--phx-shade-vermilion));
+  }
+  html.dark .employee-portal-shell [style*="width"]:is(.bg-rose-400, .bg-rose-500, .bg-rose-600, .bg-red-500, .bg-red-600) {
+    background-image: linear-gradient(90deg, var(--phx-shade-crimson));
+  }
+  html.dark .employee-portal-shell [style*="width"]:is(.bg-sky-400, .bg-sky-500, .bg-blue-500, .bg-sky-600) {
+    background-image: linear-gradient(90deg, var(--phx-shade-taupe));
+  }
+  html.dark .employee-portal-shell [style*="height"]:is(.bg-emerald-400, .bg-emerald-500, .bg-green-500, .bg-emerald-600) {
+    background-image: linear-gradient(0deg, var(--phx-shade-gold));
+  }
+  html.dark .employee-portal-shell [style*="height"]:is(.bg-amber-400, .bg-amber-500, .bg-yellow-400) {
+    background-image: linear-gradient(0deg, var(--phx-shade-sand));
+  }
+  html.dark .employee-portal-shell [style*="height"]:is(.bg-orange-400, .bg-orange-500, .bg-orange-600) {
+    background-image: linear-gradient(0deg, var(--phx-shade-vermilion));
+  }
+  html.dark .employee-portal-shell [style*="height"]:is(.bg-rose-400, .bg-rose-500, .bg-red-500) {
+    background-image: linear-gradient(0deg, var(--phx-shade-crimson));
+  }
+  html.dark .employee-portal-shell [style*="height"]:is(.bg-sky-400, .bg-sky-500, .bg-blue-500) {
+    background-image: linear-gradient(0deg, var(--phx-shade-taupe));
+  }
+
+  /* ── The big figure is a figure ─────────────────────────────────────────────────────────────────
+     A card's headline number is the page's cream ink; the bar under it says how it stands. Yellow, green
+     and orange numbers in a row were the noise he pointed at. A word or a small count keeps its feather. */
   html.dark .employee-portal-shell
-    :is(.h-px, .h-0\.5, .h-1, .h-\[2px\], .h-\[3px\]):is(
-      [class*="from-sky-"],
-      [class*="to-sky-"],
-      [class*="from-blue-"],
-      [class*="to-blue-"],
-      [class*="from-indigo-"],
-      [class*="to-indigo-"],
-      [class*="from-violet-"],
-      [class*="to-violet-"],
-      [class*="to-emerald-"],
-      [style*="linear-gradient"]
-    ):not(.phx-honour-strip *) {
-    background-image: none !important;
-    background-color: #f47b20 !important;
-    box-shadow: none !important;
+    :is(.text-\[21px\], .text-\[26px\], .text-2xl, .text-3xl, .text-4xl).tabular-nums:is(
+      [class*="text-amber-"],
+      [class*="text-yellow-"],
+      [class*="text-emerald-"],
+      [class*="text-green-"],
+      [class*="text-orange-"]
+    ) {
+    color: var(--phx-ink);
+  }
+
+  /* ── Dark words on a bright feather ─────────────────────────────────────────────────────────────
+     White on gold, sand or taupe reads 2:1; the wings' own near-black reads 7:1 and up. */
+  html.dark .employee-portal-shell
+    :is(
+      .bg-emerald-400, .bg-emerald-500, .bg-green-400, .bg-green-500, .bg-amber-400, .bg-amber-500,
+      .bg-yellow-400, .bg-yellow-500, .bg-sky-400, .bg-sky-500, .bg-blue-400, .bg-blue-500, .bg-teal-400,
+      .bg-teal-500, .bg-cyan-400, .bg-cyan-500
+    ):is(.text-white, :has(> .text-white)),
+  html.dark .employee-portal-shell
+    :is(
+      .bg-emerald-400, .bg-emerald-500, .bg-green-400, .bg-green-500, .bg-amber-400, .bg-amber-500,
+      .bg-yellow-400, .bg-yellow-500, .bg-sky-400, .bg-sky-500, .bg-blue-400, .bg-blue-500, .bg-teal-400,
+      .bg-teal-500, .bg-cyan-400, .bg-cyan-500
+    ) > .text-white {
+    color: #2c1512;
   }
 
   /* ── Glows drawn inside a chart ─────────────────────────────────────────────────────────────────
