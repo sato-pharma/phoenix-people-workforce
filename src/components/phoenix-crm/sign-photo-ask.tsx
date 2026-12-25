@@ -22,8 +22,8 @@ export function SignPhotoOnVisit({ places }: { places: ReadonlyArray<PlaceWithSi
   return signPhotoRequestsOf(places).map((request) => (
     <CrmNote className="mt-2" key={request.placeId} title={SIGN_PHOTO_NEEDED_TITLE} tone="warn">
       {request.where ? (
-        <span className="block break-words font-black" dir="auto">
-          {request.where}
+        <span className="block break-words font-black">
+          <span dir="auto">{request.where}</span>
         </span>
       ) : null}
       <span className="block">{request.advice}</span>
@@ -36,8 +36,8 @@ export function SignPhotoOnVisit({ places }: { places: ReadonlyArray<PlaceWithSi
 export function SignPhotoAfterVisit({ customerName, onTake, requests }: { customerName: string; onTake: (request: SignPhotoRequest) => void; requests: ReadonlyArray<SignPhotoRequest> }) {
   return requests.map((request) => (
     <CrmNote className="mt-2" key={request.placeId} title={SIGN_PHOTO_NEEDED_TITLE} tone="warn">
-      <span className="block break-words font-black" dir="auto">
-        {request.where ?? customerName}
+      <span className="block break-words font-black">
+        <span dir="auto">{request.where ?? customerName}</span>
       </span>
       <span className="block">{request.advice}</span>
       <CrmButton className="mt-2" onClick={() => onTake(request)} size="sm" variant="primary">

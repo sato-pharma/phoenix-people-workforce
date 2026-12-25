@@ -66,6 +66,12 @@ function theNotes() {
   assert.equal(buttons.length, 1);
   buttons[0]!();
   assert.deepEqual(taken.map((one) => one.placeId), ["p1"], "the button opens the camera on the clinic that waits");
+  // An Arabic name reads right to left but stands on the left, under the title, like every other name on the screen.
+  const named = draw(exported.SignPhotoOnVisit, { places: [other, waiting] });
+  for (const note of [after, named]) {
+    assert.match(note, /<span dir="auto">[^<]+<\/span>/);
+    assert.doesNotMatch(note, /class="[^"]*block[^"]*" dir="auto"|dir="auto" class="[^"]*block/, "never the whole line, which would push the name to the far side");
+  }
   // Golden rule #1: the way he hears of it is about the photo, never about him.
   assert.doesNotMatch(`${form} ${after}`, /check|flag|reject|metre|meter|GPS|suspicious|wrong/i);
 }
