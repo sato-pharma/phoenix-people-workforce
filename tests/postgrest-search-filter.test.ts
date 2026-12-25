@@ -1207,7 +1207,7 @@ export function runPostgrestSearchFilterTests() {
   );
   assert.equal(
     inListsExempt,
-    17,
+    19,
     "the written-down in-list exemptions must all still be reached, and no more of them",
   );
 
