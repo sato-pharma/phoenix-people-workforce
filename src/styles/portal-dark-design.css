@@ -30,9 +30,9 @@
   html.dark .phx-sigcard-glow {
     background: none !important;
   }
+  /* The wings are pale in the file and keep their own crimson and copper on black. */
   html.dark .phx-sigcard-mark {
-    opacity: 0.07 !important;
-    filter: grayscale(1) brightness(3);
+    opacity: 0.85 !important;
   }
   html.dark .phx-sigcard-divider {
     background: linear-gradient(180deg, transparent, #3d3d44 20%, #3d3d44 80%, transparent) !important;
