@@ -31,8 +31,10 @@ import sharp from "sharp";
 //
 // THE BROWSER TAB AND THE PHONE ICONS WEAR THE WINGS (owner, 25 Dec 2026: "use this as the favicon").
 // His new logo, the phoenix between two open wings, is `app/icon.png`, `app/apple-icon.png` and
-// `app/favicon.ico`. Every other surface below keeps the ringed emblem until he names it. The new
-// icons sit 1 to 7 bits from their reference; the ringed ones they replaced sit 23 to 30 bits away.
+// `app/favicon.ico`. Every other surface below keeps the ringed emblem until he names it. The logo is
+// wider than it is tall, so an icon of it was a small strip in the middle ("make the favicon bigger",
+// the same day): the icons wear it made square, the wings taller and his head larger, edge to edge.
+// They sit 0 to 9 bits from their reference; the ringed ones they replaced sit 24 to 31 bits away.
 //
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
 // only when the owner changes the logo.
@@ -45,13 +47,21 @@ const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879"
 
 /** The owner's wings logo: the 512px app icon, hashed on white and on the iPhone icon's own ground. */
 const TAB_ICON = "app/icon.png";
-const TAB_ICON_HASH = { onInk: "69494deccc4d692b", onWhite: "96b6b2a296cce870" } as const;
+const TAB_ICON_HASH = { onInk: "694d45e8cc45692b", onWhite: "96b2e2e286cce870" } as const;
 
 /** Slack for a resampler or libvips upgrade re-rounding the reference itself. */
 const REFERENCE_DRIFT_BITS = 4;
 
 /** At most this many bits apart is the same mark. Correct surfaces measured 0–5, wrong ones 17–30. */
 const SAME_MARK_BITS = 10;
+
+/** The same for the icons: at 16 and 32px his head is larger still, so those two measure 9. Wrong ones 24 to 31. */
+const SAME_TAB_MARK_BITS = 14;
+
+/** How much of its icon the logo fills, across and down; one faint row at 16px is 6%. The first wings icon filled 63 to 70% of the height. */
+const TAB_ICON_FILL = 0.9;
+/** The iPhone cuts its own corners off, so its icon keeps a little air. */
+const HOME_ICON_FILL = 0.88;
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
@@ -168,10 +178,23 @@ export async function runPhoenixOfficialLogoTests() {
   const sameTabMark = async (label: string, input: string | Buffer, background: string) => {
     const bits = hammingBits(await differenceHash(input, background), background === INK ? tabOnInk : tabOnWhite);
     assert.ok(
-      bits <= SAME_MARK_BITS,
-      `${label} is not the owner's wings logo (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
+      bits <= SAME_TAB_MARK_BITS,
+      `${label} is not the owner's wings logo (${bits} bits from it, where the same mark is at most ${SAME_TAB_MARK_BITS})`,
     );
   };
+  const fillsItsIcon = async (label: string, input: string | Buffer, background: string, least: number) => {
+    const { height, width } = await sharp(input).metadata();
+    const flat = await sharp(input).flatten({ background }).png().toBuffer();
+    const { info } = await sharp(flat).trim({ background, threshold: 24 }).toBuffer({ resolveWithObject: true });
+    const across = info.width / (width ?? 1);
+    const down = info.height / (height ?? 1);
+    assert.ok(
+      across >= least && down >= least,
+      `${label} draws the logo over ${Math.round(across * 100)}% of its width and ${Math.round(down * 100)}% of its height, under ${Math.round(least * 100)}%: the owner asked for it bigger, so it fills the icon`,
+    );
+  };
+  await fillsItsIcon(TAB_ICON, TAB_ICON, WHITE, TAB_ICON_FILL);
+  await fillsItsIcon("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK, HOME_ICON_FILL);
   await sameTabMark("app/apple-icon.png, the iPhone home-screen icon", "app/apple-icon.png", INK);
   const favicon = icoEntries("app/favicon.ico");
   assert.deepEqual(
@@ -180,8 +203,9 @@ export async function runPhoenixOfficialLogoTests() {
     "favicon.ico carries exactly the 16/32/48/64 sizes app/layout.tsx declares for it",
   );
   for (const entry of favicon) {
-    // Every size is held to its picture, 16px included: that entry reads 2 bits from the wings.
+    // Every size is held to its picture and its size, 16px included.
     await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
+    await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK, TAB_ICON_FILL);
   }
 
   // The marks the app shell draws — read from the brand config, so a repointed key is checked too.
