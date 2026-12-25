@@ -62,7 +62,9 @@ export function CrmPanel({
     <section className={cn(framed ? undefined : crmPanelClassName, "min-w-0", className)}>
       {hasHeader ? (
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
-          <div className="min-w-0">
+          {/* The words ask for two fifths and take what is left, so the buttons keep their own width: a long
+              description used to press "Open my List" onto two lines. */}
+          <div className="min-w-0 sm:grow sm:basis-2/5">
             {eyebrow ? <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-orange-600">{eyebrow}</p> : null}
             {title ? <h2 className="mt-1 break-words text-lg font-black tracking-tight text-slate-950 sm:text-xl">{title}</h2> : null}
             {description ? <div className="mt-1 max-w-3xl text-sm font-medium leading-6 text-slate-500">{description}</div> : null}
@@ -295,12 +297,15 @@ export function CrmStat({ label, note, tone = "neutral", value }: { label: React
   );
 }
 
+const STAT_ROWS = { 3: "phx-tiles-3up", 4: "phx-tiles-4", 5: "phx-tiles-5" } as const;
+
 /**
- * Two a row on a phone, four from `md`. A tablet (768–1023px, no sidebar) is wider than a 1024px
- * desktop with the sidebar open, so it gets the desktop's four rather than the phone's two.
+ * Two a row on a phone and up to `across` where they fit. The row's OWN width decides, never the window
+ * (src/styles/whole-words.css): on a tablet held sideways with the menu open, four from `md` broke
+ * "FREQUENCY" in two.
  */
-export function CrmStatGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-4", className)}>{children}</div>;
+export function CrmStatGrid({ across = 4, children, className }: { across?: keyof typeof STAT_ROWS; children: ReactNode; className?: string }) {
+  return <div className={cn(STAT_ROWS[across], "gap-2", className)}>{children}</div>;
 }
 
 /**
@@ -634,23 +639,37 @@ export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; v
 }
 
 /**
+ * When a table takes over from its cards. `md` asks the WINDOW, which is enough for a few columns. `920`
+ * asks the box the table stands in (its parent carries `@container`): seven equal columns hold
+ * "Ophthalmologist" from there up, and a tablet held upright, or a laptop with the menu open, is
+ * narrower than that while its window is already past `md`.
+ */
+type CrmTableFrom = "md" | "920";
+
+const TABLE_FROM: Record<CrmTableFrom, string> = { md: "hidden md:block", "920": "hidden @min-[920px]:block" };
+const CARDS_UNTIL: Record<CrmTableFrom, string> = { md: "md:hidden", "920": "@min-[920px]:hidden" };
+
+/**
  * A desktop table: fixed layout with named column widths, so it fits the panel and never scrolls
- * sideways. Hidden below `md`, where the same rows are cards.
+ * sideways. Hidden below `from`, where the same rows are cards.
  */
 export function CrmTable({
   children,
   className,
   columns,
   desktopOnly = true,
+  from = "md",
 }: {
   children: ReactNode;
   className?: string;
   /** One width per column (e.g. "28%"); a column without one shares what is left. */
   columns: ReadonlyArray<string | null>;
   desktopOnly?: boolean;
+  /** The same value as the `CrmCardsOnPhone` beside it. */
+  from?: CrmTableFrom;
 }) {
   return (
-    <div className={cn(desktopOnly ? "hidden md:block" : "block", "min-w-0")}>
+    <div className={cn(desktopOnly ? TABLE_FROM[from] : "block", "min-w-0")}>
       <table className={cn("w-full table-fixed border-collapse text-left text-sm", className)}>
         <colgroup>
           {columns.map((width, index) => (
@@ -668,7 +687,7 @@ export const crmThClassName =
 
 export const crmTdClassName = "border-b border-slate-100 px-3 py-2.5 align-top break-words text-sm font-semibold text-slate-700";
 
-/** Cards below `md`, the table from `md` up — the rows are drawn once per layout. */
-export function CrmCardsOnPhone({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-slate-100 md:hidden">{children}</div>;
+/** Cards below `until`, the table from there up — the rows are drawn once per layout. */
+export function CrmCardsOnPhone({ children, until = "md" }: { children: ReactNode; until?: CrmTableFrom }) {
+  return <div className={cn("divide-y divide-slate-100", CARDS_UNTIL[until])}>{children}</div>;
 }

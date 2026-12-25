@@ -370,7 +370,7 @@ export function KpiSortableTh({
         className={
           active
             ? "inline-flex flex-wrap items-baseline gap-1 text-orange-600 underline decoration-orange-300 underline-offset-2"
-            : "inline-flex flex-wrap items-baseline gap-1 transition-colors hover:text-slate-900"
+            : "inline-flex flex-wrap items-baseline gap-1 transition-colors hover:text-white"
         }
         href={href}
       >

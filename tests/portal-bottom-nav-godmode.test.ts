@@ -318,12 +318,13 @@ export function runPortalBottomNavGodmodeTests() {
     "the button is rendered from the bar, so it inherits the focus-mode guard and the shell's square corners for free",
   );
 
-  // A phone shows ONE "+" (24 Dec 2026): the top bar's copy of the same list starts at `sm`. Side by side
-  // they squeezed the role label to ~85px, where four lines ran out of the 54px bar.
+  // A phone shows ONE "+" (24 Dec 2026): the top bar's copy of the same list starts where the bottom bar and
+  // its floating button end, at `lg`. Side by side they squeezed the role label to ~85px, where four lines ran
+  // out of the 54px bar; until 25 Dec it started at `sm`, so a tablet held upright still showed both.
   assert.match(
     layoutStripped,
-    /<div className="relative hidden shrink-0 sm:block" ref=\{ref\}>\s*<button\s+aria-expanded=\{open\}\s+aria-haspopup="menu"\s+aria-label="New — start something"/,
-    "the top bar's + New is off on a phone — the floating button is the phone's one plus",
+    /<div className="relative hidden shrink-0 lg:block" ref=\{ref\}>\s*<button\s+aria-expanded=\{open\}\s+aria-haspopup="menu"\s+aria-label="New — start something"/,
+    "the top bar's + New is off wherever the floating button shows — a phone or an upright tablet has one plus",
   );
   assert.match(
     layoutStripped,

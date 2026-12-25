@@ -248,7 +248,7 @@ function DoctorLine({ doctor }: { doctor: KpiCoverageDoctor }) {
   return (
     <span className="block min-w-0">
       {doctor.name ? (
-        <span className="block font-semibold leading-5 text-slate-900" dir="auto">
+        <span className="block text-left font-semibold leading-5 text-slate-900" dir="auto">
           {doctor.name}
         </span>
       ) : (

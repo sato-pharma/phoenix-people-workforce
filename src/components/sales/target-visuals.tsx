@@ -441,7 +441,7 @@ export function CommandBand({
 }) {
   if (surface === "portal") {
     return (
-      <div className="space-y-4">
+      <div className="@container space-y-4">
         {subtitle ? <p className="text-sm font-medium leading-6 text-slate-500">{subtitle}</p> : null}
         {stats ? (
           // Flex-wrap, never a fixed grid, and crucially NO `min-w-0`: a headline money value carries
@@ -459,7 +459,9 @@ export function CommandBand({
           // minimum flex width drops to 0, so the nowrap figure stopped setting the floor and the
           // cards packed at their 13rem basis and CUT the money — "EGP 1,234,567" on a 768px tablet,
           // "EGP 486,000" on Make It Happen at 1280px. Nothing inside a card needs clipping.
-          <div className="flex flex-wrap gap-3.5 [&>div]:relative [&>div]:flex-1 [&>div]:basis-[13rem] [&>div]:border [&>div]:border-slate-200/80 [&>div]:border-l-[3px] [&>div]:border-l-orange-500 [&>div]:bg-gradient-to-b [&>div]:from-white [&>div]:to-slate-50/70 [&>div]:px-4 [&>div]:py-3.5 [&>div]:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.06)] [&>div]:transition-transform [&>div]:duration-200 hover:[&>div]:-translate-y-0.5">
+          //
+          // FOUR cards stand two and two while four do not fit side by side, never three and one alone.
+          <div className="flex flex-wrap gap-3.5 @min-[27.5rem]:@max-[54.625rem]:has-[>div:nth-child(4):last-child]:[&>div]:basis-[40%] [&>div]:relative [&>div]:flex-1 [&>div]:basis-[13rem] [&>div]:border [&>div]:border-slate-200/80 [&>div]:border-l-[3px] [&>div]:border-l-orange-500 [&>div]:bg-gradient-to-b [&>div]:from-white [&>div]:to-slate-50/70 [&>div]:px-4 [&>div]:py-3.5 [&>div]:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.06)] [&>div]:transition-transform [&>div]:duration-200 hover:[&>div]:-translate-y-0.5">
             {stats}
           </div>
         ) : null}

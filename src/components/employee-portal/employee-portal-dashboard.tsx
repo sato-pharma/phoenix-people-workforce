@@ -1343,7 +1343,7 @@ function IncentiveSchemeDescriptionCard() {
       {/* Tiered bands */}
       <div className="space-y-1">
         {/* Header */}
-        <div className="grid grid-cols-[1fr_80px_1fr] gap-2 px-3 pb-1">
+        <div className="grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] gap-2 px-3 pb-1">
           <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Achievement</p>
           <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Payout</p>
           <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Rate</p>
@@ -1351,10 +1351,10 @@ function IncentiveSchemeDescriptionCard() {
         {tiers.map((tier) => (
           <div
             key={tier.range}
-            className={`grid grid-cols-[1fr_80px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
+            className={`grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
           >
             <p className="text-phx-sm font-bold text-slate-700">{tier.range}</p>
-            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold ${tier.badge}`}>
+            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold sm:whitespace-nowrap ${tier.badge}`}>
               {tier.payout}
             </span>
             <p className="text-right text-phx-xs font-medium text-slate-500">{tier.rate}</p>
@@ -1757,18 +1757,18 @@ function PediaIncentivePolicyCard() {
       </div>
 
       <div className="space-y-1">
-        <div className="grid grid-cols-[1fr_80px_1fr] gap-2 px-3 pb-1">
+        <div className="grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] gap-2 px-3 pb-1">
           <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Achievement</p>
           <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Payout</p>
           <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Rate</p>
         </div>
         {tiers.map((tier) => (
           <div
-            className={`grid grid-cols-[1fr_80px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
+            className={`grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
             key={tier.range}
           >
             <p className="text-phx-sm font-bold text-slate-700">{tier.range}</p>
-            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold ${tier.badge}`}>
+            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold sm:whitespace-nowrap ${tier.badge}`}>
               {tier.payout}
             </span>
             <p className="text-right text-phx-xs font-medium text-slate-500">{tier.rate}</p>

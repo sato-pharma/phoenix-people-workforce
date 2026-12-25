@@ -135,13 +135,20 @@
   html[data-season="christmas"] [stroke="#f97316" i]:not(:where(.phx-light-island, .phx-light-island *)) { stroke: var(--xm-gold-fill); }
   html[data-season="christmas"] :is([stroke="#ea580c" i], [stroke="#f47b20" i], [stroke="#f05a1a" i]):not(:where(.phx-light-island, .phx-light-island *)) { stroke: #a01b27; }
   html[data-season="christmas"] [stop-color="#f97316" i] { stop-color: var(--xm-gold-fill); }
-  html[data-season="christmas"] :is([style*="background:#f97316" i], [style*="background-color:#f97316" i], [style*="background: rgb(249, 115, 22)"], [style*="background-color: rgb(249, 115, 22)"]):not(:where(.phx-light-island, .phx-light-island *)) {
+  /* The whole colour, never its start: #F973161A is a faint ground, and painted solid it hid the icon on it. */
+  html[data-season="christmas"] :is([style*="background:#f97316;" i], [style$="background:#f97316" i], [style*="background-color:#f97316;" i], [style$="background-color:#f97316" i], [style*="background: rgb(249, 115, 22)"], [style*="background-color: rgb(249, 115, 22)"]):not(:where(.phx-light-island, .phx-light-island *)) {
     background-color: var(--xm-gold-fill) !important;
   }
 
   /* ── Colours written out by hand ───────────────────────────────────────────────────────────────── */
   html[data-season="christmas"]:not(.dark) :is(.text-\[\#F05A1A\], .text-\[\#f47b20\], .text-\[\#F97316\], .text-\[\#C2410C\], .hover\:text-\[\#F05A1A\]:hover, .group:hover .group-hover\:text-\[\#F05A1A\]) {
     color: var(--xm-crimson);
+  }
+  /* On a black panel crimson cannot be read ("Your area" on the Monthly Closing), so an orange word is gold there.
+     The shell's name is in it to outrank the rule above, whose hover half weighs more than it looks. */
+  html[data-season="christmas"]:not(.dark) :is(.admin-shell, .employee-portal-shell) :is(.bg-\[\#0B0B0B\], .bg-\[\#050505\], .bg-\[\#000000\], .bg-\[\#0D1015\], .bg-\[\#020617\], .bg-black, .bg-slate-900, .bg-slate-950)
+    :is(.text-\[\#F97316\], .text-\[\#F05A1A\], .text-\[\#f47b20\], .text-orange-500, .text-orange-600):not(:where(:is(.bg-\[\#0B0B0B\], .bg-\[\#050505\], .bg-\[\#000000\], .bg-\[\#0D1015\], .bg-\[\#020617\], .bg-black, .bg-slate-900, .bg-slate-950) :is(.bg-white, .bg-orange-50), :is(.bg-\[\#0B0B0B\], .bg-\[\#050505\], .bg-\[\#000000\], .bg-\[\#0D1015\], .bg-\[\#020617\], .bg-black, .bg-slate-900, .bg-slate-950) :is(.bg-white, .bg-orange-50) *)) {
+    color: var(--xm-gold);
   }
   html[data-season="christmas"] :is(span, div, i):is(.bg-\[\#F05A1A\], .bg-\[\#f47b20\]) {
     background-color: #b8242f;
@@ -185,6 +192,10 @@
   /* ── Table heads ───────────────────────────────────────────────────────────────────────────────── */
   html[data-season="christmas"]:not(.dark) :is(.admin-shell, .employee-portal-shell) thead th {
     background-color: var(--xm-fir-well) !important;
+    --phx-pale-on-dark: #b9c5ba;
+  }
+  html[data-season="christmas"]:not(.dark) :is(.admin-shell, .employee-portal-shell) thead th :is(.text-orange-500, .text-orange-600, .text-orange-700):not(:where(thead th :is(.bg-white, .bg-orange-50), thead th :is(.bg-white, .bg-orange-50) *)) {
+    color: var(--xm-gold);
   }
   html[data-season="christmas"]:not(.dark) :is(.admin-shell, .employee-portal-shell) :is(th, td) {
     border-color: rgb(178 128 46 / 0.28) !important;
@@ -250,10 +261,10 @@
   /* ── The identity banner: his wave is fir, his line crimson, and the light that runs on it stays gold ─ */
   html[data-season="christmas"]:not(.dark) :is(.phx-sigcard-wave, main path[fill="#231e18" i]) { fill: var(--xm-fir-well); }
   html[data-season="christmas"]:not(.dark) .phx-sigcard-name { color: #143c2c !important; }
-  html[data-season="christmas"]:not(.dark) main :is([style^="color:#f47b20" i], [style^="color: rgb(244, 123, 32)"]) { color: var(--xm-crimson) !important; }
-  html[data-season="christmas"] :is([style*="background:#f47b20" i], [style*="background: rgb(244, 123, 32)"]) { background: #b8242f !important; }
-  html[data-season="christmas"]:not(.dark) main :is([style*="background:#231e18" i], [style*="background: rgb(35, 30, 24)"], [style*="background-color: rgb(35, 30, 24)"]) { background-color: var(--xm-fir-well) !important; }
-  html[data-season="christmas"] main :is([style*="solid #f47b20" i], [style*="solid rgb(244, 123, 32)"]) { border-color: #c8953f !important; }
+  html[data-season="christmas"]:not(.dark) main :is([style^="color:#f47b20;" i], [style="color:#f47b20" i], [style^="color: rgb(244, 123, 32)"]) { color: var(--xm-crimson) !important; }
+  html[data-season="christmas"] :is([style*="background:#f47b20;" i], [style$="background:#f47b20" i], [style*="background: rgb(244, 123, 32)"]) { background: #b8242f !important; }
+  html[data-season="christmas"]:not(.dark) main :is([style*="background:#231e18;" i], [style$="background:#231e18" i], [style*="background: rgb(35, 30, 24)"], [style*="background-color: rgb(35, 30, 24)"]) { background-color: var(--xm-fir-well) !important; }
+  html[data-season="christmas"] main :is([style*="solid #f47b20;" i], [style$="solid #f47b20" i], [style*="solid rgb(244, 123, 32)"]) { border-color: #c8953f !important; }
 
   /* ── The gold balls in a row, along the edge of every top bar ──────────────────────────────────── */
   html[data-season="christmas"] .phx-chrome-edge::after {

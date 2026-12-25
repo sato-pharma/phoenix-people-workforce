@@ -319,6 +319,13 @@
   color: var(--phx-pale-on-dark);
 }
 
+/* A TABLE'S HEAD IS A DARK BAND TOO (RULE 2 below paints every one black), so the small second line of a heading is
+   the pale grey there, never the grey made for white paper: "Line · area" on Coverage and Frequency was 2.5:1. A white
+   box inside a heading keeps its own words. */
+html:not(.dark) :is(.admin-shell, .employee-portal-shell) thead th :is(.text-slate-400, .text-slate-500, .text-slate-600):not(:where(thead th .bg-white, thead th .bg-white *)) {
+  color: var(--phx-pale-on-dark);
+}
+
 /* DARK
    Only the names that do NOT already follow a --phx- token are listed here.
 

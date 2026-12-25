@@ -927,7 +927,8 @@ export function CrmMasterTable({
           separate "Agent HR ID" box is folded into Search, which now matches agent AND double HR IDs
           server-side, so a single field covers every identity lookup. */}
       <div className="space-y-3 border border-slate-200 bg-white p-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        {/* Dense at three across: the short field after Search fills the place left beside the two dates. */}
+        <div className="grid grid-cols-2 gap-3 md:grid-flow-dense md:grid-cols-3 lg:grid-flow-row lg:grid-cols-4 xl:grid-cols-6">
           <label className={FILTER_FIELD}>
             From
             <input className={FILTER_INPUT} onChange={(event) => setFromText(event.target.value)} type="date" value={fromText} />
@@ -938,10 +939,10 @@ export function CrmMasterTable({
           </label>
           <label className={`${FILTER_FIELD} col-span-2`}>
             Search
-            <div className="flex items-center gap-2 border border-slate-200 px-2 py-1.5 focus-within:border-orange-400">
-              <Search aria-hidden="true" className="h-4 w-4 text-slate-400" />
+            <div className="relative">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                className={cn(phxFieldClassName, "w-full")}
+                className={cn(phxFieldClassName, "pl-9")}
                 onChange={(event) => setSearchText(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") applyFilters();

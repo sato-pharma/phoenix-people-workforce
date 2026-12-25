@@ -138,8 +138,8 @@ export function MyMapCardMap({
 
   const showMap = ready && !failed;
   return (
-    <div className="relative min-w-0" ref={holderRef}>
-      <div aria-hidden={showMap ? true : undefined} className={showMap ? "invisible" : undefined}>
+    <div className="relative flex min-w-0 grow flex-col" ref={holderRef}>
+      <div aria-hidden={showMap ? true : undefined} className={`flex grow flex-col ${showMap ? "invisible" : ""}`}>
         {children}
       </div>
       {/*

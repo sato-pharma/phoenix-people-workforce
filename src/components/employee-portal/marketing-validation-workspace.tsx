@@ -3445,7 +3445,7 @@ export function MarketingValidationWorkspace() {
             {isLoading ? <LoadingSpinner /> : <RefreshCcw className="h-3.5 w-3.5" />}
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="phx-tiles-5 gap-2 sm:[--tile-min:11rem]">
           {isLoading ? (
             <>
               <MetricSkeleton />
