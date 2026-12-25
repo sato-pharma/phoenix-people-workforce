@@ -827,7 +827,7 @@ export function CustomerListBoard({
           </CrmButton>
         </div>
       ) : (
-        <div className="border border-slate-200">
+        <div className="@container border border-slate-200">
           {arranged.map(({ entry, neighbourhoods, markedForValidating, captureAgain }) => {
             const isCollapsed = collapsed.has(entry.group.key);
             return (
@@ -841,7 +841,7 @@ export function CustomerListBoard({
                 />
                 {isCollapsed ? null : (
                   <>
-                    <CrmCardsOnPhone>
+                    <CrmCardsOnPhone until="920">
                       {entry.rows.map((customer) => (
                         // The phone says the same thing the row does: the card carries the amber
                         // rail and tint when validating this customer starts visits counting. The
@@ -917,7 +917,7 @@ export function CustomerListBoard({
                         The widths total 100% on a `table-fixed` grid, so the row fits its column at
                         every size rather than scrolling sideways (the fits-the-screen golden rule);
                         the phone gets the cards above instead. */}
-                    <CrmTable columns={EQUAL_COLUMNS}>
+                    <CrmTable columns={EQUAL_COLUMNS} from="920">
                       <thead>
                         <tr>
                           <th className={`${crmThClassName} ${GRID_CELL} first:border-l-0`} scope="col">

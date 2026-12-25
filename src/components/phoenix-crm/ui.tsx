@@ -634,23 +634,37 @@ export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; v
 }
 
 /**
+ * When a table takes over from its cards. `md` asks the WINDOW, which is enough for a few columns. `920`
+ * asks the box the table stands in (its parent carries `@container`): seven equal columns hold
+ * "Ophthalmologist" from there up, and a tablet held upright, or a laptop with the menu open, is
+ * narrower than that while its window is already past `md`.
+ */
+type CrmTableFrom = "md" | "920";
+
+const TABLE_FROM: Record<CrmTableFrom, string> = { md: "hidden md:block", "920": "hidden @min-[920px]:block" };
+const CARDS_UNTIL: Record<CrmTableFrom, string> = { md: "md:hidden", "920": "@min-[920px]:hidden" };
+
+/**
  * A desktop table: fixed layout with named column widths, so it fits the panel and never scrolls
- * sideways. Hidden below `md`, where the same rows are cards.
+ * sideways. Hidden below `from`, where the same rows are cards.
  */
 export function CrmTable({
   children,
   className,
   columns,
   desktopOnly = true,
+  from = "md",
 }: {
   children: ReactNode;
   className?: string;
   /** One width per column (e.g. "28%"); a column without one shares what is left. */
   columns: ReadonlyArray<string | null>;
   desktopOnly?: boolean;
+  /** The same value as the `CrmCardsOnPhone` beside it. */
+  from?: CrmTableFrom;
 }) {
   return (
-    <div className={cn(desktopOnly ? "hidden md:block" : "block", "min-w-0")}>
+    <div className={cn(desktopOnly ? TABLE_FROM[from] : "block", "min-w-0")}>
       <table className={cn("w-full table-fixed border-collapse text-left text-sm", className)}>
         <colgroup>
           {columns.map((width, index) => (
@@ -668,7 +682,7 @@ export const crmThClassName =
 
 export const crmTdClassName = "border-b border-slate-100 px-3 py-2.5 align-top break-words text-sm font-semibold text-slate-700";
 
-/** Cards below `md`, the table from `md` up — the rows are drawn once per layout. */
-export function CrmCardsOnPhone({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-slate-100 md:hidden">{children}</div>;
+/** Cards below `until`, the table from there up — the rows are drawn once per layout. */
+export function CrmCardsOnPhone({ children, until = "md" }: { children: ReactNode; until?: CrmTableFrom }) {
+  return <div className={cn("divide-y divide-slate-100", CARDS_UNTIL[until])}>{children}</div>;
 }
