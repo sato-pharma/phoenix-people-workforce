@@ -83,7 +83,7 @@ import {
   NOT_VALIDATED_YET_TITLE,
 } from "@/lib/phoenix-crm/google-place-rules";
 import { validationRefusalRepText } from "@/lib/phoenix-crm/validation-feedback";
-import { awaitsValidation, needsAddRequest, neverAdmitted, onTheList, requestKindLabel, type ListMove } from "@/lib/phoenix-crm/list-request-rules";
+import { awaitsValidation, needsAddRequest, neverAdmitted, onTheList, requestKindLabel, type ListMove, waitsForOwnBuilding } from "@/lib/phoenix-crm/list-request-rules";
 import { SEATED_PLACE_PHOTO_REPLACE } from "@/lib/phoenix-crm/shared-place-rules";
 import { TIMETABLE_ADD_TO_ON_FILE } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
@@ -163,7 +163,7 @@ export function CustomerScreen({
   // 🔴 A customer the Super Admin moved into a polyclinic is waiting for the BUILDING's timetable, never
   // for a photo of his own door: offering Validate would capture a second place and undo the move.
   // 🔴 A HOSPITAL WAITING FOR ITS OWN BUILDING (owner, 25 Dec 2026) waits the same way: nothing to photograph again.
-  const ownBuildingHeld = pending && customer.places.some((place) => place.ownBuildingHeld);
+  const ownBuildingHeld = waitsForOwnBuilding(customer);
   const seatedPending = pending && !checking && !notConfirmed && customer.places.some((place) => place.sharedPlaceId || place.ownBuildingHeld);
   const seatedBoardOnFile = customer.places.some((place) => place.sharedPlaceId && place.venueTimetableOnFile);
   // 🔴 THE BUILDING ITSELF IS NOT CONFIRMED YET (owner, 2026-10-14): the customer is saved and visited like

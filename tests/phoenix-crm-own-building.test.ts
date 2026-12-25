@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { buildingSignNamesCustomer, timetableNotAsked } from "../src/lib/phoenix-crm/own-building-rules.ts";
+import { listRowAction, waitsForOwnBuilding } from "../src/lib/phoenix-crm/list-request-rules.ts";
 import { placeWithoutMeasurements } from "../src/lib/phoenix-crm/server/blind-payloads.ts";
 import { foldTerritoryCustomers } from "../src/lib/phoenix-crm/server/list.ts";
 import { ownBuildingCheck, ownBuildingPlacePayload, type SeatingVenue } from "../src/lib/phoenix-crm/server/shared-places.ts";
@@ -129,7 +130,7 @@ function checkForm(): void {
   assert.equal(screens.split("<SharedPlaceEditor customer={{").length - 1, 2, "both screens say who is being seated");
   assert.equal(screens.split('door === "shared" && messageOf(error) === SEATED_PLACE_NO_PHOTO) {').length - 1, 2, "both open the camera when the sign's answer has changed since");
   const card = code("src/components/phoenix-crm/list-customer.tsx");
-  assert.ok(card.includes("customer.places.some((place) => place.sharedPlaceId || place.ownBuildingHeld);"), "a hospital waiting for its building is never offered Validate, as if it had been sent back");
+  assert.ok(card.includes("const ownBuildingHeld = waitsForOwnBuilding(customer);") && card.includes("customer.places.some((place) => place.sharedPlaceId || place.ownBuildingHeld);"), "a hospital waiting for its building is never offered Validate, as if it had been sent back");
   assert.ok(card.includes('title={ownBuildingHeld ? "Waiting for this building to be confirmed"'), "and says what it waits for");
 }
 
@@ -143,6 +144,12 @@ function checkCard(): void {
   assert.equal(held({ kind: "trusted_point" })?.ownBuildingHeld, undefined);
   assert.equal(held(null)?.ownBuildingHeld, undefined, "an ordinary place says nothing");
   assert.equal(placeWithoutMeasurements(waiting!).ownBuildingHeld, true, "and the rep's own card keeps it");
+
+  // Seen in the browser on 25 Dec 2026: his card offered nothing, and his row under To validate still said Validate.
+  const row = (status: "pending" | "active", places: Array<{ ownBuildingHeld?: boolean }>) => ({ listType: "AM", origin: "reference" as const, places, status, validatedAt: null });
+  assert.equal(listRowAction(row("pending", [{ ownBuildingHeld: true }])), "open", "the list never offers Validate for a place already captured");
+  assert.equal(listRowAction(row("pending", [])), "validate", "and still offers it to everybody else");
+  assert.equal(waitsForOwnBuilding(row("active", [{ ownBuildingHeld: true }])), false, "a validated customer waits for nothing");
 }
 
 /** A rep photographs a new board in a building where the hospital itself and a clinic customer are seated. */
