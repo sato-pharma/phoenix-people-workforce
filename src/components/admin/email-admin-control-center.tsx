@@ -4,6 +4,7 @@ import { humanizeCode } from "@/lib/format/code-label";
 import { useMemo, useState } from "react";
 
 import type { EmailAdminControlCenter, EmailAdminDelivery } from "@/lib/notifications/email-admin";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 
@@ -122,7 +123,7 @@ export function EmailAdminControlCenterView({ initialData }: Props) {
                     <p className="font-bold text-slate-900">{moduleLabel(delivery.module)}</p>
                     {delivery.eventType ? <p className="text-xs text-slate-500">{humanizeCode(delivery.eventType)}</p> : null}
                   </td>
-                  <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">{delivery.recipient ?? "—"}</td>
+                  <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">{delivery.recipient ? <BreakableCode value={delivery.recipient} /> : "—"}</td>
                   <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">{delivery.subject ?? "—"}</td>
                   <td className="min-w-0 break-words px-3 py-3">
                     <span className={`border px-2 py-1 text-xs font-bold ${badgeClass(delivery.status)}`}>{humanizeCode(delivery.status)}</span>

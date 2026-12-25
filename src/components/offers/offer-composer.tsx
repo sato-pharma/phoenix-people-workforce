@@ -33,6 +33,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AdminTableShell } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -2017,19 +2018,19 @@ export function OfferComposer({
                 scroll, however many controls a row grows. */}
             {/* "Sent by" (owner, 2026-11-10) took its width from Candidate, Title and Package, which wrap. */}
             <colgroup>
-              <col className="w-[19%]" />
+              <col className="w-[22%]" />
+              <col className="w-[14%]" />
+              <col className="w-[12%]" />
               <col className="w-[13%]" />
-              <col className="w-[13%]" />
+              <col className="w-[10%]" />
               <col className="w-[11%]" />
-              <col className="w-[11%]" />
-              <col className="w-[13%]" />
-              <col className="w-[20%]" />
+              <col className="w-[18%]" />
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/60 text-left">
                 {["Candidate", "Title", "Package", "Status", "Sent", "Sent by", ""].map((heading) => (
                   <th
-                    className="break-words px-5 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft"
+                    className="break-words px-3 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft"
                     key={heading}
                   >
                     {heading}
@@ -2040,30 +2041,29 @@ export function OfferComposer({
             <tbody>
               {shownOffers.map((offer) => (
                 <tr className="border-b border-slate-100 last:border-0" key={offer.id}>
-                  <td className="break-words px-5 py-3">
+                  <td className="break-words px-3 py-3">
                     <span className="block font-bold text-slate-900">{offer.candidateName}</span>
-                    {/* `break-all`: an email address has no space to break at. */}
-                    <span className="block break-all text-xs text-slate-500">{offer.candidateEmail}</span>
+                    <span className="block break-words text-xs text-slate-500"><BreakableCode value={offer.candidateEmail} /></span>
                     <OfferCopiedTo offer={offer} />
                   </td>
-                  <td className="break-words px-5 py-3 text-slate-600">
+                  <td className="break-words px-3 py-3 text-slate-600">
                     {offer.title}
                     <OfferSeat offer={offer} vacancies={vacancies} vacanciesUnread={vacanciesUnread} />
                     <OfferApprovalNote offer={offer} />
                   </td>
-                  <td className="break-words px-5 py-3 text-right tabular-nums text-slate-900">
+                  <td className="break-words px-3 py-3 text-right tabular-nums text-slate-900">
                     EGP {offerMoney(offer.totalMonthly)}
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3">
                     <Badge className="capitalize" variant={STATUS_VARIANT[offer.status]}>
                       {offerStatusLabel(offer.status)}
                     </Badge>
                   </td>
-                  <td className="break-words px-5 py-3 text-slate-600">{offerWhen(offer.sentAt)}</td>
-                  <td className="break-words px-5 py-3 text-slate-600">
+                  <td className="break-words px-3 py-3 text-slate-600">{offerWhen(offer.sentAt)}</td>
+                  <td className="break-words px-3 py-3 text-slate-600">
                     <OfferSentBy offer={offer} people={people} />
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3">
                     {/* Wraps rather than scrolls: the fits-the-screen rule, and three controls do
                         not fit one line at 375px. */}
                     <div className="flex flex-wrap justify-end gap-1.5">
