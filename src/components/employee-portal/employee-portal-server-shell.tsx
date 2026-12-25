@@ -15,7 +15,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isForbiddenError } from "@/lib/auth/server";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { getEmployeePortalShellData } from "@/lib/employee-portal/service";
-import { resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
+import { isNavItemLockedFor, resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
+import { portalRowsFor, recentModuleLaunches, tellAboutLaunchesAfterResponse } from "@/lib/navigation/module-launch-store";
+import { pagesStillNew, type ModuleLaunch } from "@/lib/navigation/module-launches";
 import { phoenixNativeClientUserAgentMarker } from "@/lib/auth/native-session";
 import { NATIVE_WEB_APP_SHELL_COOKIE } from "@/lib/auth/native-web-handoff";
 import { PATH_HEADER } from "@/lib/navigation/shell-headers";
@@ -71,15 +73,18 @@ export async function EmployeePortalServerShell({
   // closed and never throws, so a CRM outage costs the row, never the portal. Its forecast half is
   // the Daily Forecast row under Forecast & Target, answered by the same lookup.
   let phoenixCrm = NO_PHOENIX_CRM_ENTRIES;
+  // The pages that went live lately (the New sign and the bell). From memory on all but a process's first page.
+  let launches: ModuleLaunch[] = [];
   // The saved nav-row arrangement used to be read here, in this same Promise.all. The portal has
   // no horizontal rows any more (owner rule, 2026-09-03 — see EmployeePortalChrome), so the read
   // went with them: it crossed the Atlantic to Frankfurt on every portal page render.
   try {
-    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm] = await Promise.all([
+    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm, launches] = await Promise.all([
       getEmployeePortalShellData(access),
       access.hrId ? employeeHasActiveDeviceMapping(access.hrId).catch(() => false) : Promise.resolve(false),
       access.hrId ? hasInterviewCalendarAccess(access).catch(() => false) : Promise.resolve(false),
       access.hrId ? phoenixCrmSidebarEntries(access).catch(() => NO_PHOENIX_CRM_ENTRIES) : Promise.resolve(NO_PHOENIX_CRM_ENTRIES),
+      recentModuleLaunches(),
     ]);
   } catch (error) {
     logPortalFailure(
@@ -136,6 +141,11 @@ export async function EmployeePortalServerShell({
   // consults the same locks; being wrong here shows a blunter refusal, never access.
   const activeLocks = await locksPromise;
   const lockedModuleKeys = Array.from(new Set(activeLocks.map((lock) => lock.moduleKey)));
+  tellAboutLaunchesAfterResponse(
+    access,
+    () => portalRowsFor(visibility).filter((row) => !isNavItemLockedFor({ href: row.href }, lockedModuleKeys)),
+    launches,
+  );
   // Written by proxy.ts on every matched request. Absent only when the proxy did not run, and then
   // there is no address to match — the page renders and refuses itself.
   const requestHeaders = await headers();
@@ -174,6 +184,7 @@ export async function EmployeePortalServerShell({
         data={data}
         disableSessionGuard={disableSessionGuard}
         lockedModuleKeys={lockedModuleKeys}
+        newPages={pagesStillNew(launches)}
         visibility={visibility}
       >
         {seatViewBanner ? <div className="mb-4">{seatViewBanner}</div> : null}

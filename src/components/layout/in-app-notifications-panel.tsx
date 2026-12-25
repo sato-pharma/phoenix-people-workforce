@@ -7,6 +7,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { systemUiText } from "@/config/system-settings";
 import { cn } from "@/lib/utils";
 import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
+import { isLaunchNotice } from "@/lib/navigation/module-launches";
 
 /**
  * The notifications panel's BODY: the header with its three actions, the module filter and the
@@ -65,8 +66,9 @@ function notificationCodeLabel(code: string) {
     .join(" ");
 }
 
-/** A notification needs action when it has an action, links somewhere, or is pending. */
+/** A notification needs action when it has an action, links somewhere, or is pending. A new page is news, not a task. */
 function isActionRequired(notification: InAppNotificationView) {
+  if (isLaunchNotice(notification)) return false;
   return (
     Boolean(notification.actionLabel) ||
     Boolean(notification.href) ||

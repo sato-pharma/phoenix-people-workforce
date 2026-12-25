@@ -18,10 +18,13 @@ import { formatHrIdForDisplay } from "@/lib/hr-id";
 import { layoutOwnerKey } from "@/lib/navigation/personal-layout";
 import { loadEffectiveLayout } from "@/lib/navigation/personal-layout-store";
 import { resolveModuleLocksForAccess } from "@/lib/auth/module-locks";
-import { navigationHomePathByMode } from "@/config/system-navigation";
-import { resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
+import { getNavigationSections, navigationHomePathByMode } from "@/config/system-navigation";
+import { isNavItemLockedFor, resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
+import { recentModuleLaunches, tellAboutLaunchesAfterResponse } from "@/lib/navigation/module-launch-store";
+import { pagesStillNew } from "@/lib/navigation/module-launches";
 import { ModuleLockProvider } from "@/components/layout/module-lock-context";
 import { ModuleLockedNotice } from "@/components/layout/module-locked-notice";
+import { NewPagesProvider } from "@/components/layout/new-page-dot";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { DocumentTitleSync } from "@/components/layout/document-title-sync";
 import { HorizontalNavProvider, LowerNavRow, UpperNavRow } from "@/components/layout/horizontal-nav-rows";
@@ -34,7 +37,7 @@ import { OneSignalProvider } from "@/components/notifications/onesignal-provider
 import { VisitOutboxRunner } from "@/components/phoenix-crm/visit-outbox-runner";
 import { resolvePushIdentity } from "@/lib/notifications/push-identity";
 import { personalMailboxConnected } from "@/lib/personal-mailbox/service";
-import { usesAdminChrome } from "@/lib/navigation/active-path";
+import { getSections, usesAdminChrome } from "@/lib/navigation/active-path";
 import { resolveShellNavigationMode } from "@/lib/navigation/shell-mode";
 import { PATH_HEADER, SHELL_HEADER, hrNamespaceRedirectTarget } from "@/lib/navigation/shell-headers";
 
@@ -132,7 +135,8 @@ export async function AppShell({
   // running it alongside changes nothing about what renders when either is slow or missing.
   // The mailbox connection and the push identity ride the same wave (1 Nov 2026): the shell's HTML
   // carries both, so the envelope and the OneSignal provider ask the server for neither on a page view.
-  const [{ layout: personalLayout }, viewer, mailboxConnected, pushHrId] = await Promise.all([
+  // The pages that went live lately ride it too, from memory on all but a process's first page.
+  const [{ layout: personalLayout }, viewer, mailboxConnected, pushHrId, launches] = await Promise.all([
     loadEffectiveLayout(layoutOwnerKey(access)),
     showTopbar
       ? resolveViewerIdentityFromPage(access)
@@ -143,6 +147,7 @@ export async function AppShell({
         }),
     personalMailboxConnected(access),
     resolvePushIdentity(access),
+    recentModuleLaunches(),
   ]);
   // The `/hr` namespace decides the shell, and it decides it HERE rather than in the route-group
   // layout so that EVERY AppShell render honours it — including the handful of dual-mode pages
@@ -176,6 +181,17 @@ export async function AppShell({
   // "Forbidden" rather than the friendly sentence — never access that should not exist.
   const activeLocks = await resolveModuleLocksForAccess(access);
   const lockedModuleKeys = Array.from(new Set(activeLocks.map((lock) => lock.moduleKey)));
+  // A new page on this person's own rail is told in his bell. The portal's rows are its own shell's to tell.
+  if (isAdminMode) {
+    tellAboutLaunchesAfterResponse(
+      access,
+      () =>
+        getSections(getNavigationSections(resolvedNavigationMode), resolvedNavigationMode, permissionLookup, access.role)
+          .flatMap((section) => section.items)
+          .filter((item) => !isNavItemLockedFor(item, lockedModuleKeys)),
+      launches,
+    );
+  }
   // The address the BROWSER asked for. Absent only when the proxy did not run, in which case there
   // is nothing to match and the page renders normally — and then refuses itself.
   const requestedPath = requestHeaders.get(PATH_HEADER) ?? "";
@@ -189,6 +205,7 @@ export async function AppShell({
   return (
     <RouteTransitionProvider>
       <ModuleLockProvider lockedModuleKeys={lockedModuleKeys}>
+      <NewPagesProvider pages={pagesStillNew(launches)}>
       <div className={`min-h-screen text-phx-ink ${isAdminMode ? `admin-shell ${adminShellBackgroundClassName}` : "bg-phx-paper"}`}>
         <SessionSecurityGuard />
         <OneSignalProvider pushHrId={pushHrId} />
@@ -303,6 +320,7 @@ export async function AppShell({
           </div>
         </div>
       </div>
+      </NewPagesProvider>
       </ModuleLockProvider>
     </RouteTransitionProvider>
   );

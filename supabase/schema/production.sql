@@ -70651,6 +70651,26 @@ ALTER TABLE public.milestone_notice_marks OWNER TO postgres;
 COMMENT ON TABLE public.milestone_notice_marks IS 'One row per viewer per milestone occasion, written when that viewer opens the milestones page. This is what stops the daily reminder: the owner chose opening the page as the acknowledgement ("when I open it and the system confirm I see it, this pumping stops", 2026-09-23). Idempotent — on conflict do nothing.';
 
 --
+-- Name: module_launches; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.module_launches (
+    nav_key text NOT NULL,
+    label text NOT NULL,
+    live_at timestamp with time zone,
+    recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT module_launches_nav_key_check CHECK ((nav_key ~~ '/%'::text))
+);
+
+ALTER TABLE public.module_launches OWNER TO postgres;
+
+--
+-- Name: TABLE module_launches; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.module_launches IS 'Every page the sidebars offer. live_at = when a new page was first served in production (the bell notice and the New sign read it); null = it was already there.';
+
+--
 -- Name: monthly_closing_publications; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -85818,6 +85838,13 @@ ALTER TABLE ONLY public.milestone_notice_marks
 COMMENT ON CONSTRAINT milestone_notice_marks_pkey ON public.milestone_notice_marks IS 'One viewer, one occasion. `derived_on` is the ARITHMETIC''s date, never the typed `milestone_on` — keying on the typed date would mint a second occasion from one keystroke and restart the reminder for somebody already congratulated (owner, 2026-09-23). Promoted from the identical unique constraint on 2026-09-27 so the table has the primary key `check:schema-shape` requires.';
 
 --
+-- Name: module_launches module_launches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.module_launches
+    ADD CONSTRAINT module_launches_pkey PRIMARY KEY (nav_key);
+
+--
 -- Name: monthly_closing_drift_acknowledgements monthly_closing_drift_acknowledgements_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -94029,6 +94056,12 @@ CREATE INDEX mkt_cust_do_transfers_direct_order_validation_id_fk_idx ON public.m
 --
 
 CREATE INDEX mkt_cust_do_transfers_marketing_pharmacy_id_fk_idx ON public.marketing_customer_direct_order_transfers USING btree (marketing_pharmacy_id);
+
+--
+-- Name: module_launches_live_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX module_launches_live_at_idx ON public.module_launches USING btree (live_at) WHERE (live_at IS NOT NULL);
 
 --
 -- Name: monthly_closing_drift_ack_line_period_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -106827,6 +106860,12 @@ ALTER TABLE public.milestone_card_prints ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.milestone_notice_marks ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: module_launches; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.module_launches ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: monthly_closing_drift_acknowledgements; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -119332,6 +119371,12 @@ GRANT ALL ON TABLE public.milestone_card_prints TO service_role;
 --
 
 GRANT ALL ON TABLE public.milestone_notice_marks TO service_role;
+
+--
+-- Name: TABLE module_launches; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.module_launches TO service_role;
 
 --
 -- Name: TABLE monthly_closing_publications; Type: ACL; Schema: public; Owner: postgres

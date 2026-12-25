@@ -118,6 +118,7 @@ import {
   isNavItemLockedFor,
   useLockedModuleKeys,
 } from "@/components/layout/module-lock-context";
+import { hasNewPage, NameWithNewDot, NewPageDot, NewPagesProvider, useNewPages } from "@/components/layout/new-page-dot";
 import { announceRouteTransition, isRouteOnItsWay, RouteTransitionProvider } from "@/components/layout/route-transition-provider";
 import { PageTransition } from "@/components/ui/page-transition";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
@@ -125,6 +126,7 @@ import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
 import type { EmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { isEmployeePortalOwnedRoute } from "@/lib/employee-portal/routes";
 import { resolveDeepestActiveHref } from "@/lib/navigation/active-path";
+import type { NewPage } from "@/lib/navigation/module-launches";
 import { HEADER_PANEL_MAX_HEIGHT } from "@/lib/navigation/panel-position";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import {
@@ -1195,6 +1197,7 @@ function EmployeePortalMenu({
   // behind a row is resolved from its ADDRESS, through the very same map the page-level check uses.
   // One map, one answer: a padlocked row and the page it opens can never disagree.
   const lockedModuleKeys = useLockedModuleKeys();
+  const newPages = useNewPages();
   const storedCollapsedSections = useCollapsedSections();
   const collapsePreferenceSet = useCollapsePreferenceSet();
   // 🔴 THE DEFAULT FOLD STATE IS NOW *NOTHING FOLDED* (owner, 2026-10-03: "make the sidebar titles in
@@ -1314,7 +1317,7 @@ function EmployeePortalMenu({
                           : "text-phx-xs font-black uppercase tracking-[0.18em] text-[#344073]"
                       }
                     >
-                      {section.title}
+                      {folded && hasNewPage(newPages, section.items) ? <NameWithNewDot>{section.title}</NameWithNewDot> : section.title}
                     </span>
                     {folded && badged.length > 0 ? <PortalPendingCount navBadges={badged} tone="inline" /> : null}
                   </span>
@@ -1459,7 +1462,13 @@ function EmployeePortalMenu({
                             the siblings' size and weight are kept deliberately. A face or a size of
                             its own was already tried on this row and thrown out — the polish is in the
                             plate, the emblem and the spacing, never in a different typeface. */}
-                        <span className={`${highlighted ? "tracking-[0.015em]" : ""} ${locked ? "opacity-70" : ""}`.trim() || undefined}>{item.label}</span>
+                        {!locked && hasNewPage(newPages, [item]) ? (
+                          <NameWithNewDot>
+                            <span className={highlighted ? "tracking-[0.015em]" : undefined}>{item.label}</span>
+                          </NameWithNewDot>
+                        ) : (
+                          <span className={`${highlighted ? "tracking-[0.015em]" : ""} ${locked ? "opacity-70" : ""}`.trim() || undefined}>{item.label}</span>
+                        )}
                         <RowNavBadge navBadge={item.navBadge} />
                         {pending ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-orange-500 employee-portal-nav-pending-dot" ref={alarmGlowRef} /> : null}
                       </Link>
@@ -2028,6 +2037,7 @@ export function EmployeePortalSidebar({
   const [filter, setFilter] = useState("");
   const [pinnedHrefs, setPinnedHrefs] = useBottomNavPreference();
   const lockedModuleKeys = useLockedModuleKeys();
+  const newPages = useNewPages();
 
   const sections = buildEmployeePortalSections(visibility);
   const shellActiveHref = resolveActivePortalHref(pathname, sections);
@@ -2160,9 +2170,11 @@ export function EmployeePortalSidebar({
                 const active = section.title === activeSectionTitle;
                 const firstItem = section.items[0];
                 const badged = section.items.flatMap((item) => (item.navBadge ? [item.navBadge] : []));
+                // Folded, this strip of icons is all there is, so a new page has to show from here.
+                const holdsNew = hasNewPage(newPages, section.items);
                 return (
                   <Link
-                    aria-label={section.title}
+                    aria-label={holdsNew ? `${section.title} — has a new page` : section.title}
                     className={`flex h-10 w-[52px] shrink-0 items-center justify-center rounded transition ${
                       active ? "bg-white/10 text-white" : "text-white/58 hover:bg-white/8 hover:text-white"
                     }`}
@@ -2198,6 +2210,7 @@ export function EmployeePortalSidebar({
                     <span className="relative flex h-[16px] w-[16px] items-center justify-center">
                       <Icon className="h-[16px] w-[16px]" />
                       {badged.length > 0 ? <PortalPendingCount navBadges={badged} tone="rail" /> : null}
+                      {holdsNew ? <NewPageDot className="-bottom-1 -right-1" dark /> : null}
                     </span>
                   </Link>
                 );
@@ -2336,7 +2349,11 @@ export function EmployeePortalSidebar({
                 role="menuitem"
               >
                 <ItemIcon className={`h-4 w-4 shrink-0 ${locked ? "text-amber-600" : active ? "text-[#F05A1A]" : "text-[#25314A]/76"}`} />
-                <span className={locked ? "opacity-70" : undefined}>{item.label}</span>
+                {!locked && hasNewPage(newPages, [item]) ? (
+                  <NameWithNewDot>{item.label}</NameWithNewDot>
+                ) : (
+                  <span className={locked ? "opacity-70" : undefined}>{item.label}</span>
+                )}
                 <RowNavBadge navBadge={item.navBadge} />
               </Link>
             );
@@ -2361,6 +2378,7 @@ export function EmployeePortalChrome({
   data,
   disableSessionGuard = false,
   lockedModuleKeys,
+  newPages,
   visibility,
 }: {
   activePathOverride?: string;
@@ -2382,6 +2400,8 @@ export function EmployeePortalChrome({
    * would not look broken; it would look UNLOCKED, which is the one thing this must never show.
    */
   lockedModuleKeys?: readonly string[];
+  /** The pages live for less than 72 hours, for the small dot (new-page-dot.tsx). */
+  newPages?: readonly NewPage[];
   visibility: EmployeePortalNavVisibility;
 }) {
   const currentPathname = usePathname();
@@ -2545,6 +2565,7 @@ export function EmployeePortalChrome({
   return (
     <RouteTransitionProvider>
       <ModuleLockProvider lockedModuleKeys={lockedModuleKeys}>
+      <NewPagesProvider pages={newPages}>
       {/* The root's className stays a LITERAL: every portal rule in globals.css selects on
           `employee-portal-shell`, two tests read the literal to prove it is still here, and the
           square-edge rule travels with the class.
@@ -2649,6 +2670,7 @@ export function EmployeePortalChrome({
         ) : null}
         {shortcutsOpen ? <PortalShortcutsCard onClose={closeShortcuts} sections={sections} /> : null}
       </div>
+      </NewPagesProvider>
       </ModuleLockProvider>
     </RouteTransitionProvider>
   );

@@ -114,6 +114,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "rep_development", eventType: "weekly_waiting_list", label: "The weekly list of Rep Development steps waiting on you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "coaching_report_owed", label: "The Field Coaching Reports you owe before your next weekly plan", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "business_card_requests", eventType: "business_card_request_created", label: "A new business card request", sentFrom: ["src/lib/business-cards/request-service.ts"] },
+  { module: "module_launch", eventType: "module_live", label: "A new page on your sidebar is now live", sentFrom: ["src/lib/navigation/module-launch-store.ts"] },
   { module: "support_requests", eventType: "support_request_created", label: "A new support request", sentFrom: ["src/lib/support-requests/service.ts"] },
   // Phoenix Support, the Telegram support bot (docs/phoenix-support.md): to the Super Admin alone, on the bell,
   // Telegram and push — never email (operator-watch-channel-guard.ts).
@@ -555,6 +556,7 @@ const NOTIFICATION_MODULE_LABELS: Readonly<Record<string, string>> = {
   market_awareness: "Market Awareness",
   marketing_functions: "Marketing functions",
   marketing_requests: "Marketing requests",
+  module_launch: "New pages",
   needs_you: "What needs you",
   new_hire_mailbox: "New hire mailboxes",
   offers: "Job offers",
