@@ -2495,6 +2495,7 @@ import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.t
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
 import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
 import { runPhoenixCrmPotentialSalesTests } from "./phoenix-crm-potential-sales.test.ts";
+import { runPhoenixCrmPotentialSalesOneReadTests } from "./phoenix-crm-potential-sales-one-read.test.ts";
 import { runPhoenixCrmSameShopTests } from "./phoenix-crm-same-shop.test.ts";
 import { runPhoenixCrmApprovalPotentialTests } from "./phoenix-crm-approval-potential.test.ts";
 import { runDistributorShopLocationTests } from "./distributor-shop-location.test.ts";
@@ -7120,6 +7121,7 @@ await runTest("portal source-of-sales pharmacy actions (stopped / dropping / new
 await runTest("monthly closing pharmacy count: one distributor customer with net units above zero, distinct across regions, on screen and in the workbook", runClosingPharmacyCountsTests);
 await runTest("customer count dashboard: distinct pharmacies month by month per line, product, region, area, brick and rep, equal to the closing's Pharmacies column", runCustomerCountDashboardTests);
 await runTest("Customer Count reads (each published month is one request with the same rows as the paged files, shared lists once, and a broken answer throws)", runCustomerCountOneRequestAMonthTests);
+await runTest("Potential vs sales reads (the company and its pharmacies in one request, every code still reaching the closing, and a short answer never read as nothing bought)", runPhoenixCrmPotentialSalesOneReadTests);
 await runTest("portal Source of Sales reads (each list once, the two months side by side, one person's lists never serve another, a month before that is missing or fails costs only the arrow, and the trend keeps its price list)", runPortalSosReadsOnceTests);
 await runTest("direct order page reads (each starts when the one it needs has answered, nothing of an order out of reach is read, and a failed read fails the page once)", runDirectOrderPageReadsTogetherTests);
 await runTest("dm assessment: double visits over the roster, achievement before and since hire, growth by brick and product, customers per product, the folded months as the closing reported them", runDmAssessmentTests);

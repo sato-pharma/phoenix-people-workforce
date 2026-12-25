@@ -1312,6 +1312,8 @@ const LATER_MIGRATIONS = [
   // REPLACED, each from the body production held that day, and this is the last replacer of all four. It adds no table
   // and no function, and replaces nothing save_visit depends on.
   "supabase/migrations/20261225122810_phoenix_crm_account_in_its_own_building.sql",
+  // 25 Dec 2026 ("Fix Potential vs sales"): the company's potentials, pharmacy links and their codes in one answer.
+  "supabase/migrations/20261225162348_phoenix_crm_potential_sales_rows.sql",
 ];
 
 /**
