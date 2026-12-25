@@ -2193,6 +2193,61 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
 }
 /* phx-native-controls:end */
 
+/* phx-fixed-boxes:begin */
+/* A SQUARE BOX KEEPS THE SIZE IT WAS GIVEN. An icon tile, a status dot or a close button is written
+   as one size (`h-11 w-11`), and beside text that needs more room than there is the browser takes
+   the width from BOTH, down to the icon inside: at 375px the black tile next to "Source of Sales"
+   was 17px wide and 44px tall, and a 6px dot can go to nothing (25 Dec 2026). About 270 places left
+   out `shrink-0`, so it is said once here instead.
+
+   IN `base` WITH NO WEIGHT, so any `shrink` class on the element still wins. A box that becomes a
+   worded button on a wider screen (`w-9 sm:w-auto`) is left out, or its words could not wrap. Up to
+   64px only: a photo or a chart over that may still give way. Pinned by
+   tests/native-controls-polish.test.ts, which also reads which sizes the app really uses. */
+@layer base {
+  :where(
+      .h-1.w-1,
+      .size-1,
+      .h-1\.5.w-1\.5,
+      .size-1\.5,
+      .h-2.w-2,
+      .size-2,
+      .h-2\.5.w-2\.5,
+      .size-2\.5,
+      .h-3.w-3,
+      .size-3,
+      .h-3\.5.w-3\.5,
+      .size-3\.5,
+      .h-4.w-4,
+      .size-4,
+      .h-4\.5.w-4\.5,
+      .size-4\.5,
+      .h-5.w-5,
+      .size-5,
+      .h-6.w-6,
+      .size-6,
+      .h-7.w-7,
+      .size-7,
+      .h-8.w-8,
+      .size-8,
+      .h-9.w-9,
+      .size-9,
+      .h-10.w-10,
+      .size-10,
+      .h-11.w-11,
+      .size-11,
+      .h-12.w-12,
+      .size-12,
+      .h-14.w-14,
+      .size-14,
+      .h-16.w-16,
+      .size-16
+    ):where(:not([class*=":w-"])) {
+    flex-shrink: 0;
+  }
+}
+/* phx-fixed-boxes:end */
+
 /* ── THE CV'S SELECTABLE TEXT (cv-preview-modal.tsx) ─────────────────────────
    pdf.js lays a PDF page's text over its canvas as transparent spans, so a
    recruiter can select and copy the words of what is otherwise a picture.
