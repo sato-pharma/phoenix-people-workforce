@@ -2364,6 +2364,7 @@ import { runPhoenixCrmPlanInsightTests } from "./phoenix-crm-plan-insight.test.t
 import { runCustomerIdentitySuggestionTests } from "./customer-identity-suggestions.test.ts";
 import { runPhoenixCrmWave2ReportTests } from "./phoenix-crm-wave2-reports.test.ts";
 import { runPhoenixCrmTeamCalendarManagerDaysTests } from "./phoenix-crm-team-calendar-manager-days.test.ts";
+import { runPhoenixCrmTeamVisitsTogetherTests } from "./phoenix-crm-team-visits-together.test.ts";
 import { runPhoenixCrmInsightReportsTests } from "./phoenix-crm-insight-reports.test.ts";
 import { runPhoenixCrmListAdmissionTests } from "./phoenix-crm-list-admission.test.ts";
 import { runPhoenixCrmListRowFactsTests } from "./phoenix-crm-list-row-facts.test.ts";
@@ -4331,6 +4332,7 @@ await runTest("the attendance report given a team reads that team alone, and hol
 await runTest("the Business Review reads a month of visits in one request, and counts what the day-by-day read counts", runBusinessReviewVisitRowsTests);
 await runTest("the national sales manager's calendar reads his own line alone, and holds the company build's own rows", runNsmTeamCalendarOwnLineTests);
 await runTest("Phoenix CRM Team Calendar: the managers' days are read together, once a visit, and no planned customer is read to be counted", runPhoenixCrmTeamCalendarManagerDaysTests);
+await runTest("Visits — Yesterday and Today: the reads start together, the figures stay the same, and a failed read is said", runPhoenixCrmTeamVisitsTogetherTests);
 await runTest("expense metrics", runExpenseMetricsTests);
 await runTest("payroll money rounding", runPayrollMoneyTests);
 await runTest("sales money rounding", runSalesMoneyRoundingTests);
