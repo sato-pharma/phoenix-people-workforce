@@ -494,7 +494,7 @@ function NavRow({
             {isNew ? (
               <span className="min-w-0 flex-1">
                 <NameWithNewDot dark={dark}>
-                  <span className={cn("block truncate tracking-[-0.01em]", premium && "font-black tracking-[0.005em]")}>{item.label}</span>
+                  <span className={cn("block break-words tracking-[-0.01em]", premium && "font-black tracking-[0.005em]")}>{item.label}</span>
                 </NameWithNewDot>
               </span>
             ) : (
