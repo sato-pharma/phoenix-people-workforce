@@ -1,7 +1,7 @@
 "use client";
 
 import type { startAuthentication as StartAuthentication } from "@simplewebauthn/browser";
-import { Check, Fingerprint } from "lucide-react";
+import { Check, Eye, EyeOff, Fingerprint, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { PhoenixHall } from "@/components/auth/auth-poster";
@@ -558,49 +558,53 @@ function AccessPanel({
           <div className={styles.slip}>
             <div className={styles.cell}>
               <label className={styles.label} htmlFor="login-id">HR ID, Login ID or Sato email</label>
-              <input
-                aria-describedby={error ? "login-error" : undefined}
-                aria-invalid={loginInvalid}
-                autoComplete="username"
-                className={styles.input}
-                id="login-id"
-                maxLength={maxLoginIdLength}
-                name="loginId"
-                onChange={(event) => onLoginIdChange(event.target.value)}
-                placeholder="HR ID or name@satopharma.com"
-                required
-                type="text"
-                value={loginId}
-              />
+              <div className={styles.field}>
+                <UserRound aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+                <input
+                  aria-describedby={error ? "login-error" : undefined}
+                  aria-invalid={loginInvalid}
+                  autoComplete="username"
+                  className={styles.input}
+                  id="login-id"
+                  maxLength={maxLoginIdLength}
+                  name="loginId"
+                  onChange={(event) => onLoginIdChange(event.target.value)}
+                  placeholder="HR ID or name@satopharma.com"
+                  required
+                  type="text"
+                  value={loginId}
+                />
+              </div>
             </div>
             <div className={styles.cell}>
               <label className={styles.label} htmlFor="login-password">Password</label>
-              <input
-                aria-describedby={error ? "login-error" : undefined}
-                aria-invalid={passwordInvalid}
-                autoComplete="current-password"
-                className={`${styles.input} ${styles.withShow}`}
-                id="login-password"
-                maxLength={maxPasswordLength}
-                name="password"
-                onChange={(event) => onPasswordChange(event.target.value)}
-                required
-                type={showPassword ? "text" : "password"}
-                value={password}
-              />
-              <button
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className={styles.show}
-                id="login-show-password"
-                type="button"
-                onClick={onTogglePassword}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
+              <div className={styles.field}>
+                <LockKeyhole aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+                <input
+                  aria-describedby={error ? "login-error" : undefined}
+                  aria-invalid={passwordInvalid}
+                  autoComplete="current-password"
+                  className={`${styles.input} ${styles.withShow}`}
+                  id="login-password"
+                  maxLength={maxPasswordLength}
+                  name="password"
+                  onChange={(event) => onPasswordChange(event.target.value)}
+                  required
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                />
+                <button
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className={styles.show}
+                  id="login-show-password"
+                  type="button"
+                  onClick={onTogglePassword}
+                >
+                  {showPassword ? <EyeOff aria-hidden="true" strokeWidth={1.6} /> : <Eye aria-hidden="true" strokeWidth={1.6} />}
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
-            <button className={styles.go} disabled={isSubmitting} type="submit">
-              {isSubmitting ? "Signing in…" : "Sign in"}
-            </button>
           </div>
 
           <div className={styles.row}>
@@ -611,6 +615,10 @@ function AccessPanel({
               Set or reset my password
             </a>
           </div>
+
+          <button className={styles.go} disabled={isSubmitting} type="submit">
+            {isSubmitting ? "Signing in…" : "Sign in"}
+          </button>
         </>
       ) : null}
 
@@ -627,8 +635,8 @@ function AccessPanel({
           onClick={onBiometricSignIn}
           type="button"
         >
-          <Fingerprint aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-          {isBiometricSubmitting ? "Waiting for you…" : "Sign in with biometrics"}
+          <Fingerprint aria-hidden="true" strokeWidth={1.6} />
+          <span>{isBiometricSubmitting ? "Waiting for you…" : "Sign in with biometrics"}</span>
         </button>
       )}
     </form>
@@ -641,7 +649,7 @@ function TickBox({ checked, children, id, name, onChange }: { checked: boolean; 
     <label className={styles.tick} htmlFor={id}>
       <input checked={checked} className="sr-only" id={id} name={name} onChange={(event) => onChange(event.target.checked)} type="checkbox" value="true" />
       <span className={checked ? `${styles.box} ${styles.boxOn}` : styles.box}>
-        {checked ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={3.2} /> : null}
+        {checked ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.6} /> : null}
       </span>
       {children}
     </label>
@@ -734,27 +742,27 @@ function SecondStepFields({
           <label className={styles.label} htmlFor="login-second-step-code">
             {setup ? "Code from the app" : "Authenticator code"}
           </label>
-          <input
-            aria-describedby={error ? "login-error" : undefined}
-            aria-invalid={invalid}
-            autoCapitalize="characters"
-            autoComplete="one-time-code"
-            autoCorrect="off"
-            autoFocus
-            className={`${styles.input} tracking-[0.14em]`}
-            id="login-second-step-code"
-            maxLength={maxSecondStepCodeLength}
-            name="secondStepCode"
-            onChange={(event) => onCodeChange(event.target.value)}
-            placeholder="123456"
-            spellCheck={false}
-            type="text"
-            value={code}
-          />
+          <div className={styles.field}>
+            <ShieldCheck aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+            <input
+              aria-describedby={error ? "login-error" : undefined}
+              aria-invalid={invalid}
+              autoCapitalize="characters"
+              autoComplete="one-time-code"
+              autoCorrect="off"
+              autoFocus
+              className={`${styles.input} tracking-[0.14em]`}
+              id="login-second-step-code"
+              maxLength={maxSecondStepCodeLength}
+              name="secondStepCode"
+              onChange={(event) => onCodeChange(event.target.value)}
+              placeholder="123456"
+              spellCheck={false}
+              type="text"
+              value={code}
+            />
+          </div>
         </div>
-        <button className={styles.go} disabled={isSubmitting} type="submit">
-          {isSubmitting ? "Signing in…" : "Check the code and sign in"}
-        </button>
       </div>
 
       {setup ? null : (
@@ -771,6 +779,10 @@ function SecondStepFields({
           Use a different account
         </button>
       </div>
+
+      <button className={styles.go} disabled={isSubmitting} type="submit">
+        {isSubmitting ? "Signing in…" : "Check the code and sign in"}
+      </button>
     </>
   );
 }

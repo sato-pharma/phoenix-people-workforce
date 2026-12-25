@@ -67,21 +67,30 @@ export function runLoginPageMobileFitTests() {
     assert.ok(found, `${POSTER}: ${pattern} is not there any more, so the sum below has nothing to add up. Re-point it, never delete it.`);
     return Number(found);
   };
-  const least = number(/--k: calc\(clamp\((\d+)px, 100dvh - \d+px, \d+cqw\) \/ 866\)/);
-  const kept = number(/--k: calc\(clamp\(\d+px, 100dvh - (\d+)px, \d+cqw\) \/ 866\)/);
-  const across = number(/--k: calc\(clamp\(\d+px, 100dvh - \d+px, (\d+)cqw\) \/ 866\)/);
+  // clamp(least, the whole form still on the screen, or on a short phone everything down to Sign in; across)
+  const hallIs = (part: string) => number(new RegExp(String.raw`--k: calc\(clamp\(` + part + String.raw`\) / 866\)`));
+  const least = hallIs(String.raw`(\d+)px, max\(100dvh - \d+px, min\(100dvh - \d+px, \d+px\)\), \d+cqw`);
+  const whole = hallIs(String.raw`\d+px, max\(100dvh - (\d+)px, min\(100dvh - \d+px, \d+px\)\), \d+cqw`);
+  const kept = hallIs(String.raw`\d+px, max\(100dvh - \d+px, min\(100dvh - (\d+)px, \d+px\)\), \d+cqw`);
+  const short = hallIs(String.raw`\d+px, max\(100dvh - \d+px, min\(100dvh - \d+px, (\d+)px\)\), \d+cqw`);
+  const across = hallIs(String.raw`\d+px, max\(100dvh - \d+px, min\(100dvh - \d+px, \d+px\)\), (\d+)cqw`);
   const heading = number(/\.heading \{[^}]*font-size: (\d+)px/) * number(/\.heading \{[^}]*line-height: ([\d.]+)/);
   const under = number(/\.subheading,\s*\.words \{[^}]*margin-top: (\d+)px/) + number(/\.subheading,\s*\.words \{[^}]*font-size: (\d+)px/) * 1.45;
-  const slip = number(/\.slip \{[^}]*margin-top: (\d+)px/) + 2 * number(/\.input \{[^}]*height: (\d+)px/) + number(/\.go \{[^}]*height: (\d+)px/) + 4;
+  const field = number(/\.label \{[^}]*margin-bottom: (\d+)px/) + number(/\.label \{[^}]*line-height: (\d+)px/) + number(/\.input \{[^}]*height: (\d+)px/);
+  const row = number(/\.row \{[^}]*margin-top: (\d+)px/) + number(/\.tick \{[^}]*min-height: (\d+)px/); // one line: his drawing, and the reason for the row's own type size
+  const go = number(/\.goAlone \{[^}]*margin-top: (\d+)px/) + number(/\.go \{[^}]*height: (\d+)px/);
+  const slip = number(/\.slip \{[^}]*margin-top: (\d+)px/) + 2 * field + number(/\.cell \+ \.cell \{[^}]*margin-top: (\d+)px/) + row + go;
+  const biometrics = number(/\.wide \{[^}]*margin-top: (\d+)px/) + number(/\.wide \{[^}]*min-height: (\d+)px/);
   // An iPhone SE of 2016, one of 2022 inside Safari's own bars and without them, a small and a common Android, an iPhone 15.
   for (const [width, height] of [[320, 548], [375, 553], [375, 667], [360, 640], [360, 740], [393, 852]]) {
-    const picture = Math.max(least, Math.min(height - kept, (width * across) / 100));
+    const picture = Math.max(least, Math.min(Math.max(height - whole, Math.min(height - kept, short)), (width * across) / 100));
     const foot = picture + heading + under + slip;
     assert.ok(
       foot <= height,
       `${RULE}: on a phone of ${width} x ${height} the Sign in button ends at ${foot.toFixed(0)}, under the edge of the screen. ` +
         "The hall gives way to the form, never the other way round.",
     );
+    if (height >= 740) assert.ok(foot + biometrics <= height, `on a phone of ${width} x ${height} the biometrics button is on the first screen too`);
   }
 
   // 2 · No width floor. A min-width is the classic cause of a sideways scroll.
@@ -112,8 +121,9 @@ export function runLoginPageMobileFitTests() {
       "ellipsis, and where it collides with the no-horizontal-scroll rule, wrapping wins (AGENTS.md §4).",
   );
 
-  // 5 · The hall is the owner's own picture, and everything in front of it is flat ink (owner, 25 Dec 2026: "it very look as
-  // chatgpt", of the glowing card before it, then "3ayz background zy di", of his hall).
+  // 5 · The hall is the owner's own picture, and so is the form in front of it (owner, 25 Dec 2026, with his drawing of the
+  // boxes: "where I write the credentials make it like this"). What he drew is allowed here and nothing else: a small round
+  // corner, and one shaded button. The glowing card before it was "very look as chatgpt": no card, no glow, no shadow, no blur.
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ body, selector: selector.trim() }));
   const paints = (selector: string) => rules.filter((rule) => rule.selector.split(/,\s*/).includes(selector)).map((rule) => /background(?:-color)?:\s*([^;]+);/.exec(rule.body)?.[1]).filter(Boolean);
   assert.deepEqual(paints(".page"), ["var(--night)"], "the page has one ground, laid on the whole of it");
@@ -123,9 +133,32 @@ export function runLoginPageMobileFitTests() {
   }
   // Two fades are the hall's: its picture runs into the dark at its own edges, and its polished floor mirrors the name.
   const inFront = css.replace(/(?:mask-image|-webkit-box-reflect):[^;]+;/g, "");
-  const glossy = inFront.match(/gradient\(|blur\(|text-shadow|filter:|border-radius|box-shadow:(?! inset 0 0 0 100px var\(--cell\))/g) ?? [];
-  assert.deepEqual(glossy, [], `${POSTER}: in front of the hall there are flat inks only; a fade, a glow, a blur or a soft corner is the look he refused`);
+  const glossy = inFront.match(/blur\(|text-shadow|filter:|box-shadow:(?! inset 0 0 0 100px var\(--cell\))/g) ?? [];
+  assert.deepEqual(glossy, [], `${POSTER}: a glow, a shadow or a blur in front of the hall is the look he refused`);
+  const shaded = rules.filter((rule) => /gradient\(/.test(rule.body.replace(/(?:mask-image|-webkit-box-reflect):[^;]+;/g, ""))).map((rule) => rule.selector);
+  assert.deepEqual(shaded, [".go", ".go:hover"], "one thing is shaded, his Sign in button");
+  const corners = [...css.matchAll(/border-radius:\s*([^;]+);/g)].map(([, corner]) => corner);
+  assert.ok(corners.length > 4 && corners.every((corner) => corner === "var(--round)" || corner === "4px"), "one round corner for every box, and a smaller one for the tick");
+  assert.ok(number(/--round: (\d+)px;/) > 5 && /\.input \{[^}]*border-radius: var\(--round\);/.test(phone), "he drew the corners of these boxes round: this form is not squared off with the rest of Phoenix");
   assert.doesNotMatch(markup, /gradient|shadow-|backdrop-blur|animate-/, "and the page's own markup adds none");
+
+  const light = (hex: string) => {
+    const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const apart = (one: string, other: string) => (Math.max(light(one), light(other)) + 0.05) / (Math.min(light(one), light(other)) + 0.05);
+  for (const { body, selector } of rules.filter((rule) => shaded.includes(rule.selector) && rule.body.includes("gradient("))) {
+    const [top, middle, foot] = /linear-gradient\(([^;]*)\);/.exec(body)?.[1].match(/#[0-9a-f]{6}/g) ?? [];
+    assert.ok(top && middle && foot, `${selector}: its three shades are read from here`);
+    assert.ok(apart("#fdeedb", top) > 3 && apart("#fdeedb", middle) > 4.4 && apart("#fdeedb", foot) > 4.5, `${selector}: the words on the button are easy to read across the whole of its shading`);
+  }
+  // Every box has its sign and its line, on the password pages as well, and the way to a lost password is over the button.
+  for (const page of [LOGIN_PAGE, "src/components/auth/password-setup-form.tsx", "src/components/auth/password-reset-request-page.tsx"]) {
+    const drawn = read(page);
+    const boxes = drawn.match(/className=\{styles\.field\}>\s*<\w+ aria-hidden="true" className=\{styles\.icon\}/g) ?? [];
+    assert.ok(boxes.length > 0 && boxes.length === (drawn.match(/\$?\{?styles\.input\}/g) ?? []).length, `${page}: a box without its sign is not the form he drew`);
+  }
+  assert.ok(source.indexOf("Set or reset my password\n") < source.indexOf('"Sign in"}'), "Remember and the reset link stand between the password and the button");
 
   // 6 · The name is the owner's own gold letters (25 Dec 2026, of the flat letters before them: "awful 1 out 10"). On a laptop
   // the line under it is inlaid in the picture, so words changed in the settings alone would say one thing to a screen reader

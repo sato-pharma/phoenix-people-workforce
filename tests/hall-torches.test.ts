@@ -84,13 +84,13 @@ async function heNeverHidesTheFire() {
 /** On the wide page the form stands beside him, in every window that gets that page: never over his feathers or in a fire. */
 function theFormStandsClear() {
   const desk = CSS.split(WIDE)[1];
-  assert.match(desk, /--form: clamp\(360px, 30\.5cqw, 500px\);[\s\S]*--from: min\(0px, \(100cqw - 1672 \* var\(--k\)\) \* 0\.2\);/, "these are the page's figures");
+  assert.match(desk, /--form: clamp\(360px, 32cqw, 530px\);[\s\S]*--from: min\(0px, \(100cqw - 1672 \* var\(--k\)\) \* 0\.2\);/, "these are the page's figures");
   assert.match(desk, /left: min\(var\(--from\) \+ 772\.4 \* var\(--k\), 95\.8cqw - var\(--form\) - 97\.2 \* var\(--k\) - 18px\);/, "the second torch steps aside for the form");
   for (let width = 1024; width <= 2560; width += 8) {
     for (let height = 500; height * 5 <= width * 4; height += 10) {
       const k = Math.max(height, 620) / 941;
       const stage = Math.min(width, 1672 * k);
-      const form = 0.958 * stage - Math.min(500, Math.max(360, 0.305 * stage));
+      const form = 0.958 * stage - Math.min(530, Math.max(360, 0.32 * stage));
       const him = Math.min(0, (stage - 1672 * k) * 0.2) + (92 + 696) * k;
       assert.ok(him < form, `${width} x ${height}: the form begins ${Math.round(him - form)} px inside him; a window this tall is the phone page's`);
     }

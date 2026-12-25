@@ -1,5 +1,6 @@
 "use client";
 
+import { ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -129,22 +130,25 @@ export function PasswordResetRequestPage() {
           <div className={styles.slip}>
             <div className={styles.cell}>
               <label className={styles.label} htmlFor="reset-identifier">Sato email or HR ID</label>
-              <input
-                autoComplete="username"
-                autoFocus
-                className={styles.input}
-                id="reset-identifier"
-                inputMode="email"
-                maxLength={120}
-                onChange={(event) => setIdentifier(event.target.value)}
-                placeholder="name@satopharma.com"
-                value={identifier}
-              />
+              <div className={styles.field}>
+                <UserRound aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+                <input
+                  autoComplete="username"
+                  autoFocus
+                  className={styles.input}
+                  id="reset-identifier"
+                  inputMode="email"
+                  maxLength={120}
+                  onChange={(event) => setIdentifier(event.target.value)}
+                  placeholder="name@satopharma.com"
+                  value={identifier}
+                />
+              </div>
             </div>
-            <button className={styles.go} disabled={isSubmitting} type="submit">
-              {isSubmitting ? "Sending…" : "Email me a code"}
-            </button>
           </div>
+          <button className={styles.go} disabled={isSubmitting} type="submit">
+            {isSubmitting ? "Sending…" : "Email me a code"}
+          </button>
         </form>
       ) : (
         <form onSubmit={submitCode}>
@@ -152,22 +156,25 @@ export function PasswordResetRequestPage() {
           <div className={styles.slip}>
             <div className={styles.cell}>
               <label className={styles.label} htmlFor="reset-code">6-digit code</label>
-              <input
-                autoComplete="one-time-code"
-                autoFocus
-                className={`${styles.input} tracking-[0.3em]`}
-                id="reset-code"
-                inputMode="numeric"
-                maxLength={6}
-                onChange={(event) => setCode(event.target.value.replace(/\D+/g, ""))}
-                placeholder="123456"
-                value={code}
-              />
+              <div className={styles.field}>
+                <ShieldCheck aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+                <input
+                  autoComplete="one-time-code"
+                  autoFocus
+                  className={`${styles.input} tracking-[0.3em]`}
+                  id="reset-code"
+                  inputMode="numeric"
+                  maxLength={6}
+                  onChange={(event) => setCode(event.target.value.replace(/\D+/g, ""))}
+                  placeholder="123456"
+                  value={code}
+                />
+              </div>
             </div>
-            <button className={styles.go} disabled={isSubmitting} type="submit">
-              {isSubmitting ? "Checking…" : "Verify and continue"}
-            </button>
           </div>
+          <button className={styles.go} disabled={isSubmitting} type="submit">
+            {isSubmitting ? "Checking…" : "Verify and continue"}
+          </button>
           <div className={styles.row}>
             <button className={styles.link} disabled={isSubmitting} onClick={resendCode} type="button">
               Resend code

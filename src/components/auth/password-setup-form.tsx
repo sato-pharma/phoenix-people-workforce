@@ -1,5 +1,6 @@
 "use client";
 
+import { LockKeyhole } from "lucide-react";
 import { useState } from "react";
 
 import { AuthPoster } from "@/components/auth/auth-poster";
@@ -161,34 +162,40 @@ export function PasswordSetupForm({
         <div className={styles.slip}>
           <div className={styles.cell}>
             <label className={styles.label} htmlFor="new-password">New password</label>
-            <input
-              className={styles.input}
-              autoComplete="new-password"
-              id="new-password"
-              name="password"
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 8 characters"
-              type="password"
-              value={password}
-            />
+            <div className={styles.field}>
+              <LockKeyhole aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+              <input
+                className={styles.input}
+                autoComplete="new-password"
+                id="new-password"
+                name="password"
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="At least 8 characters"
+                type="password"
+                value={password}
+              />
+            </div>
           </div>
           <div className={styles.cell}>
             <label className={styles.label} htmlFor="confirm-password">Confirm password</label>
-            <input
-              className={styles.input}
-              autoComplete="new-password"
-              id="confirm-password"
-              name="confirmPassword"
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Repeat the same password"
-              type="password"
-              value={confirmPassword}
-            />
+            <div className={styles.field}>
+              <LockKeyhole aria-hidden="true" className={styles.icon} strokeWidth={1.6} />
+              <input
+                className={styles.input}
+                autoComplete="new-password"
+                id="confirm-password"
+                name="confirmPassword"
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Repeat the same password"
+                type="password"
+                value={confirmPassword}
+              />
+            </div>
           </div>
-          <button className={styles.go} disabled={isSaving} type="submit">
-            {isSaving ? "Saving…" : signInAfter ? "Save and open my account" : purpose === "setup" ? "Create password" : "Reset password"}
-          </button>
         </div>
+        <button className={styles.go} disabled={isSaving} type="submit">
+          {isSaving ? "Saving…" : signInAfter ? "Save and open my account" : purpose === "setup" ? "Create password" : "Reset password"}
+        </button>
         {error ? <div className={styles.error} role="alert">{error}</div> : null}
       </form>
     </AuthPoster>

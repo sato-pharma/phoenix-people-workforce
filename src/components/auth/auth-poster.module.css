@@ -1,23 +1,32 @@
 /* The sign-in page and the password pages (owner, 25 Dec 2026: "take the good from here and the good from here"). Both halls,
-   the stones and the phoenix who sits on them are the owner's own pictures. What is in front of a hall is flat ink taken from
-   the bird: no card, no shine, no round corner. One typeface, Archivo, the Command Center's own.
+   the stones, the torches and the phoenix are the owner's own pictures, and so is the form in front of them: every box with its
+   sign and a line beside it, its name over it, and a small round corner. He drew those corners; the rest of Phoenix is square.
+   Nothing here shines or casts a shadow, and one button is shaded, his Sign in. One typeface, Montserrat, as in his drawing.
 
    Everything in a picture is placed in that hall's own pixels, and --k is the size of one of them here: so he is on his stone
    and the letters are where he put them at every size. A phone, and a tablet held upright, has the hall over the form; from a
    laptop up the hall is the whole window, --from is where its left edge stands, and the name stands on its floor. */
 
 @font-face {
-  font-family: "Archivo";
-  src: url("/fonts/archivo-latin.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
+  font-family: "Montserrat Phoenix";
+  src: url("/fonts/montserrat-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Montserrat Phoenix";
+  src: url("/fonts/montserrat-latin-700.woff2") format("woff2");
+  font-weight: 700;
   font-display: swap;
 }
 
 .page {
   --night: #0f0a07;
-  --cell: #1f110c;
-  --rule: #75523f;
+  --cell: #261a13;
+  --rule: #c79b74; /* the edge of every box */
+  --bar: #846c59; /* the short line between a sign and its words */
+  --round: 9px;
   --cream: #f4e4cd;
   --sand: #dcb797;
   --clay: #b08d78;
@@ -36,7 +45,7 @@
   color-scheme: dark;
   accent-color: var(--flame);
   caret-color: var(--flame);
-  font: 400 16px/1.45 Archivo, "Segoe UI", sans-serif;
+  font: 400 15px/1.45 "Montserrat Phoenix", "Segoe UI", sans-serif;
   font-kerning: normal;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -67,9 +76,10 @@
 
 /* --- the hall over the form: a phone's own, 874 wide, and he and the stone take the first 866 of its height --- */
 
-/* As tall as it can be with Sign in still on the first screen, and never wider than the window by more than its side aisles. */
+/* As tall as it can be with the whole form still on the first screen, or on a short phone everything down to Sign in; and never
+   wider than the window by more than its side aisles. */
 .stage > * {
-  --k: calc(clamp(232px, 100dvh - 346px, 98cqw) / 866);
+  --k: calc(clamp(200px, max(100dvh - 420px, min(100dvh - 346px, 300px)), 98cqw) / 866);
 }
 
 .stage > aside {
@@ -185,11 +195,9 @@
   margin-top: calc(3 * var(--k));
   color: #e6bf85;
   font-size: var(--line);
-  font-weight: 400;
-  font-stretch: 112%;
   line-height: 1;
-  /* Set as wide as the capitals over it: the 25 characters are 13.9em with nothing between them. */
-  letter-spacing: max(0px, (440 * var(--k) - 13.9em) / 25);
+  /* Set as wide as the capitals over it: the 25 characters are 13.5em with nothing between them. */
+  letter-spacing: max(0px, (440 * var(--k) - 13.5em) / 25);
 }
 
 /* --- the form --- */
@@ -213,24 +221,24 @@
 }
 
 .heading {
-  font-size: 31px;
-  font-weight: 700;
-  font-stretch: 118%;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
   text-wrap: balance;
+  -webkit-text-stroke: 0.4px currentcolor; /* a shade over regular, as he drew it: there is no file for the weight between */
 }
 
 /* The password pages have longer headings, and most of them stay on one line this way. */
 .heading:has(+ .words) {
-  font-size: 26px;
+  font-size: clamp(20px, 6.2cqw, 25px);
 }
 
 .subheading,
 .words {
-  margin-top: 5px;
-  color: var(--sand);
-  font-size: 16px;
+  margin-top: 4px;
+  color: #e6d3bd;
+  font-size: 15px;
 }
 
 .words {
@@ -246,55 +254,85 @@
   font-weight: 700;
 }
 
-/* The slip: the fields and the button are one ruled block, as on a printed form. */
 .slip {
-  margin-top: 18px;
-  border: 1px solid var(--rule);
-}
-
-.cell {
-  position: relative;
+  margin-top: 15px;
 }
 
 .cell + .cell {
-  border-top: 1px solid var(--rule);
+  margin-top: 11px;
 }
 
 .label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--cream);
+  font-size: 14px;
+  line-height: 18px;
+  -webkit-text-stroke: 0.25px currentcolor;
+}
+
+/* A box: its sign, a short line, then what is written. */
+.field {
+  --sign: 48px;
+  position: relative;
+}
+
+.field::before {
   position: absolute;
-  top: 11px;
-  left: 18px;
+  top: 25%;
+  bottom: 25%;
+  left: var(--sign);
   z-index: 1;
-  color: var(--sand);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
+  width: 1px;
+  background: var(--bar);
+  content: "";
   pointer-events: none;
+}
+
+.icon {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--sign) / 2);
+  z-index: 1;
+  width: 21px;
+  height: 21px;
+  color: var(--cream);
+  pointer-events: none;
+  translate: -50% -50%;
 }
 
 .input {
   display: block;
   width: 100%;
-  height: 64px;
-  padding: 25px 18px 5px;
-  border: 0;
+  height: 48px;
+  padding: 0 12px 0 calc(var(--sign) + 13px);
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
   background: var(--cell);
   color: var(--cream);
-  font: 500 18px/1.2 Archivo, "Segoe UI", sans-serif;
+  font: inherit;
+  font-size: 16px; /* never less: an iPhone zooms the whole page into a smaller one */
   outline: 2px solid transparent;
-  outline-offset: -2px;
+  outline-offset: -1px;
   transition: outline-color 140ms ease-out;
 }
 
+/* The dots of a hidden password, each on its own. */
+.input[type="password"] {
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
 .input::placeholder {
-  color: var(--clay);
-  font-size: clamp(15px, 4.8cqw, 18px); /* whole on the narrowest phone too */
+  color: #cdb8a3;
   font-weight: 400;
+  font-size: clamp(12px, 3.95cqw, 16px); /* whole on the narrowest phone too */
+  letter-spacing: normal;
   opacity: 1;
 }
 
 .input:hover {
-  background: #271610;
+  background: #2d2018;
 }
 
 .input:focus {
@@ -302,7 +340,8 @@
 }
 
 .input[aria-invalid="true"] {
-  outline-color: #d8492a;
+  border-color: #e4573a;
+  outline-color: #e4573a;
 }
 
 /* A saved name and password are filled in by the browser, which paints its own pale box over the night. */
@@ -314,46 +353,61 @@
 }
 
 .withShow {
-  padding-right: 84px;
+  padding-right: 108px;
 }
 
 .show {
   position: absolute;
-  right: 6px;
-  bottom: 3px;
-  padding: 8px 12px;
+  top: 25%;
+  right: 4px;
+  bottom: 25%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  border-left: 1px solid var(--bar);
   color: var(--cream);
   font-size: 15px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
+}
+
+/* The line is short and the place to press is not. */
+.show::after {
+  position: absolute;
+  inset: -12px 0;
+  content: "";
+}
+
+.show svg {
+  width: 21px;
+  height: 21px;
 }
 
 .go {
   display: block;
   width: 100%;
   padding: 0 18px;
-  height: 58px;
-  background: var(--flame);
-  color: var(--ink);
+  height: 50px;
+  border: 1px solid #cb6631;
+  border-radius: var(--round);
+  background: linear-gradient(168deg, #cd632b, #a84c1b 52%, #86310b);
+  color: #fdeedb;
   font-size: 19px;
   font-weight: 700;
-  font-stretch: 108%;
   text-align: center;
-  transition: background-color 140ms ease-out;
 }
 
 .go:hover {
-  background: var(--gold);
+  background: linear-gradient(168deg, #d2672f, #ae501d 52%, #90380e);
 }
 
 .go:disabled {
   cursor: progress;
 }
 
+.slip + .go,
+.row + .go,
 .goAlone {
-  margin-top: 16px;
+  margin-top: 13px;
 }
 
 .quiet {
@@ -363,14 +417,15 @@
   min-height: 46px;
   padding: 0 16px;
   border: 1px solid var(--rule);
+  border-radius: var(--round);
+  background: #17100c;
   color: var(--cream);
   font-size: 15px;
-  font-weight: 600;
-  transition: border-color 140ms ease-out;
+  transition: background-color 140ms ease-out;
 }
 
 .quiet:hover {
-  border-color: var(--sand);
+  background: var(--cell);
 }
 
 .quiet:disabled {
@@ -381,9 +436,22 @@
 .wide {
   justify-content: center;
   width: 100%;
-  min-height: 56px;
-  margin-top: 18px;
+  min-height: 48px;
+  margin-top: 13px;
   font-size: 16px;
+}
+
+/* The fingerprint, the same short line, and the words. */
+.wide svg {
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+}
+
+.wide svg + span {
+  padding-left: 17px;
+  border-left: 1px solid var(--bar);
+  line-height: 24px;
 }
 
 .row {
@@ -391,16 +459,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 10px;
-  margin-top: 16px;
-  font-size: 14px;
+  gap: 8px 10px;
+  margin-top: 9px;
+  font-size: clamp(12px, 3.35cqw, 14px); /* the two of them on one line, as he drew them */
 }
 
 .tick {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 28px;
+  gap: 9px;
+  min-height: 30px;
   cursor: pointer;
 }
 
@@ -409,29 +477,27 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--clay);
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
 }
 
 .boxOn {
-  border-color: var(--flame);
-  background: var(--flame);
-  color: var(--ink);
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
 .link {
   padding: 3px 0;
-  color: var(--cream);
+  color: var(--gold);
   text-decoration: underline;
-  text-decoration-color: var(--clay);
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
 }
 
 .link:hover {
-  color: var(--gold);
-  text-decoration-color: currentcolor;
+  color: #f7b988;
 }
 
 .show:focus-visible,
@@ -444,11 +510,11 @@
 }
 
 .error {
-  margin-top: 16px;
-  padding: 13px 18px 14px;
+  margin-top: 13px;
+  padding: 11px 16px 12px;
+  border-radius: var(--round);
   background: var(--red);
   color: var(--cream);
-  font-weight: 500;
 }
 
 /* --- the second step --- */
@@ -472,6 +538,7 @@
   display: block;
   padding: 12px 14px;
   border: 1px solid var(--rule);
+  border-radius: var(--round);
   background: var(--cell);
   color: var(--gold);
   font: 700 16px/1.5 ui-monospace, Consolas, monospace;
@@ -492,6 +559,7 @@
   margin-top: 16px;
   padding: 16px 18px;
   border: 1px solid var(--rule);
+  border-radius: var(--round);
   background: var(--cell);
 }
 
@@ -506,6 +574,28 @@
   align-items: center;
   justify-content: center;
   margin-top: 26px;
+}
+
+/* The narrowest phones give up a little of their edge for that. */
+@media (max-width: 345px) {
+  .page {
+    --margin: 14px;
+  }
+
+  .row {
+    column-gap: 6px;
+    font-size: 11.5px;
+    letter-spacing: -0.015em;
+  }
+
+  .tick {
+    gap: 6px;
+  }
+
+  .box {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 /* --- from a laptop up: the hall fills the window, the name stands on its floor and the form under its second light --- */
@@ -524,7 +614,8 @@
 
   .stage > * {
     --k: calc(var(--tall) / 941);
-    --form: clamp(360px, 30.5cqw, 500px);
+    --form: clamp(360px, 32cqw, 530px);
+    --u: clamp(0.75px, var(--tall) / 826, 1.15px); /* one of the form's own pixels: all of it stands over the name */
     /* A window narrower than the hall loses a little of its left side and more of its right. */
     --from: min(0px, (100cqw - 1672 * var(--k)) * 0.2);
   }
@@ -582,6 +673,12 @@
     padding: 3dvh 4.2cqw 2dvh;
   }
 
+  /* A refusal has its own line, and the form draws in for it instead of pushing the page into a scroll bar. */
+  .stage > section:has(.error) {
+    --u: clamp(0.68px, var(--tall) / 935, 1.15px);
+    padding-block: 10px 0;
+  }
+
   .form {
     width: var(--form);
     max-width: none;
@@ -594,37 +691,82 @@
     text-align: left;
   }
 
-  .heading,
+  .heading {
+    font-size: min(50 * var(--u), var(--form) / 8.9);
+  }
+
   .heading:has(+ .words) {
-    font-size: clamp(31px, 2.75cqw, 42px);
+    font-size: min(36 * var(--u), var(--form) / 11);
   }
 
   .subheading,
   .words {
-    margin-top: 7px;
-    font-size: 17px;
+    margin-top: calc(4 * var(--u));
+    font-size: max(15px, 19 * var(--u));
   }
 
   .slip {
-    margin-top: 24px;
+    margin-top: calc(22 * var(--u));
+  }
+
+  .cell + .cell {
+    margin-top: calc(17 * var(--u));
   }
 
   .label {
-    top: 12px;
+    margin-bottom: calc(7 * var(--u));
+    font-size: max(14px, 17 * var(--u));
+    line-height: 1.25;
+  }
+
+  .field {
+    --sign: calc(64 * var(--u));
+  }
+
+  .icon,
+  .show svg {
+    width: calc(25 * var(--u));
+    height: calc(25 * var(--u));
   }
 
   .input {
-    height: 68px;
-    padding: 26px 18px 6px;
+    height: calc(58 * var(--u));
+    padding-left: calc(var(--sign) + 18 * var(--u));
+    font-size: max(16px, 18 * var(--u));
   }
 
-  .go {
-    height: 60px;
+  .input::placeholder {
+    font-size: min(var(--form) / 23.5, max(15px, 18 * var(--u)));
+  }
+
+  .withShow {
+    padding-right: calc(66px + 58 * var(--u));
+  }
+
+  .show {
+    font-size: max(15px, 17 * var(--u));
   }
 
   .row {
-    gap: 12px 20px;
-    font-size: 15px;
+    margin-top: calc(13 * var(--u));
+    font-size: min((var(--form) - 46px) / 22.9, max(14px, 16 * var(--u)));
+  }
+
+  .go {
+    height: calc(60 * var(--u));
+    font-size: max(18px, 22 * var(--u));
+  }
+
+  .slip + .go,
+  .row + .go,
+  .goAlone {
+    margin-top: calc(17 * var(--u));
+  }
+
+  .wide {
+    min-height: calc(58 * var(--u));
+    margin-top: calc(17 * var(--u));
+    font-size: max(15px, 18 * var(--u));
   }
 
   /* The step runs from his stone to the form's right edge, and its foot is on the floor 73 above the picture's end. */
