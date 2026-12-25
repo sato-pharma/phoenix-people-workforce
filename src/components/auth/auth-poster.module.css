@@ -196,12 +196,14 @@
   pointer-events: none;
 }
 
-/* The capitals are 440 wide and in the middle; the feathers reach past them. */
+/* The capitals are 440 wide and in the middle; the feathers reach past them. Its shape is said here, for the page to keep its
+   place while it is on the way: the tag knows only the laptop's. */
 .name img {
   display: block;
   width: var(--name);
   max-width: none;
   height: auto;
+  aspect-ratio: 900 / 257;
   margin-left: calc(50% - 0.471 * var(--name));
 }
 
@@ -388,13 +390,15 @@
   outline-color: #e4573a;
 }
 
-/* A saved name and password are filled in by the browser, which paints its own pale box over the wall: told to take a week over
-   it, it never arrives, and the box stays clear. */
+/* A saved name and password are filled in by the browser, which paints its own pale box over the wall. Its colour cannot be
+   refused, so it is given only the letters to lie under, and they cover it. (Told to take a week over it, as it was at first,
+   it still came at once whenever the browser had filled the box before the page was drawn.) */
 .input:-webkit-autofill,
 .input:-webkit-autofill:hover,
 .input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--cream);
-  transition: background-color 604800s;
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
 .withShow {
@@ -859,6 +863,7 @@
      is in the picture. */
   .name img {
     width: 104.26%;
+    aspect-ratio: 1840 / 757;
     margin: -9% 0 calc(73 * var(--k) - 9.31%);
   }
 
