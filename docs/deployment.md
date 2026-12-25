@@ -41,9 +41,10 @@ dies at metadata resolution, **before a single layer is built**, so no layer cac
 `railway redeploy` repeats it verbatim — which it did, 34 seconds after the first retry.
 
 The fix is one line: `public.ecr.aws/docker/library/node`, Docker Hub's own official mirror on AWS
-ECR Public — the same upstream image, the same tags, no anonymous pull limit. Verified from this
-machine before shipping: an anonymous token against `public.ecr.aws` returned **HTTP 200** for the
-`24-alpine` manifest.
+ECR Public — the same upstream image, the same tags. Verified from this machine before shipping: an
+anonymous token against `public.ecr.aws` returned **HTTP 200** for the `24-alpine` manifest. It has a limit
+too, met once so far: on 25 Dec 2026 one worker rebuild died on `toomanyrequests: Rate exceeded`, and the
+attempt that started five seconds later passed. That one is cured by the next attempt, not by the image.
 
 🔴 **The parser cannot see this.** `scripts/check-dockerfile.mjs` is a Dockerfile parser and
 `FROM node:24-alpine` parses perfectly, so rule 8 of `tests/railway-deploy-config.test.ts` pins the
@@ -891,8 +892,8 @@ instead. On a `failure` or `error` status in a `production` environment it sends
 (same `TELEGRAM_BOT_TOKEN` / `TELEGRAM_ALERT_CHAT_ID` as the drift check) with the commit subject, whether
 the deployment had gone live first, whether production now serves a commit that already contains the change
 (a failure a later deploy covered reads "no action"), and the `validate` / `checks` / `release-gate`
-results on that commit. Railway sends several `failure` statuses per deployment, so only the OLDEST one
-alerts. Both steps are `continue-on-error` with their own timeouts — the run's suite sits on the deployment's
+results on that commit. Railway sends several `failure` statuses for one failure, so a failure within six
+minutes of another, with no `success` between them, stays quiet. Both steps are `continue-on-error` with their own timeouts — the run's suite sits on the deployment's
 commit, so it must never go red. Self-test: dispatch the workflow with `test_alert` ticked. Pinned by
 `tests/deploy-failure-alert.test.ts`.
 
@@ -908,8 +909,30 @@ seconds for up to four minutes**, stopping the moment `compare/<deployed>...<liv
 window is **CARRIED** (AGENTS.md §2.3; `verify-shipped.mjs` prints the same word and calls it *"NOT an
 incident, and never a reason to redeploy"*), so **nothing is sent at all** and the reason goes on the run
 page instead of his phone. A deployment that went live and **then** failed still alerts even when its commit
-is serving: that is a crash or a failed health check, not a build. The facts step's budget grew 3 → 8 minutes
+is serving, unless a rebuild of it was running (next paragraph). The facts step's budget grew 3 → 8 minutes
 and the job ceiling 10 → 14, because the test asserts the ceiling sits above the sum of the step budgets.
+
+🔴 **A failed rebuild of a live version is not a crash** (found and fixed 25 Dec 2026, #1631). GitHub keeps ONE
+deployment per commit, so the website, the background worker and every later rebuild of that commit write into the
+same status list. The version went live at 12:48 Cairo; at 12:53 a saved key rebuilt both services. One of the worker's
+two attempts died at the base image (`toomanyrequests: Rate exceeded` from `public.ecr.aws`), the other, five seconds
+behind it, succeeded, and he was sent *"IT HAD GONE LIVE BEFORE IT FAILED … this is a crash"* about a healthy system.
+
+The tell is in the list. A crash follows the `success` directly (4 Nov 2026, `8e61d1047`); a rebuild puts an
+`in_progress` between the two. After a rebuild the step reads `/api/healthz` and `/api/readyz` on **both** addresses,
+every 20 seconds for up to five minutes:
+
+| What it finds | What he gets |
+| --- | --- |
+| Both ready, on this change, started after the rebuild began, steady for a minute | Nothing: another attempt covered it |
+| Both ready, but one still on the copy from before the rebuild | "A REBUILD FAILED, NOTHING IS DOWN", naming that one, because a key or setting just saved is not in use there |
+| Either one not ready, or not on this change | The full alarm, naming which |
+
+Two faults next to it went in the same change. Only the FIRST failure of a deployment ever alerted, and Railway posts no
+`success` for the attempt that covers a failed one, so that version could have crashed later in silence; a repeat is now
+a matter of six minutes (the widest measured gap is 5 min 30 s). And a status history that could not be read was taken
+as "never went live", which hushed it whenever production answered; it now alerts. Clause 9 of the test runs the step's
+own script on eleven replayed histories.
 
 🔴 **The message is posted by a second run, on `main`** (19 Nov 2026, credentials audit, the owner's "fix
 those"). The Telegram pair now lives only in the main-only `main-secrets` environment, and a
