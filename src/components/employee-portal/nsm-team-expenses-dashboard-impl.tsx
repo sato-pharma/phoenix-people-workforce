@@ -509,12 +509,12 @@ export function NsmTeamExpensesDashboard({
           <table className="w-full table-fixed text-sm">
             <colgroup>
               <col className="w-[16%]" />
-              <col className="w-[8%]" />
-              <col className="w-[11%]" />
-              <col className="w-[11%]" />
-              <col className="w-[22%]" />
-              <col className="w-[12%]" />
-              <col className="w-[8%]" />
+              <col className="w-[11.5%]" />
+              <col className="w-[9.5%]" />
+              <col className="w-[11.5%]" />
+              <col className="w-[21%]" />
+              <col className="w-[11.5%]" />
+              <col className="w-[7%]" />
               <col className="w-[12%]" />
             </colgroup>
             <thead>

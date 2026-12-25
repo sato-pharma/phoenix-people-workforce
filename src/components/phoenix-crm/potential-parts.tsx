@@ -55,7 +55,7 @@ export function ProductFigures({ className, none, potential }: { className?: str
   if (products.length === 0) return <span className={cn("font-semibold text-slate-500", className)}>{none}</span>;
   return (
     <span className={cn("@container block min-w-0", className)}>
-      <span className="grid grid-cols-1 gap-x-5 gap-y-0.5 @[15rem]:grid-cols-2">
+      <span className="grid grid-cols-1 gap-x-5 gap-y-0.5 @[18rem]:grid-cols-2">
         {products.map(([family, rx]) => (
           <span className="flex min-w-0 items-baseline justify-between gap-2 font-semibold text-slate-600" key={family}>
             <span className="min-w-0 break-words">{family}</span>

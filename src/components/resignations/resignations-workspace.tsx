@@ -723,12 +723,12 @@ export function ResignationsWorkspace({
                 </colgroup>
               ) : (
                 <colgroup>
-                  <col className="w-[24%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[23%]" />
+                  <col className="w-[11.2%]" />
                   <col className="w-[11%]" />
                   <col className="w-[8%]" />
                   <col className="w-[12%]" />
-                  <col className="w-[15%]" />
+                  <col className="w-[14.8%]" />
                   <col className="w-[20%]" />
                 </colgroup>
               )

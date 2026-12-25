@@ -420,13 +420,13 @@ export function ManagerEngagementView({ report }: { report: ManagerCvEngagementR
             <div className="hidden md:block">
               <table className="hidden w-full table-fixed text-sm md:table" data-portal-desktop-table>
                 <colgroup>
-                  <col className="w-[30%]" />
-                  <col className="w-[24%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[22.5%]" />
+                  <col className="w-[20.5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[10.5%]" />
                   <col className="w-[11%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[5%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[10.5%]" />
                 </colgroup>
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-phx-2xs uppercase tracking-[0.12em]">

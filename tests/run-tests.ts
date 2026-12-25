@@ -3674,6 +3674,8 @@ import { runPagedListTests } from "./paged-list.test.ts";
 
 import { runPageNotFoundTests } from "./page-not-found.test.ts";
 import { runAdminCommandCenterBoardTests } from "./admin-command-center-board.test.ts";
+import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
+
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14315,6 +14317,7 @@ await runTest("an applicant's email address that cannot receive mail (24 Dec 202
 await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
 await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
 await runTest("the admin Command Center: one feather for every seat with the open ones at the wing tips, a person on probation is counted once, no door is offered twice, and what waits comes first on plain white", runAdminCommandCenterBoardTests);
+await runTest("no desktop table cuts a heading inside a word on a laptop: every fixed column holds its longest word at the size both shells force", runTableHeadingsKeepWordsWholeTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

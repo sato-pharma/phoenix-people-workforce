@@ -986,8 +986,8 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                   <col className="w-[18%]" />
                   <col className="w-[18%]" />
                   <col className="w-[20%]" />
-                  <col className="w-[22%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[10%]" />
                   <col className="w-[14%]" />
                 </colgroup>
               }

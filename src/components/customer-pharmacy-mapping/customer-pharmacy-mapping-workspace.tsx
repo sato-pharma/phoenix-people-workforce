@@ -328,7 +328,7 @@ export function CustomerPharmacyMappingWorkspace() {
         </p>
       ) : (
         <>
-          <CrmTable columns={["26%", "17%", "17%", "9%", "9%", "8%", "14%"]}>
+          <CrmTable columns={["23%", "16.5%", "16.5%", "11.8%", "10.1%", "8.1%", "14%"]}>
             <thead>
               <tr className="bg-slate-900 text-left text-phx-xs font-bold uppercase tracking-[0.1em] text-white">
                 <th className="px-3 py-2.5">Customer</th>

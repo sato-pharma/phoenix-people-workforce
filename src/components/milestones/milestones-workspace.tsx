@@ -1341,8 +1341,8 @@ export function MilestonesWorkspace({
             {/* Desktop: a fixed table. Mobile: cards. */}
             <table className="hidden w-full table-fixed border-collapse sm:table">
               <colgroup>
-                <col style={{ width: "7%" }} />
-                <col style={{ width: "43%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "42%" }} />
                 <col style={{ width: "22%" }} />
                 <col style={{ width: "28%" }} />
               </colgroup>

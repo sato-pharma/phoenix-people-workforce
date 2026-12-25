@@ -496,15 +496,15 @@ export function EmployeeProbationDashboard({
           breakpoint="lg"
           cols={
             <colgroup>
-              <col className="w-[18%]" />
+              <col className="w-[16.5%]" />
               <col className="w-[11%]" />
               <col className="w-[12%]" />
               <col className="w-[9%]" />
               <col className="w-[9%]" />
               <col className="w-[8%]" />
-              <col className="w-[8%]" />
+              <col className="w-[11.5%]" />
               <col className="w-[10%]" />
-              <col className="w-[15%]" />
+              <col className="w-[13%]" />
             </colgroup>
           }
         >

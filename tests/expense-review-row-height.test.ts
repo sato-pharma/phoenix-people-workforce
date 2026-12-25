@@ -37,9 +37,9 @@ export function runExpenseReviewRowHeightTests() {
   // All five of them, because a table row is as tall as its tallest cell: leave one at py-3 and the
   // other four save nothing at all. That is the same class of mistake as optimising the wrong column.
   const reviewRowCells = [
-    'className="min-w-0 break-words border-b border-slate-100 px-3 py-2 align-top group-hover:bg-phx-accent-soft"',
-    '"min-w-0 break-words border-b border-slate-100 px-3 py-2 align-top text-xs group-hover:bg-phx-accent-soft"',
-    '"min-w-0 border-b border-slate-100 px-3 py-2 align-top group-hover:bg-phx-accent-soft"',
+    'className="min-w-0 break-words border-b border-slate-100 px-2 py-2 align-top group-hover:bg-phx-accent-soft"',
+    '"min-w-0 break-words border-b border-slate-100 px-2 py-2 align-top text-xs group-hover:bg-phx-accent-soft"',
+    '"min-w-0 border-b border-slate-100 px-2 py-2 align-top group-hover:bg-phx-accent-soft"',
   ];
   for (const cell of reviewRowCells) {
     assert.ok(
@@ -49,9 +49,9 @@ export function runExpenseReviewRowHeightTests() {
     );
   }
   assert.equal(
-    (source.match(/px-3 py-2 align-top/g) ?? []).length,
+    (source.match(/px-2 py-2 align-top/g) ?? []).length,
     3,
-    "exactly three review-row cells take px-3 py-2 — the Employee cell, the merged-fact cell and " +
+    "exactly three review-row cells take px-2 py-2 — the Employee cell, the merged-fact cell and " +
       "the HR Decision cell",
   );
 
@@ -69,7 +69,7 @@ export function runExpenseReviewRowHeightTests() {
   // A column heading is read once; a row is read 489 times. Shrinking the header buys one row's worth
   // of pixels and costs the heading its breathing room, so the two are deliberately different.
   assert.equal(
-    (source.match(/bg-phx-paper px-3 py-3/g) ?? []).length,
+    (source.match(/bg-phx-paper px-2 py-3/g) ?? []).length,
     3,
     "the three review-table <th>s keep py-3 — only the body rows were tightened",
   );
