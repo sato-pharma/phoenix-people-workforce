@@ -85,7 +85,8 @@ import {
   getDirectOrderPharmacyValidationForRequest,
   loadDirectOrderVenueFieldEvidence,
 } from "@/lib/direct-orders/pharmacy-validation";
-import { loadDirectOrderVenueValidationPhotos } from "@/lib/direct-orders/venue-validation-photos";
+import { findMarketingPharmacyIds, loadDirectOrderVenueValidationPhotos } from "@/lib/direct-orders/venue-validation-photos";
+import { loadDirectOrderReceiptPanel } from "@/lib/direct-orders/receipt-books";
 import { loadSamePharmacyFlagForDirectOrder } from "@/lib/direct-orders/same-pharmacy-cross-use-loader";
 import { directOrderFieldEvidenceGap } from "@/lib/direct-orders/field-evidence-gap";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
@@ -246,6 +247,8 @@ import {
   assertDirectOrderMayBeRaised,
   assertPaymentStandingAllowsFinalApproval,
   assertRequesterHasNoLateReceipts,
+  loadDirectOrderPaymentStandingNotice,
+  type PaymentStandingNotice,
 } from "@/lib/direct-orders/payment-standing";
 import {
   approvedStepActors,
@@ -956,8 +959,13 @@ async function loadDistributorNames(): Promise<Map<string, string>> {
 
 /** Populate `distributorCodes` on each pharmacy from the child table (+ distributor names). */
 async function attachDistributorCodes(pharmacies: DirectOrderPharmacy[]): Promise<void> {
-  const ids = pharmacies.map((pharmacy) => pharmacy.id);
-  if (ids.length === 0) return;
+  if (pharmacies.length === 0) return;
+  const byPharmacy = await loadDistributorCodesByPharmacy(pharmacies.map((pharmacy) => pharmacy.id));
+  for (const pharmacy of pharmacies) pharmacy.distributorCodes = byPharmacy.get(pharmacy.id) ?? [];
+}
+
+/** pharmacy id → its distributor pairs, names included. */
+async function loadDistributorCodesByPharmacy(ids: string[]): Promise<Map<string, DirectOrderPharmacyDistributorCode[]>> {
   const supabase = getSupabaseAdmin();
   // PostgREST folds every .in() value into the request URL; an unbatched array of a few hundred
   // ids can push the URL past undici's ~16KB header limit and throw "TypeError: fetch failed" /
@@ -988,7 +996,7 @@ async function attachDistributorCodes(pharmacies: DirectOrderPharmacy[]): Promis
     });
     byPharmacy.set(pharmacyId, list);
   }
-  for (const pharmacy of pharmacies) pharmacy.distributorCodes = byPharmacy.get(pharmacy.id) ?? [];
+  return byPharmacy;
 }
 
 /**
@@ -5677,11 +5685,13 @@ export async function getDirectOrderRequest(
   // 22P02 invalid-uuid error and a crashed page (System Audit APP-518F5E21 / APP-39BE50BC).
   if (!isUuid(requestId)) return null;
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.from("direct_order_requests").select("*").eq("id", requestId).maybeSingle();
+  const [{ data, error }, steps] = await Promise.all([
+    supabase.from("direct_order_requests").select("*").eq("id", requestId).maybeSingle(),
+    loadSteps(requestId),
+  ]);
   if (error) throw error;
   if (!data) return null;
   const request = mapRequestRow(data as Record<string, unknown>);
-  const steps = await loadSteps(request.id);
   // Scope guard lives here, at the single read choke point, so every current and future caller
   // inherits it. Returns null (same as "no such request") rather than throwing, so an out-of-scope
   // id cannot be used to probe which request ids exist.
@@ -5852,15 +5862,22 @@ async function loadPharmaciesByIds(pharmacyIds: string[]): Promise<Map<string, D
   if (ids.length === 0) return map;
   const supabase = getSupabaseAdmin();
   const data: Array<Record<string, unknown>> = [];
-  for (let i = 0; i < ids.length; i += 100) {
-    const batch = ids.slice(i, i + 100);
-    const { data: rows, error } = await supabase.from("direct_order_pharmacies").select("*").in("id", batch);
-    if (error) throw error;
-    data.push(...((rows ?? []) as Array<Record<string, unknown>>));
+  // The codes are asked for by the same ids, so they are read beside the pharmacies, never after them.
+  const [codesByPharmacy] = await Promise.all([
+    loadDistributorCodesByPharmacy(ids),
+    (async () => {
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100);
+        const { data: rows, error } = await supabase.from("direct_order_pharmacies").select("*").in("id", batch);
+        if (error) throw error;
+        data.push(...((rows ?? []) as Array<Record<string, unknown>>));
+      }
+    })(),
+  ]);
+  for (const pharmacy of data.map(mapPharmacyRow)) {
+    pharmacy.distributorCodes = codesByPharmacy.get(pharmacy.id) ?? [];
+    map.set(pharmacy.id, pharmacy);
   }
-  const pharmacies = data.map(mapPharmacyRow);
-  await attachDistributorCodes(pharmacies);
-  for (const pharmacy of pharmacies) map.set(pharmacy.id, pharmacy);
   return map;
 }
 
@@ -6533,19 +6550,21 @@ export type DirectOrderHistoryVisibility = {
 };
 
 async function resolveHistoryVisibility(access: AccessContext): Promise<DirectOrderHistoryVisibility> {
-  const lineName = await resolveDirectOrderRequesterLineName(access);
-  const products = await listSourceOfSalesProducts();
-  // A failed read withholds every month from the floor up and says so: never a reason the approval
-  // screen fails to open, and never a reason to show a month that may not be published.
-  const publishedKeys = readsUnpublishedSalesTools(access)
-    ? null
-    : await loadSalesReleaseKeys().catch((error: unknown) => {
-        logError("Direct order retail months could not be checked", {
-          labels: { event: "direct_order_retail_months_failed" },
-          error,
-        });
-        return new Set<string>();
-      });
+  const [lineName, products, publishedKeys] = await Promise.all([
+    resolveDirectOrderRequesterLineName(access),
+    listSourceOfSalesProducts(),
+    // A failed read withholds every month from the floor up and says so: never a reason the approval
+    // screen fails to open, and never a reason to show a month that may not be published.
+    readsUnpublishedSalesTools(access)
+      ? null
+      : loadSalesReleaseKeys().catch((error: unknown) => {
+          logError("Direct order retail months could not be checked", {
+            labels: { event: "direct_order_retail_months_failed" },
+            error,
+          });
+          return new Set<string>();
+        }),
+  ]);
   const lineByCode = new Map<string, string>();
   for (const product of products) {
     const code = String((product as { productCode?: string }).productCode ?? "").trim();
@@ -6700,33 +6719,204 @@ async function loadPharmacyRetailHistory(
   }
 }
 
+/** An order its viewer was already proved to reach, with its lines on their way. */
+type OpenedDirectOrder = {
+  request: DirectOrderRequest;
+  steps: DirectOrderStepState[];
+  items: Promise<DirectOrderRequestItem[]>;
+};
+
+/**
+ * The approver's reason for sending it back. Loaded ONLY for a returned order, and read from the
+ * events table rather than the approval step: the decision RPC writes `decision_comment` only
+ * when the step moves to approved/rejected, so a RETURN leaves no reason on the step at all.
+ * Without this the requester is told to "fix and resubmit" with no way to see what to fix.
+ */
+async function loadDirectOrderReturnEvent(
+  request: DirectOrderRequest,
+): Promise<{ message: string; actorHrId: string | null; createdAt: string } | null> {
+  if (request.status !== "returned") return null;
+  const { data } = await getSupabaseAdmin()
+    .from("direct_order_events")
+    .select("message, actor_hr_id, created_at")
+    .eq("request_id", request.id)
+    .eq("event_type", "return")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const row = data as { message?: string | null; actor_hr_id?: string | null; created_at?: string } | null;
+  return row?.message ? { message: row.message, actorHrId: row.actor_hr_id ?? null, createdAt: row.created_at ?? "" } : null;
+}
+
+/**
+ * The order's payment history (19 Nov 2026), from its own collection events: every one carries the total it
+ * replaced and the total it wrote, so each instalment and its date can be shown. Only approved orders can hold
+ * a collection, so nothing is read for any other. A failed read shows no history; it never fails the window.
+ */
+async function loadDirectOrderCollectionHistory(
+  request: DirectOrderRequest,
+): Promise<ReturnType<typeof buildDirectOrderCollectionHistory>> {
+  if (request.status !== "approved" && request.paidAmount == null) return [];
+  const { data, error } = await getSupabaseAdmin()
+    .from("direct_order_events")
+    .select("event_type, created_at, actor_hr_id, metadata")
+    .eq("request_id", request.id)
+    .in("event_type", ["collection_recorded", "collection_cleared"])
+    .order("created_at", { ascending: true });
+  if (error) {
+    logError("Direct orders: the payment history could not be read", {
+      error,
+      labels: { event: "direct_order_collection_history_failed", requestId: request.id },
+    });
+    return [];
+  }
+  return buildDirectOrderCollectionHistory(
+    (data ?? []) as Array<{
+      event_type: string | null;
+      created_at: string | null;
+      actor_hr_id: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  );
+}
+
+/** The territory the evidence photo's own pin falls in, or why it could not be said. */
+async function resolveDirectOrderPhotoTerritory(
+  evidence: { capturedLatitude: number | null; capturedLongitude: number | null } | null,
+): Promise<{
+  photoTerritory: DirectOrderPhotoTerritory | null;
+  photoPinUnresolved: "brick_map_unavailable" | "no_brick_near" | null;
+}> {
+  const photoLat = evidence?.capturedLatitude ?? null;
+  const photoLon = evidence?.capturedLongitude ?? null;
+  if (photoLat === null || photoLon === null) return { photoTerritory: null, photoPinUnresolved: null };
+  // `loadBrickCentroids` answers [] when the read fails, and about 700 bricks carry a centre, so an
+  // empty list is the map not loading — said as such, never as a request with no GPS photo.
+  const centroids = await loadBrickCentroids();
+  const point = centroids.length > 0 ? resolveBrickForPoint(photoLat, photoLon, centroids) : null;
+  if (!point) return { photoTerritory: null, photoPinUnresolved: centroids.length === 0 ? "brick_map_unavailable" : "no_brick_near" };
+  return {
+    photoTerritory: {
+      brickId: point.brickId,
+      brickName: point.brickName,
+      areaCode: point.areaCode,
+      areaName: point.areaName,
+      distanceKm: point.distanceKm,
+    },
+    photoPinUnresolved: null,
+  };
+}
+
+/**
+ * Everything the two order pages (portal and admin) read, asked for together: the detail, the delivery
+ * receipt (owner, 26 Nov 2026: "Build the check") and, while the order is still being decided, what the
+ * pharmacy owes (owner, 27 Nov 2026). 🔴 The scope check answers FIRST: an order out of this viewer's reach
+ * is all nulls, and neither the receipt nor the debt is read for it.
+ */
+export async function loadDirectOrderPage(
+  access: AccessContext,
+  requestId: string,
+): Promise<{
+  detail: DirectOrderApprovalDetail | null;
+  receiptPanel: Awaited<ReturnType<typeof loadDirectOrderReceiptPanel>>;
+  paymentNotice: PaymentStandingNotice | null;
+}> {
+  const opened = await getDirectOrderRequest(access, requestId);
+  if (!opened) return { detail: null, receiptPanel: null, paymentNotice: null };
+  const { request } = opened;
+  const items = loadDirectOrderItems(request.id);
+  const [detail, receiptPanel, paymentNotice] = await Promise.all([
+    getDirectOrderApprovalDetail(access, requestId, { ...opened, items }),
+    loadDirectOrderReceiptPanel(access, request.id),
+    items.then((lines) =>
+      loadDirectOrderPaymentStandingNotice({
+        requestId: request.id,
+        status: request.status,
+        pharmacyId: request.pharmacyId,
+        productCodes: lines.map((line) => line.productCode),
+        isReversal: Boolean(request.reversalOfRequestId),
+      }),
+    ),
+  ]);
+  return { detail, receiptPanel, paymentNotice };
+}
+
+/**
+ * The order's detail. Once the viewer is known to reach the order, every read starts as soon as the one it
+ * really needs has answered (owner, 25 Dec 2026: "Fix direct order page"): asked one after another, one order
+ * waited 14 to 23 times in a row and took 3 to 8 seconds to open.
+ *
+ * 🔴 All of them sit in the ONE `Promise.all` below. A read started above it and awaited after it would, on a
+ * failure, end the process as an unhandled rejection. Nothing here is read before the scope check answers.
+ *
+ * `opened` is `loadDirectOrderPage`'s own: the order it already proved this viewer may see.
+ */
 export async function getDirectOrderApprovalDetail(
   access: AccessContext,
   requestId: string,
+  opened?: OpenedDirectOrder,
 ): Promise<DirectOrderApprovalDetail | null> {
-  const loaded = await getDirectOrderRequest(access, requestId);
+  const loaded = opened ?? (await getDirectOrderRequest(access, requestId));
   if (!loaded) return null;
   const { request, steps } = loaded;
-  const [nameOf, pharmacies, caps, items] = await Promise.all([
-    nameLookup(),
-    loadPharmaciesByIds([request.pharmacyId]),
-    loadDirectOrderCaps(),
-    // In the same round trip as the rest — an approver cannot decide without the lines, so
-    // fetching them later would only move the wait.
-    loadDirectOrderItems(request.id),
-  ]);
-  const pharmacy = pharmacies.get(request.pharmacyId) ?? null;
+  // Whether anyone ever stood in front of this venue (owner, 2026-09-29). Asked of the VENUE, not of
+  // the order's own claim — that one is the most recent, and a venue captured in the field earlier
+  // would read as uncaptured. Never the render gate on `pharmacyEvidence`: the loudest case in
+  // production is a venue with no validation row at all.
+  //
+  // APPROVER-ONLY, never the portal and never the order's own requester (his ruling the same day).
+  // Decided BEFORE the read, so a withheld line costs the rep's page nothing and the fact never
+  // enters his payload — withheld here, not hidden on the screen.
+  const showFieldEvidenceGap = canViewDirectOrderFieldEvidenceGap({
+    viewerHrId: access.hrId,
+    requesterHrId: request.requesterHrId,
+    navigationMode: resolveNavigationMode(access),
+  });
+  // The reads others wait for. Each is awaited inside the `Promise.all` too, so none is left on its own.
+  const namesRead = nameLookup();
+  const pharmacyRead = loadPharmaciesByIds([request.pharmacyId]).then((found) => found.get(request.pharmacyId) ?? null);
+  // An approver cannot decide without the lines, so fetching them later would only move the wait.
+  const itemsRead = opened?.items ?? loadDirectOrderItems(request.id);
   // Confidentiality + line scoping for THIS viewer, resolved once and handed to both history
   // loaders. Server-side by design: a component filter would leave the data in the payload.
-  const historyVisibility = await resolveHistoryVisibility(access);
-  // Geography names and the area's medical rep are resolved HERE, at the single choke point
-  // every approval surface reads, rather than in the components — which is why both of them
-  // used to print raw brick/area codes.
-  const [geoMaps, rep, pharmacyHistory, retail, productPrices] = await Promise.all([
+  const visibilityRead = resolveHistoryVisibility(access);
+  const evidenceRead = getDirectOrderPharmacyValidationForRequest(request.id, request.pharmacyId);
+  // The venue's marketing pharmacies, searched once for the photos and the same-pharmacy flag.
+  const marketingPharmacyIds = findMarketingPharmacyIds(request.pharmacyId);
+  const [
+    nameOf,
+    pharmacy,
+    items,
+    rawEvidence,
+    caps,
+    geoMaps,
+    rep,
+    pharmacyHistory,
+    retail,
+    productPrices,
+    pharmacyFieldEvidenceGap,
+    venueValidationPhotos,
+    samePharmacyMarketingRequests,
+    { invoiceExpected, orderInvoice },
+    returnEvent,
+    collections,
+    possibleDistributorMatches,
+    { photoTerritory, photoPinUnresolved },
+  ] = await Promise.all([
+    namesRead,
+    pharmacyRead,
+    itemsRead,
+    evidenceRead,
+    loadDirectOrderCaps(),
+    // Geography names and the area's medical rep are resolved HERE, at the single choke point
+    // every approval surface reads, rather than in the components — which is why both of them
+    // used to print raw brick/area codes.
     loadDirectOrderGeoNames(),
-    resolveAreaRep({ line: request.line, areaCode: pharmacy?.areaCode ?? null }, { nameOf }),
-    loadPharmacyOrderHistory(pharmacy, request.id, historyVisibility),
-    loadPharmacyRetailHistory(pharmacy, historyVisibility),
+    Promise.all([namesRead, pharmacyRead]).then(([nameOf, pharmacy]) =>
+      resolveAreaRep({ line: request.line, areaCode: pharmacy?.areaCode ?? null }, { nameOf }),
+    ),
+    Promise.all([pharmacyRead, visibilityRead]).then(([pharmacy, visibility]) => loadPharmacyOrderHistory(pharmacy, request.id, visibility)),
+    Promise.all([pharmacyRead, visibilityRead]).then(([pharmacy, visibility]) => loadPharmacyRetailHistory(pharmacy, visibility)),
     // The product's CURRENT prices, so the window can distinguish "never entered" from
     // "entered, but not the basis for this deal" — a discount order otherwise reported a
     // pharmacy price of "not set" for a product that had one.
@@ -6735,7 +6925,60 @@ export async function getDirectOrderApprovalDetail(
       .select("pharmacy_price, public_price")
       .eq("product_code", request.productCode)
       .maybeSingle(),
+    showFieldEvidenceGap ? loadDirectOrderVenueFieldEvidence(request.pharmacyId).then(directOrderFieldEvidenceGap) : null,
+    // EVERY validation photo of the venue — its Direct Order claims, its marketing pharmacy and the
+    // marketing customers validated there — each with its full captured details (owner, 2026-10-21:
+    // "never hide a picture if available"). Ungated like pharmacyEvidence: anyone who may open the
+    // order is deciding on the same venue. Never throws.
+    loadDirectOrderVenueValidationPhotos(request.pharmacyId, marketingPharmacyIds),
+    // Same pharmacy, same person, BOTH modules (owner, 2026-10-28): the requester's live marketing
+    // requests for this venue, flagged to every rung of the chain, the CEO included — a direct order
+    // already carries its bonus or discount, so a marketing request on top pays the pharmacy twice.
+    // Only when a line is above its product's normal deal (Ivyronc over 20% bonus, Lacto Advanced over
+    // 15% discount, Guamusin over 10% bonus) — a normal order reads nothing. Flagged, never blocked.
+    // Never throws.
+    Promise.all([namesRead, pharmacyRead, itemsRead]).then(([nameOf, pharmacy, items]) =>
+      loadSamePharmacyFlagForDirectOrder({
+        orderId: request.id,
+        lines: items,
+        marketingRequestId: request.marketingRequestId,
+        pharmacyId: request.pharmacyId,
+        pharmacyName: pharmacy?.pharmacyName ?? null,
+        requesterHrId: request.requesterHrId,
+        requesterName: nameOf(request.requesterHrId) ?? null,
+        marketingPharmacyIds,
+      }),
+    ),
+    // The invoice the rep used (owner, 2026-09-14). "Expected" is a NEW pharmacy with a distributor
+    // account — exactly what the SFE Manager confirms on this order — so a missing invoice is said out
+    // loud there instead of reading as nothing to see.
+    pharmacyRead.then(async (pharmacy) => {
+      const invoiceExpected = pharmacy?.verificationStatus === "pending_review" && venueRequiresDistributorCode(pharmacy.venueType);
+      return { invoiceExpected, orderInvoice: await loadDirectOrderRequestInvoice(request, { countRequesterSlots: invoiceExpected }) };
+    }),
+    loadDirectOrderReturnEvent(request),
+    loadDirectOrderCollectionHistory(request),
+    // Ownership MUST be resolved here, not skipped as a read-path economy. Auto-link runs at
+    // registration and at submit, so a candidate still sitting unlinked was refused on purpose — and
+    // "owned by another Phoenix pharmacy" is both the most likely refusal and the only one invisible
+    // from the row itself. Without it the panel prints "Phoenix did not link it automatically" and
+    // then cannot say why, which is exactly the "Not flagged" failure this screen was rewritten to
+    // kill. Naming the holder is also the finding: it is how the duplicate registration surfaces.
+    pharmacyRead.then(async (pharmacy) => {
+      if ((pharmacy?.distributorCodes?.length ?? 0) > 0) return [];
+      const rawMatches = await findPossibleDistributorMatchesByPharmacyName(pharmacy?.pharmacyName);
+      return pharmacy ? attachCandidateOwnership(pharmacy.id, rawMatches) : rawMatches;
+    }),
+    // THE PHOTO IS THE PRIMARY SOURCE OF TRUST (owner, 2026-10-18). The territory the live evidence
+    // photo's own pin falls in is read from the SAME brick centres the evidence stamp uses, so the
+    // panel can never disagree with the words printed on the photo. Read from the raw row — the
+    // adjudicator-facing note is stripped for some viewers, the coordinates are not that note.
+    evidenceRead.then((evidence) => resolveDirectOrderPhotoTerritory(evidence)),
   ]);
+  const collectionHistory: DirectOrderApprovalDetail["collectionHistory"] = collections.map((entry) => ({
+    ...entry,
+    byName: entry.byHrId ? nameOf(entry.byHrId) ?? entry.byHrId : null,
+  }));
   const priceRow = productPrices.data as { pharmacy_price?: number | null; public_price?: number | null } | null;
   const active = resolveActiveStep(steps);
   const canAct = request.status === "pending_approval" && viewerCanActOnStep(access, active);
@@ -6749,60 +6992,13 @@ export async function getDirectOrderApprovalDetail(
     steps,
   });
 
-  // Fetched AFTER the block above, deliberately: a fixed-window source-text test
-  // (direct-orders-approval-detail-names.test.ts) looks for loadDirectOrderGeoNames(/
-  // resolveAreaRep( within the first ~2200 characters of this function's body, and inserting
-  // earlier would push those past it for no reason. Null for the common case — most orders never
-  // touch the held/validation lane. AI note stripped for the requester's own view (owner rule,
-  // 2026-08-08): they see their own photo/GPS, not the adjudicator-facing reading of it.
-  const rawEvidence = await getDirectOrderPharmacyValidationForRequest(request.id, request.pharmacyId);
+  // AI note stripped for the requester's own view (owner rule, 2026-08-08): they see their own
+  // photo/GPS, not the adjudicator-facing reading of it. Null for the common case — most orders never
+  // touch the held/validation lane.
   const pharmacyEvidence =
     rawEvidence && !canViewDirectOrderEvidenceAiNote(access.hrId, request)
       ? { ...rawEvidence, evidenceCheck: null }
       : rawEvidence;
-  // Whether anyone ever stood in front of this venue (owner, 2026-09-29). Asked of the VENUE, not of
-  // the single row above — that one is the most recent claim, and a venue captured in the field
-  // earlier would read as uncaptured. Never the render gate on `pharmacyEvidence`: the loudest case
-  // in production is a venue with no validation row at all.
-  //
-  // APPROVER-ONLY, never the portal and never the order's own requester (his ruling the same day).
-  // Decided BEFORE the read, so a withheld line costs the rep's page nothing and the fact never
-  // enters his payload — withheld here, not hidden on the screen.
-  const showFieldEvidenceGap = canViewDirectOrderFieldEvidenceGap({
-    viewerHrId: access.hrId,
-    requesterHrId: request.requesterHrId,
-    navigationMode: resolveNavigationMode(access),
-  });
-  const pharmacyFieldEvidenceGap = showFieldEvidenceGap
-    ? directOrderFieldEvidenceGap(await loadDirectOrderVenueFieldEvidence(request.pharmacyId))
-    : null;
-  // EVERY validation photo of the venue — its Direct Order claims, its marketing pharmacy and the
-  // marketing customers validated there — each with its full captured details (owner, 2026-10-21:
-  // "never hide a picture if available"). Ungated like pharmacyEvidence above: anyone who may open
-  // the order is deciding on the same venue. Never throws.
-  // Same pharmacy, same person, BOTH modules (owner, 2026-10-28): the requester's live marketing
-  // requests for this venue, flagged to every rung of the chain, the CEO included — a direct order
-  // already carries its bonus or discount, so a marketing request on top pays the pharmacy twice.
-  // Only when a line is above its product's normal deal (Ivyronc over 20% bonus, Lacto Advanced over
-  // 15% discount, Guamusin over 10% bonus) — a normal order reads nothing. Flagged, never blocked.
-  // Never throws.
-  const [venueValidationPhotos, samePharmacyMarketingRequests] = await Promise.all([
-    loadDirectOrderVenueValidationPhotos(request.pharmacyId),
-    loadSamePharmacyFlagForDirectOrder({
-      orderId: request.id,
-      lines: items,
-      marketingRequestId: request.marketingRequestId,
-      pharmacyId: request.pharmacyId,
-      pharmacyName: pharmacy?.pharmacyName ?? null,
-      requesterHrId: request.requesterHrId,
-      requesterName: nameOf(request.requesterHrId) ?? null,
-    }),
-  ]);
-  // The invoice the rep used (owner, 2026-09-14). "Expected" is a NEW pharmacy with a distributor
-  // account — exactly what the SFE Manager confirms on this order — so a missing invoice is said out
-  // loud there instead of reading as nothing to see.
-  const invoiceExpected = pharmacy?.verificationStatus === "pending_review" && venueRequiresDistributorCode(pharmacy.venueType);
-  const orderInvoice = await loadDirectOrderRequestInvoice(request, { countRequesterSlots: invoiceExpected });
   // Mirrors attachDirectOrderInvoice's own guard — if these disagree, the control appears for someone
   // the server refuses, or (as happened) is withheld from someone the server accepts. NOT gated on
   // invoiceExpected (owner, 2026-09-14): AI-0014's order stood on a pharmacy verified days earlier, so
@@ -6816,67 +7012,6 @@ export async function getDirectOrderApprovalDetail(
       activeStepConfirmsPharmacy: active ? isPharmacyConfirmingStep(active) : false,
     });
 
-  // The approver's reason for sending it back. Loaded ONLY for a returned order, and read from the
-  // events table rather than the approval step: the decision RPC writes `decision_comment` only
-  // when the step moves to approved/rejected, so a RETURN leaves no reason on the step at all.
-  // Without this the requester is told to "fix and resubmit" with no way to see what to fix.
-  let returnEvent: { message: string; actorHrId: string | null; createdAt: string } | null = null;
-  if (request.status === "returned") {
-    const { data: returnRow } = await getSupabaseAdmin()
-      .from("direct_order_events")
-      .select("message, actor_hr_id, created_at")
-      .eq("request_id", request.id)
-      .eq("event_type", "return")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const row = returnRow as { message?: string | null; actor_hr_id?: string | null; created_at?: string } | null;
-    if (row?.message) {
-      returnEvent = {
-        message: row.message,
-        actorHrId: row.actor_hr_id ?? null,
-        createdAt: row.created_at ?? "",
-      };
-    }
-  }
-  // The order's payment history (19 Nov 2026), from its own collection events: every one carries the total it
-  // replaced and the total it wrote, so each instalment and its date can be shown. Only approved orders can hold
-  // a collection, so nothing is read for any other. A failed read shows no history; it never fails the window.
-  let collectionHistory: DirectOrderApprovalDetail["collectionHistory"] = [];
-  if (request.status === "approved" || request.paidAmount != null) {
-    const { data: collectionRows, error: collectionError } = await getSupabaseAdmin()
-      .from("direct_order_events")
-      .select("event_type, created_at, actor_hr_id, metadata")
-      .eq("request_id", request.id)
-      .in("event_type", ["collection_recorded", "collection_cleared"])
-      .order("created_at", { ascending: true });
-    if (collectionError) {
-      logError("Direct orders: the payment history could not be read", {
-        error: collectionError,
-        labels: { event: "direct_order_collection_history_failed", requestId: request.id },
-      });
-    } else {
-      collectionHistory = buildDirectOrderCollectionHistory(
-        (collectionRows ?? []) as Array<{
-          event_type: string | null;
-          created_at: string | null;
-          actor_hr_id: string | null;
-          metadata: Record<string, unknown> | null;
-        }>,
-      ).map((entry) => ({ ...entry, byName: entry.byHrId ? nameOf(entry.byHrId) ?? entry.byHrId : null }));
-    }
-  }
-  const rawMatches =
-    (pharmacy?.distributorCodes?.length ?? 0) === 0
-      ? await findPossibleDistributorMatchesByPharmacyName(pharmacy?.pharmacyName)
-      : [];
-  // Ownership MUST be resolved here, not skipped as a read-path economy. Auto-link runs at
-  // registration and at submit, so a candidate still sitting unlinked was refused on purpose — and
-  // "owned by another Phoenix pharmacy" is both the most likely refusal and the only one invisible
-  // from the row itself. Without it the panel prints "Phoenix did not link it automatically" and
-  // then cannot say why, which is exactly the "Not flagged" failure this screen was rewritten to
-  // kill. Naming the holder is also the finding: it is how the duplicate registration surfaces.
-  const possibleDistributorMatches = pharmacy ? await attachCandidateOwnership(pharmacy.id, rawMatches) : rawMatches;
   const autoLinkRefusal =
     possibleDistributorMatches.length > 0
       ? (() => {
@@ -6903,30 +7038,6 @@ export async function getDirectOrderApprovalDetail(
   // — answering the less important half of the question and hiding that the brick agrees too.
   const masterBrickId = resolvedPair?.mappedBrickId ?? candidate?.brickId ?? null;
   const masterAreaCode = resolvedPair?.mappedAreaCode ?? candidate?.areaCode ?? null;
-  // THE PHOTO IS THE PRIMARY SOURCE OF TRUST (owner, 2026-10-18). The territory the live evidence
-  // photo's own pin falls in is read from the SAME brick centres the evidence stamp uses, so the
-  // panel can never disagree with the words printed on the photo. Read from the raw row — the
-  // adjudicator-facing note is stripped for some viewers, the coordinates are not that note.
-  let photoTerritory: DirectOrderPhotoTerritory | null = null;
-  let photoPinUnresolved: "brick_map_unavailable" | "no_brick_near" | null = null;
-  const photoLat = rawEvidence?.capturedLatitude ?? null;
-  const photoLon = rawEvidence?.capturedLongitude ?? null;
-  if (photoLat !== null && photoLon !== null) {
-    // `loadBrickCentroids` answers [] when the read fails, and about 700 bricks carry a centre, so an
-    // empty list is the map not loading — said as such, never as a request with no GPS photo.
-    const centroids = await loadBrickCentroids();
-    const point = centroids.length > 0 ? resolveBrickForPoint(photoLat, photoLon, centroids) : null;
-    if (!point) photoPinUnresolved = centroids.length === 0 ? "brick_map_unavailable" : "no_brick_near";
-    if (point) {
-      photoTerritory = {
-        brickId: point.brickId,
-        brickName: point.brickName,
-        areaCode: point.areaCode,
-        areaName: point.areaName,
-        distanceKm: point.distanceKm,
-      };
-    }
-  }
   const geographyCheck = pharmacy
     ? checkDirectOrderGeography({
         photoTerritory,

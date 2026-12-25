@@ -1173,7 +1173,7 @@ export function runDirectOrdersApprovalDetailNamesTests() {
       // how the two views would drift apart.
       assert.match(
         source,
-        /getDirectOrderApprovalDetail\(access, id\)/,
+        /await loadDirectOrderPage\(access, id\)/,
         `the ${name} tracking page must reuse the approval payload, not a reduced one`,
       );
       // No hand-rolled permission gate: the service already answers null out of scope, and its
@@ -1186,6 +1186,10 @@ export function runDirectOrdersApprovalDetailNamesTests() {
       );
       assert.match(source, /backLabel=/, `the ${name} tracking page must not send the requester back to an approvals queue`);
     }
+
+    const pageService = readFileSync(new URL("../src/lib/direct-orders/service.ts", import.meta.url), "utf8");
+    const pageLoader = topLevelBlock(pageService, pageService.indexOf("export async function loadDirectOrderPage("));
+    assert.match(pageLoader, /getDirectOrderApprovalDetail\(access, requestId, /, "the page's own loader hands over that same payload");
 
     // Both detail components must accept the label so one component can serve both audiences.
     for (const path of [

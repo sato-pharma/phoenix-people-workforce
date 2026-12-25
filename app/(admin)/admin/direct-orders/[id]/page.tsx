@@ -5,9 +5,7 @@ import { PharmacyValidationCapture } from "@/components/direct-orders/pharmacy-v
 import { CancelHeldOrder } from "@/components/direct-orders/cancel-held-order";
 import { DirectOrderPaymentStandingNotice } from "@/components/direct-orders/direct-order-payment-standing-notice";
 import { DirectOrderReceiptPanel } from "@/components/direct-orders/direct-order-receipt-panel";
-import { loadDirectOrderPaymentStandingNotice } from "@/lib/direct-orders/payment-standing";
-import { loadDirectOrderReceiptPanel } from "@/lib/direct-orders/receipt-books";
-import { getDirectOrderApprovalDetail, resolveDirectOrderReportScope } from "@/lib/direct-orders/service";
+import { loadDirectOrderPage, resolveDirectOrderReportScope } from "@/lib/direct-orders/service";
 import { canCancelHeldDirectOrder } from "@/lib/direct-orders/cancel-visibility";
 import { canCaptureDirectOrderValidation } from "@/lib/direct-orders/validation-visibility";
 import { getDirectOrderInvoiceValidationSlots } from "@/lib/direct-orders/pharmacy-validation";
@@ -28,7 +26,7 @@ export const dynamic = "force-dynamic";
  * summary. The only differences are framing: this route is reached from "My direct orders"
  * rather than an approvals queue, and the back link returns there.
  *
- * No extra permission gate is needed or wanted. `getDirectOrderApprovalDetail` already answers
+ * No extra permission gate is needed or wanted. `loadDirectOrderPage` already answers
  * null for a request outside the caller's scope, and its scope rule admits the requester for
  * their OWN request — so this page shows a requester their order and nobody else's. The decision
  * buttons suppress themselves: availableActions are all false for a non-approver, and both
@@ -53,7 +51,9 @@ export default async function AdminMyDirectOrderDetailPage({
         (from ? `?from=${encodeURIComponent(from)}` : ""),
     );
   }
-  const detail = await getDirectOrderApprovalDetail(access, id);
+  // The detail, the delivery receipt and what the pharmacy owes, asked for together once the viewer is known
+  // to reach the order: out of reach, all three are null and nothing of the order was read.
+  const { detail, receiptPanel, paymentNotice } = await loadDirectOrderPage(access, id);
 
   // The validation door, shown exactly where the rep meets the problem (spec A2). The rule lives in
   // canCaptureDirectOrderValidation so this page and its portal twin cannot disagree — they already
@@ -66,20 +66,6 @@ export default async function AdminMyDirectOrderDetailPage({
   // The other door out of the held lane (audit F3): withdrawing an order that should not have been
   // raised. Same shared predicate as the portal twin, for the same reason as the capture above.
   const showCancel = canCancelHeldDirectOrder({ hrId: access.hrId, role: access.role }, detail);
-
-  // The delivery receipt (owner, 26 Nov 2026: "Build the check"). Read only for an order the viewer
-  // may already see — the detail loader answered null otherwise — and never for a draft.
-  const receiptPanel = detail ? await loadDirectOrderReceiptPanel(access, detail.request.id) : null;
-  // What the pharmacy still owes (owner, 27 Nov 2026), only while the order is still being decided.
-  const paymentNotice = detail
-    ? await loadDirectOrderPaymentStandingNotice({
-        requestId: detail.request.id,
-        status: detail.request.status,
-        pharmacyId: detail.pharmacy?.id ?? detail.request.pharmacyId,
-        productCodes: detail.items.map((item) => item.productCode),
-        isReversal: Boolean(detail.request.reversalOfRequestId),
-      })
-    : null;
 
   const canOpenCustomer = detail?.pharmacy ? await canOpenCustomer360(access) : false;
   const customer360Href = canOpenCustomer && detail?.pharmacy ? directOrderCustomer360Href(detail.pharmacy.id) : null;
