@@ -191,6 +191,7 @@ export function runWordsAreNeverCutTests() {
 
   // An admin row lets every child shrink to nothing; a status label beside a long name read "Connecte / d" (25 Dec 2026).
   assert.match(sheet, /\n\.admin-shell :where\(\.flex, \.grid\) > :is\(span, button\):not\(\[class\*="min-w-"\], \.flex-1\.whitespace-nowrap\) \{\s*min-width: auto;/, "a label or a button in an admin row keeps its longest word");
+  assert.match(sheet, /:where\(\[class\*="ml-"\][^{]*::before,\n:where\([^{]*::after \{\s*content: "\\200B";/, "a small label set beside a name by a margin alone gives the line a place to turn");
   assert.match(readFileSync("src/components/ui/sortable-table.tsx", "utf8"), /size=\{Math\.max\(20, placeholder\.length\)\}/, "a table's search box opens as wide as its own hint");
 
   // ── 2. No new row of tiles chooses its columns from the window ───────────────────────────────────────────────

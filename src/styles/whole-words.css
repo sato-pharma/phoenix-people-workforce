@@ -252,6 +252,18 @@
 }
 
 /*
+   A SMALL LABEL BESIDE A NAME GIVES THE LINE A PLACE TO TURN. `{name}<span className="ml-2">{area}</span>` has a gap
+   to the eye and none in the text, so the browser reads "MohamedSohag2" as one word and breaks it wherever the cell
+   ends: a tablet read "Meno / ufia 2". An unseen break before the label (or after one that comes first) sends the whole
+   label to the next line. It takes no width, is not copied, and is not read aloud.
+*/
+:where(span, a, strong, em, b, small, code):where([class*="ml-"], [class*="ms-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="before:"]))::before,
+:where(span, a, strong, em, b, small, code):where([class*="mr-"], [class*="me-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="after:"]))::after {
+  content: "\200B";
+  content: "\200B" / "";
+}
+
+/*
    A DROPDOWN SHOWS ITS WHOLE CHOICE. The browser draws a closed dropdown on one line and cuts the rest: on a phone
    "Choose a rep, a manager or a district" read "…or a distric". Drawn by the page instead, the choice takes the lines
    it needs and the box grows with it. The list it opens is still the phone's or the browser's own.
