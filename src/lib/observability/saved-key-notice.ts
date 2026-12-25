@@ -119,7 +119,7 @@ async function startTimeAt(address: string): Promise<string | null> {
 async function remember(rows: ServiceKeys[]): Promise<void> {
   for (const row of rows) {
     const { error } = await getSupabaseAdmin().from(TABLE).update({ announced: row.fingerprints }).eq("service", row.service);
-    if (error) throw new Error(`what he was told about the saved keys could not be stored: ${error.message}`);
+    if (error) throw new Error(`the announced saved keys could not be stored: ${error.message}`);
   }
 }
 
