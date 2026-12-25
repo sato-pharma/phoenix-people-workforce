@@ -306,6 +306,12 @@ export function runPhoenixCrmVisitFarRefusalTests() {
   assert.ok(reasonCheckFile, "a migration still defines the reason CHECK");
   const sql = stripSqlComments(read(`supabase/migrations/${reasonCheckFile}`));
   assert.match(sql, /'far_from_place'::text/, "the newest reason CHECK allows far_from_place");
+  // The metres have a CHECK of their own, held by the newest migration that re-adds THAT one.
+  const metresCheckFile = migrations
+    .filter((name) => stripSqlComments(read(`supabase/migrations/${name}`)).includes("add constraint phoenix_crm_refused_readings_far_from_place_check"))
+    .pop();
+  assert.ok(metresCheckFile, "a migration still defines the metres CHECK");
+  const metresSql = stripSqlComments(read(`supabase/migrations/${metresCheckFile}`));
   const columns = stripSqlComments(read("supabase/migrations/20261020034610_phoenix_crm_refused_visit_far_from_place.sql"));
   assert.match(columns, /add column if not exists place_id uuid/, "the place column exists");
   assert.match(columns, /add column if not exists distance_meters integer/, "and the metres column");
@@ -313,7 +319,7 @@ export function runPhoenixCrmVisitFarRefusalTests() {
   // never a place: it is refused before any place exists (20261110170000). Since 2026-11-11 so does a
   // capture whose two readings are apart — the metres between them (20261111004733).
   assert.match(
-    sql,
+    metresSql,
     /reason = 'far_from_place'::text\s+or \(reason = any \(array\['impossible_travel'::text, 'readings_apart'::text\]\) and place_id is null\)\s+or \(place_id is null and distance_meters is null\)/,
     "and no other reason may carry either of them — an impossible location and two readings apart only the metres",
   );

@@ -8,8 +8,8 @@ import type { SystemNotificationChannel } from "@/lib/notifications/system";
 // That ends every email exception the module ever had, in the order he gave them: the plan-edit steps
 // (2026-10-01), a rep's first visit and his day start (2026-10-03), a place held for the Super Admin
 // (2026-10-05), and every person-to-person step plus the reminders and nudges (2026-10-08). The list
-// below is empty ON PURPOSE and stays an exported, pinned constant so that a future exception is a visible
-// one-line change with a test to update, never a quiet new branch.
+// below holds ONE notice, on his word of 25 Dec 2026, and stays an exported, pinned constant so that any other
+// exception is a visible one-line change with a test to update, never a quiet new branch.
 //
 // Same shape, and for the same reason, as early-birds-channel-guard.ts: the policy row is the
 // intent, this post-filter is the enforcement. Email re-enters the pipeline from an explicit
@@ -22,15 +22,19 @@ import type { SystemNotificationChannel } from "@/lib/notifications/system";
 const PHOENIX_CRM_MODULE = "phoenix_crm";
 
 /**
- * Event types that may email: NONE, and it stays empty (owner, 2026-11-06, his rule: "cut all phoenix crm
+ * Event types that may email: ONE — `fake_location_refused`, to the Super Admin alone (owner, 25 Dec 2026, asked
+ * what a visit with a fake location should do: "REFUSE IT AND SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL
+ * DETAILS"). It goes to nobody else, so his ban below still holds for every rep and every manager.
+ *
+ * Before that day it was NONE (owner, 2026-11-06, his rule: "cut all phoenix crm
  * emails never sent a single email once again it only sends telegram and push and in app"). That ended the
  * module's last exception, the Administrator's decision on a recorded visit (given its email 2026-10-17),
  * which now reaches the rep and his managers in-app, by Telegram and on the phone like every other notice.
  *
- * Kept as an exported, pinned EMPTY constant so that any future email is a visible change with a red test
+ * Kept as an exported, pinned constant so that any future email is a visible change with a red test
  * (`tests/phoenix-crm-email-block.test.ts`) — never a quiet new branch. Do not add to it.
  */
-export const PHOENIX_CRM_EMAIL_EVENT_TYPES: readonly string[] = [];
+export const PHOENIX_CRM_EMAIL_EVENT_TYPES: readonly string[] = ["fake_location_refused"];
 
 /**
  * The notices the owner has said are "in-app and Telegram ONLY", which on this module means they are

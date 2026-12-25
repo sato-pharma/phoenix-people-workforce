@@ -415,7 +415,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
 
   // The notice goes in-app, by Telegram and to the phone — NEVER email. It emailed from 2026-10-17 until the owner
   // cut every Phoenix CRM email on 2026-11-06 ("never sent a single email once again").
-  assert.deepEqual([...PHOENIX_CRM_EMAIL_EVENT_TYPES], [], "his rule, 2026-11-06: Phoenix CRM sends no email at all");
+  assert.ok(!PHOENIX_CRM_EMAIL_EVENT_TYPES.includes("recorded_visit_decided"), "his rule, 2026-11-06: Phoenix CRM emails no rep and no manager");
   assert.deepEqual(phoenixCrmChannels("recorded_visit_decided"), ["in_app", "telegram", "push"]);
   assert.deepEqual(phoenixCrmChannels("recorded_visit_decided", true), ["in_app"], "a test entry stays in the app");
   assert.deepEqual(

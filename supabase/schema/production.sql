@@ -75462,13 +75462,21 @@ CREATE TABLE public.phoenix_crm_refused_readings (
     signboard_key text,
     place_id uuid,
     distance_meters integer,
+    fake_signs text[],
+    user_agent text,
+    reading_marks jsonb,
     CONSTRAINT phoenix_crm_refused_readings_blocked_permission_check CHECK (
 CASE
     WHEN (reason = 'blocked'::text) THEN ((blocked_permission IS NOT NULL) AND (blocked_permission = ANY (ARRAY['location'::text, 'camera'::text])))
     ELSE (blocked_permission IS NULL)
 END),
+    CONSTRAINT phoenix_crm_refused_readings_fake_signs_check CHECK (
+CASE
+    WHEN (reason = 'fake_location'::text) THEN ((fake_signs IS NOT NULL) AND (COALESCE(array_length(fake_signs, 1), 0) > 0))
+    ELSE (fake_signs IS NULL)
+END),
     CONSTRAINT phoenix_crm_refused_readings_far_from_place_check CHECK (((reason = 'far_from_place'::text) OR ((reason = ANY (ARRAY['impossible_travel'::text, 'readings_apart'::text])) AND (place_id IS NULL)) OR ((place_id IS NULL) AND (distance_meters IS NULL)))),
-    CONSTRAINT phoenix_crm_refused_readings_reason_check CHECK ((reason = ANY (ARRAY['no_fix'::text, 'rough'::text, 'off_listing'::text, 'blocked'::text, 'timetable_unreadable'::text, 'timetable_missing'::text, 'signboard_unreadable'::text, 'signboard_no_plate'::text, 'far_from_place'::text, 'impossible_travel'::text, 'readings_apart'::text]))),
+    CONSTRAINT phoenix_crm_refused_readings_reason_check CHECK ((reason = ANY (ARRAY['no_fix'::text, 'rough'::text, 'off_listing'::text, 'blocked'::text, 'timetable_unreadable'::text, 'timetable_missing'::text, 'signboard_unreadable'::text, 'signboard_no_plate'::text, 'far_from_place'::text, 'impossible_travel'::text, 'readings_apart'::text, 'fake_location'::text]))),
     CONSTRAINT phoenix_crm_refused_readings_shared_place_check CHECK (((reason = ANY (ARRAY['timetable_unreadable'::text, 'timetable_missing'::text])) OR ((reason = 'far_from_place'::text) AND (subject_kind = 'place'::text)) OR (shared_place_id IS NULL))),
     CONSTRAINT phoenix_crm_refused_readings_signboard_key_check CHECK (((reason = ANY (ARRAY['signboard_unreadable'::text, 'signboard_no_plate'::text])) OR (signboard_key IS NULL))),
     CONSTRAINT phoenix_crm_refused_readings_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['visit'::text, 'place'::text])))
@@ -75517,6 +75525,24 @@ COMMENT ON COLUMN public.phoenix_crm_refused_readings.place_id IS 'For reason fa
 --
 
 COMMENT ON COLUMN public.phoenix_crm_refused_readings.distance_meters IS 'For reason far_from_place only: whole metres from the visit''s reading to that place''s validated photograph (or its validated point when the photograph carries no sharp reading). max_accuracy_meters holds the far line it was refused against. Null for every other reason.';
+
+--
+-- Name: COLUMN phoenix_crm_refused_readings.fake_signs; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_refused_readings.fake_signs IS 'For reason fake_location only: which signs said no phone measured this position (FAKE_LOCATION_SIGNS, src/lib/phoenix-crm/fake-location-rules.ts). Read by the Super Admin alone.';
+
+--
+-- Name: COLUMN phoenix_crm_refused_readings.user_agent; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_refused_readings.user_agent IS 'The phone and browser that sent the refused capture, from the request''s own header. Written for reason fake_location.';
+
+--
+-- Name: COLUMN phoenix_crm_refused_readings.reading_marks; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_refused_readings.reading_marks IS 'For reason fake_location: altitude, heading, speed and the count of readings the phone gave beside the position (src/lib/phoenix-crm/reading-marks.ts).';
 
 --
 -- Name: phoenix_crm_removed_plans; Type: TABLE; Schema: public; Owner: postgres
@@ -76054,6 +76080,7 @@ CREATE TABLE public.phoenix_crm_visit_capture_provenance (
     is_test boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     queued_seconds integer,
+    reading_marks jsonb,
     CONSTRAINT phoenix_crm_visit_capture_provenance_fix_age_seconds_check CHECK (((fix_age_seconds IS NULL) OR (fix_age_seconds >= 0))),
     CONSTRAINT phoenix_crm_visit_capture_provenance_queued_seconds_check CHECK (((queued_seconds IS NULL) OR ((queued_seconds >= 1) AND (queued_seconds <= 7200))))
 );
@@ -76083,6 +76110,12 @@ COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.device_install_id 
 --
 
 COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.queued_seconds IS 'Seconds the phone held this save before it arrived, measured on the phone''s own clock. A duration, never a date, and never read by the save. NULL is a save that was never held. Service role only.';
+
+--
+-- Name: COLUMN phoenix_crm_visit_capture_provenance.reading_marks; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.reading_marks IS 'Altitude, heading, speed and the count of readings the phone gave beside the position (src/lib/phoenix-crm/reading-marks.ts). Null is not asked: an older page. Evidence only, refused to nobody by itself.';
 
 --
 -- Name: phoenix_crm_visit_comment_readings; Type: TABLE; Schema: public; Owner: postgres
@@ -96271,6 +96304,12 @@ CREATE INDEX phoenix_crm_plans_review_idx ON public.phoenix_crm_plans USING btre
 --
 
 CREATE INDEX phoenix_crm_plans_week_idx ON public.phoenix_crm_plans USING btree (week_start, is_test);
+
+--
+-- Name: phoenix_crm_refused_readings_fake_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_refused_readings_fake_idx ON public.phoenix_crm_refused_readings USING btree (rep_hr_id, visit_date DESC) WHERE (reason = 'fake_location'::text);
 
 --
 -- Name: phoenix_crm_refused_readings_impossible_idx; Type: INDEX; Schema: public; Owner: postgres

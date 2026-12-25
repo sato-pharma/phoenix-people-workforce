@@ -26,9 +26,10 @@ import { placeCheckSplitSource } from "./support/place-check-split-source.ts";
 //      category must reach the in-app bell (or the bell stays empty while the audit says "sent")
 
 /**
- * 🔴 NO EMAIL EXCEPTION REMAINS (owner, 2026-10-13: "make phoenix crm send notifications through telegram and
- * in app only, stop any email firing from phoenix crm"). The guard's allowlist is EMPTY and pinned empty, so
- * adding an exception is a change this test makes visible. These are the event types that once emailed —
+ * 🔴 ONE EMAIL EXCEPTION, ON HIS OWN WORD: a refused fake location, to the Super Admin alone (owner, 25 Dec 2026:
+ * "REFUSE IT AND SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"). For everybody else the rule stands (owner,
+ * 2026-10-13: "make phoenix crm send notifications through telegram and in app only, stop any email firing from
+ * phoenix crm"). The guard's allowlist is pinned, so adding another is a change this test makes visible. These are the event types that once emailed —
  * the plan-edit steps (2026-10-01), a rep's first visit and day start (2026-10-03), the held place
  * (2026-10-05), and every person-to-person step, reminder and nudge (2026-10-08). They are still SENT, so
  * they stay in the set the sender scan below must find, but each now asks for in-app, Telegram and the phone.
@@ -146,9 +147,18 @@ const PUSH_BLOCKED_EVENT_TYPES = [
 export function runPhoenixCrmEmailBlockTests() {
   assert.deepEqual(
     [...PHOENIX_CRM_EMAIL_EVENT_TYPES],
-    [],
-    "NO Phoenix CRM notice may email — the owner's rule, 2026-11-06: \"never sent a single email once again, it only sends telegram and push and in app\"",
+    ["fake_location_refused"],
+    "one Phoenix CRM notice may email, his own alert (owner, 25 Dec 2026) — his rule of 2026-11-06 holds for all the rest: \"never sent a single email once again, it only sends telegram and push and in app\"",
   );
+  {
+    // It goes to the Super Admin's own accounts and to nobody else, whatever the reading was.
+    const sender = readFileSync("src/lib/phoenix-crm/server/fake-location.ts", "utf8");
+    assert.equal((sender.match(/createSystemNotificationForRecipients\(/g) ?? []).length, 1, "one send");
+    assert.match(sender, /resolveHrIdsForRole\("Super Admin"/, "to the Super Admin");
+    assert.match(sender, /const recipients = admins\.hrIds\.filter\(\(hrId\) => !hrId\.startsWith\("TEST-"\)\);/, "and never to a test login or anybody else");
+    assert.deepEqual([...phoenixCrmChannels("fake_location_refused")].sort(), [...resolveNotificationPolicy({ module: "phoenix_crm", eventType: "fake_location_refused" }).channels].sort(), "the policy row and the guard name the same channels");
+    assert.ok(phoenixCrmChannels("fake_location_refused").includes("email"), "his word: by email too");
+  }
   assert.deepEqual(
     [...PHOENIX_CRM_PUSH_BLOCKED_EVENT_TYPES].sort(),
     // crm_daily_digest, crm_visit_rollup and crm_fraud_scan are the cron-only notices here — each

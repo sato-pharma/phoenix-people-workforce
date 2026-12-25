@@ -94,6 +94,7 @@ export const EMAIL_TEMPLATE_KEYS = {
   PRODUCTION_PLANNING_REORDER: "production_planning_reorder",
   PRODUCTION_PLANNING_EXPIRY: "production_planning_expiry",
   REP_DEVELOPMENT_REMINDER: "rep_development_reminder",
+  FAKE_LOCATION_REFUSED: "fake_location_refused",
 } as const satisfies Record<string, EmailTemplateKey>;
 
 export const emailTemplateRecipientRoleOptions = [
@@ -502,6 +503,8 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   // Addressed by the sender (src/lib/satoslim-orders/returns-reminder.ts): OF-0001, copied to the Finance and Admin
   // Manager, read live by HR ID (owner, 22 Dec 2026). The template adds nobody.
   satoslim_returns_reminder: emptyRules([], []),
+  // Its sender names the Super Admin alone (server/fake-location.ts); the template may add nobody.
+  fake_location_refused: emptyRules([], []),
   // The ONLY routing in this file written as explicit ADDRESSES rather than roles (owner,
   // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to AB, who runs
   // the module, with the CEO and the Finance and Admin Manager copied and the owner blind-copied.
@@ -860,6 +863,18 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     templateName: "Satoslim Daily Report",
   },
   // The daily 11:00 reminder, in Satoslim's own dress. ARABIC on his word (owner, 22 Dec 2026: "make it arabic").
+  fake_location_refused: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}",
+    bodyText: "{{summary}}\n\n{{detailsTable}}",
+    closingText: "Every refusal is kept on Refused readings. Nobody else was told.",
+    description: "Tells the Super Admin alone that Phoenix CRM refused a visit or a validation because the phone sent a fake location, with every detail of it (owner, 25 December 2026).",
+    greeting: "Dear {{honorific}}{{recipientName}},",
+    isActive: true,
+    previewText: "",
+    subject: "{{subject}}",
+    templateKey: "fake_location_refused",
+    templateName: "Fake Location Refused",
+  },
   satoslim_returns_reminder: {
     bodyHtml: "<p>تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.</p><p>من صفحة Satoslim، في خانة <strong>Load the agency's returns sheet</strong>، يرجى اختيار ملف Excel أو CSV ثم الضغط على <strong>Load returns</strong>. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.</p>",
     bodyText: "تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.\n\nمن صفحة Satoslim، في خانة Load the agency's returns sheet، يرجى اختيار ملف Excel أو CSV ثم الضغط على Load returns. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.",
@@ -1388,6 +1403,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   production_planning_reorder: "Production",
   production_planning_expiry: "Production",
   rep_development_reminder: "Coaching",
+  fake_location_refused: "General",
 };
 
 export const emailTemplateCategories = [

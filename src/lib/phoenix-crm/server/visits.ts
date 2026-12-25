@@ -141,6 +141,8 @@ import { offPlanAllowance, offPlanWeekWindow, type OffPlanAllowance } from "@/li
 import { loadPeopleNames, nameOf, type PeopleNames } from "@/lib/phoenix-crm/server/people";
 import { loadPlanDayFacts, PLAN_DAY_COLUMNS } from "@/lib/phoenix-crm/server/plan-day-status";
 import { photoSlotIssuedAt } from "@/lib/phoenix-crm/server/photos";
+import { parseReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { readFakeLocationSigns, refuseFakeLocation } from "@/lib/phoenix-crm/server/fake-location";
 import { recordRefusedReading } from "@/lib/phoenix-crm/server/refused-readings";
 import {
   closeOffPlanApprovalOfRefusedFarVisit,
@@ -1902,7 +1904,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
       offlineAnchorId = offlineClaim.anchorId;
     }
   }
-  const [placesResult, issuedAt, pharmaciesRead, unvalidatedCustomer, earlierVisits, nameReview] = await Promise.all([
+  const [placesResult, issuedAt, pharmaciesRead, unvalidatedCustomer, earlierVisits, nameReview, fakeSigns] = await Promise.all([
     supabase
       .from("phoenix_crm_places")
       // Both readings travel: the photograph's and the pin, the two a rep's visit is measured against below,
@@ -1955,7 +1957,39 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
           .eq("outcome", "waiting")
           .neq("photo_kind", "place")
       : Promise.resolve(null),
+    // Is this a position a phone can measure at all? Whoever's phone it is, the rep's or a manager's. Never throws.
+    checksWaived ? Promise.resolve([]) : readFakeLocationSigns({ raw: body, fix: visit, senderHrId: viewer.hrId, visitId, isTest }),
   ]);
+  // 🔴 A FAKE LOCATION IS REFUSED, AND THE SUPER ADMIN IS TOLD EVERYTHING (owner, 25 Dec 2026: "REFUSE IT AND SENT
+  // ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS" — fake-location-rules.ts). Before every other question
+  // about the place, because each of them measures from this position, and before anything is written. The person
+  // refused reads one sentence about the phone, never the reason.
+  if (fakeSigns.length > 0) {
+    const others = [
+      participants.value.repHrId,
+      participants.value.managerHrId,
+      participants.value.seniorHrId,
+      participants.value.productManagerHrId,
+      ...participants.value.companions.map((person) => person.hrId),
+    ].filter((hrId): hrId is string => Boolean(hrId) && personKey(hrId) !== personKey(viewer.hrId));
+    await refuseFakeLocation(
+      {
+        subjectKind: "visit",
+        raw: body,
+        fix: visit,
+        org: viewer.org,
+        seat,
+        senderHrId: viewer.hrId,
+        visitId,
+        isTest,
+        customerId: visit.customerId,
+        photoPath: visit.photoPath,
+        deviceCapturedAt: visit.deviceCapturedAt,
+        visit: { kind: visit.kind, companionHrIds: [...new Set(others)], products: visit.products, comment: visit.comment },
+      },
+      fakeSigns,
+    );
+  }
   // Decided here, where it can be tested without a database; the function only checks each pharmacy is
   // his and files its visit. It is ignored when the customer he visited is himself a pharmacy. ONE BOX
   // CAN NAME TWO PHARMACIES ("صيدليه التهامي، صيدليه الرحمه", owner 2026-10-03): each name is matched
@@ -2226,6 +2260,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         deviceCapturedAt: visit.deviceCapturedAt,
         deviceInstallId: visit.deviceInstallId,
         queuedSeconds,
+        readingMarks: parseReadingMarks(body.readingMarks),
         isTest,
       });
     });

@@ -268,6 +268,10 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // only, no email" for it. So this row names those two and the guard enforces both halves
   // (PHOENIX_CRM_PUSH_BLOCKED_EVENT_TYPES), exactly as his 06:55 digest ruling is enforced.
   "phoenix_crm.plan_edit_expired": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  // A capture refused for a fake location (owner, 25 Dec 2026: "SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL
+  // DETAILS"): to the Super Admin alone, and the one notice of this module that emails
+  // (PHOENIX_CRM_EMAIL_EVENT_TYPES).
+  "phoenix_crm.fake_location_refused": { actionUrlRequired: true, channels: ["in_app", "email", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
   // The FIRST visit a rep ever submits on Phoenix CRM (owner, 2026-10-03): his district manager, his
   // national sales manager and the SFE Manager, by email — with the owner on the BCC, which
   // `sendPhoenixEmail` adds to every email the system sends. One per rep, ever; nothing to decide.

@@ -783,7 +783,7 @@ const HAND_MODULES = [
   {
     id: "phoenix-crm-refused-readings",
     title: "Phoenix CRM — the refusals a capture leaves behind",
-    scope: "Every capture Phoenix CRM did not keep: the three server refusals (no fix, too rough, off its Google listing), the browser's own report that it blocked location or the camera, and the one board the SFE and the Super Admin read them on. Since 10 Nov 2026 also the four far-visit safeguards: the impossible-location refusal, the stuck-rep alert, the far visit kept as a refused attempt (refused by default, nobody approves one since 9 Dec 2026), and the 500 m line of an account.",
+    scope: "Every capture Phoenix CRM did not keep: the three server refusals (no fix, too rough, off its Google listing), the browser's own report that it blocked location or the camera, and the one board the SFE and the Super Admin read them on. Since 10 Nov 2026 also the four far-visit safeguards: the impossible-location refusal, the stuck-rep alert, the far visit kept as a refused attempt (refused by default, nobody approves one since 9 Dec 2026), and the 500 m line of an account. Since 25 Dec 2026 also the refusal of a fake location, told to the Super Admin alone.",
     globs: [
       "src/lib/phoenix-crm/refused-readings-rules.ts",
       "src/lib/phoenix-crm/server/refused-readings.ts",
@@ -793,6 +793,11 @@ const HAND_MODULES = [
       "app/**/phoenix-crm/refused-readings/**",
       "app/api/phoenix-crm/refused-readings/**",
       "tests/phoenix-crm-refused-readings*",
+      "src/lib/phoenix-crm/{fake-location-rules,fake-location-notice,reading-marks}.ts",
+      "src/lib/phoenix-crm/server/fake-location.ts",
+      "src/components/phoenix-crm/location-reader.ts",
+      "supabase/migrations/*phoenix_crm_refused_fake_location*",
+      "tests/phoenix-crm-fake-location*",
       "src/lib/phoenix-crm/far-visit-safeguards.ts",
       "src/lib/phoenix-crm/server/far-visit-safeguards.ts",
       "app/**/phoenix-crm/far-visit-holds/**",

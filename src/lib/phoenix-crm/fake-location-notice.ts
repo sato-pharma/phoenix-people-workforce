@@ -1,0 +1,113 @@
+/**
+ * Phoenix CRM — what the Super Admin reads when a fake location is refused. Pure: no I/O, no clock.
+ *
+ * Owner, 25 Dec 2026: *"SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*. One set of facts, two shapes:
+ * labelled rows for the email's details table, and the same rows as lines for the bell, Telegram and the phone.
+ * A fact that could not be read is left out, never printed as a guess or a zero.
+ */
+
+import { browserNameFromUserAgent } from "@/lib/phoenix-crm/browser-name";
+import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+
+export type FakeLocationFacts = {
+  subjectKind: "visit" | "place";
+  person: string;
+  territory: string;
+  manager: string | null;
+  customer: string | null;
+  customerList: string | null;
+  visitKind: string | null;
+  companions: string[];
+  products: string[];
+  comment: string | null;
+  /** Cairo time, already in words. */
+  at: string;
+  lat: number;
+  lon: number;
+  accuracyMeters: number | null;
+  marks: ReadingMarks | null;
+  metresFromPlace: number | null;
+  phone: string | null;
+  lastOrdinary: { at: string; minutesBefore: number; metresAway: number; lat: number; lon: number } | null;
+  refusedInMonth: number | null;
+  reasons: string[];
+};
+
+export type FakeLocationNotice = { title: string; summary: string; message: string; rows: Array<{ label: string; value: string }> };
+
+const VISIT_KINDS: Record<string, string> = { single: "Single", double: "Double", chain: "Chain", product_manager: "With a product manager" };
+
+export function metresInWords(metres: number): string {
+  return metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(1)} km`;
+}
+
+/** At most two decimals: a phone hands over 3.9000000953674316 for 3.9. */
+function figure(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/** "Altitude 3 m, heading 1°, speed 0.01 m/s. 12 readings in a minute, all the same point." or null. */
+export function marksInWords(marks: ReadingMarks | null): string | null {
+  if (!marks) return null;
+  const said = [
+    marks.altitude === null ? null : `altitude ${figure(marks.altitude)} m`,
+    marks.heading === null ? null : `heading ${figure(marks.heading)}°`,
+    marks.speed === null ? null : `speed ${figure(marks.speed)} m/s`,
+  ].filter((part): part is string => part !== null);
+  const many = marks.readings !== null && marks.points !== null && marks.readings > 1;
+  const count = many ? `${marks.readings} readings in a minute, ${marks.points === 1 ? "all the same point" : `${marks.points} different points`}.` : null;
+  const first = said.length > 0 ? `${said.join(", ").replace(/^./, (letter) => letter.toUpperCase())}.` : null;
+  return [first, count].filter(Boolean).join(" ") || null;
+}
+
+export function mapLink(point: { lat: number; lon: number }): string {
+  return `https://www.google.com/maps?q=${point.lat},${point.lon}`;
+}
+
+/** "Android phone, Firefox 162" from the request's own user agent, or null when it names nothing we can state. */
+export function phoneInWords(userAgent: string | null): string | null {
+  if (!userAgent) return null;
+  const device = /iPhone/.test(userAgent) ? "iPhone" : /iPad/.test(userAgent) ? "iPad" : /Android/.test(userAgent) ? "Android phone" : "Computer";
+  const browser = browserNameFromUserAgent(userAgent);
+  if (!browser) return device;
+  const mark = { Edge: /Edg(?:A|iOS|e)?\/(\d+)/, Opera: /OP[RT]\/(\d+)/, "Samsung Internet": /SamsungBrowser\/(\d+)/, Firefox: /(?:Firefox|FxiOS)\/(\d+)/, Chrome: /(?:Chrome|CriOS)\/(\d+)/, Safari: /Version\/(\d+)/ }[browser];
+  const version = mark ? (userAgent.match(mark)?.[1] ?? null) : null;
+  return `${device}, ${browser}${version ? ` ${version}` : ""}`;
+}
+
+export function fakeLocationNotice(facts: FakeLocationFacts): FakeLocationNotice {
+  const what = facts.subjectKind === "place" ? "validation" : "visit";
+  const customer = facts.customer ?? "a new customer";
+  const rows: FakeLocationNotice["rows"] = [{ label: "Who", value: `${facts.person}, ${facts.territory}` }];
+  const add = (label: string, value: string | null) => {
+    if (value) rows.push({ label, value });
+  };
+  add("District manager", facts.manager);
+  add("Customer", facts.customerList ? `${customer} (${facts.customerList})` : customer);
+  add("When", `${facts.at}, Cairo`);
+  add("Visit type", facts.visitKind ? (VISIT_KINDS[facts.visitKind] ?? facts.visitKind) : null);
+  add("Said to be with", facts.companions.join(", ") || null);
+  add("Why it was refused", facts.reasons.join(" "));
+  add(
+    "Position the phone sent",
+    `${facts.metresFromPlace === null ? "" : `${metresInWords(facts.metresFromPlace)} from the customer's saved place. `}Claimed error ${facts.accuracyMeters === null ? "not given" : `${figure(facts.accuracyMeters)} m`}. ${mapLink(facts)}`,
+  );
+  add("What else the phone said", marksInWords(facts.marks));
+  add(
+    "Last normal position",
+    facts.lastOrdinary
+      ? `${facts.lastOrdinary.at}, ${facts.lastOrdinary.minutesBefore <= 1 ? "a minute" : `${facts.lastOrdinary.minutesBefore} minutes`} before, ${metresInWords(facts.lastOrdinary.metresAway)} away. ${mapLink(facts.lastOrdinary)}`
+      : null,
+  );
+  add("Phone", facts.phone);
+  add("Products", facts.products.join(", ") || null);
+  add("Comment written", facts.comment);
+  add("Refused for this in 30 days", facts.refusedInMonth === null ? null : String(facts.refusedInMonth));
+  const summary = `Phoenix refused a ${what} because the phone sent a fake location. The ${what} was not saved, and ${facts.person} was told only that the phone's location could not be used.`;
+  return {
+    title: `Fake location refused: ${facts.person}, ${customer}`,
+    summary,
+    message: [summary, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n"),
+    rows,
+  };
+}
