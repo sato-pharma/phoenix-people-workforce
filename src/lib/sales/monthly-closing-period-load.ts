@@ -66,8 +66,10 @@ export async function loadMergedMonthlyClosingParts(input: {
   periods: string[];
   /** Lets a read-only screen take a read that settled this many ms ago (closing-load-gate.ts). */
   reuseMs?: number;
+  /** False for a caller that never shows the Office grid: `office` is null and its sales rows are not read. */
+  officeGrid?: boolean;
 }): Promise<MergedMonthlyClosingParts> {
-  const reuse = { reuseMs: input.reuseMs };
+  const reuse = { officeGrid: input.officeGrid, reuseMs: input.reuseMs };
   const requested = Array.from(new Set(input.periods.filter(Boolean))).sort();
   // Most recent wins when a selection is over the cap — a reader who over-selects wants the recent
   // months, and silently keeping the OLDEST would answer a question nobody asked.

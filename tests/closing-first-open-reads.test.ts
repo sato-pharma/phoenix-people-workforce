@@ -157,7 +157,8 @@ function everyFileFor(folder: string): string[] {
 function whoAsksForWhat(): void {
   const code = (file: string) => stripComments(readFileSync(path.join(process.cwd(), file), "utf8"));
   const parts = code("src/lib/sales/monthly-closing-with-store-split.ts");
-  assert.equal(parts.match(/loadClosingStoreSplit\([^)]*NO_EPDA_TAB\)/g)?.length, 2, "both of the screen loader's reads leave the download's figures out");
+  assert.match(parts, /const splitOptions = \{ \.\.\.NO_EPDA_TAB, officeShare: officeGrid \};/);
+  assert.equal(parts.match(/loadClosingStoreSplit\([^)]*splitOptions\)/g)?.length, 2, "both of the screen loader's reads leave the download's figures out");
   assert.match(code("src/lib/sales/closing-export-payload.ts"), /loadClosingEpdaUnits\(matrix\.line, matrix\.period\)/, "RED the premium download asks for its EPDA tab itself");
   const users = everyFileFor(path.join(process.cwd(), "src")).filter((file) => /figuresOnly: true/.test(readFileSync(file, "utf8"))).map((file) => path.basename(file));
   assert.deepEqual(users, ["closing-store-split-net.ts"], "rows without a customer name serve the Office share and nothing else");

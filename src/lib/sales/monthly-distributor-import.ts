@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { unstable_cache } from "next/cache.js";
+import { cache } from "react";
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import type { PhoenixRole } from "@/lib/auth/permissions";
@@ -4563,7 +4564,10 @@ export function selectClosingLines(rawLines: readonly unknown[]): string[] {
   return [...lines].sort((left, right) => left.localeCompare(right));
 }
 
-export async function listMonthlyClosingLines(): Promise<string[]> {
+// The closing's lists are asked once per page: a page showing several months asked each of them once a month (25 Dec 2026,
+// "Fix Performance Review"). React's `cache` lives for one page render and remembers nothing outside one, so an export, a
+// publish and a job read for themselves as always. Each caller is handed its own array.
+const readClosingLines = /* @__PURE__ */ cache(async (): Promise<string[]> => {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("source_of_sales_products")
@@ -4573,9 +4577,13 @@ export async function listMonthlyClosingLines(): Promise<string[]> {
   if (error) throw toQueryError(error);
 
   return selectClosingLines((data ?? []).map((row) => (row as Record<string, unknown>).line));
+});
+
+export async function listMonthlyClosingLines(): Promise<string[]> {
+  return [...(await readClosingLines())];
 }
 
-export async function listMonthlyClosingPeriods(): Promise<string[]> {
+const readClosingPeriods = /* @__PURE__ */ cache(async (): Promise<string[]> => {
   const supabase = getSupabaseAdmin();
   const rows = new Set<string>();
   const pageSize = 1000;
@@ -4600,9 +4608,13 @@ export async function listMonthlyClosingPeriods(): Promise<string[]> {
 
   return [...rows]
     .sort((left, right) => right.localeCompare(left));
+});
+
+export async function listMonthlyClosingPeriods(): Promise<string[]> {
+  return [...(await readClosingPeriods())];
 }
 
-async function listActiveSalesAreas(): Promise<SalesAreaReference[]> {
+const readActiveSalesAreas = /* @__PURE__ */ cache(async (): Promise<SalesAreaReference[]> => {
   const supabase = getSupabaseAdmin();
   // Region name is sourced from the regions master and joined by region_code. The areas
   // table does NOT carry region_name in every Supabase project (schema diverges across
@@ -4630,9 +4642,13 @@ async function listActiveSalesAreas(): Promise<SalesAreaReference[]> {
     (areasResult.data ?? []) as Array<Record<string, unknown>>,
     regionNameByCode,
   );
+});
+
+async function listActiveSalesAreas(): Promise<SalesAreaReference[]> {
+  return (await readActiveSalesAreas()).map((area) => ({ ...area }));
 }
 
-async function listLineProductsForClosing(line: string): Promise<SalesProductReference[]> {
+const readLineProductsForClosing = /* @__PURE__ */ cache(async (line: string): Promise<SalesProductReference[]> => {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("source_of_sales_products")
@@ -4656,6 +4672,10 @@ async function listLineProductsForClosing(line: string): Promise<SalesProductRef
       source: String(record.source ?? ""),
     };
   });
+});
+
+async function listLineProductsForClosing(line: string): Promise<SalesProductReference[]> {
+  return (await readLineProductsForClosing(line)).map((product) => ({ ...product }));
 }
 
 /**
