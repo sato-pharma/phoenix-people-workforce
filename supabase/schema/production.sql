@@ -30445,6 +30445,44 @@ ALTER FUNCTION public.phx_crm_contact_visit_months(p_contact_crm_ids bigint[], p
 COMMENT ON FUNCTION public.phx_crm_contact_visit_months(p_contact_crm_ids bigint[], p_from date) IS 'Customer 360: per contact, its visits since p_from from the visits door (crm_visits_unified, both sources, resigned reps included, the 100000 placeholder excluded), grouped by month, rep, AM/PM tag, source, speciality and visit type, as one jsonb array per contact. Read by readContactVisitMonths (src/lib/crm/reads.ts). See supabase/migrations/20261018230827_customer_360_validated_relationships.sql.';
 
 --
+-- Name: phx_crm_double_visit_rows(date, date, bigint[], integer[], boolean); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_crm_double_visit_rows(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean) RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    json_agg(
+      json_build_array(
+        v.id, v.crm_visit_id, v.visit_date, v.agent_crm_id, v.agent_hr_id, v.agent_name, v.contact_crm_id, v.contact_name,
+        v.customer_name, v.crm_save_date, v.double_crm_id, v.double_hr_id, v.double_name, v.double2_crm_id, v.double2_hr_id,
+        v.double2_name, v.companion_hr_ids, v.ampm, v.visit_type, v.visit_type_description, v.speciality
+      )
+      order by v.id
+    ),
+    '[]'::json
+  )
+  from public.crm_visits_unified v
+  where v.visit_date between p_from and p_to
+    and v.visit_type = any (p_visit_types)
+    and not (v.exclusion_crm_id = any (p_excluded_crm_ids))
+    and (not p_kpi_only or (v.counts_in_kpi and v.phoenix_customer_validated is not false))
+    and (
+      (v.source = 'phoenix' and v.double_hr_id is not null)
+      or (v.source <> 'phoenix' and v.double_crm_id is not null and v.double_crm_id <> 0)
+    );
+$$;
+
+ALTER FUNCTION public.phx_crm_double_visit_rows(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_crm_double_visit_rows(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_crm_double_visit_rows(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean) IS 'The company''s double visits of a stretch of days, one tuple per crm_visits_unified row in id order, under the visits door''s own filters. Read by queryVisits through src/lib/crm/people-rows.ts, where the tuple''s order is named.';
+
+--
 -- Name: phx_crm_open_assignments(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -114584,6 +114622,13 @@ GRANT ALL ON FUNCTION public.phx_crm_contact_visit_history(p_contact_crm_ids big
 
 REVOKE ALL ON FUNCTION public.phx_crm_contact_visit_months(p_contact_crm_ids bigint[], p_from date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_crm_contact_visit_months(p_contact_crm_ids bigint[], p_from date) TO service_role;
+
+--
+-- Name: FUNCTION phx_crm_double_visit_rows(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_crm_double_visit_rows(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_crm_double_visit_rows(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean) TO service_role;
 
 --
 -- Name: FUNCTION phx_crm_open_assignments(); Type: ACL; Schema: public; Owner: postgres

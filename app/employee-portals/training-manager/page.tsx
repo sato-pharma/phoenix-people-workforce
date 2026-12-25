@@ -11,7 +11,7 @@ import {
   PortalIdentityBand,
   QuickActions,
 } from "@/components/employee-portal/portal-command-center";
-import { DoubleVisitFocusSection } from "@/components/employee-portal/dashboards/double-visit-focus-section";
+import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
 import { EmployeePortalEmptyState } from "@/components/employee-portal/enterprise-shell";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
@@ -61,7 +61,8 @@ export default async function TrainingManagerOverviewPage() {
 
   const [snapshotResult, coachingResult, previousMonthResult, topAchieversResult] =
     await Promise.allSettled([
-      getPortalHomeSnapshot(access),
+      // The double-visit panel draws under its own boundary: the page does not wait for it.
+      getPortalHomeSnapshot(access, { streamDvFocus: true }),
       access.hrId
         ? getCoachingReports({ year: currentYear }, access)
         : Promise.resolve([]),
@@ -168,7 +169,7 @@ export default async function TrainingManagerOverviewPage() {
       {/* Sales: top 3 medical-rep achievers in each line (snapshot of Medical Reps Performance) */}
       <LineTopAchieversCard groups={lineTopAchievers} />
 
-      <DoubleVisitFocusSection focus={snapshot.dvFocus} />
+      <StreamedDoubleVisitFocus snapshot={snapshot} />
 
       {totalPending === 0 && (
         <div className="flex items-center gap-3 border border-emerald-200 bg-emerald-50 px-5 py-4">
