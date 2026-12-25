@@ -39,7 +39,7 @@ import { cache } from "react";
 
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import { repOwnMonths, targetsOfOpenMonths } from "@/lib/incentives/rep-own-months";
-import { resolveIncentiveSemesterKey, resolveSemesterKey, semesterPeriods } from "@/lib/incentives/semester";
+import { incentiveSemesterMonths } from "@/lib/incentives/semester";
 import { applyAchievementAreaMerges, getMergedAreaName } from "@/lib/sales/closing-area-merges";
 import { lineName, loadAreaNameMap, loadProductFamilyMap, loadProductNameMap } from "@/lib/sales/monthly-targets";
 import type { AchievementRow } from "@/lib/sales/monthly-targets";
@@ -323,10 +323,8 @@ function repSemesterSales(hrId: string, published: AchievementRow[], open: Achie
 export async function loadRepIncentiveSalesRows(hrId: string): Promise<RepSemesterSales> {
   const { year, month } = currentCairoDateParts();
   const today = `${year}-${String(month).padStart(2, "0")}`;
-  // The semester on the tab and, while that one waits for its pay month, the running one beside it.
-  const semesters = [resolveIncentiveSemesterKey(today), resolveSemesterKey(today)].filter((key): key is string => key !== null);
   const [engine, tenure] = await Promise.all([loadReleasedPortalEngineRows(), loadSeatTenure()]);
-  return repSemesterSales(hrId, engine.released, await loadOpenTargetRows(semesters.flatMap(semesterPeriods), engine), tenure, engine);
+  return repSemesterSales(hrId, engine.released, await loadOpenTargetRows(incentiveSemesterMonths(today), engine), tenure, engine);
 }
 
 /**

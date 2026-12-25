@@ -129,6 +129,12 @@ export function resolveIncentiveSemesterKey(
   return startPeriod && startPeriod > lastPeriod ? resolveSemesterKey(todayPeriod) : shown;
 }
 
+/** Every month of the semester on the tab and, while that one waits for its pay month, of the running one beside it. */
+export function incentiveSemesterMonths(todayPeriod: PeriodKey): PeriodKey[] {
+  const semesters = [resolveIncentiveSemesterKey(todayPeriod), resolveSemesterKey(todayPeriod)].filter((key): key is SemesterKey => key !== null);
+  return [...new Set(semesters)].flatMap(semesterPeriods);
+}
+
 /** The month a person's service starts in, from a date or a period. Null when unknown. */
 function serviceStartPeriod(serviceStart: string | null | undefined): PeriodKey | null {
   const period = String(serviceStart ?? "").slice(0, 7);

@@ -5,9 +5,11 @@ import { fileURLToPath } from "node:url";
 import {
   closingPeriodsOf,
   measureClosingSemesterAchievement,
+  measureManagerSemester,
 } from "../src/lib/incentives/closing-semester-achievement.ts";
 import { measurePediaAchievement } from "../src/lib/incentives/pedia-achievement.ts";
-import { describeIncompleteWindow, resolveIncentiveWindow } from "../src/lib/incentives/semester.ts";
+import { describeOpenTargets, targetsOfOpenMonths } from "../src/lib/incentives/rep-own-months.ts";
+import { describeIncompleteWindow, incentiveSemesterMonths, resolveIncentiveWindow, semesterPeriods } from "../src/lib/incentives/semester.ts";
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 import { totalRows } from "../src/lib/sales/vs-target.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -113,6 +115,36 @@ export function runNsmIncentiveClosingTests() {
     "a month outside the window does not count",
   );
 
+  // ── The whole semester's target (owner, 25 Dec 2026: "Yes, count December") ───────────────────
+  // November is published; December has a target, and sales nobody has published. A direct order in it
+  // carries no target, so it must vanish and not arrive as an empty row.
+  const published = month("2026-11", 1);
+  const december = month("2026-12", 1);
+  const openTargets = targetsOfOpenMonths([...published, ...december], (r) => r.period === "2026-11");
+  assert.equal(openTargets.length, 3, "December's three targets, and not its direct order");
+  assert.ok(openTargets.every((r) => r.period === "2026-12" && r.actualValue === 0 && !r.hasActual), "an unpublished month brings no sale");
+  const whole = measureManagerSemester({ openTargets, rows: published, semester: "2026-S2" });
+  near(whole.totalSales, 1000, "November's sales alone");
+  near(whole.totalTarget, 3600, "November's target and December's, the vacant seat's included");
+  near(whole.totalAchievementPercent, (1000 / 3600) * 100, "a manager is measured on the whole semester's target");
+  near(whole.satoAchievementPercent, (500 / 2400) * 100, "the Sato half too, or the two halves would cover different months");
+  // Once December is published the same call gives the closing's own figure: the two rules meet.
+  near(
+    measureManagerSemester({ openTargets: [], rows: [...published, ...december], semester: "2026-S2" }).totalAchievementPercent,
+    (totalRows([...published, ...december]).achievementValue ?? 0) * 100,
+    "a finished, published semester is the closing's figure",
+  );
+  near(
+    measureManagerSemester({ openTargets: targetsOfOpenMonths(month("2027-01", 9), () => false), rows: published, semester: "2026-S2" }).totalTarget,
+    1800,
+    "the next semester's target never joins this one",
+  );
+  assert.match(String(describeOpenTargets({ openTargets, unpublished: ["2026-12"] })), /whole semester's target, December included/, "and the tab says so");
+
+  // Which months are asked for: the semester on the tab, and in January and February the running one beside it.
+  assert.deepEqual(incentiveSemesterMonths("2026-12"), semesterPeriods("2026-S2"));
+  assert.deepEqual(incentiveSemesterMonths("2027-01"), [...semesterPeriods("2026-S2"), ...semesterPeriods("2027-S1")]);
+
   // ── Which months the window is built from ─────────────────────────────────────────────────────
   assert.deepEqual(
     closingPeriodsOf([...rows, row({ period: "2026-10", actualValue: 0, hasActual: false, targetValue: 99 })]),
@@ -122,7 +154,10 @@ export function runNsmIncentiveClosingTests() {
 
   // ── The wiring: a manager's tab reads the closing, a rep's does not ───────────────────────────
   const service = code("src/lib/employee-portal/service.ts");
-  assert.match(service, /loadPublishedClosingRowsForViewer\(access\)/, "the tab loads the viewer's published closing rows");
+  assert.match(service, /loadPublishedClosingRowsForViewer\(access, incentiveSemesterMonths\(todayPeriod\)\)/, "the tab loads the viewer's published closing rows, and the targets of the semester's other months");
+  assert.match(service, /measureManagerSemester\(\{ openTargets: closingIncentive\?\.openTargets \?\? \[\], rows, semester: span\.semester \}\)/, "a manager is measured on the whole semester's target");
+  assert.equal((service.match(/measureClosingRows\(closingRows, (incentiveWindow|runningWindow)\)/g) ?? []).length, 2, "the finished semester and the running one alike");
+  assert.match(service, /const openTargets = \(closingRows \? closingIncentive\?\.openTargets : repIncentive\?\.openTargets\) \?\? \[\];/, "and the notice names a manager's open months too");
   assert.match(
     service,
     /closingIncentive\.boundKind === "line" \|\| closingIncentive\.boundKind === "areas"/,
@@ -152,6 +187,16 @@ export function runNsmIncentiveClosingTests() {
     loader,
     /selectRows\(scoped, activePeriodsOf\(scoped, publishedKeys\), null, publishedKeys\)/,
     "the rows are PUBLISHED months only, the same cut every closing page makes",
+  );
+  assert.match(
+    loader,
+    /openTargets: targetsOfOpenMonths\(reach\.filter\(\(row\) => wanted\.has\(row\.period\)\), \(row\) => counted\.has\(row\)\)/,
+    "an unpublished month leaves the loader as a target with its sales taken out, and a row already counted never comes twice",
+  );
+  assert.match(
+    loader,
+    /const reach = \[\.\.\.scoped, \.\.\.filterRowsForBound\(applyAchievementAreaMerges\(aheadRows\), bound\)\];/,
+    "the months ahead are cut to the manager's own reach, as the closing is",
   );
 
   // ── The copy ──────────────────────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/paginated";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import {
   describeIncompleteWindow,
+  incentiveSemesterMonths,
   isSemesterFinished,
   periodMonthLabel,
   resolveIncentiveWindow,
@@ -60,7 +61,7 @@ import {
   loadPublishedClosingRowsForViewer,
   type SosCompanyLineMeta,
 } from "@/lib/employee-portal/sos-team-performance";
-import { closingPeriodsOf, measureClosingSemesterAchievement } from "@/lib/incentives/closing-semester-achievement";
+import { closingPeriodsOf, measureClosingSemesterAchievement, measureManagerSemester } from "@/lib/incentives/closing-semester-achievement";
 import { SALES_LINES, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import { periodLabel } from "@/lib/business-review/period-format";
 import { applyAchievementAreaMerges } from "@/lib/sales/closing-area-merges";
@@ -3922,7 +3923,7 @@ export async function getMedicalRepPortalData(
   // A rep (own bound) and a closed bound keep the portal view. See closing-semester-achievement.ts.
   const closingIncentive =
     salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY"
-      ? await loadPublishedClosingRowsForViewer(access).catch((error) => {
+      ? await loadPublishedClosingRowsForViewer(access, incentiveSemesterMonths(todayPeriod)).catch((error) => {
           logPortalFailure("closing rows for the incentive tab failed", { error });
           return null;
         })
@@ -3955,14 +3956,19 @@ export async function getMedicalRepPortalData(
       (closingIncentive === null || closingIncentive.boundKind === "none")) ||
     // A rep whose own months could not be read is never shown the seat's figure instead.
     (isRep && repIncentive === null);
-  // A rep is measured over the WHOLE semester's target: a month whose closing is not published brings its target
-  // and no sales (owner, 24 Dec 2026). A manager stays on the published months of the closing.
+  // Reps and managers alike are measured over the WHOLE semester's target: a month whose closing is not published
+  // brings its target and no sales (owner, 24 Dec 2026 for reps, 25 Dec 2026 for managers: "Yes, count December").
   const measureOwnSemester = (own: NonNullable<typeof repIncentive>, span: IncentiveWindow | null) =>
     span
       ? measureRepSemester({ openTargets: own.openTargets, rows: own.rows, semester: span.semester })
       : measurePediaAchievement({ rows: [], windowPeriods: [] });
+  const openTargets = (closingRows ? closingIncentive?.openTargets : repIncentive?.openTargets) ?? [];
+  const measureClosingRows = (rows: NonNullable<typeof closingRows>, span: IncentiveWindow | null) =>
+    span
+      ? measureManagerSemester({ openTargets: closingIncentive?.openTargets ?? [], rows, semester: span.semester })
+      : measureClosingSemesterAchievement({ rows: [], windowPeriods: [] });
   const closingSemester = closingRows
-    ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: incentiveWindow?.present ?? [] })
+    ? measureClosingRows(closingRows, incentiveWindow)
     : closingUnavailable
       ? measureClosingSemesterAchievement({ rows: [], windowPeriods: [] })
       : repIncentive
@@ -3976,15 +3982,13 @@ export async function getMedicalRepPortalData(
   const runningClosing = !runningWindow
     ? null
     : closingRows
-      ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: runningWindow.present })
+      ? measureClosingRows(closingRows, runningWindow)
       : repIncentive
         ? measureOwnSemester(repIncentive, runningWindow)
         : null;
   // Which months' targets are counted before their closing is published (owner, 24 Dec 2026).
   const openTargetsNote = (span: IncentiveWindow | null) =>
-    repIncentive && span
-      ? describeOpenTargets({ openTargets: repIncentive.openTargets, unpublished: [...span.missing, ...span.remaining] })
-      : null;
+    span ? describeOpenTargets({ openTargets, unpublished: [...span.missing, ...span.remaining] }) : null;
   const ownMonthsNote = (periods: readonly string[]) =>
     repIncentive
       ? describeOwnMonths({
