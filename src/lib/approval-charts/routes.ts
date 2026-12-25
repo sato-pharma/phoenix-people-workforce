@@ -170,7 +170,7 @@ const expenses: ApprovalChart = {
       ],
     },
   ],
-  source: ["src/lib/outstation/service.ts", "src/lib/outstation/expense-gate.ts", "src/lib/outstation/decided-change.ts"],
+  source: ["src/lib/outstation/service.ts", "src/lib/outstation/expense-gate.ts", "src/lib/outstation/approvals/decided-change.ts"],
   title: "How an expense is approved",
 };
 
