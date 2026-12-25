@@ -37,6 +37,7 @@ import {
   Award,
   Trophy,
   X,
+  UserSearch,
   Users,
   BriefcaseBusiness,
   ClipboardCheck,
@@ -521,6 +522,9 @@ function buildEmployeePortalSections({
         // in their own colours (owner, 2026-10-27). `canReadMyMap` through `phoenixCrmSidebarEntries`; the page
         // gates again. `MapIcon`, never `Map`: this file builds `new Map` lookups. No `highlight`.
         ...(showMyMapTab ? [{ href: "/employee-portals/my-map", label: "My map", icon: MapIcon }] : []),
+        // Prospection — the hospitals, clinics and doctors of his area on none of our reps' lists (owner, 25 Dec 2026).
+        // My map's gate, so My map's flag; the page gates again.
+        ...(showMyMapTab ? [{ href: "/employee-portals/prospection", label: "Prospection", icon: UserSearch }] : []),
         // Far-visit week — each rep's week, clean or rejected day by day, with the map behind a rejected visit
         // (owner, 28 Nov 2026). `canReadFarVisitWeekReport` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showFarVisitWeekTab ? [{ href: "/employee-portals/far-visit-week", label: "Far-visit week", icon: CalendarRange }] : []),
@@ -2126,19 +2130,19 @@ export function EmployeePortalSidebar({
           <div className="flex h-full min-h-0 flex-col items-center py-4">
             {/* The brand at the top of the collapsed rail (owner, 2026-09-29). The rail opens folded
                 by default, so without this the narrow strip had no Phoenix mark at all — only the
-                icons. The full logo still shows in the expanded panel's header; here, at 78px, his
-                face alone reads cleanly. */}
+                icons. The full logo still shows in the expanded panel's header. */}
             {collapsed ? (
-              // The flame-crested head of the browser tab, on a transparent ground so it reads straight
-              // on the navy (owner, 2026-09-29 — "logo transparent background").
+              // HIS WINGS, not the flame face (owner, 25 Dec 2026: "remove this logo and put the wings
+              // up one"). The same picture that stands beside the name in the top bar, on its clear
+              // ground, as wide as the 78px rail allows with air on both sides.
               <Image
                 alt="Phoenix Workforce"
-                className="mb-3 h-10 w-10 object-contain"
-                height={40}
+                className="mb-3 h-[43px] w-[62px] object-contain"
+                height={43}
                 priority
-                src="/brand/phoenix-flame-clear.webp"
+                src="/brand/phoenix-wings-mark.webp"
                 unoptimized
-                width={40}
+                width={62}
               />
             ) : null}
             <button

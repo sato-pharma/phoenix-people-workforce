@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { countryInBoth } from "@/lib/i18n/names";
 
 
 // ─── Premium design language (square corners, slate-900/orange) ──────────────
@@ -222,7 +223,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
               label="Age at Reaction"
               value={p.ageAtReaction && p.ageUnit ? `${p.ageAtReaction} ${p.ageUnit}` : p.ageAtReaction}
             />
-            <DetailRow label="Country" value={p.country} />
+            <DetailRow label="Country" value={countryInBoth(p.country)} />
           </div>
 
           {/* Reactions */}

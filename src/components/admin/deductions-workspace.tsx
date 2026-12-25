@@ -53,6 +53,7 @@ import {
   adminPanelHeaderClassName,
 } from "@/components/admin/admin-design-tokens";
 import { DeductionsConfirmDialog } from "@/components/admin/deductions-confirm-dialog";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { CheckTile } from "@/components/ui/form-kit";
 import {
   phxButtonApproveDenseClassName,
@@ -64,6 +65,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { cn } from "@/lib/utils";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
@@ -3697,7 +3699,7 @@ export function DeductionsWorkspace({
   initialTab?: "disputes";
 }) {
   const [monthKey, setMonthKey] = useState(initialMonthKey);
-  const [activeTab, setActiveTab] = useState<"overview" | "by_employee" | "disputes" | DeductionsCategory>(
+  const [activeTab, setActiveTab] = useState<"overview" | "by_employee" | "disputes" | "chart" | DeductionsCategory>(
     initialTab ?? "overview",
   );
   // The decision view toggles live here, above the tabs, so they hold from one category to the next. The
@@ -3840,11 +3842,12 @@ export function DeductionsWorkspace({
     };
   }, [monthKey, dataVersion]);
 
-  const tabs: Array<{ key: "overview" | "by_employee" | "disputes" | DeductionsCategory; label: string }> = [
+  const tabs: Array<{ key: "overview" | "by_employee" | "disputes" | "chart" | DeductionsCategory; label: string }> = [
     { key: "overview", label: "Overview" },
     { key: "by_employee", label: "By Employee" },
     ...visibleDeductionsCategories.map((category) => ({ key: category, label: DEDUCTIONS_CATEGORY_CONFIG[category].label })),
     { key: "disputes", label: "Disputes" },
+    { key: "chart", label: APPROVAL_CHART_TAB.deductions },
   ];
 
   return (
@@ -3982,7 +3985,7 @@ export function DeductionsWorkspace({
             type="button"
           >
             {tab.label}
-            {tab.key !== "overview" && tab.key !== "by_employee" && tab.key !== "disputes" && (tabPending?.[tab.key] ?? 0) > 0 ? (
+            {tab.key !== "overview" && tab.key !== "by_employee" && tab.key !== "disputes" && tab.key !== "chart" && (tabPending?.[tab.key] ?? 0) > 0 ? (
               <span
                 aria-label={`${tabPending?.[tab.key]} awaiting a decision`}
                 className={cn("ml-1.5 inline-block bg-amber-100 px-1.5 py-px text-phx-sm tabular-nums text-amber-800", adminChipDepthClassName)}
@@ -3999,7 +4002,8 @@ export function DeductionsWorkspace({
       ) : null}
       {activeTab === "by_employee" ? <ByEmployeeTab key={`by-employee:${panelKey}`} monthKey={monthKey} /> : null}
       {activeTab === "disputes" ? <DisputesTab canReply={canDecide} highlightCandidateId={highlightCandidateId} /> : null}
-      {activeTab !== "overview" && activeTab !== "by_employee" && activeTab !== "disputes" ? (
+      {activeTab === "chart" ? <ApprovalRoutes chart="deductions" /> : null}
+      {activeTab !== "overview" && activeTab !== "by_employee" && activeTab !== "disputes" && activeTab !== "chart" ? (
         <CategoryTab key={`category:${panelKey}`}
           canDecide={canDecide}
           category={activeTab}

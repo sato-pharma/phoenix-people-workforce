@@ -14,7 +14,7 @@ import type { ThemePreference } from "../src/lib/theme/portal-theme.ts";
  *   2. WHAT it paints: src/styles/portal-dark.css is generated from the code's own classes, so a stale
  *      copy is a failure, and every text shade it maps has to stay legible on the dark grounds.
  *   3. WHAT it must not touch: a dark band and a filled button get their light colours back, so the
- *      white written on them stays white; his honour strip stays exactly as he sent it; every
+ *      white written on them stays white; every
  *      override sits at the shadowed class's own specificity, so a hover colour still wins.
  *
  * The why of each rule: scripts/lib/portal-dark-palette.mjs and src/lib/theme/portal-theme.ts.
@@ -280,8 +280,7 @@ export async function runPortalDarkThemeTests() {
   assert.match(design, /\.text-slate-200, \.text-slate-300[^{]*\{\n\s*color: var\(--phx-ink-faint, #b39d91\);/, "the 200 and 300 greys as words read 6:1, not 1.6:1");
 // "premium polish, make the lines grading, shaded script" (owner, 25 Dec 2026): an edge, a bar and the script
   // name are shaded from dark to bright. Lines and script only, and never a glow.
-  assert.match(design, /\[style\*="linear-gradient"\]\n\s*\):not\(\.phx-honour-strip \*, \.phx-sigcard \*, nav \*, \[style\*="width"\]\) \{\n\s*background-color: transparent !important;\n\s*background-image: var\(--phx-line-edge\) !important;\n\s*box-shadow: none !important;/, "a thin decorative rule is the shaded edge, without a glow");
-  assert.match(design, /\.phx-honour-strip > span\.h-\\\[3px\\\] \{[^}]*var\(--phx-line-band\)/, "his honour strip's two rules wear the wings in dark");
+  assert.match(design, /\[style\*="linear-gradient"\]\n\s*\):not\(\.phx-sigcard \*, nav \*, \[style\*="width"\]\) \{\n\s*background-color: transparent !important;\n\s*background-image: var\(--phx-line-edge\) !important;\n\s*box-shadow: none !important;/, "a thin decorative rule is the shaded edge, without a glow");
   for (const feather of ["gold", "sand", "vermilion", "crimson", "taupe"]) {
     assert.ok(design.includes(`linear-gradient(90deg, var(--phx-shade-${feather}))`), `a ${feather} progress bar is shaded along its length`);
     assert.ok(design.includes(`linear-gradient(0deg, var(--phx-shade-${feather}))`), `a ${feather} chart column is shaded from its foot`);
@@ -298,13 +297,11 @@ export async function runPortalDarkThemeTests() {
     assert.ok(restoreBlock.includes(`:where(html.dark) ${band},`) || restoreBlock.includes(`:where(html.dark) ${band}\n`), `${band} gets its light colours back, so white text on it stays legible`);
   }
   assert.ok(!/:where\(html\.dark\) \.bg-slate-(50|100|200),/.test(restoreBlock), "a light panel is NOT restored — it turns dark");
-  // His honour strip is drawn on the dark ground with its own layout and its brand-blue rules: the
-  // strip carries its own scope class, and every rule that recolours an inline accent skips it.
-  assert.match(
-    readFileSync("src/components/employee-portal/rep-honour-strip.tsx", "utf8"),
-    /className="phx-honour-strip /,
-    "his honour strip carries the scope class the accent rules skip",
-  );
+  // The big rank on a rep's identity panel keeps the two inks he saw on black: the figure in soft ivory, never
+  // the pure white of the words beside it, and "of N" in a lit bronze.
+  const rank = readFileSync("src/styles/portal-rep-rank.css", "utf8").replace(/\r\n/g, "\n");
+  assert.match(rank, /html\.dark \.employee-portal-shell \.phx-rank-figure\.font-bold \{\n\s*color: #f6ecdf;/, "the figure is ivory on black");
+  assert.match(rank, /html\.dark \.employee-portal-shell \.phx-rank-figure\.font-medium \{\n\s*color: #d2a368;/, "and how many it is out of is bronze");
   const inlineAccentRules = committed.split("\n").filter((l) => l.includes('[style*="background-color:#0ea5e9" i]') || l.includes('[style*="#0ea5e91" i]'));
   assert.equal(inlineAccentRules.length, 2, "a decorative inline accent has a thin-rule rule and a tinted-chip rule");
   // #22c55e1a is a pale chip with an icon in it, never the solid green: a solid rule names the hex to its end.
@@ -314,9 +311,6 @@ export async function runPortalDarkThemeTests() {
     for (const rule of solid) {
       assert.ok(rule.includes('[style*="background-color:#22c55e;" i]') && !rule.includes('[style*="background-color:#22c55e" i]'), `a solid colour's rule never takes its tint: ${rule.trim().slice(0, 90)}`);
     }
-  }
-  for (const rule of inlineAccentRules) {
-    assert.ok(rule.includes(":not(.phx-honour-strip *)"), `an inline accent rule never reaches his honour strip: ${rule.trim().slice(0, 80)}`);
   }
 
   assert.match(committed, /@layer base \{\n@media screen \{\n\s*:where\(html\.dark\) \.phx-light-island \{ color: #0f172a; \}/, "a light block's words are dark, and a text class on it still wins");

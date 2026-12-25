@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { MessageSquareQuote, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard } from "@/components/admin/admin-design-system";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { PlaceCheckPageRead } from "@/components/phoenix-crm/place-check-page-read";
 import { PlaceCheckRestoreProvider } from "@/components/phoenix-crm/place-check-restore";
 import { SharedPlaceList } from "@/components/phoenix-crm/shared-place-list";
@@ -86,57 +87,59 @@ export default async function SfeRecommendationsPage() {
         </AdminCallout>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <AdminStatCard
-          icon={<ThumbsUp className="h-5 w-5" />}
-          label="Recommended to validate"
-          value={counts.validate}
-          description="The SFE Manager recommends approving"
-          tone="emerald"
-          size="compact"
-        />
-        <AdminStatCard
-          icon={<ThumbsDown className="h-5 w-5" />}
-          label="Not recommended"
-          value={counts.reject}
-          description="The SFE Manager recommends rejecting"
-          tone="rose"
-          size="compact"
-        />
-      </div>
+      <ApprovalTabs chart="place_checks" className="space-y-5" label="Recommendations">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <AdminStatCard
+            icon={<ThumbsUp className="h-5 w-5" />}
+            label="Recommended to validate"
+            value={counts.validate}
+            description="The SFE Manager recommends approving"
+            tone="emerald"
+            size="compact"
+          />
+          <AdminStatCard
+            icon={<ThumbsDown className="h-5 w-5" />}
+            label="Not recommended"
+            value={counts.reject}
+            description="The SFE Manager recommends rejecting"
+            tone="rose"
+            size="compact"
+          />
+        </div>
 
-      <CrmSurfaceProvider surface="admin">
-        <PlaceCheckRestoreProvider canRestore={canRestoreValidation(viewer)}>
-          {(["validate", "reject"] as const).map((side) => {
-            const title = side === "validate" ? "Recommended to validate" : "Not recommended";
-            const list = lists[side];
-            const empty = list.places.length === 0 && list.buildings.length === 0;
-            return (
-              <section className="min-w-0 space-y-3" key={side}>
-                <h2 className="text-sm font-black uppercase tracking-[0.12em] text-slate-600">{title}</h2>
-                {empty ? (
-                  <AdminCallout tone="neutral">
-                    <span>Nothing is waiting here.</span>
-                  </AdminCallout>
-                ) : null}
-                {/* Each list draws its own desktop table and phone cards; this is only its heading. */}
-                {list.places.length > 0 ? (
-                  <div className="min-w-0 border border-slate-200 bg-white">
-                    <p className="border-b border-slate-100 px-4 py-2 text-sm font-black text-slate-900">Places ({list.places.length})</p>
-                    <ValidationReviewQueue mode="company" noteIndex={noteIndex} rows={list.places} section="waiting" />
-                  </div>
-                ) : null}
-                {list.buildings.length > 0 ? (
-                  <div className="min-w-0 border border-slate-200 bg-white">
-                    <p className="border-b border-slate-100 px-4 py-2 text-sm font-black text-slate-900">Polyclinics and centres ({list.buildings.length})</p>
-                    <SharedPlaceList groups={list.buildings} mode="company" noteIndex={noteIndex} />
-                  </div>
-                ) : null}
-              </section>
-            );
-          })}
-        </PlaceCheckRestoreProvider>
-      </CrmSurfaceProvider>
+        <CrmSurfaceProvider surface="admin">
+          <PlaceCheckRestoreProvider canRestore={canRestoreValidation(viewer)}>
+            {(["validate", "reject"] as const).map((side) => {
+              const title = side === "validate" ? "Recommended to validate" : "Not recommended";
+              const list = lists[side];
+              const empty = list.places.length === 0 && list.buildings.length === 0;
+              return (
+                <section className="min-w-0 space-y-3" key={side}>
+                  <h2 className="text-sm font-black uppercase tracking-[0.12em] text-slate-600">{title}</h2>
+                  {empty ? (
+                    <AdminCallout tone="neutral">
+                      <span>Nothing is waiting here.</span>
+                    </AdminCallout>
+                  ) : null}
+                  {/* Each list draws its own desktop table and phone cards; this is only its heading. */}
+                  {list.places.length > 0 ? (
+                    <div className="min-w-0 border border-slate-200 bg-white">
+                      <p className="border-b border-slate-100 px-4 py-2 text-sm font-black text-slate-900">Places ({list.places.length})</p>
+                      <ValidationReviewQueue mode="company" noteIndex={noteIndex} rows={list.places} section="waiting" />
+                    </div>
+                  ) : null}
+                  {list.buildings.length > 0 ? (
+                    <div className="min-w-0 border border-slate-200 bg-white">
+                      <p className="border-b border-slate-100 px-4 py-2 text-sm font-black text-slate-900">Polyclinics and centres ({list.buildings.length})</p>
+                      <SharedPlaceList groups={list.buildings} mode="company" noteIndex={noteIndex} />
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })}
+          </PlaceCheckRestoreProvider>
+        </CrmSurfaceProvider>
+      </ApprovalTabs>
     </div>
   );
 }
