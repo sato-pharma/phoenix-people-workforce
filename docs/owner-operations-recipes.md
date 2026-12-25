@@ -694,15 +694,19 @@ without irritating the usage."*
 - **Read first, before offering anything:** visits, plan lines, places, linked pharmacies and moves on both rows.
   The page does not say when the merge will be refused. Two visits on one day (`visit_same_day`) or two plan
   lines on one day (`plan_same_day`) refuse it, and only the owner says which visit goes.
+- **A pair the page marks "At the same door"** (since 25 Dec 2026) is a short name beside a full one, found by where
+  the two clinics stand. Read the sign in both place photographs first; then keep the row with the full name, or
+  rename the kept row through `phoenix_crm_rename_customer` (send the speciality too, or it is blanked).
 - **What runs, in one transaction through `scripts/apply-sql-file.mjs`:** a dated backup schema
   (`phoenix_crm_merge_backup_<date>`) first; then, only on his word, `phoenix_crm_admin_delete` with kind
   `visit` for the repeated visit (it keeps a copy in `phoenix_crm_admin_deletions`) and the repeated plan lines
   by id; then `phoenix_crm_merge_duplicate_customer` with him as the actor.
 - **Dry run:** the same block ending in `raise exception`, which prints the counts and rolls everything back.
-- 🔴 **The merge does not move linked pharmacies** (`phoenix_crm_customer_pharmacy_links`, four at most). Move the
+- 🔴 **The merge does not move linked pharmacies** (`phoenix_crm_customer_pharmacy_links`, five at most). Move the
   ones the kept row lacks in the same block. Grade and potential stay the kept row's.
 - **Proof:** the spare row is `dropped` / `duplicate` with no visits, and the page's own loader no longer lists the pair.
-- **Done this way first, 25 Dec 2026:** five pairs on three reps' lists, two of them with a repeated visit removed.
+- **Done this way first, 25 Dec 2026:** five pairs on three reps' lists, two of them with a repeated visit removed; then
+  24 same-door pairs in one block that afternoon.
 
 ### Put doctors on a rep's list for her to validate (and their hours)
 
