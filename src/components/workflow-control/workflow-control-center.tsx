@@ -16,6 +16,7 @@ import {
 } from "@/lib/workflow-control/definitions";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { mapChartSteps } from "@/lib/workflow-control/chart";
 
 import { WorkflowChart } from "./workflow-chart";
 import { WorkflowMap } from "./workflow-map";
@@ -58,6 +59,7 @@ export function WorkflowControlCenter({
     domains.find((d) => d.key === selectedDomainKey) ?? domains[0];
   const selectedSubflow =
     selectedDomain?.subflows.find((s) => s.key === selectedSubflowKey) ?? selectedDomain?.subflows[0];
+  const chartSteps = useMemo(() => mapChartSteps(selectedSubflow?.steps ?? []), [selectedSubflow]);
 
   function selectDomain(domain: WorkflowControlDomain) {
     setSelectedDomainKey(domain.key);
@@ -276,7 +278,7 @@ export function WorkflowControlCenter({
                     <WorkflowChart
                       key={`chart-${selectedDomain.key}-${selectedSubflow.key}`}
                       name={selectedSubflow.name}
-                      steps={selectedSubflow.steps}
+                      steps={chartSteps}
                     />
                   ) : (
                     <WorkflowMap steps={selectedSubflow.steps} />

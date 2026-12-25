@@ -5,12 +5,17 @@ import type { WorkflowControlStep } from "@/lib/workflow-control/definitions";
  * One workflow, worked out as a chart: its steps down the middle, and at every decision the ways a request can
  * leave the path to the right. Written as standard BPMN 2.0, which `workflow-chart.tsx` hands to bpmn-js to draw.
  *
- * IT DRAWS WHAT THE MAP SAYS AND ADDS NOTHING. A step's own outcomes ("approved | returned | rejected") become its
- * branches: the first carries on, and each of the others leaves. Where a returned request goes back to is not
- * written on the map, so no arrow is drawn back: the box says "Returned" and stops there.
+ * TWO CALLERS: Workflow Control's map (`mapChartSteps` turns its status codes into words) and the approvals tabs
+ * (`src/lib/approval-charts/`, already written in words).
+ *
+ * IT DRAWS WHAT THE STEPS SAY AND ADDS NOTHING. A step's outcomes become its branches: the first carries on, and
+ * each of the others leaves. No arrow is drawn back: the box says "Returned" and stops there.
  *
  * PURE: positions, wrapped lines and XML, with no browser and no drawing library.
  */
+
+/** One step in words: who does it, and how it can end. The first outcome carries on; every other one leaves. */
+export type ChartStep = { actor: string; name: string; outcomes: readonly string[] };
 
 export type ChartNodeKind = "decision" | "done" | "leaves" | "refused" | "start" | "step";
 
@@ -90,7 +95,12 @@ export function stepOutcomes(step: Pick<WorkflowControlStep, "statusProduced">):
   return step.statusProduced.split("|").map(outcomeWords).filter(Boolean);
 }
 
-const REFUSED = /reject|declin|expire|cancel|terminate|not renewed|not eligible/i;
+/** Workflow Control's map as chart steps: its status codes become words here, and nowhere else. */
+export function mapChartSteps(steps: readonly WorkflowControlStep[]): ChartStep[] {
+  return steps.map((step) => ({ actor: step.actor, name: step.name, outcomes: stepOutcomes(step) }));
+}
+
+const REFUSED = /refus|reject|declin|expire|cancel|terminate|not renewed|not eligible|\bended\b/i;
 
 function sideKind(outcome: string): ChartNodeKind {
   return REFUSED.test(outcome) ? "refused" : "leaves";
@@ -100,7 +110,7 @@ function boxHeight(lines: readonly ChartLine[]): number {
   return PAD * 2 + lines.reduce((sum, line) => sum + (line.strong ? CHART_STRONG_LINE : CHART_PLAIN_LINE), 0);
 }
 
-export function workflowChart(steps: readonly WorkflowControlStep[]): WorkflowChart {
+export function workflowChart(steps: readonly ChartStep[]): WorkflowChart {
   const nodes: ChartNode[] = [];
   const edges: ChartEdge[] = [];
   if (steps.length === 0) return { edges, height: 0, nodes, width: 0 };
@@ -145,7 +155,7 @@ export function workflowChart(steps: readonly WorkflowControlStep[]): WorkflowCh
     ]);
     down(previous, box, carried);
 
-    const [onward = "", ...others] = stepOutcomes(step);
+    const [onward = "", ...others] = step.outcomes;
     previous = box;
     carried = onward;
 

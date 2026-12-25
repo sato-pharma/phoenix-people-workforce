@@ -206,11 +206,10 @@ export function RepDevelopmentWorkspace({
     </div>
   );
 
-  return data.viewer.canChangeSettings || data.viewer.canOpenBoard ? (
+  // The tabs are for whoever opens this list, and a rep never does: both pages send a rep to their own record.
+  return (
     <RepDevelopmentViews board={data.viewer.canOpenBoard} settings={data.viewer.canChangeSettings}>
       {list}
     </RepDevelopmentViews>
-  ) : (
-    list
   );
 }

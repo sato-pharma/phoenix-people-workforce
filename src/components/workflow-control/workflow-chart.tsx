@@ -4,7 +4,6 @@ import "bpmn-js/dist/assets/diagram-js.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { WorkflowControlStep } from "@/lib/workflow-control/definitions";
 import {
   CHART_PLAIN_LINE,
   CHART_STRONG_LINE,
@@ -13,6 +12,7 @@ import {
   type ChartEdge,
   type ChartNode,
   type ChartNodeKind,
+  type ChartStep,
   type WorkflowChart as Chart,
 } from "@/lib/workflow-control/chart";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
  * A workflow drawn as a chart, by bpmn-js (free; its licence asks that the small bpmn.io mark at the foot stays
  * visible and uncovered, so the chart keeps room for it and nothing here may hide it).
  *
- * THE LIBRARY LOADS ONLY WHEN SOMEONE OPENS THE CHART, and a failed load says so and leaves the list.
+ * THE LIBRARY LOADS ONLY WHEN SOMEONE OPENS THE CHART, and a failed load says so and lists the steps in words.
  *
  * SQUARE, IN PHOENIX'S OWN COLOURS. bpmn-js draws round boxes and circles; `drawChart` draws every box itself.
  *
@@ -163,7 +163,7 @@ function Swatch({ className, words }: { className: string; words: string }) {
   );
 }
 
-export function WorkflowChart({ name, steps }: { name: string; steps: readonly WorkflowControlStep[] }) {
+export function WorkflowChart({ name, steps }: { name: string; steps: readonly ChartStep[] }) {
   const holder = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
   const chart = useMemo(() => workflowChart(steps), [steps]);
@@ -202,7 +202,21 @@ export function WorkflowChart({ name, steps }: { name: string; steps: readonly W
     };
   }, [chart]);
 
-  if (failed) return <p className="text-sm font-medium text-[#B45309]">The chart could not be drawn. The list still holds every step.</p>;
+  if (failed) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-[#B45309]">The chart could not be drawn. These are its steps.</p>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-phx-ink-2">
+          {steps.map((step) => (
+            <li key={step.name}>
+              <span className="font-bold text-phx-ink">{step.name}</span>, {step.actor}
+              {step.outcomes.length > 0 ? `: ${step.outcomes.join(", ")}` : null}
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
   if (chart.nodes.length === 0) return <p className="text-sm text-phx-ink-soft">No steps mapped for this subflow.</p>;
 
   const kinds = new Set(chart.nodes.map((node) => node.kind));
