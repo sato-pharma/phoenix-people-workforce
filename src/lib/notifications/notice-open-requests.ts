@@ -11,6 +11,7 @@
  */
 
 import { canonicalHrIdKey } from "@/lib/hr-id";
+import { isUuid } from "@/lib/http/uuid";
 import { logError } from "@/lib/observability/log";
 import type { NoticeFacts, NoticeReader, OpenRequest } from "@/lib/notifications/notice-asks";
 import type { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -41,7 +42,8 @@ export async function noticesStillWaiting(client: ReadClient, notices: readonly 
     return (data ?? []) as unknown as Row[];
   };
   const answer = async (source: OpenRequest["source"], stillMine: (ids: string[]) => Promise<(id: string, facts: NoticeFacts) => boolean>) => {
-    const mine = notices.filter((notice) => notice.open.source === source && notice.open.id);
+    // The database refuses the whole read over one value that is not an id, so such a notice is left out.
+    const mine = notices.filter((notice) => notice.open.source === source && isUuid(notice.open.id));
     if (mine.length === 0) return;
     try {
       const isStillMine = await stillMine([...new Set(mine.map((notice) => notice.open.id))]);

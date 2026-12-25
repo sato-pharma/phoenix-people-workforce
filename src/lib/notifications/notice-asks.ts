@@ -56,7 +56,8 @@ const UNTIL_OPENED: Rule = {};
 const LEAVES: Rule = { leaves: true };
 const LEAVES_FOR_DECIDER: Rule = { leaves: true, when: notForInformation };
 const LEAVE: Rule = { open: field("leave", "requestId") };
-const MARKETING: Rule = { open: field("marketing", "requestId") };
+/** Not metadata.requestId: a marketing notice may hold the request's code there (MKT-REQ-…). */
+const MARKETING: Rule = { open: keyId("marketing") };
 const DIRECT_ORDER: Rule = { open: field("direct_order", "directOrderId") };
 const LIST_REQUEST: Rule = { open: keyId("list_request") };
 
