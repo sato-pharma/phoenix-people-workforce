@@ -64,7 +64,7 @@ const LIST_REQUEST: Rule = { open: keyId("list_request") };
 /** module → the types that ask, each with how. */
 const ASKING: Record<string, Record<string, Rule>> = {
   aegis: { link_down: UNTIL_OPENED, message: UNTIL_OPENED, message_unreached: UNTIL_OPENED, message_urgent: UNTIL_OPENED },
-  attendance: { attendance_agent_ingestion_stalled: UNTIL_OPENED },
+  attendance: { attendance_agent_ingestion_stalled: UNTIL_OPENED, attendance_day_disputed: UNTIL_OPENED },
   attendance_digest: { dispute_center_reopen_requested: UNTIL_OPENED, dispute_filed: UNTIL_OPENED, week_released: UNTIL_OPENED },
   business_card_requests: { business_card_request_created: UNTIL_OPENED },
   clinical_trials: { confirm_names: UNTIL_OPENED },
