@@ -83,6 +83,8 @@ export function runStraightenPaperTests() {
   const viewer = code("src/components/ui/zoomable-photo.tsx");
   assert.match(viewer, /await import\("@\/components\/ui\/straighten-photo"\)/, "loaded on the press, so no page carries it");
   assert.match(viewer, /The photo on file is not changed\./, "and the viewer says what is on screen is a copy");
+  assert.match(viewer, /await straightenPhoto\(fullSrc\)/, "it straightens the photo itself, never the light copy a list draws");
+  assert.match(viewer, /src=\{straightened \?\? fullSrc\}/, "and the full-screen photo shows that copy, or the photo itself");
   for (const path of ["src/components/outstation/mobile-outstation-wizard.tsx", "src/components/outstation/my-expense-submissions.tsx"]) {
     assert.doesNotMatch(code(path), /\bstraightenable\b/, `${path}: an employee's own screen never carries it`);
   }

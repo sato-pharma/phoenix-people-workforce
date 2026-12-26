@@ -34,8 +34,8 @@ const SLOTS_PER_HOUR = 90;
  * left — more than the eight minutes the screen keeps reusing a link (components/phoenix-crm/photo.tsx),
  * so a reused link never dies on screen. Reusing it is what lets the browser keep the picture.
  */
-const SIGNED_URL_SECONDS = 900;
-const SIGNED_LINK_MIN_LEFT_MS = 10 * 60 * 1000;
+export const SIGNED_URL_SECONDS = 900;
+export const SIGNED_LINK_MIN_LEFT_MS = 10 * 60 * 1000;
 const signedLinks = createSignedLinkMemo({ max: 5_000, minLeftMs: SIGNED_LINK_MIN_LEFT_MS });
 const SIGN_BATCH_MAX = 120;
 
@@ -292,7 +292,8 @@ export async function photoSlotIssuedAt(path: string): Promise<string | null> {
  * Unsigned and unscoped on purpose, and that is safe for exactly one reason: the only caller is the
  * nightly sweep, which runs as the system over photos it found in the database rather than over a
  * path somebody asked for. Never wire this to a request — `signPhotoPaths` is the scoped read, and
- * it is scoped for a reason.
+ * it is scoped for a reason. (`server/small-photos.ts` reads a photo here too, only for a path
+ * `signPhotoPaths` has just allowed, and hands nobody the bytes: it stores a small copy.)
  *
  * Returns null rather than throwing on a missing or unreadable object: a photo that cannot be read
  * is a fact to record, never a reason to take a batch down.

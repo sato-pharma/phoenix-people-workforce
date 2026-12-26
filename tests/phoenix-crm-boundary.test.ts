@@ -509,6 +509,8 @@ const ROUTE_GATES: RouteGate[] = [
   post("photos/upload", "create"),
   // A read sent as a POST (a batch of photo paths does not belong in a URL), audited as a read.
   { route: "photos/sign", method: "POST", action: "read", audit: "access-read", auditRequired: true },
+  // Where the sign stands in one Place checks photo (owner, 26 Dec 2026): the same shape, null for a rep.
+  { route: "photos/sign-spot", method: "POST", action: "read", audit: "access-read", auditRequired: true },
   // The other photos of each timetable (owner, 25 Nov 2026: "every photo appear"): a read sent as a POST for the
   // same reason as photos/sign, audited as a read; a timetable outside the viewer's reach answers no pages.
   { route: "photos/timetable-pages", method: "POST", action: "read", audit: "access-read", auditRequired: true },
@@ -1598,7 +1600,11 @@ function runMigrationTests() {
     // own, and one file that opens it.
     // The Phoenix Camera's items and its releases (2026-11-20) are a fifth: what the camera sent before anybody
     // decided it, in a private bucket of their own, and one file that opens it.
-    const bucketFor = file.endsWith("/camera-items.ts")
+    // The light copies the lists draw (26 Dec 2026) are no evidence at all, so they never stand beside the photos:
+    // a bucket of their own, and one file that opens it and reads a photo only through photos.ts.
+    const bucketFor = file.endsWith("/small-photos.ts")
+      ? "PHOENIX_CRM_SMALL_PHOTO_BUCKET"
+      : file.endsWith("/camera-items.ts")
       ? "CAMERA_BUCKET"
       : file.endsWith("/voice-notes.ts")
         ? "PHOENIX_CRM_VOICE_BUCKET"
