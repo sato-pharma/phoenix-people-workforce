@@ -40,7 +40,7 @@ paths:
 
 # Module memory — Phoenix CRM — the refusals a capture leaves behind
 
-**Scope:** Every capture Phoenix CRM did not keep: the three server refusals (no fix, too rough, off its Google listing), the browser's own report that it blocked location or the camera, and the one board the SFE and the Super Admin read them on. Since 10 Nov 2026 also the four far-visit safeguards: the impossible-location refusal, the stuck-rep alert, the far visit kept as a refused attempt (refused by default, nobody approves one since 9 Dec 2026), and the 500 m line of an account. Since 25 Dec 2026 also the refusal of a fake location, told to the Super Admin alone.
+**Scope:** Every capture Phoenix CRM did not keep: the three server refusals (no fix, too rough, off its Google listing), the browser's own report that it blocked location or the camera, and the one board the SFE and the Super Admin read them on. Since 10 Nov 2026 also the four far-visit safeguards: the impossible-location refusal, the stuck-rep alert, the far visit kept as a refused attempt (refused by default, nobody approves one since 9 Dec 2026), and the 500 m line of an account. Since 25 Dec 2026 also the refusal of a fake location, told in three steps (HR, then the direct manager, then the NSM) and shown on Suspicious.
 
 Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.
 
