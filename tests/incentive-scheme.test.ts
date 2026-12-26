@@ -86,4 +86,21 @@ export function runIncentiveSchemeTests() {
   assert.equal(twoPartSalary.firstPart, 11200);
   assert.equal(twoPartSalary.secondPart, 11350);
   assert.equal(twoPartSalary.totalPayable, 22550);
+
+  assert.equal(calculateIncentive2026({ achievementPercent: 89.99, baseSalary: 30000 }).payoutPercentage, 0);
+  assert.equal(calculateIncentive2026({ achievementPercent: 90, baseSalary: 30000 }).payoutPercentage, 50);
+
+  // The curve between 120% and 150%, and both ends of the scale: the achievement a person is shown
+  // is held to 0-150, so a figure outside it is never printed beside the capped payout.
+  const aboveOneTwenty = calculateIncentive2026({ achievementPercent: 135, baseSalary: 30000 });
+  assert.equal(aboveOneTwenty.payoutPercentage, 175, "130% at 120, then 3% for each 1%");
+  assert.equal(aboveOneTwenty.payoutAmount, 73500);
+
+  const aboveTheCeiling = calculateIncentive2026({ achievementPercent: 180, baseSalary: 30000 });
+  assert.equal(aboveTheCeiling.achievement, 150);
+  assert.equal(aboveTheCeiling.payoutPercentage, 220);
+
+  const belowZero = calculateIncentive2026({ achievementPercent: -5, baseSalary: 30000 });
+  assert.equal(belowZero.achievement, 0);
+  assert.equal(belowZero.payoutAmount, 0);
 }
