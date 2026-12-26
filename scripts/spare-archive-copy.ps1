@@ -8,6 +8,10 @@
                                                     the repo's own snapshot copies only the top level and two subfolders)
     F:\PHX backup\05-data-files                  -> phx-backup-data-files/        (the dated Excel snapshots)
 
+    F:\  (his own folders)                       -> own-folders/                 (owner, 26 Dec 2026: "Copy my folders nightly".
+                                                    About 8 GB. spare-own-folders.filter beside this file says what is left
+                                                    out: code that is on GitHub, caches, films in the making, passwords, keys)
+
   🔴 IT NEVER DELETES - not here, not on the spare. `rclone copy` adds new files and replaces changed ones; a file removed
   here stays on the spare. Excel's ~$ lock files are left out. Nothing here is read for any other purpose.
   The copy goes over the same ssh login as the tunnel (Windows OpenSSH, host phoenix-spare in ~/.ssh/config), so the
@@ -49,7 +53,9 @@ $sets = @(
   # the two small Excel sets first, so the big archive's time limit can never hold them back
   @{ From = 'F:\Phoenix Workforce\phoenix-workforce\xlsx'; To = 'phoenix-xlsx' },
   @{ From = 'F:\PHX backup\05-data-files'; To = 'phx-backup-data-files' },
-  @{ From = 'F:\Claude Scratchpad Archive'; To = 'claude-scratchpad-archive'; Links = $true }
+  @{ From = 'F:\Claude Scratchpad Archive'; To = 'claude-scratchpad-archive'; Links = $true },
+  # last, so a new big folder of his can never hold back the three above
+  @{ From = 'F:\'; To = 'own-folders'; Filter = "$PSScriptRoot\spare-own-folders.filter"; NeedFreeGB = 6 }
 )
 $excludeFile = Join-Path $env:USERPROFILE '.claude\logs\spare-archive-links\exclude.txt'   # written by spare-archive-links.mjs
 $failed = 0; $stopped = $false; $tries = 6
@@ -58,6 +64,12 @@ foreach ($s in $sets) {
   if (-not (Test-Path -LiteralPath $s.From)) { Log "skipped $($s.From): not found"; continue }
   $t = [Diagnostics.Stopwatch]::StartNew()
   $skip = @()
+  if ($s.Filter -and -not (Test-Path -LiteralPath $s.Filter)) { $failed++; Log "FAILED $($s.From): $($s.Filter) is missing, and without it passwords would be copied"; continue }
+  if ($s.NeedFreeGB) {   # the spare also runs the dev server: never fill its disk
+    $ErrorActionPreference = 'Continue'
+    $about = "$(& $rclone about $remote --json 2>$null)" | ConvertFrom-Json -ErrorAction SilentlyContinue
+    if ($about.free -and ($about.free / 1GB) -lt $s.NeedFreeGB) { $failed++; Log ("FAILED {0}: only {1:n1} GB free on the spare, {2} are kept for its own work" -f $s.From, ($about.free / 1GB), $s.NeedFreeGB); continue }
+  }
   if ($s.Links) {
     $ErrorActionPreference = 'Continue'
     $said = "$(& node "$PSScriptRoot\spare-archive-links.mjs" plan $s.From "archive-copy/$($s.To)" $(if ($DryRun) { '--dry' }) 2>&1 | Select-Object -Last 1)"
@@ -66,7 +78,9 @@ foreach ($s in $sets) {
   for ($try = 1; $true; $try++) {
     $left = [int][math]::Floor(($deadline - (Get-Date)).TotalMinutes)
     if ($left -lt 1) { $stopped = $true; Log "stopped $($s.From) at the time limit; the next night carries on"; break }
-    $a = @('copy', $s.From, "$remote/$($s.To)", '--exclude', '~$*') + $skip + @('--transfers', '2', '--checkers', '4', '--bwlimit', $Limit, '--max-duration', "$($left)m", '--cutoff-mode', 'soft', '--stats-one-line', '--stats', '30m', '--stats-log-level', 'NOTICE', '--log-level', 'NOTICE', '--retries', '1')
+    # Filter: links to folders on D and E are not followed, and a file that changes while it is read is taken as it is.
+    $pick = $(if ($s.Filter) { @('--filter-from', $s.Filter, '--skip-links', '--local-no-check-updated') } else { @('--exclude', '~$*') })
+    $a = @('copy', $s.From, "$remote/$($s.To)") + $pick + $skip + @('--transfers', '2', '--checkers', '4', '--bwlimit', $Limit, '--max-duration', "$($left)m", '--cutoff-mode', 'soft', '--stats-one-line', '--stats', '30m', '--stats-log-level', 'NOTICE', '--log-level', 'NOTICE', '--retries', '1')
     if ($DryRun) { $a += '--dry-run' }
     $ErrorActionPreference = 'Continue'   # rclone writes its notices to stderr, which Windows PowerShell would turn into an error
     $out = @(& $rclone @a 2>&1 | ForEach-Object { "$_" }) | Where-Object { "$_" -notmatch "Can't save config" }

@@ -126,6 +126,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/evidence-data.mjs` | 12591 | `0940a6420ad7b829` |
 | `scripts/false-location-audit/home.mjs` | 3216 | `f1dd45d49bb81176` |
 | `scripts/false-location-audit/joint.mjs` | 1905 | `3aed656228aa790e` |
+| `scripts/false-location-audit/left-out-of-kpis/ranks-rebuild.mjs` | 390 | `29ec04c529d91a9c` |
 | `scripts/false-location-audit/list.mjs` | 1031 | `7fd685097a1c1720` |
 | `scripts/false-location-audit/logs.mjs` | 2051 | `816065e81f939133` |
 | `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
@@ -259,7 +260,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/slowness-sentinel.mjs` | 17031 | `65ae4c4297738ba7` |
 | `scripts/sos-magic-key-to-railway.ps1` | 9466 | `1d32b085cb961c0f` |
 | `scripts/spare-address.ps1` | 13224 | `cef9aa2ce196b2a7` |
-| `scripts/spare-archive-copy.ps1` | 8897 | `6cabed07f39e6913` |
+| `scripts/spare-archive-copy.ps1` | 10337 | `5b1c3866d65616c1` |
 | `scripts/spare-archive-links.mjs` | 10798 | `2d3591cf4584ef41` |
 | `scripts/spare-bootstrap.ps1` | 10556 | `76a97228f186bf4e` |
 | `scripts/spare-browser-guard.ps1` | 5993 | `71c76fcb5205ef6c` |
