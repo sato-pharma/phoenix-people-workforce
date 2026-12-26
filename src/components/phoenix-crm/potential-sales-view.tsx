@@ -883,7 +883,7 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
               <CrmSearchField id="potential-sales-find" label="Find" onChange={setTyped} placeholder={reps.length > 1 ? "Customer, rep, area or pharmacy" : "Customer or pharmacy"} value={typed} />
             </div>
             <div className="flex gap-2">
-              <CrmButton className="min-w-28 flex-1 sm:flex-none" type="submit" variant="primary">
+              <CrmButton className="min-w-28 flex-1 sm:flex-none" size="field" type="submit" variant="primary">
                 Find
               </CrmButton>
               {query.find ? (
@@ -892,6 +892,7 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
                     setTyped("");
                     open({ find: "", page: 1 });
                   }}
+                  size="field"
                   variant="ghost"
                 >
                   Clear

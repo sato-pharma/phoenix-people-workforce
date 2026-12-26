@@ -217,7 +217,7 @@ function ManagerFilters({ filters, onChange, view }: { filters: Filters; onChang
         <input className={`${crmInputClassName} appearance-none`} id="focus-to" max={view.today} onChange={(event) => setTo(event.target.value)} type="date" value={to} />
       </CrmField>
       <div className="flex min-w-0 items-end">
-        <CrmButton className="w-full" onClick={() => onChange({ ...filters, from, to })} variant="primary">
+        <CrmButton className="w-full" onClick={() => onChange({ ...filters, from, to })} size="field" variant="primary">
           Show this period
         </CrmButton>
       </div>

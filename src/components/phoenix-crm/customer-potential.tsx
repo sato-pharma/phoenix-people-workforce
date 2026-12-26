@@ -110,10 +110,10 @@ function SavedBox({ box, canAdminister, onChanged, props }: { box: PotentialBox;
             <CrmField htmlFor={`potential-admin-${box.family}`} label="Prescriptions a month">
               <input className={crmInputClassName} id={`potential-admin-${box.family}`} inputMode="numeric" onChange={(event) => setTyped(digits(event.target.value))} value={typed} />
             </CrmField>
-            <CrmButton busy={busy} disabled={typed === ""} onClick={() => void administer("set_potential")} variant="primary">
+            <CrmButton busy={busy} disabled={typed === ""} onClick={() => void administer("set_potential")} size="field" variant="primary">
               Save the change
             </CrmButton>
-            <CrmButton disabled={busy} onClick={() => setEditing(false)} variant="ghost">
+            <CrmButton disabled={busy} onClick={() => setEditing(false)} size="field" variant="ghost">
               Cancel
             </CrmButton>
           </div>
