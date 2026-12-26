@@ -48,10 +48,11 @@ export async function listVerifiedDirectOrderCaptures(
   const decidedByHrIds = verified.map((row) => row.decidedByHrId);
   const validationIds = [...new Set(verified.map((row) => row.id).filter(Boolean))];
   const pharmacyIds = [...new Set(verified.map((row) => row.pharmacyId).filter(Boolean))];
+  const keptRecords = await loadKeptRecords(pharmacyIds, supabase);
   const [directory, distributorCodes, capturedByValidation, geographyByPharmacy] = await Promise.all([
     loadEmployeesWithManagers([...requesterHrIds, ...decidedByHrIds], supabase),
     loadDirectOrderDistributorCodes(
-      verified.map((row) => row.pharmacyId),
+      verified.map((row) => keptRecords.get(row.pharmacyId)?.id ?? row.pharmacyId),
       supabase,
     ),
     // The rich captured-address blob ("… Egypt · Brick X · Area Y · Region Z") is not on the shared
@@ -66,11 +67,14 @@ export async function listVerifiedDirectOrderCaptures(
     const manager = resolveManager(directory, row.requestedByHrId);
     const geography = geographyByPharmacy.get(row.pharmacyId);
     const settledBy = settledAutomaticallyBy(row);
+    const kept = keptRecords.get(row.pharmacyId);
+    const pharmacyId = kept?.id ?? row.pharmacyId;
+    const phoenixCode = kept ? kept.code : row.phoenixPharmacyCode;
     return {
       id: row.id,
-      pharmacyId: row.pharmacyId,
-      pharmacyName: row.pharmacyName,
-      pharmacyCode: row.phoenixPharmacyCode && row.phoenixPharmacyCode !== "—" ? row.phoenixPharmacyCode : null,
+      pharmacyId,
+      pharmacyName: kept?.name ?? row.pharmacyName,
+      pharmacyCode: phoenixCode && phoenixCode !== "—" ? phoenixCode : null,
       route: row.validationRoute,
       repHrId: row.requestedByHrId || null,
       repName: row.requestedByName || null,
@@ -93,7 +97,7 @@ export async function listVerifiedDirectOrderCaptures(
         brick: geography?.brick ?? null,
         area: geography?.area ?? null,
       }),
-      distributorCodes: distributorCodes.get(row.pharmacyId) ?? [],
+      distributorCodes: distributorCodes.get(pharmacyId) ?? [],
       photoTrust: assessCaptureTrust({
         locationFix: {
           capturedAt: capturedByValidation.get(row.id)?.locationCapturedAt ?? null,
@@ -170,6 +174,58 @@ function coordinate(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+type KeptRecord = { id: string; name: string | null; code: string | null };
+
+/**
+ * The record a merged pharmacy was merged INTO, keyed by the merged one's id; a pharmacy never merged is absent.
+ *
+ * A merge switches the copy off and leaves its validation photo on it, while the codes stay on the kept record,
+ * so the photo read "no code" (owner, 26 Dec 2026, "Show their codes"). The photo belongs to the kept pharmacy.
+ */
+async function loadKeptRecords(
+  pharmacyIds: readonly string[],
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+): Promise<Map<string, KeptRecord>> {
+  type PharmacyRow = {
+    id: string;
+    merged_into_pharmacy_id: string | null;
+    pharmacy_name: string | null;
+    phoenix_pharmacy_code: string | null;
+  };
+  const byId = new Map<string, PharmacyRow>();
+  // A kept record can itself have been merged later, so follow the links until every one is read.
+  let wanted = [...pharmacyIds];
+  while (wanted.length > 0) {
+    const next = new Set<string>();
+    for (let index = 0; index < wanted.length; index += CHUNK) {
+      const { data, error } = await supabase
+        .from("direct_order_pharmacies")
+        .select("id, pharmacy_name, phoenix_pharmacy_code, merged_into_pharmacy_id")
+        .in("id", wanted.slice(index, index + CHUNK));
+      if (error) throw error;
+      for (const row of (data ?? []) as PharmacyRow[]) {
+        byId.set(row.id, row);
+        if (row.merged_into_pharmacy_id) next.add(row.merged_into_pharmacy_id);
+      }
+    }
+    wanted = [...next].filter((id) => !byId.has(id));
+  }
+
+  const keptById = new Map<string, KeptRecord>();
+  for (const id of pharmacyIds) {
+    const seen = new Set([id]);
+    let kept = byId.get(id);
+    while (kept?.merged_into_pharmacy_id && !seen.has(kept.merged_into_pharmacy_id)) {
+      const target = byId.get(kept.merged_into_pharmacy_id);
+      if (!target) break;
+      seen.add(target.id);
+      kept = target;
+    }
+    if (kept && kept.id !== id) keptById.set(id, { id: kept.id, name: kept.pharmacy_name, code: kept.phoenix_pharmacy_code });
+  }
+  return keptById;
 }
 
 type PharmacyGeography = { pharmacyAddress: string | null; brick: string | null; area: string | null };

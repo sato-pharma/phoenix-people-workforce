@@ -163,6 +163,42 @@ async function aCaptureNobodyDecidedSaysAutomatic(): Promise<void> {
   });
 }
 
+/**
+ * A merge leaves the photo on the switched-off copy and the codes on the kept record, so 14 merged pharmacies'
+ * photos read "no code" although each kept record had one (owner, 26 Dec 2026, "Show their codes").
+ */
+async function aMergedPharmacysPhotoShowsTheKeptRecord(): Promise<void> {
+  const world = capturesWorld();
+  const venue = (id: string, over: Row) => Object.assign(world.tables.direct_order_pharmacies.find((row) => row.id === id) ?? {}, over);
+  venue("venue-1", { active: false, merged_into_pharmacy_id: "venue-2", phoenix_pharmacy_code: "COPY-1" });
+  // Merged into a record that was itself merged later: the last one standing is the pharmacy.
+  venue("venue-3", { active: false, merged_into_pharmacy_id: "venue-4", phoenix_pharmacy_code: "COPY-3" });
+  venue("venue-4", { active: false, merged_into_pharmacy_id: "venue-2", phoenix_pharmacy_code: "COPY-4" });
+  venue("venue-2", { active: true, merged_into_pharmacy_id: null, phoenix_pharmacy_code: "KEPT-2" });
+  venue("venue-5", { active: true, merged_into_pharmacy_id: null, phoenix_pharmacy_code: "OWN-5" });
+  world.tables.direct_order_pharmacy_distributor_codes = [
+    { customer_code: "0001000002", distributor_code: "PS", pharmacy_id: "venue-2" },
+    { customer_code: "500005", distributor_code: "IS", pharmacy_id: "venue-5" },
+  ];
+
+  await withPostgrestStandIn(world, async () => {
+    const rows = await listVerifiedDirectOrderCaptures(ADMIN);
+    const shown = new Map(rows.map((row) => [row.id, [row.pharmacyName, row.pharmacyCode, row.distributorCodes.map((code) => code.customerCode).join()]]));
+    assert.deepEqual(shown.get("claim-1"), ["Pharmacy 2", "KEPT-2", "0001000002"], "a merged copy's photo stands under the kept record, with its codes");
+    assert.deepEqual(shown.get("claim-3"), ["Pharmacy 2", "KEPT-2", "0001000002"], "and follows a kept record that was merged later");
+    assert.deepEqual(shown.get("claim-2"), ["Pharmacy 2", "KEPT-2", "0001000002"], "the kept record's own photo is unchanged");
+    assert.deepEqual(shown.get("claim-5"), ["Pharmacy 5", "OWN-5", "500005"], "a pharmacy never merged keeps its own");
+    assert.equal(rows.length, 5, "no photo is dropped or added");
+    assert.equal(rows.find((row) => row.id === "claim-1")?.location.latitude, 31.1, "the photo keeps the place it was taken");
+  });
+
+  // Two records pointing at each other must not hang the page.
+  venue("venue-2", { merged_into_pharmacy_id: "venue-1" });
+  await withPostgrestStandIn(world, async () => {
+    assert.equal((await listVerifiedDirectOrderCaptures(ADMIN)).length, 5);
+  });
+}
+
 /** Two tiles to a phone's row left a label 70px, and "PHARMACIES" needs 94: it read "PHARMA / CIES". */
 function noTileCutsItsWord(): void {
   const source = readFileSync(new URL("../src/components/admin/verified-captures-workspace.tsx", import.meta.url), "utf8");
@@ -179,6 +215,7 @@ export async function runVerifiedCapturesTests() {
   await eachAreaIsReadOnce();
   await theSfeManagerSeesEveryCapture();
   await aCaptureNobodyDecidedSaysAutomatic();
+  await aMergedPharmacysPhotoShowsTheKeptRecord();
   noTileCutsItsWord();
 
   // ── The gate is the narrowest one there is ─────────────────────────────────
