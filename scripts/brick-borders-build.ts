@@ -48,8 +48,8 @@ import { assertTreeIsCurrent } from "./lib/tree-is-current.ts";
 type Known = KnownPharmacy & { names?: ReadonlySet<string>; text?: string };
 type Point = { lat: number; lng: number };
 
-/** How much of the outline Mapshaper keeps. At a tenth 98.4% of the ground stays in its brick, at 17 corners a border. */
-const SMOOTHING = "10%";
+/** How much of the outline Mapshaper keeps. At a fifth, 97.8% of the ground stays in its brick, at 25 corners a border. */
+const SMOOTHING = "20%";
 const MAP_READERS = 4;
 const WRITE_ROWS = 50;
 

@@ -4,7 +4,7 @@
  * A brick has one map point and no border, so a position took the brick whose point was nearest. Measured on
  * production on 26 Dec 2026, on 407 pharmacies a person stood at and whose distributor code already names the
  * brick: the nearest point is the right brick 55.3% of the time and the right area 91.6%. Asking the nine
- * nearest KNOWN pharmacies instead, with the tested pharmacy's own records taken out, is right 78.9% and 96.8%
+ * nearest KNOWN pharmacies instead, with the tested pharmacy's own records taken out, is right 79.1% and 97.3%
  * (`scripts/brick-borders-build.ts` measures it again on every run).
  *
  * So a border here is not drawn by anybody first: Egypt is cut into small equal hexagons, each hexagon near
@@ -27,6 +27,12 @@ export type BrickBorder = BorderRing[][];
 export const NEIGHBOURS_ASKED = 9;
 /** A pharmacy further than this says nothing about a place. */
 export const NEIGHBOUR_REACH_KM = 3;
+/**
+ * A border reaches this far past the nearest known pharmacy and no further. Up to one kilometre the rule was right 75 to
+ * 82% of the time on 382 tested pharmacies, and 95% of the live places are that near; past it there were five to test
+ * and nothing was proven, so the nearest-point rule keeps that ground.
+ */
+export const BORDER_REACH_KM = 1;
 /** Fewer than this many within reach is no evidence, and the place is left in no border. */
 export const NEIGHBOURS_NEEDED = 3;
 /** A geocoded address further than this from its own brick's point is a wrong town, not a wide brick. */
@@ -85,16 +91,18 @@ export function brickByNeighbours(index: PharmacyIndex, at: BrickPoint, skip?: (
   const row = bucketOf(at.lat);
   const column = bucketOf(at.lng);
   const near: Array<{ brickId: string; km: number }> = [];
+  let nearest = Number.POSITIVE_INFINITY;
   for (let r = row - reachRows; r <= row + reachRows; r += 1) {
     for (let c = column - reachColumns; c <= column + reachColumns; c += 1) {
       for (const pharmacy of index.buckets.get(`${r}:${c}`) ?? []) {
         const km = flatKm(at, pharmacy);
         if (km > NEIGHBOUR_REACH_KM || skip?.(pharmacy)) continue;
+        nearest = Math.min(nearest, km);
         near.push({ brickId: pharmacy.brickId, km: pharmacy.stood ? km * STOOD_NEARER : km });
       }
     }
   }
-  if (near.length < NEIGHBOURS_NEEDED) return null;
+  if (near.length < NEIGHBOURS_NEEDED || nearest > BORDER_REACH_KM) return null;
   near.sort((a, b) => a.km - b.km || a.brickId.localeCompare(b.brickId));
   const votes = new Map<string, number>();
   for (const { brickId, km } of near.slice(0, NEIGHBOURS_ASKED)) votes.set(brickId, (votes.get(brickId) ?? 0) + 1 / (km + VOTE_SOFTENING_KM));
@@ -122,8 +130,8 @@ export type BorderCells = {
 /** Every hexagon near a known pharmacy with the brick it falls in, small islands folded into their surroundings. */
 export function labelCells(index: PharmacyIndex, cells: BorderCells): Map<string, string> {
   const wanted = new Set<string>();
-  // A hexagon's centre-to-centre step at this resolution is about 0.35 km.
-  const steps = Math.ceil(NEIGHBOUR_REACH_KM / 0.35);
+  // A hexagon's centre-to-centre step at this resolution is about 0.35 km; one more covers a pharmacy at a cell's edge.
+  const steps = Math.ceil(BORDER_REACH_KM / 0.35) + 1;
   const seeds = new Set<string>();
   for (const list of index.buckets.values()) for (const pharmacy of list) seeds.add(cells.cellOf(pharmacy.lat, pharmacy.lng));
   for (const seed of seeds) for (const cell of cells.around(seed, steps)) wanted.add(cell);

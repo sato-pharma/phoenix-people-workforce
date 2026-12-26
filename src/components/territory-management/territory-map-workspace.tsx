@@ -842,7 +842,6 @@ export function TerritoryMapWorkspace({
             ) : maps && loadedKey === `${lineCode}|${selectedAreas.join(",")}` ? (
               <BrickBordersStrip
                 areaCodes={selectedAreas}
-                colourFor={colourFor}
                 getMap={mapOnScreen}
                 key={`borders-${lineCode}-${selectedAreas.join(",")}`}
                 lineCode={lineCode}

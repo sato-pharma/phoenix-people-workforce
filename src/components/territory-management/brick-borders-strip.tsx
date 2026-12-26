@@ -19,7 +19,6 @@ import type { BrickBorderEntry, BrickBordersView } from "@/lib/territory-managem
 
 type Props = {
   areaCodes: string[];
-  colourFor: (areaCode: string) => string;
   /** The map on screen now. Asked for when it is needed: Google can be swapped for the free map mid-way. */
   getMap: () => GoogleMapHandle | null;
   lineCode: string;
@@ -28,9 +27,12 @@ type Props = {
 
 type Editing = { brick: BrickBorderEntry; drawing: boolean; pieces: number };
 
+/** Ink, because the area's own colour is on its route lines and its points. */
+const BORDER_INK = "#1f2937";
+
 const namesOf = (bricks: readonly BrickBorderEntry[]) => bricks.map((brick) => brick.brickName).join("، ");
 
-export function BrickBordersStrip({ areaCodes, colourFor, getMap, lineCode, maps }: Props) {
+export function BrickBordersStrip({ areaCodes, getMap, lineCode, maps }: Props) {
   const [view, setView] = useState<BrickBordersView | null>(null);
   const [chosen, setChosen] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -71,7 +73,7 @@ export function BrickBordersStrip({ areaCodes, colourFor, getMap, lineCode, maps
           new Polyline({
             map,
             path: ring.map(([lng, lat]) => ({ lat, lng })),
-            strokeColor: colourFor(brick.areaCode),
+            strokeColor: BORDER_INK,
             strokeOpacity: 0.95,
             strokeWeight: brick.drawn ? 4 : 2,
           }),
@@ -81,7 +83,7 @@ export function BrickBordersStrip({ areaCodes, colourFor, getMap, lineCode, maps
     return () => {
       for (const line of lines) line.setMap(null);
     };
-  }, [colourFor, editedId, getMap, maps, view]);
+  }, [editedId, getMap, maps, view]);
 
   useEffect(
     () => () => {

@@ -65,8 +65,9 @@ function neighbours() {
   assert.equal(brickByNeighbours(index, at(0, -0.7)), "W");
   assert.equal(brickByNeighbours(index, at(0, 0.7)), "E", "the pharmacies around a place decide, whatever the brick's own point says");
   assert.equal(brickByNeighbours(index, at(0, 9)), null, "a place far from every known pharmacy is in no border");
+  assert.deepEqual([brickByNeighbours(index, at(0, 1.9)), brickByNeighbours(index, at(0, 2.2))], ["E", null], "a border stops a kilometre past the last known pharmacy, where the evidence stops");
   assert.equal(brickByNeighbours(indexPharmacies(known.slice(0, NEIGHBOURS_NEEDED - 1)), at(-1.2, -0.6)), null, "too few pharmacies are no evidence");
-  assert.equal(brickByNeighbours(index, at(0, 0.7), (pharmacy) => pharmacy.brickId === "E"), "W", "a pharmacy left out does not vote, which is how the rule is measured");
+  assert.equal(brickByNeighbours(index, at(0, 0.3), (pharmacy) => pharmacy.brickId === "E"), "W", "a pharmacy left out does not vote, which is how the rule is measured");
 
   // A pharmacy somebody stood at counts as nearer than an address at the same distance.
   const even = [shop("A", 0, -0.5), shop("B", 0, 0.5, true), shop("A", 2, -2), shop("B", -2, 2)];
@@ -77,9 +78,12 @@ function neighbours() {
   assert.deepEqual(usablePharmacies([shop("W", 0, 0), wrongTown, { ...wrongTown, stood: true }, shop("GONE", 0, 0)], points).map((entry) => entry.stood), [false, true], "an address geocoded into another town is dropped, a place somebody stood at is kept, a brick not in force is dropped");
 
   // The borders: every labelled hexagon is in its own brick's border and in nobody else's, and one odd address makes no island.
-  const label = labelCells(indexPharmacies([...known, shop("ODD", 0, -0.8), shop("ODD", 0.02, -0.8)]), cells);
+  const spot = cells.centreOf(cells.cellOf(at(0, -0.8).lat, at(0, -0.8).lng));
+  const odd = Array.from({ length: 4 }, () => ({ ...spot, brickId: "ODD", stood: false }));
+  assert.equal(brickByNeighbours(indexPharmacies([...known, ...odd]), spot), "ODD", "asked at that very spot, the odd addresses do win");
+  const label = labelCells(indexPharmacies([...known, ...odd]), cells);
   const borders = bordersFromCells(label, cells);
-  assert.deepEqual([...borders.keys()], ["E", "W"], "two addresses alone inside another brick are noise, not a border");
+  assert.deepEqual([...borders.keys()], ["E", "W"], "a few odd addresses alone inside another brick are noise, not a border");
   for (const [cell, brickId] of label) {
     const { lat, lng } = cells.centreOf(cell);
     const holding = [...borders].filter(([, border]) => insideBorder(lat, lng, border)).map(([id]) => id);

@@ -23,12 +23,12 @@ Each pharmacy's own records were taken out before it was asked about.
 | Rule | Right brick | Right area |
 | --- | --- | --- |
 | The nearest brick point | 55.3% | 91.6% |
-| The nine nearest known pharmacies, which is what a border is made of | 78.9% | 96.8% |
+| The nine nearest known pharmacies, which is what a border is made of | 79.1% | 97.3% |
 
 Through the full Phoenix CRM filing rule, on the 163 of them that are a rep's own pharmacy customers: 66% of bricks
 right before, 77% after. The area did not move, because a border never takes a capture out of the rep's own area.
 
-The first run made a border for 348 of the 698 bricks, 17 corners each on average. A brick with too few known
+The first run made a border for 339 of the 698 bricks, 25 corners each on average. A brick with too few known
 pharmacies around it has none.
 
 ## How a border is made
@@ -36,11 +36,12 @@ pharmacies around it has none.
 1. Every pharmacy whose brick and place are both known is read: where a person stood (CRM pharmacy pins, marketing
    captures), and where its address was geocoded. An address geocoded more than 8 km from its own brick's point is
    another town and is dropped.
-2. Egypt is cut into H3 hexagons 200 m on a side. Each one within 3 km of three known pharmacies or more takes the
-   brick most of the nine nearest are in, the nearer ones counting for more.
+2. Egypt is cut into H3 hexagons 200 m on a side. Each one with a known pharmacy within 1 km, and three or more within
+   3 km, takes the brick most of the nine nearest are in, the nearer ones counting for more. The 1 km is where the
+   proof stops: 382 of the tested pharmacies were that near another one, and 95% of the live places are.
 3. Fewer than five hexagons alone inside another brick are noise and join it.
 4. Mapshaper smooths the shared lines together, so neighbours keep one line between them, with no overlap and no
-   crack. 98.3% of the ground stays in the brick it was in.
+   crack. 97.6% of the ground stays in the brick it was in.
 5. The script measures the two rules again and refuses to save if the borders are not better.
 
 ## The order that picks a brick
