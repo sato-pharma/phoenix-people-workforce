@@ -2117,6 +2117,20 @@ Not a job of the runner above: it reads one Excel file, writes nothing and opens
 - First done 26 Dec 2026: December live, 1,158 of 1,158 agree. The saved October and November files did not (85 cells in
   November), so a saved month now holds figures, not formulas.
 
+## Web addresses that look like ours
+
+### Who registered an address like satopharma.com ("check the lookalikes", "is this address ours")
+
+- **What is known:** table `lookalike_domains` on production: the address, the day it was registered, whether it can receive
+  email (`mail_since`) and when he was told. Ten existed on 26 December 2026.
+- **Ask now, writing and telling nothing:** `checkLookalikeDomains({ dryRun: true })` (`src/lib/security/lookalike-watch.ts`)
+  in a one-off `.ts` run with `node scripts/run-ts.mjs --env`, about ten seconds. It runs by itself every Sunday, 09:29 Cairo.
+- **Did any of our email go to one:** `recipients` in `email_delivery_events` and `recipient_address` in
+  `notification_deliveries`. On 26 December 2026: none, to any of the ten.
+- **Never call an address a fraud, and never write to its owner.** Nobody can see who owns most of them.
+- **The job is red (`phoenix-lookalike-domains`):** the name services did not answer, or could not even find satopharma.com.
+  Run it again; nothing was lost. One more spelling to watch goes in `src/lib/security/lookalike-domains.ts`.
+
 ## Monthly closing
 
 ### Make the closing film of a month ("make the December film", "build the monthly closing film")

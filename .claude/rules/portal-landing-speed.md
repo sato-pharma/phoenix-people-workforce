@@ -8,6 +8,9 @@ paths:
   - "src/components/employee-portal/portal-command-center.tsx"
   - "tests/portal-landing-light-open*"
   - "tests/portal-frame-waits*"
+  - "public/manifest.json"
+  - "public/shortcuts/**"
+  - "tests/home-screen-shortcuts*"
 ---
 
 # Module memory — How fast the portal landing opens
@@ -32,6 +35,8 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **TOPBAR PANELS LOAD ON FIRST USE — NO STATIC IMPORT** (19 Nov 2026, "Lazy-load the panels"). Never import `in-app-notifications-panel`, `internal-messages-panel`, `calculator-panel`, `calendar-panel`, `desk-notes-panel` or `employee-quick-card-panel` statically. Each trigger (the bell, the envelope, the calculator, calendar, notes and employee-card buttons) keeps its button, its unread count, the pulse subscription and the calls, and fetches its body through `next/dynamic` when the page goes idle, on hover or focus, or on the click. "My email" travels with the messages body. A failed load (a tab left open across a deploy) shows `TopbarPanelLoadFailed` with a Reload inside the panel, never the page error. One static import puts all of it back into every page (about 18 KB gzipped); `import type` is free. The rules are written in `src/components/layout/lazy-topbar-panel.tsx`, and `tests/topbar-lazy-panels.test.ts` pins them. The desk calendar, notes pad and employee quick card (9 Dec 2026) each PIN open through `desk-tool.tsx` and share `desk-panel-frame.tsx`; the quick card reads `/api/employees/quick-card`, never the full directory. Account: `docs/topbar-desk-tools.md`.
 
 - 🔴 **THE LANDING IS ONE DOWNLOAD FOR EVERY ROLE, SO A ROLE'S CLIENT CARD IS PLACED FROM `landing-later.tsx`, NEVER FROM ITS OWN FILE** (owner, 19 Dec 2026: "shrink the Today tab for weak signal"). A rep on a weak signal was downloading the hiring manager's interview card, the Marketing Manager's inbox, the managers' CV folders row, the CRM form kit for one "Best order" button and the map code before his day answered a tap. Each is now `next/dynamic` in `src/components/employee-portal/landing-later.tsx` (the server still renders it; only the code moves), "Best order" downloads `rep-best-order-view.tsx` on the press, and `CrmButton` lives in `phoenix-crm/crm-button.tsx`, which `ui.tsx` re-exports. The landing's own code went from about 249 KB to 113 KB compressed (dev build). A new client card on any role's home goes in `landing-later.tsx`. Pinned by `tests/portal-landing-light-open.test.ts`.
+
+- **HOLDING THE PHOENIX ICON ON AN ANDROID PHONE OFFERS MY VISITS AND SUBMIT EXPENSE, WITHOUT THE HOME PAGE** (owner, 26 Dec 2026, "BUILD 140": in 14 days 938 of the reps' 1,736 starts passed the home page only to reach Phoenix CRM). `shortcuts` in `public/manifest.json`; the list is ONE for every role, so each address must land everybody somewhere of their own (a rep's Submit expense goes on to Expenses, a signed-out phone signs in and comes back). iPhone shows none. A phone that already has the icon picks a change up by itself within days. A page that moves takes its shortcut with it: `tests/home-screen-shortcuts.test.ts`.
 
 <!-- module-memory:rules:end -->
 
