@@ -80,7 +80,7 @@ export function PharmacyRegisterSources({ sources }: { sources: RegisterWitnessS
   return (
     <details className={cn("border border-slate-200 bg-white", adminPanelDepthClassName)}>
       <summary className="cursor-pointer px-3 py-2.5 text-sm font-black text-slate-900">What speaks about a pair: {sources.length} sources</summary>
-      <p className="border-t border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600">They sort this list and help you read it. Only the last one, the Drug Authority&apos;s own code, can link two pharmacies.</p>
+      <p className="border-t border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600">They sort this list and help you read it. Two of them can link: Phoenix&apos;s own checker, when it is at least 97% sure of a new pair, and the Drug Authority&apos;s own code. A pair already read and left open waits for you.</p>
       <table className="hidden w-full table-fixed border-collapse text-left text-xs lg:table">
         <colgroup>
           <col className="w-[24%]" />

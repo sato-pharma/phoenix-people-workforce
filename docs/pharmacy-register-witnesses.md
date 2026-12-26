@@ -6,8 +6,32 @@ word, and the rest stayed open. The same day he asked for free sources that help
 the real pairs, nine held, and he answered "BUILD ALL 9". This page is how the nine work, how each was measured, and how
 to teach the checker again.
 
-🔴 They sort the list and are shown on the card. None of them ties two codes: the Super Admin's answer does, and the rules
-of `match-rules.ts` as before. The one exception is the ninth, which is a fact and not an opinion.
+🔴 They sort the list and are shown on the card. Two of them can tie two codes: the ninth, which is a fact and not an
+opinion, and since the same evening the first, for the new pairs it is surest of (next section). Everything else waits for
+the Super Admin's answer, or is settled by the rules of `match-rules.ts` as before.
+
+## The pairs it links by itself
+
+Asked whether Phoenix may link its surest pairs, he answered "Yes, link them": 0.97 and over is linked each night,
+everything below still waits. `surestPairs` takes the pairs this night marked that high, and
+`phx_pharmacy_register_link_surest` links them, the surest first, 100 a night at most.
+
+🔴 It never links a pair a person read and left open. The 99.6% was measured on pairs nobody had read. On the evening it was
+switched on three pairs stood at 0.97 or more, and two of them had been read that day and left open; the only two wrong marks
+of the 454 measured were in that same queue, one of them two people of one family name in one village. So
+`left_open_at` was set on the 5,984 pairs read and not linked, and it covers any other pair of the same two pharmacies,
+because the night asks about two pharmacies through whichever of their codes agree best. When more waiting pairs are read by
+hand, set it on those that stay open.
+
+It also leaves a pair open when one of its pharmacies was linked earlier in the same night (the next night marks it again as it
+then stands), when a code of it is held under another brick, and when his own answer of "one pharmacy" would be refused.
+
+What it linked is signed `phoenix-checker` in `pharmacy_register_questions.answered_by_hr_id`; a code it added says "Linked by
+Phoenix, 97% sure" on Pharmacy Master. "Not this pharmacy" beside the code undoes it for good. To list them all:
+
+```sql
+select answered_at, checker_mark, left_shop, right_shop from pharmacy_register_questions where answered_by_hr_id = 'phoenix-checker';
+```
 
 ## Where it runs
 
@@ -31,7 +55,7 @@ cannot be read, the questions are saved without it and the older evidence stays.
    compare, how many bricks elsewhere hold the name, the other shops of that name nearby, what is already tied to each side,
    and what Google says. It was taught on the 9,805 pairs whose reading ended one way or the other. On bricks it had not
    seen, a mark of 0.97 or more agrees with the reading 99.6% of the time (454 pairs) and one of 0.10 or less 95.0% of the
-   time (2,378 pairs); between them it says "Not clear". It takes the place of nobody: it puts the likeliest pairs first.
+   time (2,378 pairs); between them it says "Not clear".
 2. **Google place search.** Each address is asked by itself, with its brick. Asked with the name, two
    namesakes of one town were given one place in 40% of the pairs that are not one pharmacy, against 58% of those that are.
    Asked by address, over 6,501 read pairs: 79% of those with one first place are one pharmacy, 68% of those with another

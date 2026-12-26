@@ -41530,14 +41530,7 @@ CREATE FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same bo
     AS $$
 declare
   v_q public.pharmacy_register_questions%rowtype;
-  v_left public.pharmacy_register%rowtype;
-  v_right public.pharmacy_register%rowtype;
-  v_left_codes text[];
-  v_right_codes text[];
   v_keep uuid;
-  v_drop uuid;
-  v_side jsonb;
-  v_sato text;
 begin
   if coalesce(btrim(p_actor_hr_id), '') = '' then
     raise exception 'pharmacy_register_answer_needs_a_person';
@@ -41556,57 +41549,7 @@ begin
   if not p_same then
     return jsonb_build_object('answer', 'different');
   end if;
-
-  select p.* into v_left from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
-   where c.company = v_q.left_shop->>'company' and c.code_key = v_q.left_shop->>'codeKey';
-  select p.* into v_right from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
-   where c.company = v_q.right_shop->>'company' and c.code_key = v_q.right_shop->>'codeKey';
-
-  if v_left.id is distinct from v_right.id or v_left.id is null then
-    v_left_codes := array[(v_q.left_shop->>'company') || '|' || (v_q.left_shop->>'codeKey')]
-      || coalesce((select array_agg(c.company || '|' || c.code_key) from public.pharmacy_register_codes c where c.pharmacy_id = v_left.id), array[]::text[]);
-    v_right_codes := array[(v_q.right_shop->>'company') || '|' || (v_q.right_shop->>'codeKey')]
-      || coalesce((select array_agg(c.company || '|' || c.code_key) from public.pharmacy_register_codes c where c.pharmacy_id = v_right.id), array[]::text[]);
-    if exists (select 1 from unnest(v_left_codes) l join unnest(v_right_codes) r on split_part(l, '|', 1) = split_part(r, '|', 1)) then
-      raise exception 'pharmacy_register_two_codes_of_one_distributor';
-    end if;
-    if exists (
-      select 1 from public.pharmacy_register_questions q
-      cross join lateral (select (q.left_shop->>'company') || '|' || (q.left_shop->>'codeKey') as one, (q.right_shop->>'company') || '|' || (q.right_shop->>'codeKey') as two) k
-      where q.answer = 'different'
-        and ((k.one = any (v_left_codes) and k.two = any (v_right_codes)) or (k.two = any (v_left_codes) and k.one = any (v_right_codes)))
-    ) then
-      raise exception 'pharmacy_register_said_to_be_two';
-    end if;
-  end if;
-
-  if v_left.id is null and v_right.id is null then
-    v_sato := (select upper(side->>'customerCode') from unnest(array[v_q.left_shop, v_q.right_shop]) side where side->>'company' = 'DIRECTREQ' limit 1);
-    insert into public.pharmacy_register (sato_code, pharmacy_name, brick_id)
-    values (coalesce(v_sato, 'SATO-' || lpad(nextval('public.pharmacy_register_sato_code_seq')::text, 6, '0')), coalesce(v_q.left_shop->>'title', v_q.left_shop->>'name'), v_q.left_shop->>'brickId')
-    returning id into v_keep;
-  elsif v_left.id is null or v_right.id is null or v_left.id = v_right.id then
-    v_keep := coalesce(v_left.id, v_right.id);
-  else
-    if (v_left.created_at, v_left.sato_code) <= (v_right.created_at, v_right.sato_code) then
-      v_keep := v_left.id; v_drop := v_right.id;
-    else
-      v_keep := v_right.id; v_drop := v_left.id;
-    end if;
-    update public.pharmacy_register_codes set pharmacy_id = v_keep where pharmacy_id = v_drop;
-    update public.pharmacy_register set merged_into_pharmacy_id = v_keep, distributor_count = 0, code_count = 0, brick_count = 0, updated_at = now()
-     where id = v_drop;
-    update public.pharmacy_register set merged_into_pharmacy_id = v_keep, updated_at = now() where merged_into_pharmacy_id = v_drop;
-  end if;
-
-  foreach v_side in array array[v_q.left_shop, v_q.right_shop] loop
-    insert into public.pharmacy_register_codes
-      (pharmacy_id, company, code_key, distributor_code, customer_code, brick_id, sheet_name, sheet_address, tied_by, likelihood, linked_by_hr_id)
-    values (v_keep, v_side->>'company', v_side->>'codeKey', v_side->>'distributorCode', v_side->>'customerCode', v_side->>'brickId',
-            v_side->>'name', v_side->>'address', 'confirmed by a person', 1, p_actor_hr_id)
-    on conflict (company, code_key) do nothing;
-  end loop;
-  perform public.phx_pharmacy_register_recount(array[v_keep]);
+  v_keep := public.phx_pharmacy_register_join(p_question, 'confirmed by a person', 1, p_actor_hr_id);
   return (select jsonb_build_object('answer', 'same', 'pharmacyId', p.id, 'satoCode', p.sato_code, 'codes', p.code_count) from public.pharmacy_register p where p.id = v_keep);
 end;
 $$;
@@ -41653,6 +41596,25 @@ $$;
 ALTER FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) OWNER TO postgres;
 
 --
+-- Name: phx_pharmacy_register_codes_beside(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) RETURNS text[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select array[(p_shop->>'company') || '|' || (p_shop->>'codeKey')]
+    || coalesce((
+      select array_agg(beside.company || '|' || beside.code_key)
+      from public.pharmacy_register_codes own
+      join public.pharmacy_register_codes beside on beside.pharmacy_id = own.pharmacy_id
+      where own.company = p_shop->>'company' and own.code_key = p_shop->>'codeKey'
+    ), array[]::text[]);
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) OWNER TO postgres;
+
+--
 -- Name: phx_pharmacy_register_directory_save(text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -41694,6 +41656,144 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_join(bigint, text, numeric, text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_q public.pharmacy_register_questions%rowtype;
+  v_left public.pharmacy_register%rowtype;
+  v_right public.pharmacy_register%rowtype;
+  v_left_codes text[];
+  v_right_codes text[];
+  v_keep uuid;
+  v_drop uuid;
+  v_side jsonb;
+  v_sato text;
+begin
+  select * into v_q from public.pharmacy_register_questions where id = p_question;
+  if not found then
+    raise exception 'pharmacy_register_question_not_found';
+  end if;
+  select p.* into v_left from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
+   where c.company = v_q.left_shop->>'company' and c.code_key = v_q.left_shop->>'codeKey';
+  select p.* into v_right from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
+   where c.company = v_q.right_shop->>'company' and c.code_key = v_q.right_shop->>'codeKey';
+
+  if v_left.id is distinct from v_right.id or v_left.id is null then
+    v_left_codes := public.phx_pharmacy_register_codes_beside(v_q.left_shop);
+    v_right_codes := public.phx_pharmacy_register_codes_beside(v_q.right_shop);
+    if exists (select 1 from unnest(v_left_codes) l join unnest(v_right_codes) r on split_part(l, '|', 1) = split_part(r, '|', 1)) then
+      raise exception 'pharmacy_register_two_codes_of_one_distributor';
+    end if;
+    if exists (
+      select 1 from public.pharmacy_register_questions q
+      cross join lateral (select (q.left_shop->>'company') || '|' || (q.left_shop->>'codeKey') as one, (q.right_shop->>'company') || '|' || (q.right_shop->>'codeKey') as two) k
+      where q.answer = 'different'
+        and ((k.one = any (v_left_codes) and k.two = any (v_right_codes)) or (k.two = any (v_left_codes) and k.one = any (v_right_codes)))
+    ) then
+      raise exception 'pharmacy_register_said_to_be_two';
+    end if;
+  end if;
+
+  if v_left.id is null and v_right.id is null then
+    v_sato := (select upper(side->>'customerCode') from unnest(array[v_q.left_shop, v_q.right_shop]) side where side->>'company' = 'DIRECTREQ' limit 1);
+    insert into public.pharmacy_register (sato_code, pharmacy_name, brick_id)
+    values (coalesce(v_sato, 'SATO-' || lpad(nextval('public.pharmacy_register_sato_code_seq')::text, 6, '0')), coalesce(v_q.left_shop->>'title', v_q.left_shop->>'name'), v_q.left_shop->>'brickId')
+    returning id into v_keep;
+  elsif v_left.id is null or v_right.id is null or v_left.id = v_right.id then
+    v_keep := coalesce(v_left.id, v_right.id);
+  else
+    if (v_left.created_at, v_left.sato_code) <= (v_right.created_at, v_right.sato_code) then
+      v_keep := v_left.id; v_drop := v_right.id;
+    else
+      v_keep := v_right.id; v_drop := v_left.id;
+    end if;
+    update public.pharmacy_register_codes set pharmacy_id = v_keep where pharmacy_id = v_drop;
+    update public.pharmacy_register set merged_into_pharmacy_id = v_keep, distributor_count = 0, code_count = 0, brick_count = 0, updated_at = now()
+     where id = v_drop;
+    update public.pharmacy_register set merged_into_pharmacy_id = v_keep, updated_at = now() where merged_into_pharmacy_id = v_drop;
+  end if;
+
+  foreach v_side in array array[v_q.left_shop, v_q.right_shop] loop
+    insert into public.pharmacy_register_codes
+      (pharmacy_id, company, code_key, distributor_code, customer_code, brick_id, sheet_name, sheet_address, tied_by, likelihood, linked_by_hr_id)
+    values (v_keep, v_side->>'company', v_side->>'codeKey', v_side->>'distributorCode', v_side->>'customerCode', v_side->>'brickId',
+            v_side->>'name', v_side->>'address', p_tied_by, p_likelihood, p_linked_by_hr_id)
+    on conflict (company, code_key) do nothing;
+  end loop;
+  perform public.phx_pharmacy_register_recount(array[v_keep]);
+  return v_keep;
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_link_surest(text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '120s'
+    AS $$
+declare
+  v_pair text;
+  v_q public.pharmacy_register_questions%rowtype;
+  v_left_codes text[];
+  v_right_codes text[];
+  v_linked_now text[] := array[]::text[];
+  v_linked integer := 0;
+begin
+  perform pg_advisory_xact_lock(hashtext('pharmacy_register'));
+  foreach v_pair in array coalesce(p_pairs, array[]::text[]) loop
+    exit when v_linked >= p_most;
+    select * into v_q from public.pharmacy_register_questions
+     where pair_key = v_pair and answer is null and closed_at is null and checker_says = 'one'
+     for update;
+    continue when not found;
+    v_left_codes := public.phx_pharmacy_register_codes_beside(v_q.left_shop);
+    v_right_codes := public.phx_pharmacy_register_codes_beside(v_q.right_shop);
+    continue when (v_left_codes || v_right_codes) && v_linked_now;
+    continue when exists (
+      select 1 from unnest(array[v_q.left_shop, v_q.right_shop]) side
+      join public.pharmacy_register_codes c on c.company = side->>'company' and c.code_key = side->>'codeKey'
+      where c.brick_id is distinct from side->>'brickId'
+    );
+    continue when exists (
+      select 1 from public.pharmacy_register_questions q
+      cross join lateral (select (q.left_shop->>'company') || '|' || (q.left_shop->>'codeKey') as one, (q.right_shop->>'company') || '|' || (q.right_shop->>'codeKey') as two) k
+      where q.left_open_at is not null
+        and ((k.one = any (v_left_codes) and k.two = any (v_right_codes)) or (k.two = any (v_left_codes) and k.one = any (v_right_codes)))
+    );
+    begin
+      perform public.phx_pharmacy_register_join(v_q.id, 'linked by the checker', v_q.checker_mark, null);
+    exception when raise_exception then
+      continue;
+    end;
+    update public.pharmacy_register_questions
+       set answer = 'same', answered_at = now(), answered_by_hr_id = 'phoenix-checker'
+     where id = v_q.id;
+    v_linked := v_linked + 1;
+    v_linked_now := v_linked_now || v_left_codes || v_right_codes;
+  end loop;
+  return jsonb_build_object('linked', v_linked);
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_link_surest(p_pairs text[], p_most integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) IS 'The nightly run''s own answer (owner, 26 Dec 2026): links the pairs its checker marks 0.97 and over, signed phoenix-checker. Never a pair a person read and left open.';
 
 --
 -- Name: phx_pharmacy_register_recount(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
@@ -74119,6 +74219,7 @@ CREATE TABLE public.pharmacy_register_questions (
     checker_says text,
     google_says text,
     directory_rows jsonb DEFAULT '[]'::jsonb NOT NULL,
+    left_open_at timestamp with time zone,
     CONSTRAINT pharmacy_register_questions_answer_check CHECK ((answer = ANY (ARRAY['same'::text, 'different'::text]))),
     CONSTRAINT pharmacy_register_questions_answer_is_signed CHECK ((((answer IS NULL) AND (answered_at IS NULL) AND (answered_by_hr_id IS NULL)) OR ((answer IS NOT NULL) AND (answered_at IS NOT NULL) AND (answered_by_hr_id IS NOT NULL)))),
     CONSTRAINT pharmacy_register_questions_checker_mark_check CHECK (((checker_mark >= (0)::numeric) AND (checker_mark <= (1)::numeric))),
@@ -74140,7 +74241,13 @@ COMMENT ON TABLE public.pharmacy_register_questions IS 'Pairs of distributor cod
 -- Name: COLUMN pharmacy_register_questions.checker_mark; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.pharmacy_register_questions.checker_mark IS 'The chance, 0 to 1, that reading this pair ends in "one pharmacy" (src/lib/pharmacy-register/pair-checker.ts). It sorts the list and ties nothing.';
+COMMENT ON COLUMN public.pharmacy_register_questions.checker_mark IS 'The chance, 0 to 1, that reading this pair ends in "one pharmacy" (src/lib/pharmacy-register/pair-checker.ts). It sorts the list, and the nightly run links the surest by phx_pharmacy_register_link_surest.';
+
+--
+-- Name: COLUMN pharmacy_register_questions.left_open_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.pharmacy_register_questions.left_open_at IS 'When a person read this pair and left it open. The checker never links these two pharmacies; the Super Admin''s answer still does.';
 
 --
 -- Name: pharmacy_register_questions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -117266,11 +117373,32 @@ REVOKE ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions 
 GRANT ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) TO service_role;
 
 --
+-- Name: FUNCTION phx_pharmacy_register_codes_beside(p_shop jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phx_pharmacy_register_directory_save(p_source text, p_entries jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_link_surest(p_pairs text[], p_most integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_pharmacy_register_recount(p_pharmacies uuid[]); Type: ACL; Schema: public; Owner: postgres

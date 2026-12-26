@@ -8,8 +8,11 @@ import model from "../src/lib/pharmacy-register/pair-checker-model.json";
 import { CHECKER_SAYS_NOT_PROVEN_TO, CHECKER_SAYS_ONE_FROM, checkerSays, checkPair, pairFeatures, readTrees, type CheckerPair, type CheckerSide } from "../src/lib/pharmacy-register/pair-checker.ts";
 import { pairsToCheck, witnessesOf, wordsToAsk } from "../src/lib/pharmacy-register/pair-witnesses.ts";
 import { groupPharmacies, NOTHING_RECORDED, type RecordedTies } from "../src/lib/pharmacy-register/pharmacy-groups.ts";
-import { planRegister } from "../src/lib/pharmacy-register/register-plan.ts";
+import { planRegister, surestPairs, type RegisterPlan, type RegisterQuestion } from "../src/lib/pharmacy-register/register-plan.ts";
+import { CHECKER_SIGNATURE, TIED_BY_CHECKER } from "../src/lib/pharmacy-register/register-view.ts";
 import { keepLocationCodes } from "../src/lib/pharmacy-register/server/location-code-store.ts";
+import { saveRegisterPlan } from "../src/lib/pharmacy-register/server/register-run.ts";
+import { loadRegisterSources } from "../src/lib/pharmacy-register/server/register-sources.ts";
 import { askGoogleForAddresses, refreshDirectories, saveDirectory } from "../src/lib/pharmacy-register/server/witness-sources.ts";
 import { buildSheetWorld, named, shopKey, type SheetRow } from "../src/lib/pharmacy-register/sheet-shops.ts";
 import { sheetWords } from "../src/lib/pharmacy-register/sheet-text.ts";
@@ -186,9 +189,68 @@ async function theOutsideSourcesNeverSpoilWhatIsHeld() {
   });
 }
 
+// ── The surest pairs (owner, 26 Dec 2026: "Yes, link them") ─────────────────────────────────
+
+const LINK = "phx_pharmacy_register_link_surest";
+const waiting = (pairKey: string, mark?: number) => ({ pairKey, ...(mark === undefined ? {} : { mark, says: checkerSays(mark) }) }) as unknown as RegisterQuestion;
+
+async function theNightLinksOnlyTheSurest() {
+  const plan = (...questions: RegisterQuestion[]): RegisterPlan => ({ create: [], add: [], refresh: [], questions });
+  const night = plan(waiting("a", 0.9699), waiting("b", 0.97), waiting("c", 0.05), waiting("d", 0.991), waiting("e"));
+  assert.deepEqual(surestPairs(night), ["d", "b"], "from 0.97, the surest first");
+  assert.deepEqual(surestPairs(plan(waiting("a"), waiting("b"))), [], "a night whose evidence was not read links nothing");
+
+  // HEADLINE: the pairs are saved before one of them is linked, and only those of this run are handed over.
+  const rpc = { phx_pharmacy_register_ask: () => ({ asked: 5, closed: 1 }), [LINK]: () => ({ linked: 1 }) };
+  await withPostgrestStandIn({ tables: {}, rpc }, async (seen) => {
+    assert.deepEqual(await saveRegisterPlan(night), { created: 0, codes: 0, refreshed: 0, asked: 5, linked: 1, closed: 1 });
+    assert.deepEqual(seen.filter(({ kind }) => kind === "rpc").map((entry) => entry.rpc), ["phx_pharmacy_register_ask", LINK]);
+    assert.deepEqual(rpcCalls(seen, LINK)[0].body, { p_pairs: ["d", "b"], p_most: 100 });
+  });
+  await withPostgrestStandIn({ tables: {}, rpc }, async (seen) => {
+    assert.equal((await saveRegisterPlan(plan(waiting("a", 0.9), waiting("e")))).linked, 0);
+    assert.equal(rpcCalls(seen, LINK).length, 0);
+  });
+}
+
+async function whatTheCheckerLinkedIsNoPersonsWord() {
+  // HEADLINE: a code the checker tied can come off for good, and no later run reads the link back as something he said.
+  const at = (company: string, codeKey: string) => ({ company, codeKey });
+  const customer = (id: number, distributor_code: string, customer_code: string, customer_name: string) => ({ id, active: true, distributor_code, customer_code, customer_name, address: null, brick_id: "T1", area_code: "TA", region_code: "TR" });
+  const answered = (id: number, answer: string, signed: string, right: string) => ({ id, answer, answered_by_hr_id: signed, left_shop: at("IS", "1"), right_shop: at("PS", right) });
+  const tables: Record<string, Array<Record<string, unknown>>> = Object.fromEntries(
+    ["direct_order_pharmacies", "direct_order_pharmacy_distributor_codes", "direct_order_pharmacy_validations", "marketing_pharmacies", "marketing_pharmacy_distributor_codes", "phoenix_crm_pharmacy_distributor_links", "distributor_shop_locations", "distributor_address_pins", "source_of_sales_import_rows", "pharmacy_register", "pharmacy_register_codes", "pharmacy_register_location_codes"].map((table) => [table, []]),
+  );
+  tables.source_of_sales_bricks = [{ brick_id: "T1", brick_name: "المثال", area_code: "TA", region_code: "TR" }];
+  tables.source_of_sales_customer_map = [customer(1, "IS", "1", "كامل الشماع"), customer(2, "PS", "2", "سنابل المدينى"), customer(3, "PS", "3", "نخيل الواحة"), customer(4, "PS", "4", "بستان الريف")];
+  tables.pharmacy_register_questions = [answered(1, "same", "T-1", "2"), answered(2, "same", CHECKER_SIGNATURE, "3"), answered(3, "different", "T-1", "4")];
+  await withPostgrestStandIn({ tables }, async () => {
+    const { known } = await loadRegisterSources(async () => {});
+    assert.deepEqual(known.facts.map(({ right, reason }) => [right.codeKey, reason]), [["2", "confirmed by a person"]]);
+    assert.deepEqual(known.apart.map(([, right]) => right.codeKey), ["4"]);
+  });
+}
+
+function whatTheDatabaseHoldsTheCheckerTo() {
+  const sql = stripSqlComments(readFileSync("supabase/migrations/20261226165056_pharmacy_register_checker_links.sql", "utf8"));
+  const bodyOf = (name: string) => sql.slice(sql.indexOf(`function public.${name}(`), sql.indexOf(`revoke execute on function public.${name}(`));
+  for (const name of ["codes_beside(jsonb)", "join(bigint, text, numeric, text)", "answer(bigint, boolean, text)", "link_surest(text[], integer)"]) {
+    assert.ok(sql.includes(`revoke execute on function public.phx_pharmacy_register_${name} from public, anon, authenticated;`), name);
+  }
+  assert.equal(/\bdelete from\b|\btruncate\b|\bdrop\b/i.test(sql), false, "nothing is taken out of the register");
+
+  const link = bodyOf(LINK);
+  const steps = [/pg_advisory_xact_lock\(hashtext\('pharmacy_register'\)\)/, /answer is null and closed_at is null and checker_says = 'one'/, /&& v_linked_now/, /c\.brick_id is distinct from side->>'brickId'/, /q\.left_open_at is not null/, /phx_pharmacy_register_join\(/].map((step) => link.search(step));
+  assert.ok(steps.every((at, index) => at > (steps[index - 1] ?? 0)), `each check comes before the link: ${steps.join()}`);
+  assert.ok(link.includes(`'${TIED_BY_CHECKER}', v_q.checker_mark, null`) && link.includes(`answered_by_hr_id = '${CHECKER_SIGNATURE}'`), "it signs as itself");
+  // Both writers join in one way, so what refuses his answer refuses the checker's.
+  assert.match(bodyOf("phx_pharmacy_register_join"), /pharmacy_register_two_codes_of_one_distributor[\s\S]*pharmacy_register_said_to_be_two/);
+  assert.match(bodyOf("phx_pharmacy_register_answer"), /phx_pharmacy_register_join\(p_question, 'confirmed by a person', 1, p_actor_hr_id\)/);
+}
+
 function theLocks() {
   const read = (path: string) => stripComments(readFileSync(path, "utf8"));
-  // 🔴 None of it ties two codes: the run hands the evidence to the question's own writer, and that writer touches no code.
+  // 🔴 The evidence's own writer ties no two codes: it saves the questions, and the surest are linked after it.
   const sql = stripSqlComments(readFileSync("supabase/migrations/20261226155551_pharmacy_register_witnesses.sql", "utf8"));
   assert.equal(/\bdelete from\b|\btruncate\b|\bdrop table\b/i.test(sql), false);
   assert.equal(/pharmacy_register_codes|update public\.pharmacy_register\b|into public\.pharmacy_register\b/.test(sql), false, "no pharmacy and no code is written");
@@ -213,5 +275,8 @@ export async function runPharmacyRegisterWitnessTests() {
   await theSidesKeepOneOrder();
   await eachPairCarriesItsEvidence();
   await theOutsideSourcesNeverSpoilWhatIsHeld();
+  await theNightLinksOnlyTheSurest();
+  await whatTheCheckerLinkedIsNoPersonsWord();
+  whatTheDatabaseHoldsTheCheckerTo();
   theLocks();
 }
