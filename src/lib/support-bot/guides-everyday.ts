@@ -1,7 +1,8 @@
 // Phoenix Support — the guide pages for the everyday tasks every employee has in the portal. Pure: no I/O.
 //
-// Six pages: asking for a two-hour excuse, reading your own Employee 360 record, your business card,
-// your email signature, sending HR a support request, and your own fingerprint attendance.
+// Seven pages: asking for a two-hour excuse, reading your own Employee 360 record, your business card,
+// your email signature, your Sato email on your phone, sending HR a support request, and your own
+// fingerprint attendance.
 //
 // Each page was written from the screen's own code, and quotes its buttons, tabs and fields exactly as
 // that code prints them (`labels`), from the files in `screens`:
@@ -18,6 +19,13 @@
 //     and the request statuses in `src/lib/business-cards/request-types.ts`;
 //   - email signature: `app/employee-portals/email-signature/page.tsx` and
 //     `src/components/email-signature/email-signature-maker.tsx` (the four mail apps are its own step lists);
+//   - Sato email on a phone (26 Dec 2026): the one page about apps that are not ours, so its steps are
+//     Turbify's own help pages (the Yahoo Mail app, iPhone Mail, Gmail, Outlook, Android, "Manage app
+//     passwords"). Another company's buttons are written WITHOUT quotation marks: a quoted name is one this
+//     repository can check. The two server names are quoted, because `src/lib/personal-mailbox/rules.ts`
+//     holds them, and the ports are held to it by the test. Yahoo's app comes first: it takes the mailbox's
+//     own password, so there is no app password to outlive a change of password. "My email" is in
+//     `internal-messages-panel.tsx`;
 //   - Request Support: `app/employee-portals/contact-hr-support/page.tsx` and
 //     `src/components/employee-portal/contact-hr-support-page.tsx`. The page does not mention the attachment
 //     box: the form sends HR only each file's name and size, never the file, so it would promise a document
@@ -295,6 +303,85 @@ export const SUPPORT_GUIDES_EVERYDAY: readonly SupportGuide[] = [
         "• إذا كانت بعض حروف اسمك ليست حروفاً إنجليزية، فإن الصورة تتركها. اطلب من الموارد البشرية كتابتها بحروف إنجليزية في ملفك.",
         "",
         "افتحها من هنا: {link}",
+      ),
+    },
+  },
+  {
+    key: "email_on_phone",
+    audience: "Every employee",
+    path: null,
+    questions:
+      "How do I set up or add my Sato work email on my phone, iPhone or Android; which mail app do I use; the Yahoo Mail app; the IMAP and SMTP server settings and ports; an app password for the mail app; my phone receives my work emails but cannot send them.",
+    screens: [
+      "src/lib/personal-mailbox/rules.ts",
+      PORTAL_MENU,
+      "src/components/layout/internal-messages-panel.tsx",
+    ],
+    labels: ["imap.mail.yahoo.com", "smtp.bizmail.yahoo.com", "Messages", "My email"],
+    title: {
+      en: "Your Sato email on your phone",
+      ar: "بريد Sato على هاتفك",
+    },
+    body: {
+      en: page(
+        "You can read and send your Sato email on any phone, iPhone or Android. Start with the first way: it is the easier one.",
+        "Type your passwords only in the app or on the email page itself. Never send one to this chat or to anyone.",
+        "",
+        "The easy way: the Yahoo Mail app (Sato email runs on Yahoo)",
+        "1. Install Yahoo Mail from the App Store or Google Play, then open it.",
+        "2. Tap Sign in with Yahoo. If you already use the app for another email, tap the menu icon, then Manage accounts, then Add account.",
+        "3. Type your full Sato email, then tap Next.",
+        "4. A business email page opens. Type your Sato email password, not your Phoenix password, then tap Sign in.",
+        "",
+        "The other way: iPhone Mail, Gmail, Outlook, or the Email app on Android",
+        "Your usual password does not work in these. You first make an app password: a second password, for that app alone.",
+        "1. On your phone, open https://mail.turbify.com/accountinfo and sign in. Tap Manage your account, then Manage App Passwords.",
+        "2. Choose Other and name it after your phone. Tap Generate, then copy the password it shows.",
+        "3. Add the account in the app you use:",
+        "• iPhone Mail: open Settings, Apps, Mail, Mail Accounts, Add Account, Other (not Yahoo), Add Mail Account.",
+        "• Gmail: tap your profile picture, then Add another account, then Other (IMAP).",
+        "• Outlook: type your Sato email. If a Yahoo page opens, tap Not Yahoo. Then choose IMAP.",
+        "• Email on Android: open its Settings, Add account, Others, Manual setup, IMAP account.",
+        "4. Fill in the two servers. In both, the user name is your full Sato email and the password is the app password.",
+        "• Incoming: “imap.mail.yahoo.com”, port 993, SSL on.",
+        "• Outgoing: “smtp.bizmail.yahoo.com”, port 465, SSL on.",
+        "",
+        "Good to know:",
+        "• If emails reach you but yours do not go out, the outgoing server is not written exactly as above.",
+        "• The Yahoo Mail app refuses your password? Try it on https://mail.turbify.com first. If you forgot it, tap Forgot password on that page. If it opens your email there and still not in the app, use the other way.",
+        "• Leave any app password that is already there. One of them may be what connects “My email” in Phoenix. You can read your Sato email there too: tap the inbox icon at the top, then “Messages”, then “My email”.",
+        "• Lost your phone? Change your email password. If that phone used an app password, remove it as well, because changing the email password does not stop it.",
+        "• Still stuck? Tell me which step you reached. A screenshot helps.",
+      ),
+      ar: page(
+        "يمكنك قراءة بريد Sato والإرسال منه على أي هاتف، آيفون أو أندرويد. ابدأ بالطريقة الأولى، فهي الأسهل.",
+        "كلمات المرور تكتبها فقط في التطبيق أو في صفحة البريد نفسها. لا ترسلها أبداً في هذه المحادثة ولا لأي شخص.",
+        "",
+        "الطريقة السهلة: تطبيق Yahoo Mail (بريد Sato يعمل على Yahoo)",
+        "١. ثبّت تطبيق Yahoo Mail من App Store أو Google Play، ثم افتحه.",
+        "٢. اضغط Sign in with Yahoo. إذا كنت تستخدم التطبيق لبريد آخر، اضغط أيقونة القائمة، ثم Manage accounts، ثم Add account.",
+        "٣. اكتب بريد Sato الخاص بك كاملاً، ثم اضغط Next.",
+        "٤. تفتح صفحة بريد العمل. اكتب كلمة مرور بريد Sato، وليس كلمة مرور فينيكس، ثم اضغط Sign in.",
+        "",
+        "الطريقة الأخرى: برنامج Mail على آيفون، أو Gmail، أو Outlook، أو برنامج Email على أندرويد",
+        "كلمة المرور المعتادة لا تعمل في هذه البرامج. تنشئ أولاً App Password، وهي كلمة مرور ثانية لهذا البرنامج وحده.",
+        "١. من هاتفك افتح https://mail.turbify.com/accountinfo وسجّل الدخول. اضغط Manage your account، ثم Manage App Passwords.",
+        "٢. اختر Other واكتب اسم هاتفك. اضغط Generate، ثم انسخ كلمة المرور التي تظهر.",
+        "٣. أضف الحساب في البرنامج الذي تستخدمه:",
+        "• آيفون: افتح Settings ثم Apps ثم Mail ثم Mail Accounts ثم Add Account ثم Other (وليس Yahoo) ثم Add Mail Account.",
+        "• في Gmail: اضغط صورة حسابك، ثم Add another account، ثم Other (IMAP).",
+        "• في Outlook: اكتب بريد Sato. إذا فتحت صفحة Yahoo اضغط Not Yahoo، ثم اختر IMAP.",
+        "• برنامج Email على أندرويد: افتح إعداداته، ثم Add account ثم Others ثم Manual setup ثم IMAP account.",
+        "٤. املأ بيانات الخادمين. في الاثنين اسم المستخدم هو بريد Sato كاملاً، وكلمة المرور هي الـ App Password.",
+        "• الوارد: «imap.mail.yahoo.com»، المنفذ 993، مع تشغيل SSL.",
+        "• الصادر: «smtp.bizmail.yahoo.com»، المنفذ 465، مع تشغيل SSL.",
+        "",
+        "معلومات تهمك:",
+        "• إذا كانت الرسائل تصلك ولا تخرج رسائلك، فالخادم الصادر ليس مكتوباً كما هو أعلاه بالضبط.",
+        "• رفض تطبيق Yahoo Mail كلمة مرورك؟ جرّبها أولاً على https://mail.turbify.com وإذا نسيتها اضغط Forgot password في تلك الصفحة. وإذا فتحت بريدك في الصفحة ولم تفتحه في التطبيق، فاستخدم الطريقة الأخرى.",
+        "• اترك أي App Password موجودة من قبل. قد تكون إحداها هي التي تربط «My email» في فينيكس. ويمكنك قراءة بريد Sato من فينيكس أيضاً: اضغط أيقونة صندوق الوارد في الأعلى، ثم «Messages»، ثم «My email».",
+        "• فقدت هاتفك؟ غيّر كلمة مرور بريدك. وإذا كان الهاتف يستخدم App Password فاحذفها أيضاً، لأن تغيير كلمة مرور البريد لا يوقفها.",
+        "• ما زالت هناك مشكلة؟ أخبرني عند أي خطوة توقفت. لقطة الشاشة تساعد.",
       ),
     },
   },
