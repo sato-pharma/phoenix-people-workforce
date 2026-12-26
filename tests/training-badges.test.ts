@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { badgeDayLabel } from "../src/lib/badges/badge-day.ts";
+import { linkedInAddHref } from "../src/lib/badges/my-badges.ts";
 import { BADGE_ACHIEVEMENTS, isBadgeAchievementId, trainingBadgeTitle } from "../src/lib/badges/open-badges.ts";
 import { pvSheetDayLabel, pvSheetIsoDay, pvTrainingBadgeCandidates, pvTrainingBadgeTitle } from "../src/lib/badges/pv-training-badges.ts";
 import { mergeTrainingRows, pvSheetRows, type TrainingPassRow } from "../src/lib/badges/training-pass-list.ts";
 import { normalizeTrainingTitle, parseTrainingPass, TRAINING_PASS_MAX_PEOPLE } from "../src/lib/badges/training-pass-rules.ts";
+import { loadTrainingPassesView, recordTrainingPasses, TrainingPassError } from "../src/lib/badges/training-passes.ts";
 import { PV_TRAINING_SHEETS, type PvTrainingSheet } from "../src/lib/pv-training/training-sheets.ts";
+import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
 
 // The "Training passed" badge (owner, 15 Dec 2026): earned by BOTH an HR-recorded pass on
 // /admin/training-passes and the signed pharmacovigilance training sheets — his "both".
@@ -35,6 +39,52 @@ function parseTests() {
   refused({ hrIds: Array.from({ length: TRAINING_PASS_MAX_PEOPLE + 1 }, (_, i) => `X-${i}`), passedOn: TODAY, trainingTitle: "Cardiology" });
 
   assert.ok(parseTrainingPass({ hrIds: ["A"], passedOn: TODAY, trainingTitle: "Cardiology" }, TODAY).ok, "today itself may be recorded");
+}
+
+function projectParseTests() {
+  const project = parseTrainingPass({ hrIds: ["A"], kind: "project", passedOn: TODAY, trainingTitle: " Phoenix CRM   launch " }, TODAY);
+  assert.deepEqual(project, { ok: true, value: { hrIds: ["A"], kind: "project", passedOn: TODAY, trainingTitle: "Phoenix CRM launch" } });
+  const unnamed = parseTrainingPass({ hrIds: ["A"], kind: "project", passedOn: TODAY, trainingTitle: "" }, TODAY);
+  assert.ok(!unnamed.ok && /project's name/.test(unnamed.error), "a project's refusal speaks of the project");
+  const other = parseTrainingPass({ hrIds: ["A"], kind: "anything", passedOn: TODAY, trainingTitle: "Cardiology" }, TODAY);
+  assert.ok(other.ok && other.value.kind === "training", "a kind the code does not know never becomes a project");
+}
+
+/** The Super Admin awards a finished project (owner, 26 Dec 2026: "Badges for projects"). */
+export async function runProjectBadgeTests() {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const kept = process.env.OPEN_BADGES_SIGNING_KEY;
+  process.env.OPEN_BADGES_SIGNING_KEY = privateKey.export({ format: "pem", type: "pkcs8" }) as string;
+  const person = (hr_id: string, full_name: string, employment_status = "active"): Row => ({ employment_status, full_name, hr_id, job_title: "Tester", work_email: `${hr_id}@example.test` });
+  const tables: Record<string, Row[]> = {
+    employee_open_badges: [],
+    employee_project_awards: [],
+    employee_training_passes: [],
+    employees: [person("ZZ-0001", "Test Person One"), person("ZZ-0002", "Test Person Two"), person("ZZ-0003", "Test Leaver", "resigned")],
+  };
+  const draft = { hrIds: ["ZZ-0001", "zz-0002"], kind: "project" as const, passedOn: "2026-12-20", trainingTitle: "Test project" };
+  try {
+    await withPostgrestStandIn({ tables }, async (seen) => {
+      const first = await recordTrainingPasses(draft, "zz-0009");
+      assert.deepEqual([first.recorded, first.badgesIssued, first.badgeFailures], [2, 2, 0]);
+      assert.equal(tables.employee_training_passes.length, 0, "a project never lands among the training passes");
+      assert.deepEqual(tables.employee_project_awards.map((row) => [row.hr_id, row.project_name, row.completed_on, row.awarded_by_hr_id]), [["ZZ-0001", "Test project", "2026-12-20", "ZZ-0009"], ["ZZ-0002", "Test project", "2026-12-20", "ZZ-0009"]]);
+      const [badge] = tables.employee_open_badges;
+      assert.deepEqual([badge.achievement, badge.source_type, badge.title], ["project-completed", "project_award", "Test project, 20 Dec 2026"]);
+
+      const view = await loadTrainingPassesView();
+      assert.deepEqual(view.passes.map((row) => [row.personName, row.source, row.trainingTitle, row.passedOn, Boolean(row.badgeId)]), [["Test Person One", "project", "Test project", "2026-12-20", true], ["Test Person Two", "project", "Test project", "2026-12-20", true]]);
+
+      const writes = seen.filter((entry) => entry.kind === "write").length;
+      await assert.rejects(recordTrainingPasses({ ...draft, hrIds: ["ZZ-0003"] }, "zz-0009"), TrainingPassError, "a person who has left is refused");
+      assert.equal(seen.filter((entry) => entry.kind === "write").length, writes, "and nothing is written");
+    });
+  } finally {
+    if (kept === undefined) delete process.env.OPEN_BADGES_SIGNING_KEY;
+    else process.env.OPEN_BADGES_SIGNING_KEY = kept;
+  }
+  const line = new URL(linkedInAddHref({ achievement: "project-completed", id: "b1", issuedAt: "2026-12-26T10:00:00Z", title: "Test project, 20 Dec 2026" }));
+  assert.equal(line.searchParams.get("name"), "Project completed: Test project");
 }
 
 function badgeTitleTests() {
@@ -116,10 +166,14 @@ function pvListTests() {
 
 function wiringTests() {
   const migration = readFileSync("supabase/migrations/20261215013946_training_passes_and_badges.sql", "utf8");
+  // The newest migration to set the check decides what the database accepts.
+  const accepted = readFileSync("supabase/migrations/20261226175137_project_badges.sql", "utf8").split("commit;")[0].split("begin;")[1];
+  assert.match(accepted, /revoke all on table public\.employee_project_awards from public, anon, authenticated/);
+  assert.match(accepted, /alter table public\.employee_project_awards enable row level security/);
   assert.match(migration, /enable row level security/, "the passes table is closed to the browser");
   assert.match(migration, /revoke all on table public\.employee_training_passes from public, anon, authenticated/);
   for (const id of Object.keys(BADGE_ACHIEVEMENTS)) {
-    assert.ok(migration.includes(`'${id}'`), `the database accepts every achievement the code can issue: ${id}`);
+    assert.ok(accepted.includes(`'${id}'`), `the database accepts every achievement the code can issue: ${id}`);
   }
 
   const screen = readFileSync("src/components/admin/training-passes/training-passes-workspace.tsx", "utf8");
@@ -135,6 +189,7 @@ function wiringTests() {
   const route = readFileSync("app/api/employees/training-passes/route.ts", "utf8");
   assert.match(route, /assertPermission\(access, "employees", "read"\)/, "reading needs employees:read");
   assert.match(route, /assertPermission\(access, "employees", "update"\)/, "recording needs employees:update");
+  assert.match(route, /kind === "project" && access\.role !== "Super Admin"\) throw new Error\("Forbidden:[\s\S]*recordTrainingPasses\(/, "a project is the Super Admin's alone to award, checked before anything is saved");
   assert.match(route, /assertSameOriginMutation\(request\)/, "recording refuses a cross-site post");
 
   const nav = readFileSync("src/config/system-navigation.ts", "utf8");
@@ -143,6 +198,7 @@ function wiringTests() {
 
 export function runTrainingBadgesTests() {
   parseTests();
+  projectParseTests();
   badgeTitleTests();
   pvTests();
   pvListTests();

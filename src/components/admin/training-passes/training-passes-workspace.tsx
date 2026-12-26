@@ -21,33 +21,57 @@ import {
 } from "@/components/ui/form-tokens";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { badgeDayLabel } from "@/lib/badges/badge-day";
-import { TRAINING_PASS_MAX_PEOPLE, TRAINING_TITLE_MAX } from "@/lib/badges/training-pass-rules";
+import { TRAINING_PASS_MAX_PEOPLE, TRAINING_TITLE_MAX, type AwardKind } from "@/lib/badges/training-pass-rules";
 import type { RecordTrainingPassesResult, TrainingPassesView, TrainingPassRow } from "@/lib/badges/training-passes";
 import { askText } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
 
 /**
  * HR records who passed a training; each person earns the Open Badge "Training passed" (owner,
- * 15 Dec 2026). Saving sends nothing to anyone: the badge link is copied from the list and shared by hand.
+ * 15 Dec 2026). The Super Admin also awards a finished project, "Project completed" (26 Dec 2026). Saving sends nothing to anyone: the badge link is copied from the list and shared by hand.
  */
 
 const API = "/api/employees/training-passes";
+
+const FORM = {
+  project: {
+    choice: "A finished project",
+    day: "Day completed",
+    description: "Each person chosen earns the badge “Project completed”, with the project's name and day on it. Nothing is emailed.",
+    name: "Project",
+    people: "People on the project",
+    placeholder: "Phoenix CRM launch",
+    title: "Award a project badge",
+  },
+  training: {
+    choice: "A training passed",
+    day: "Day passed",
+    description: "Each person chosen earns the badge “Training passed”, with the training's name and day on it. Nothing is emailed.",
+    name: "Training",
+    people: "People who passed",
+    placeholder: "Cardiology product training",
+    title: "Record a training pass",
+  },
+} as const;
+
+const KINDS: readonly AwardKind[] = ["training", "project"];
 
 function cairoToday(): string {
   return new Intl.DateTimeFormat("en-CA", { day: "2-digit", month: "2-digit", timeZone: "Africa/Cairo", year: "numeric" }).format(new Date());
 }
 
 function resultLine(result: RecordTrainingPassesResult): string {
-  const parts = [`${result.recorded} pass(es) recorded`];
+  const parts = [`${result.recorded} ${plural(result.recorded, "person", "people")} recorded`];
   if (result.alreadyRecorded > 0) parts.push(`${result.alreadyRecorded} were already recorded`);
   if (result.badgesIssued > 0) parts.push(`${result.badgesIssued} ${plural(result.badgesIssued, "badge")} issued`);
   return `${parts.join(", ")}.`;
 }
 
-type SourceFilter = "all" | "hr" | "pv_sheet";
+type SourceFilter = "all" | TrainingPassRow["source"];
 
 function sourceLine(row: TrainingPassRow): string {
   if (row.source === "pv_sheet") return "Signed PV training sheet";
+  if (row.source === "project") return row.recordedByName ? `Awarded by ${row.recordedByName}` : "Awarded project";
   return row.recordedByName ? `Recorded by ${row.recordedByName}` : "Recorded by HR";
 }
 
@@ -80,13 +104,15 @@ function BadgeLink({ row }: { row: TrainingPassRow }) {
   );
 }
 
-export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
+export function TrainingPassesWorkspace({ canAwardProjects, canRecord }: { canAwardProjects: boolean; canRecord: boolean }) {
   const [view, setView] = useState<TrainingPassesView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [kind, setKind] = useState<AwardKind>("training");
+  const form = FORM[kind];
   const [trainingTitle, setTrainingTitle] = useState("");
   const [passedOn, setPassedOn] = useState(cairoToday);
   const [search, setSearch] = useState("");
@@ -102,12 +128,12 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
         const payload = await response.json();
         if (cancelled) return;
         if (!response.ok) {
-          setLoadError(payload.message ?? "The training passes could not be read.");
+          setLoadError(payload.message ?? "The badges could not be read.");
           return;
         }
         setView(payload);
       } catch {
-        if (!cancelled) setLoadError("The training passes could not be read.");
+        if (!cancelled) setLoadError("The badges could not be read.");
       }
     })();
     return () => {
@@ -129,6 +155,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
       (!needle || `${row.personName} ${row.jobTitle ?? ""} ${row.trainingTitle}`.toLowerCase().includes(needle)));
   }, [listSearch, sourceFilter, view]);
   const hrCount = view?.passes.filter((row) => row.source === "hr").length ?? 0;
+  const projectCount = view?.passes.filter((row) => row.source === "project").length ?? 0;
   const pvCount = view?.passes.filter((row) => row.source === "pv_sheet").length ?? 0;
 
   function toggle(hrId: string, next: boolean) {
@@ -159,25 +186,25 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
     setSaving(true);
     try {
       const response = await fetch(API, {
-        body: JSON.stringify({ hrIds: [...chosen], passedOn, trainingTitle }),
+        body: JSON.stringify({ hrIds: [...chosen], kind, passedOn, trainingTitle }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
       const payload = await response.json();
       if (!response.ok) {
-        setFormError(payload.message ?? "The training passes could not be saved.");
+        setFormError(payload.message ?? "The badges could not be saved.");
         return;
       }
       setView(payload.view);
       const result = payload.result as RecordTrainingPassesResult;
       let line = resultLine(result);
       if (result.noSigningKey) line += " The badges wait for the signing key; saving again later issues them.";
-      if (result.badgeFailures > 0) line += ` ${result.badgeFailures} ${plural(result.badgeFailures, "badge")} could not be issued; saving the same training again retries them.`;
+      if (result.badgeFailures > 0) line += ` ${result.badgeFailures} ${plural(result.badgeFailures, "badge")} could not be issued; saving the same one again retries them.`;
       setNotice(line);
       setChosen(new Set());
       setSearch("");
     } catch {
-      setFormError("The training passes could not be saved.");
+      setFormError("The badges could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -187,23 +214,35 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
     <div className="grid gap-6">
       {canRecord ? (
         <PortalSection
-          description="Each person chosen earns the badge “Training passed”, with the training's name and day on it. Nothing is emailed."
+          description={form.description}
           eyebrow="Record"
-          title="Record a training pass"
+          title={form.title}
         >
           <form className="grid gap-4 p-4 sm:p-5" onSubmit={(event) => void submit(event)}>
+            {canAwardProjects ? (
+              <fieldset className="grid gap-2">
+                <legend className={`mb-2 ${phxLabelTextClassName}`}>What it is for</legend>
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {KINDS.map((option) => (
+                    <CheckTile checked={kind === option} key={option} name="award-kind" onChange={() => setKind(option)} type="radio">
+                      <span className="text-sm font-semibold text-slate-900">{FORM[option].choice}</span>
+                    </CheckTile>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <FormField htmlFor="training-title" label="Training" required>
+              <FormField htmlFor="training-title" label={form.name} required>
                 <input
                   className={phxFieldClassName}
                   id="training-title"
                   maxLength={TRAINING_TITLE_MAX}
                   onChange={(event) => setTrainingTitle(event.target.value)}
-                  placeholder="Cardiology product training"
+                  placeholder={form.placeholder}
                   value={trainingTitle}
                 />
               </FormField>
-              <FormField htmlFor="training-day" label="Day passed" required>
+              <FormField htmlFor="training-day" label={form.day} required>
                 <input
                   className={phxFieldClassName}
                   id="training-day"
@@ -217,7 +256,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
 
             <div className="grid gap-2">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <span className={phxLabelTextClassName}>{`People who passed (${chosen.size} chosen)`}</span>
+                <span className={phxLabelTextClassName}>{`${form.people} (${chosen.size} chosen)`}</span>
                 <span className="flex flex-wrap gap-2">
                   <button className={phxButtonGhostClassName} disabled={!view || shownPeople.length === 0} onClick={chooseShown} type="button">
                     Choose all shown
@@ -263,7 +302,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
               right={(
                 <button className={phxButtonAccentClassName} disabled={saving || chosen.size === 0} type="submit">
                   {saving ? <LoadingSpinner /> : null}
-                  {saving ? "Recording…" : `Record ${chosen.size} pass(es)`}
+                  {saving ? "Saving…" : `Give the badge to ${chosen.size} ${plural(chosen.size, "person", "people")}`}
                 </button>
               )}
             />
@@ -272,16 +311,16 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
       ) : null}
 
       <PortalSection
-        actions={view ? <Badge variant="neutral">{`${hrCount} recorded here · ${pvCount} from PV sheets`}</Badge> : null}
-        description="Every training badge, newest first: the passes recorded here and the pharmacovigilance badges the signed PV training sheets earned. A badge's link opens its public page, which anyone can check."
+        actions={view ? <Badge variant="neutral">{`${hrCount} ${plural(hrCount, "training")} · ${projectCount} ${plural(projectCount, "project")} · ${pvCount} from PV sheets`}</Badge> : null}
+        description="Every training and project badge, newest first: those recorded here and the pharmacovigilance badges the signed PV training sheets earned. A badge's link opens its public page, which anyone can check."
         eyebrow="Badges"
-        title="Training passes"
+        title="Badges given"
       >
         <div className="grid gap-4 p-4 sm:p-5">
           <FormError>{loadError}</FormError>
           {view === null && !loadError ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading training passes…
+              <LoadingSpinner /> Loading badges…
             </span>
           ) : null}
           {view ? (
@@ -291,7 +330,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
                   className={phxFieldClassName}
                   id="pass-search"
                   onChange={(event) => setListSearch(event.target.value)}
-                  placeholder="Person, job title or training"
+                  placeholder="Person, training or project"
                   value={listSearch}
                 />
               </FormField>
@@ -302,8 +341,9 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
                   onChange={(event) => setSourceFilter(event.target.value as SourceFilter)}
                   value={sourceFilter}
                 >
-                  <option value="all">{`All (${hrCount + pvCount})`}</option>
-                  <option value="hr">{`Recorded here (${hrCount})`}</option>
+                  <option value="all">{`All (${hrCount + projectCount + pvCount})`}</option>
+                  <option value="hr">{`Trainings (${hrCount})`}</option>
+                  <option value="project">{`Projects (${projectCount})`}</option>
                   <option value="pv_sheet">{`PV training sheets (${pvCount})`}</option>
                 </select>
               </FormField>
@@ -312,7 +352,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
           {view ? (
             <PortalResponsiveDataList
               empty={view.passes.length === 0
-                ? <PortalEmptyState message="Record the first training above." title="No training passes yet" />
+                ? <PortalEmptyState message="Record the first one above." title="No badges yet" />
                 : <PortalEmptyState message="Change the search or the source." title="Nothing matches" />}
               getKey={(row) => row.id}
               items={shownPasses}
@@ -320,7 +360,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
                 <PortalRecordCard actions={<BadgeLink row={row} />} title={row.personName}>
                   <PortalRecordFields
                     fields={[
-                      { label: "Training", value: row.trainingTitle, wide: true },
+                      { label: row.source === "project" ? "Project" : "Training", value: row.trainingTitle, wide: true },
                       { label: "Day", value: dayLine(row) },
                       { label: "Source", value: sourceLine(row) },
                       { label: "Job title", value: row.jobTitle ?? "Not recorded", wide: true },
@@ -343,7 +383,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
                   <thead className="bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
                     <tr>
                       <th className="px-3 py-3">Person</th>
-                      <th className="px-3 py-3">Training</th>
+                      <th className="px-3 py-3">Training or project</th>
                       <th className="break-words px-3 py-3">Day</th>
                       <th className="break-words px-3 py-3">Source</th>
                       <th className="px-3 py-3">Badge</th>

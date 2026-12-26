@@ -34,6 +34,13 @@ export const BADGE_ACHIEVEMENTS = {
     description: "Awarded by Sato Pharma when an employee completes its pharmacovigilance training.",
     name: "Pharmacovigilance training completed",
   },
+  // The Super Admin awards it on /admin/training-passes (owner, 26 Dec 2026: "Badges for projects").
+  "project-completed": {
+    achievementType: "Achievement",
+    criteria: "Was part of the team that completed this Sato Pharma project.",
+    description: "Awarded by Sato Pharma to the people who completed one of its projects.",
+    name: "Project completed",
+  },
 } as const;
 
 export type BadgeAchievementId = keyof typeof BADGE_ACHIEVEMENTS;
@@ -50,7 +57,7 @@ export function coachingBadgeTitle(visitDate: string): string {
   return day ? `Field coaching, ${day}` : "Field coaching";
 }
 
-/** "Cardiology product training, 14 Dec 2026" — the training and the day it was passed. */
+/** "Cardiology product training, 14 Dec 2026" — the training or the project, and its day. */
 export function trainingBadgeTitle(trainingTitle: string, passedOn: string): string {
   const title = trainingTitle.trim().replace(/\s+/g, " ");
   const day = badgeDayLabel(passedOn);

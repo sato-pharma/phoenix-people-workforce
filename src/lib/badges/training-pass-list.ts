@@ -9,8 +9,8 @@ import { pvSheetIsoDay } from "./pv-training-badges";
 
 export type TrainingPassRow = {
   id: string;
-  /** "hr": recorded on this screen. "pv_sheet": a signed pharmacovigilance training sheet (PV-FM-008), read-only here. */
-  source: "hr" | "pv_sheet";
+  /** "hr": recorded on this screen. "pv_sheet": a signed pharmacovigilance training sheet (PV-FM-008), read-only here. "project": a finished project the Super Admin awarded. */
+  source: "hr" | "project" | "pv_sheet";
   trainingTitle: string;
   passedOn: string;
   personName: string;

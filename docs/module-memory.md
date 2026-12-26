@@ -230,7 +230,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |
-| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 12 more |
+| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 13 more |
 | `devices` — Devices and tablet management (Headwind MDM) | `src/lib/devices/**` and 4 more |
 | `devices-positions` — Devices — the tablets' own position agent and the location trail | `src/lib/devices/positions/**` and 4 more |
 
