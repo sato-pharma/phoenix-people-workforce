@@ -1816,9 +1816,9 @@ export function EmployeePortalTopNav({
             <button
               aria-label="Search pages and actions"
               className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-phx-ink-soft hover:bg-phx-paper hover:text-phx-ink md:hidden"
-              data-tour="search"
               onClick={onOpenCommandBar}
               type="button"
+              data-tour="search"
             >
               <Search className="h-[18px] w-[18px]" />
             </button>

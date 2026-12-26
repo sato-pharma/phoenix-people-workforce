@@ -42,6 +42,8 @@ export type OrderTimingLine = {
 
 /** How many closings the pace is averaged over. Fewer when fewer are published. */
 export const ORDER_TIMING_MONTHS = 6;
+/** The safety days before a saved figure exists; the column carries the same default. */
+export const ORDER_TIMING_SAFETY_DAYS = 30;
 /** An order due inside this many days is shown as "soon". */
 export const ORDER_SOON_DAYS = 30;
 /** Past this the screen says "more than five years": a date in 2061 is noise, not a plan. */

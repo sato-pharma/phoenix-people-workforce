@@ -13,8 +13,9 @@ import {
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { LIFT_WINDOW_MONTHS, salesLiftSentence, type SalesLift, type SalesLiftRow } from "@/lib/marketing-requests/roi-lift";
-import { periodShortLabel } from "@/lib/sales/periods";
+import { periodProseLabel } from "@/lib/sales/periods";
 import { cn } from "@/lib/utils";
 
 const formatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -42,7 +43,7 @@ export function MarketingSalesLiftPanel() {
         setLift(payload);
       })
       .catch((reason: unknown) => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "The extra sales could not be read.");
+        if (!controller.signal.aborted) setError(readFailureMessage(reason, "The extra sales could not be read."));
       });
     return () => controller.abort();
   }, []);
@@ -65,7 +66,7 @@ export function MarketingSalesLiftPanel() {
         <h3 className="text-phx-lg font-black text-phx-ink">{salesLiftSentence(lift, money)}</h3>
         {total.requests > 0 ? (
           <p className="mt-1 text-phx-sm font-medium text-phx-ink-soft">
-            {total.requests} paid requests cost EGP {money(total.cost)}. Published sales are counted to {periodShortLabel(lift.lastPeriod)}.{" "}
+            {total.requests} paid requests cost EGP {money(total.cost)}. Published sales are counted to {periodProseLabel(lift.lastPeriod)}.{" "}
             In {lift.pairs - lift.pairsWithSales} of {lift.pairs} cases the pharmacy bought none of the promoted product, before or after.
           </p>
         ) : null}
@@ -78,7 +79,7 @@ export function MarketingSalesLiftPanel() {
             getKey={(row) => row.payMonth}
             items={lift.rows}
             renderCard={(row) => (
-              <PortalRecordCard accent="slate" title={`Paid in ${periodShortLabel(row.payMonth)}`}>
+              <PortalRecordCard accent="slate" title={`Paid in ${periodProseLabel(row.payMonth)}`}>
                 <PortalRecordFields
                   fields={[
                     { label: "Requests", value: row.requests },
@@ -120,7 +121,7 @@ export function MarketingSalesLiftPanel() {
                   {lift.rows.map((row) => (
                     <tr key={row.payMonth}>
                       <td className="px-3 py-2 align-top">
-                        <p className="font-bold text-phx-ink">{periodShortLabel(row.payMonth)}</p>
+                        <p className="font-bold text-phx-ink">{periodProseLabel(row.payMonth)}</p>
                         <p className="text-phx-ink-soft">
                           {row.requests} requests · {monthsNote(row)}
                         </p>

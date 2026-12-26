@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
 import {
   placeTourCard,
   PORTAL_TOUR_STEPS,
@@ -108,7 +109,7 @@ export default function PortalTour({ firstName, onClose }: { firstName: string; 
         <div aria-hidden="true" className="fixed inset-0 bg-slate-900/60" />
       )}
       <div
-        className="fixed w-[min(340px,calc(100vw-24px))] border border-slate-200 bg-white p-4 text-slate-900"
+        className={`fixed w-[min(340px,calc(100vw-24px))] border border-slate-200 bg-white p-4 text-slate-900 ${adminPanelDepthClassName}`}
         ref={cardRef}
         style={place ? { left: place.left, top: place.top } : { left: 12, top: 12, visibility: "hidden" }}
       >

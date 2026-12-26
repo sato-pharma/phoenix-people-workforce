@@ -23,6 +23,7 @@ import {
   boxesSoldPerMonth,
   ORDER_TIMING_CEILING_DAYS,
   ORDER_TIMING_MONTHS,
+  ORDER_TIMING_SAFETY_DAYS,
   orderTimingFor,
   shownBatches,
   sortOrderTiming,
@@ -63,7 +64,7 @@ export async function getProductionOrderTiming(
   const data = await loadProductionPlanningData(access);
   const product = data.products.find((candidate) => candidate.id === input.productId) ?? data.products[0] ?? null;
   const today = cairoToday();
-  const safetyDays = data.settings.reorderSafetyDays;
+  const safetyDays = data.settings.reorderSafetyDays ?? ORDER_TIMING_SAFETY_DAYS;
   const base: WireOrderTiming = {
     batchesPerMonth: null,
     boxesPerBatch: null,
