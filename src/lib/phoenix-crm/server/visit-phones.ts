@@ -265,7 +265,7 @@ export type AccountPhoneRow = {
   more: number;
   /** When it asked to open Phoenix CRM, while he has not answered (lock-rules.ts). */
   asked: string | null;
-  /** The person's one fingerprint is on this phone. */
+  /** The person's fingerprint is on this phone: one phone each, two for whom he named. */
   holdsKey: boolean;
   /** The person opens Phoenix CRM without a fingerprint, by his word. */
   exempt: boolean;

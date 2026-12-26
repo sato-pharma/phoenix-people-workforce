@@ -7,7 +7,8 @@
  * the account's own password. A password can be told to a colleague. This key stays on the phone it was made on.
  *
  * 🔴 WHOSE FINGER IT WAS, NOBODY CAN SAY: no browser tells it, and the phone's own PIN always stands in for a finger. What
- * is certain is the PHONE. So there is one key a person, on one phone, and another phone waits for his word.
+ * is certain is the PHONE. So there is one key a person, on one phone, and another phone waits for his word. A person he
+ * named may have two, one on each of two phones (the same evening).
  *
  * 🔴 A VISIT IS NEVER LOST TO THE LOCK. The pages ask again after 3 hours and keep what is on them; a save is refused only
  * from a sign-in that was not opened in the last 24, and the phone keeps the refused visit and sends it once it is open.
@@ -20,8 +21,8 @@ import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequest
 export const CRM_LOCK_MODES = ["off", "named", "everyone"] as const;
 export type CrmLockMode = (typeof CRM_LOCK_MODES)[number];
 
-/** The three settings, as `phoenix_crm_settings` holds them. */
-export type CrmLockSettings = { mode: CrmLockMode; named: readonly string[]; exempt: readonly string[] };
+/** The settings, as `phoenix_crm_settings` holds them. `twoPhones`: whom he allowed a fingerprint on each of two phones. */
+export type CrmLockSettings = { mode: CrmLockMode; named: readonly string[]; exempt: readonly string[]; twoPhones?: readonly string[] };
 export const CRM_LOCK_OFF: CrmLockSettings = { mode: "off", named: [], exempt: [] };
 
 /** How long one opening keeps the pages open (his answer, 26 Dec 2026: "every 3 hours"). */
@@ -44,10 +45,13 @@ export const CRM_LOCKED_EVENT = "phx-crm-locked";
 const key = (hrId: string): string => hrId.trim().toUpperCase();
 const lists = (people: readonly string[], hrId: string): boolean => people.some((entry) => key(entry) === key(hrId));
 
-export function readCrmLockSettings(row: { lock_mode?: unknown; lock_named_hr_ids?: unknown; lock_exempt_hr_ids?: unknown }): CrmLockSettings {
+export function readCrmLockSettings(row: { lock_mode?: unknown; lock_named_hr_ids?: unknown; lock_exempt_hr_ids?: unknown; lock_two_phones_hr_ids?: unknown }): CrmLockSettings {
   const people = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "").map(key) : []);
-  return { mode: CRM_LOCK_MODES.find((mode) => mode === row.lock_mode) ?? "off", named: people(row.lock_named_hr_ids), exempt: people(row.lock_exempt_hr_ids) };
+  return { mode: CRM_LOCK_MODES.find((mode) => mode === row.lock_mode) ?? "off", named: people(row.lock_named_hr_ids), exempt: people(row.lock_exempt_hr_ids), twoPhones: people(row.lock_two_phones_hr_ids) };
 }
+
+/** On how many phones this person may hold a key at once: one, or two when he named them. */
+export const crmLockPhonesAllowed = (settings: CrmLockSettings, hrId: string): number => (lists(settings.twoPhones ?? [], hrId) ? 2 : 1);
 
 export type CrmLockPerson = {
   hrId: string;
@@ -83,37 +87,56 @@ export function crmLockSwitchProblem(next: CrmLockSettings, reps: readonly { hrI
   return crmLockAsks(next, reps).length > 0 ? null : "Everybody you ticked is let in without a fingerprint. Tick one more rep.";
 }
 
-export type LockKey = { deviceBound: boolean; createdAt: string };
+export type LockKey = { deviceBound: boolean; createdAt: string; /** The browser it was last used from. */ installId: string; lastUsedAt: string | null };
 export type LockPhone = { status: "own" | "not_own" | "waiting"; decidedAt: string | null };
 
 /**
  * What happens when this phone asks to open the CRM.
  *
- *   - `setup`: it makes the person's key here, and the key they had stops working;
- *   - `open`: it answers with the key they have;
+ *   - `setup`: it makes a key here. `replaces` is the key that stops working for it, or null when there is room for one more;
+ *   - `open`: it answers with one of `keys`;
  *   - `approval`: it waits for the administrator;
  *   - `refused`: he said this phone is not theirs.
  *
- * 🔴 ANOTHER PHONE NEVER MAKES A KEY WITHOUT HIS WORD, AND HIS WORD MUST BE LATER THAN THE KEY: a phone he approved last
- * month does not take the key away from the one in use today. With no key yet, only a phone on the person's list makes it.
+ * 🔴 ANOTHER PHONE NEVER MAKES A KEY WITHOUT HIS WORD, AND HIS WORD MUST BE LATER THAN THE KEY IT REPLACES: a phone he
+ * approved last month does not take the key away from the one in use today. With no key yet, only a phone on the person's
+ * list makes it. A person allowed two phones fills the second place from their list too, never from anywhere else.
  *
  * 🔴 "IT LOOKS LIKE THEIR PHONE" IS NOT ENOUGH, not even for the first key: a computer names no make, an iPhone never names
  * its model, and most of the phones on the list never did either, so a colleague's phone looks like theirs most of the
  * time. The one who presses first would have kept the key, and nobody would have been told.
  */
-export function lockStep(input: {
-  key: LockKey | null;
+export type LockStep<K extends LockKey> = { step: "setup"; replaces: K | null } | { step: "open"; keys: K[] } | { step: "approval" } | { step: "refused" };
+
+export function lockStep<K extends LockKey>(input: {
+  /** The person's live keys. */
+  keys: readonly K[];
+  /** How many phones this person may hold a key on (`crmLockPhonesAllowed`). */
+  allowed: number;
   phone: LockPhone | null;
+  /** The number this browser carries. */
+  installId: string | null;
   /** The first phone Phoenix ever sees of this person, and nobody else's: a new joiner. Never one whose phones he refused. */
   firstEver: boolean;
-}): "setup" | "open" | "approval" | "refused" {
-  const { key: made, phone } = input;
-  if (phone?.status === "not_own") return "refused";
+}): LockStep<K> {
+  const { allowed, installId, phone } = input;
+  if (phone?.status === "not_own") return { step: "refused" };
   const own = phone?.status === "own";
-  if (!made) return own || input.firstEver ? "setup" : "approval";
-  if (own && phone?.decidedAt && Date.parse(phone.decidedAt) > Date.parse(made.createdAt)) return "setup";
+  // The latest used first. When he takes the second phone back, only the one in use still counts.
+  const usedAt = (key: LockKey) => Date.parse(key.lastUsedAt ?? key.createdAt);
+  const keys = [...input.keys].sort((left, right) => usedAt(right) - usedAt(left)).slice(0, allowed);
+  if (keys.length === 0) return own || input.firstEver ? { step: "setup", replaces: null } : { step: "approval" };
+  if (own) {
+    const saidYesAfter = (key: LockKey) => phone.decidedAt !== null && Date.parse(phone.decidedAt) > Date.parse(key.createdAt);
+    const here = keys.find((key) => key.installId === installId);
+    if (here) return saidYesAfter(here) ? { step: "setup", replaces: here } : { step: "open", keys };
+    if (keys.length < allowed) return { step: "setup", replaces: null };
+    if (keys.every(saidYesAfter)) return { step: "setup", replaces: keys.at(-1)! };
+    return { step: "open", keys };
+  }
   // A key that cannot leave its phone proves the phone by itself, whatever number the browser carries today.
-  return made.deviceBound || own ? "open" : "approval";
+  const bound = keys.filter((key) => key.deviceBound);
+  return bound.length > 0 ? { step: "open", keys: bound } : { step: "approval" };
 }
 
 /** What `/api/phoenix-crm/lock` answers the screen. */

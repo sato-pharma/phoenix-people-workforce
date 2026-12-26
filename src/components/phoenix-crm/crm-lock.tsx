@@ -9,7 +9,7 @@
 
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { Fingerprint } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { crmPostWithin, isRetryableFailure, messageOf } from "@/components/phoenix-crm/api";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
@@ -25,6 +25,8 @@ const ask = (action: "start" | "finish" | "ask", more: Record<string, unknown> =
 
 /** The sensor was dismissed, timed out, or this phone does not hold the key. The browser tells the three apart for nobody. */
 const NOT_READ = "It did not open. Press the button and try once more.";
+/** An iPhone saves a key only while its passwords are kept in iCloud, and it tells the page nothing when they are not. */
+const NOT_SAVED_ON_IPHONE = "It was not saved. On this iPhone open Settings, press your name, then iCloud, then Passwords, and turn on Sync this iPhone. Then come back here and press the button again.";
 const sensorSaidNo = (error: unknown): boolean => ["NotAllowedError", "AbortError", "InvalidStateError", "SecurityError", "UnknownError", "NotSupportedError"].includes((error as { name?: string } | null)?.name ?? "");
 
 const WORDS: Record<Stage, { title: string; text: string }> = {
@@ -53,6 +55,9 @@ export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onO
   const [problem, setProblem] = useState<string | null>(null);
   const [failedOnce, setFailedOnce] = useState(false);
   const [sensor, setSensor] = useState<boolean | null>(null);
+  /** Making the key, or answering with it; and what the sensor said the last time, which goes to the server's log with the next press. */
+  const making = useRef(false);
+  const said = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +83,9 @@ export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onO
     } catch (error) {
       if (onNoSignal && isRetryableFailure(error)) return onNoSignal();
       setFailedOnce(true);
-      setProblem(sensorSaidNo(error) ? NOT_READ : messageOf(error));
+      if (!sensorSaidNo(error)) return setProblem(messageOf(error));
+      said.current = `${making.current ? "making" : "answering"}: ${(error as Error).name}: ${(error as Error).message}`.slice(0, 300);
+      setProblem(making.current && /iPhone|iPad/.test(navigator.userAgent) ? NOT_SAVED_ON_IPHONE : NOT_READ);
     } finally {
       setBusy(false);
     }
@@ -86,13 +93,14 @@ export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onO
 
   const open = () =>
     run(async () => {
-      const question = await ask("start");
+      const question = await ask("start", { said: said.current });
       if (question.step !== "setup" && question.step !== "open") return settle(question);
+      making.current = question.step === "setup";
       const response = question.step === "setup" ? await startRegistration({ optionsJSON: question.options }) : await startAuthentication({ optionsJSON: question.options });
       const answer = await ask("finish", { response });
       if (answer.step === "done") onOpened(answer.openedAt);
     });
-  const askHr = () => run(async () => settle(await ask("ask")));
+  const askHr = () => run(async () => settle(await ask("ask", { said: said.current })));
 
   const { text, title } = WORDS[stage];
   const noSensor = stage === "ready" && sensor === false;

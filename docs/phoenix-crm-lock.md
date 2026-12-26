@@ -48,7 +48,7 @@ a suspicion.
 1. **No key yet:** a phone on the list as theirs, or a new joiner's first phone. Anything else waits for him, however much it
    looks like theirs: a computer names no make, an iPhone never names its model, and 65 of the 70 people with an Android phone
    had one on the list that never said its model (26 December 2026). A colleague who pressed first would have kept the key.
-2. **A key on file:** it is asked for that one key, and only this phone's own sensor may answer (`transports: ["internal"]`),
+2. **A key on file:** it is asked for that key, and only this phone's own sensor may answer (`transports: ["internal"]`),
    so a phone never offers to borrow the one beside it. An iPhone whose number is not on the list waits for him.
 3. **He says "This is their phone"** after the key was made: the next press makes a new key there, and the old one is marked
    `another_phone`. A yes from before the key moves nothing.
@@ -56,7 +56,33 @@ a suspicion.
 4. **He says "Not their phone":** its key is marked `not_their_phone`, the sign-in that opened it there ends at once
    (`opened_sid`), and the phone is refused. A cleared browser on it does not start again as a new joiner.
 
-A key is never deleted, only marked. The database holds one live key a person (`phoenix_crm_lock_keys_one_live_idx`).
+A key is never deleted, only marked. The database holds one live key a person in each place (`slot`, `phoenix_crm_lock_keys_one_live_per_slot_idx`),
+and only the person he named has a second place.
+
+## Two phones, for one person he names
+
+Owner, the same evening, about a rep who works with two iPhones: *"make [them] 2 fingerprints"*, and, asked which, *"Allow both iPhones"*.
+Everybody else still has one.
+
+- `phoenix_crm_settings.lock_two_phones_hr_ids` holds who. There is no button: it is set from the code, on his word.
+- Each phone makes its own key and neither takes the other's away. The second place too is filled only from a phone on their list as theirs.
+- The phone is asked for both keys and answers with the one it holds; the opening is written on that one.
+- "Not their phone" takes that phone's key alone and frees its place. A third phone waits for him, and his yes to it takes the place of the key used longest ago.
+- Taken off the list, only the key used last still opens.
+
+```bash
+node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts --two-phones <HR ids, the whole list> --apply
+node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts --two-phones nobody --apply
+```
+
+## A phone that never opens
+
+A browser tells the page almost nothing about why. Since 26 December 2026 the phone's own words go to the server's log with the next press
+(`phoenix_crm_lock_no_answer`: making or answering, and the browser's error), and an iPhone that did not save the key is told on the screen
+to turn on Settings, name, iCloud, Passwords, Sync this iPhone. The first iPhone pressed 14 times in 8 minutes that evening and left no trace of why.
+
+An iPhone is also asked for its key exactly as the sign-in asks (`residentKey: "required"`), because five iPhones had saved one that way. Whether
+that, or passwords kept out of iCloud, was the reason is not proven: read the log after the next iPhone.
 
 ## What refuses a save
 
@@ -114,8 +140,7 @@ node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts --mode everyone --appl
 node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts --mode off --apply
 ```
 
-Start with one rep who has an Android phone and one who has an iPhone: the tests answer as a phone does, but no real phone has
-opened it yet. `off` opens it to everybody again at once and forgets nothing.
+An Android phone opened it at the first press on 26 December 2026; no iPhone has yet, so watch the first one that does. `off` opens it to everybody again at once and forgets nothing.
 
 ## What it leaves out
 

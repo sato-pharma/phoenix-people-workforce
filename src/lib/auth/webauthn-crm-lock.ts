@@ -6,7 +6,8 @@
  * manager copies it to the person's other devices, and all 19 the reps had made were copied. This one is asked NOT to
  * travel (`residentKey: "discouraged"`): an Android phone then keeps it in its own chip and says so in the answer
  * (`singleDevice`). An iPhone copies every key it makes, which is why `deviceBound` is stored and the phone's own number is
- * asked there too.
+ * asked there too. So an iPhone is not asked: it is asked exactly as the sign-in asks it, the way five iPhones have saved a
+ * key for Phoenix. On the lock's first evening an iPhone asked the other way pressed 14 times and gave nothing.
  *
  *   - Its user id is its own (`crm-lock:<login>`), because a phone replaces a key it holds for the same site and the same
  *     user: with the sign-in's id it would have deleted the person's sign-in passkey.
@@ -44,10 +45,12 @@ async function proven<T>(what: string, check: () => Promise<T>): Promise<T | nul
   }
 }
 
-export async function buildLockSetup(input: { loginId: string; relyingParty: RelyingParty }) {
+const keepsEveryKeyAnyway = (userAgent: string | null): boolean => /iPhone|iPad|Macintosh/.test(userAgent ?? "");
+
+export async function buildLockSetup(input: { loginId: string; relyingParty: RelyingParty; userAgent: string | null }) {
   const options = await generateRegistrationOptions({
     attestationType: "none",
-    authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "discouraged", userVerification: "required" },
+    authenticatorSelection: { authenticatorAttachment: "platform", residentKey: keepsEveryKeyAnyway(input.userAgent) ? "required" : "discouraged", userVerification: "required" },
     rpID: input.relyingParty.rpId,
     rpName: "Phoenix CRM",
     timeout: webauthnChallengeTtlSeconds * 1000,
@@ -83,9 +86,9 @@ export async function verifyLockSetup(input: { loginId: string; relyingParty: Re
   };
 }
 
-export async function buildLockOpening(input: { credentialId: string; loginId: string; relyingParty: RelyingParty }) {
+export async function buildLockOpening(input: { /** One key, or the two of a person allowed two phones: the phone answers with the one it holds. */ credentialIds: readonly string[]; loginId: string; relyingParty: RelyingParty }) {
   const options = await generateAuthenticationOptions({
-    allowCredentials: [{ id: input.credentialId, transports: THIS_PHONE_ONLY }],
+    allowCredentials: input.credentialIds.map((id) => ({ id, transports: THIS_PHONE_ONLY })),
     rpID: input.relyingParty.rpId,
     timeout: webauthnChallengeTtlSeconds * 1000,
     userVerification: "required",

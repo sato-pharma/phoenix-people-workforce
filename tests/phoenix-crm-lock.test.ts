@@ -7,7 +7,7 @@ import { isoCBOR } from "@simplewebauthn/server/helpers";
 import type { AccessContext } from "../src/lib/auth/permissions.ts";
 import { phoenixCrmChannels } from "../src/lib/notifications/phoenix-crm-channel-guard.ts";
 import { clearTelegramGovernanceCache } from "../src/lib/notifications/telegram-governance.ts";
-import { CRM_LOCKED_CODE, CRM_LOCK_OFF, CRM_LOCK_PAGES_MS, CRM_LOCK_SAVES_MS, crmLockCovers, crmPagesOpenUntil, lockAskIsOpen, lockStep, readCrmLockSettings, type LockPhone } from "../src/lib/phoenix-crm/lock-rules.ts";
+import { CRM_LOCKED_CODE, CRM_LOCK_OFF, CRM_LOCK_PAGES_MS, CRM_LOCK_SAVES_MS, crmLockCovers, crmLockPhonesAllowed, crmPagesOpenUntil, lockAskIsOpen, lockStep, readCrmLockSettings, type LockKey, type LockPhone } from "../src/lib/phoenix-crm/lock-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { resolvePhoenixCrmViewer, territoryForFocusPush, territoryForRepWrite, territoryForValidation, territoryForVisit, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { createSessionToken } from "../src/lib/auth/session-token.ts";
@@ -61,15 +61,17 @@ function runRules(): void {
   assert.equal(crmLockCovers({ mode: "named", named: [OTHER], exempt: [] }, rep), false);
   assert.equal(crmLockCovers({ mode: "named", named: [REP], exempt: [] }, rep), true);
   assert.equal(crmLockCovers({ mode: "named", named: [REP], exempt: [REP] }, rep), false, "let in wins over named");
-  assert.deepEqual(readCrmLockSettings({ lock_mode: "sometimes", lock_named_hr_ids: ["mr-1", 7, ""], lock_exempt_hr_ids: null }), { mode: "off", named: ["MR-1"], exempt: [] }, "🔴 a word Phoenix does not know is off");
+  assert.deepEqual(readCrmLockSettings({ lock_mode: "sometimes", lock_named_hr_ids: ["mr-1", 7, ""], lock_exempt_hr_ids: null }), { mode: "off", named: ["MR-1"], exempt: [], twoPhones: [] }, "🔴 a word Phoenix does not know is off");
   assert.deepEqual([CRM_LOCK_PAGES_MS, CRM_LOCK_SAVES_MS], [3 * HOUR, 24 * HOUR], "his 3 hours for the pages; a day for a save, so a form half filled in is never lost");
   const now = Date.now();
   assert.deepEqual([crmPagesOpenUntil(null, now), crmPagesOpenUntil(now - 2 * HOUR, now), crmPagesOpenUntil(now - 3 * HOUR, now)], [null, now + HOUR, null], "🔴 open for 3 hours from the finger, and then it asks again");
 
   const phone = (status: LockPhone["status"], decidedAt: string | null = null): LockPhone => ({ status, decidedAt });
-  const step = (over: Partial<Parameters<typeof lockStep>[0]>) => lockStep({ key: null, phone: null, firstEver: false, ...over });
-  const key = { deviceBound: true, createdAt: iso(-HOUR) };
-  const copied = { deviceBound: false, createdAt: iso(-HOUR) };
+  // `key` is one made on this very phone; `allowed` is one, as for everybody he did not name.
+  type Asked = Omit<Partial<Parameters<typeof lockStep>[0]>, "keys">;
+  const step = ({ key: made = null, ...over }: Asked & { key?: LockKey | null }) => lockStep({ allowed: 1, firstEver: false, installId: OWN, keys: made ? [made] : [], phone: null, ...over }).step;
+  const key: LockKey = { deviceBound: true, createdAt: iso(-HOUR), installId: OWN, lastUsedAt: iso(-HOUR) };
+  const copied: LockKey = { ...key, deviceBound: false };
   // No key yet.
   assert.equal(step({ phone: phone("own") }), "setup");
   assert.equal(step({ firstEver: true }), "setup", "a new joiner has no phone on file yet");
@@ -84,6 +86,23 @@ function runRules(): void {
   assert.equal(step({ key, phone: phone("own", iso(-2 * HOUR)) }), "open", "🔴 an old yes does not take the key away from the phone in use");
   assert.equal(step({ key, phone: phone("own", iso(0)) }), "setup", "a yes after the key moves it to this phone");
   for (const made of [null, key, copied]) assert.equal(step({ key: made, phone: phone("not_own", iso(0)), firstEver: true }), "refused");
+
+  // Somebody he named holds one on each of two phones, and nobody else ever does.
+  assert.deepEqual([crmLockPhonesAllowed(CRM_LOCK_OFF, REP), crmLockPhonesAllowed({ mode: "everyone", named: [], exempt: [], twoPhones: [REP] }, "mr-0412"), crmLockPhonesAllowed({ mode: "everyone", named: [], exempt: [], twoPhones: [REP] }, OTHER)], [1, 2, 1]);
+  const there: LockKey = { ...copied, installId: STRANGE, lastUsedAt: iso(-10) };
+  const two = (over: Partial<Parameters<typeof lockStep>[0]>) => lockStep({ allowed: 2, firstEver: false, installId: OWN, keys: [there], phone: phone("own"), ...over });
+  assert.deepEqual(two({}), { step: "setup", replaces: null }, "the second phone on their list makes its own key, and the first keeps its own");
+  assert.equal(two({ allowed: 1 }).step, "open", "🔴 for everybody else it is asked for the one key on the other phone");
+  for (const status of [null, "waiting"] as const) assert.equal(two({ phone: status && phone(status) }).step, "approval", "🔴 a phone that is not on the list never takes the second place");
+  assert.equal(two({ phone: phone("not_own") }).step, "refused");
+  assert.deepEqual(two({ keys: [copied, there] }), { step: "open", keys: [there, copied] }, "both keys are offered: the phone answers with the one it holds");
+  assert.deepEqual(two({ keys: [key, there], phone: null }), { step: "open", keys: [key] }, "🔴 from a number that is not on the list only the key that cannot be copied is asked for");
+  assert.deepEqual(two({ keys: [copied, there], phone: phone("own", iso(0)) }), { step: "setup", replaces: copied }, "his yes after the key makes it again on this phone, never on the other one's place");
+  const third = { ...copied, installId: CLEARED };
+  assert.equal(two({ keys: [third, there] }).step, "open", "a third phone finds no room");
+  assert.deepEqual(two({ keys: [third, there], phone: phone("own", iso(0)) }), { step: "setup", replaces: third }, "until he says yes to it: the one used longest ago makes room");
+  assert.equal(two({ keys: [third, { ...there, createdAt: iso(HOUR) }], phone: phone("own", iso(0)) }).step, "open", "🔴 an old yes takes no key made after it");
+  assert.deepEqual(two({ allowed: 1, keys: [copied, there], phone: phone("own") }), { step: "open", keys: [there] }, "🔴 the second phone taken back: only the one used last still opens");
 
   assert.equal(lockAskIsOpen({ lockAskedAt: null, decidedAt: null }), false);
   assert.equal(lockAskIsOpen({ lockAskedAt: iso(0), decidedAt: null }), true);
@@ -180,7 +199,7 @@ function world(phones: Row[], settings: Row = {}): StandIn {
       app_auth_webauthn_challenges: [],
       app_sessions: [{ id: "sign-in-1", revoked_at: null }, { id: "sign-in-2", revoked_at: null }],
       phoenix_crm_focus_customers: [{ id: FOCUS, seat_id: "SEAT-R", is_test: false, returned_at: null, review_status: "waiting" }],
-      phoenix_crm_settings: [{ id: 1, grade_targets: {}, lock_mode: "everyone", lock_named_hr_ids: [], lock_exempt_hr_ids: [], ...settings }],
+      phoenix_crm_settings: [{ id: 1, grade_targets: {}, lock_mode: "everyone", lock_named_hr_ids: [], lock_exempt_hr_ids: [], lock_two_phones_hr_ids: [], ...settings }],
       phoenix_crm_line_rollout: [{ line_code: "AI", opens_on: "2026-10-01" }],
       au_v_org_tree: [SEAT, { ...SEAT, seatId: "SEAT-D", parentSeatId: null, tier: "DM", path: ["SEAT-D"], occupantHrId: "DM-0007" }].map((seat) => ({
         seat_id: seat.seatId, parent_seat_id: seat.parentSeatId, seat_tier: seat.tier, path: seat.path, occupant_hr_id: seat.occupantHrId, line_code: seat.lineCode, line_name: seat.lineName, area_name: seat.areaName, region_name: seat.regionName,
@@ -285,6 +304,61 @@ async function runOpening(): Promise<void> {
     assert.deepEqual(scene.tables.app_sessions!.map((row) => [row.id, row.revoked_at !== null]), [["sign-in-1", true], ["sign-in-2", false]], "🔴 and the sign-in that opened it there ends at once, not after a day of saves");
     assert.equal(await open(colleague, theirs), "refused");
     assert.deepEqual(await askToOpenCrm(viewerOf(), pressFrom(colleague), { installId: STRANGE }), { step: "refused" });
+  });
+}
+
+/** One rep he allowed two phones (26 Dec 2026): each phone has its own key, and neither takes the other's away. */
+async function runTwoPhones(): Promise<void> {
+  const first: PhoneInHand = { installId: OWN, userAgent: IPHONE };
+  const second: PhoneInHand = { installId: STRANGE, userAgent: IPHONE };
+  const [one, other, colleague] = [sensor(false), sensor(false), sensor(false)];
+  const list = () => [phoneRow(OWN), phoneRow(STRANGE)];
+
+  // An Android phone is asked not to let the key travel; an iPhone copies it anyway, and is asked as the sign-in asks it.
+  for (const [userAgent, kept] of [[ANDROID, "discouraged"], [IPHONE, "required"]] as const) {
+    await inWorld(world([phoneRow(OWN)]), async () => {
+      const question = await startCrmOpening(viewerOf(), pressFrom({ installId: OWN, userAgent }), { installId: OWN });
+      assert.ok(question.step === "setup");
+      assert.deepEqual(question.options.authenticatorSelection, { authenticatorAttachment: "platform", residentKey: kept, requireResidentKey: kept === "required", userVerification: "required" });
+    });
+  }
+
+  // 🔴 Nobody else: the second phone on their list is asked for the key on the first, and can make none.
+  const single = world(list(), { lock_two_phones_hr_ids: [OTHER] });
+  await inWorld(single, async () => {
+    assert.equal(await open(first, one), "setup");
+    await assert.rejects(() => open(second, other), /did not open/);
+  });
+  assert.equal(keys(single).length, 1, "🔴 one key for everybody he did not name");
+
+  const scene = world(list(), { lock_two_phones_hr_ids: [REP] });
+  const live = () => keys(scene).filter((row) => !row.revoked_at).map((row) => [row.slot, row.install_id, row.credential_id]);
+  const calls = await inWorld(scene, async () => {
+    assert.equal(await open(first, one), "setup");
+    assert.equal(await open(second, other), "setup");
+    assert.deepEqual(live(), [[1, OWN, one.id.toString("base64url")], [2, STRANGE, other.id.toString("base64url")]], "a key on each, both live");
+    for (const [phone, finger] of [[first, one], [second, other], [first, one]] as const) assert.equal(await open(phone, finger), "open");
+    assert.deepEqual(keys(scene).map((row) => row.times_used), [3, 2], "🔴 each opening is written on the key that gave it");
+    const offered = await startCrmOpening(viewerOf(), pressFrom(second), { installId: STRANGE });
+    assert.ok(offered.step === "open");
+    assert.deepEqual(offered.options.allowCredentials?.map((entry) => entry.id).sort(), [one, other].map((finger) => finger.id.toString("base64url")).sort(), "🔴 asked for both: a phone does not say which one it holds");
+    await finishCrmOpening(viewerOf(), pressFrom(second), { installId: STRANGE, response: other.answer(offered.options.challenge) });
+    await assert.rejects(() => open(second, colleague), /did not open/, "🔴 a key of nobody's opens neither");
+    assert.deepEqual(scene.tables.app_auth_webauthn_challenges, [], "and its question is used up all the same");
+    assert.equal(await open({ installId: CLEARED, userAgent: IPHONE }, colleague), "approval", "🔴 a third phone waits for him");
+  });
+  assert.match(calls.filter((call) => call.kind === "outbound").map((call) => JSON.stringify(call.body)).join(), /Their two fingerprints are on other phones: iPhone, Safari 26 and iPhone, Safari 26\./);
+
+  await inWorld(scene, async () => {
+    // "Not their phone" takes that phone's key alone, and its place is free for the next one he says yes to.
+    const page = await loadAccountPhones(administrator);
+    assert.equal(page.answered.filter((row) => row.holdsKey).length, 2);
+    await decideAccountPhone(administrator, { phoneId: phoneRow(OWN).id, status: "not_own" });
+    assert.deepEqual(live().map(([slot, install]) => [slot, install]), [[2, STRANGE]]);
+    assert.equal(await open(first, one), "refused");
+    await decideAccountPhone(administrator, { phoneId: phones(scene).find((row) => row.install_id === CLEARED)!.id, status: "own" });
+    assert.equal(await open({ installId: CLEARED, userAgent: IPHONE }, colleague), "setup");
+    assert.deepEqual(live().map(([slot, install]) => [slot, install]), [[2, STRANGE], [1, CLEARED]], "🔴 the free place, never the other phone's");
   });
 }
 
@@ -431,10 +505,19 @@ function runWiring(): void {
   assert.match(cookie, /secure: process\.env\.NODE_ENV === "production"/);
   // The key is made to stay on the phone, and never stands in for the sign-in's own passkey.
   const answers = code("src/lib/auth/webauthn-crm-lock.ts");
-  assert.match(answers, /residentKey: "discouraged", userVerification: "required"/);
+  assert.match(answers, /userVerification: "required" \}/);
   assert.equal((answers.match(/requireUserVerification: true/g) ?? []).length, 2);
   assert.match(answers, /`crm-lock:\$\{input\.loginId\}`/, "🔴 with the sign-in's own user id a phone would replace the person's sign-in passkey");
   assert.equal((code("src/lib/phoenix-crm/server/field-camera-sync.ts").match(/const viewer = atTheCamera\(caller\);/g) ?? []).length, 2, "both doors of the camera, its list and its photos");
+  // The place a key stands in is the database's own rule, so two presses at once cannot make a third.
+  const rule = readFileSync("supabase/migrations/20261226230906_phoenix_crm_lock_two_phones.sql", "utf8");
+  assert.match(rule, /check \(slot in \(1, 2\)\)/);
+  assert.match(rule, /create unique index if not exists \w+ on public\.phoenix_crm_lock_keys \(hr_id, slot\) where revoked_at is null;/);
+  // A phone that never opens says why in its own words, and an iPhone that could not save the key is told what to turn on.
+  const lock = code("src/components/phoenix-crm/crm-lock.tsx");
+  assert.equal((lock.match(/\{ said: said\.current \}/g) ?? []).length, 2);
+  assert.match(lock, /making\.current && \/iPhone\|iPad\/\.test\(navigator\.userAgent\) \? NOT_SAVED_ON_IPHONE : NOT_READ/);
+  assert.match(route, /event: "phoenix_crm_lock_no_answer", hrId: viewer\.hrId, said: body\.said\.slice\(0, 300\)/);
   // The person reads about a phone, never about a check.
   const words = [...code("src/components/phoenix-crm/crm-lock.tsx").matchAll(/(?:title|text): "([^"]+)"/g)].map((found) => found[1]!);
   assert.ok(words.length >= 8);
@@ -445,6 +528,7 @@ export async function runPhoenixCrmLockTests(): Promise<void> {
   runRules();
   runCookie();
   await runOpening();
+  await runTwoPhones();
   await runFirstKeyAndAsking();
   await runViewerAndGates();
   runWiring();
