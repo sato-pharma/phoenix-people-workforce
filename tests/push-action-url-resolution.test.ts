@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import { systemAssets } from "../src/config/system-settings.ts";
 import { sendPushNotification } from "../src/lib/notifications/push.ts";
 
 function restoreEnv(key: string, value: string | undefined) {
@@ -26,11 +27,13 @@ export async function runPushActionUrlResolutionTests() {
   };
   const savedFetch = globalThis.fetch;
   const capturedUrls: (string | undefined)[] = [];
+  const capturedIcons: (string | undefined)[][] = [];
 
   async function sendAndCapture(actionUrl: string) {
     globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
       const body = init?.body ? JSON.parse(String(init.body)) : {};
       capturedUrls.push(body.url);
+      capturedIcons.push([body.chrome_web_icon, body.firefox_icon]);
       return {
         ok: true,
         status: 200,
@@ -59,6 +62,9 @@ export async function runPushActionUrlResolutionTests() {
       "https://phoenix-hr.satopharma.com/api/probation/redirect?employeeHrId=AI-0005",
       "a relative actionUrl must resolve against NOTIFICATION_DASHBOARD_URL",
     );
+    // The picture beside the notice: OneSignal fetches it itself, so it travels as a full address.
+    const picture = `https://phoenix-hr.satopharma.com${systemAssets.notificationIcon}`;
+    assert.deepEqual(capturedIcons.at(-1), [picture, picture], "a push carries the owner's fire-crested head, or OneSignal shows its dashboard's own picture");
 
     // Falls back to NEXT_PUBLIC_APP_URL when NOTIFICATION_DASHBOARD_URL is unset.
     delete process.env.NOTIFICATION_DASHBOARD_URL;
@@ -87,6 +93,7 @@ export async function runPushActionUrlResolutionTests() {
       "/api/probation/redirect?employeeHrId=AI-0005",
       "with no base URL configured, the relative path passes through unresolved",
     );
+    assert.deepEqual(capturedIcons.at(-1), [undefined, undefined], "a picture with no full address is left out: OneSignal cannot fetch a relative one");
   } finally {
     globalThis.fetch = savedFetch;
     restoreEnv("NEXT_PUBLIC_ONESIGNAL_APP_ID", savedEnv.appId);

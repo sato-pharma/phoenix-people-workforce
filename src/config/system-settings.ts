@@ -30,6 +30,10 @@ export const systemAssets = {
   // His big logo, the head between two open wings, beside the person's name in the top bar (owner,
   // 25 Dec 2026). Clear ground, native size 206×144.
   topbarMark: "/brand/phoenix-wings-mark.webp",
+  // Every notification Phoenix raises, on a computer and on a phone: his fire-crested head from the
+  // side, the picture of the browser tab (owner, 26 Dec 2026). Clear ground, 256×256. A new drawing
+  // needs a new `?v=`: phones and browsers keep a notification's picture by its address.
+  notificationIcon: "/brand/phoenix-notification-icon.png?v=phoenix-fire-1",
 } as const;
 
 export const systemDeployment = {
