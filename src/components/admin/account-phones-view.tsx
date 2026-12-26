@@ -106,7 +106,7 @@ export function AccountPhonesView({ waiting, answered }: { waiting: readonly Acc
         )}
       </AdminTableShell>
       {answered.length === 0 ? null : (
-        <AdminTableShell description="The latest three phones Phoenix takes for each person's own, and every phone you said is not theirs. A visit from one of those is sent to you every time." title="Registered phones">
+        <AdminTableShell description="The latest three phones Phoenix takes for each person's own, and every phone you said is not theirs. Each visit from a phone that is not theirs is sent to you." title="Registered phones">
           <PagedRows
             belongsTo="registered-phones"
             cols={[
