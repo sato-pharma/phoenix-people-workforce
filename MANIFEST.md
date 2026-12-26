@@ -10,7 +10,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
-| `hooks/dispatch.json` | 5848 | `4c11cb0fbf0c02e0` |
+| `hooks/dispatch.json` | 6070 | `4cd793d14d21e8e0` |
 | `hooks/effort-advisor.mjs` | 5509 | `1c6149ac5f7b6e07` |
 | `hooks/hook-dispatch-worker.mjs` | 1362 | `6524ba3dcd6cb8c6` |
 | `hooks/hook-dispatch.mjs` | 22094 | `1bebb8e29c091847` |
@@ -18,7 +18,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/lib-speak-launch.mjs` | 1088 | `017e622cf6ce2da0` |
 | `hooks/lib/recall-glossary.mjs` | 7712 | `0198bab97e5f7350` |
 | `hooks/memory-guard.mjs` | 25589 | `17623bfedd6aa98f` |
-| `hooks/merge-checks-guard.mjs` | 32884 | `6a69d7d6ec6c1d58` |
+| `hooks/merge-checks-guard.mjs` | 36694 | `e2855ac824fbe0a1` |
 | `hooks/needs-you-refresh.mjs` | 5091 | `0b998d5b05d63dc4` |
 | `hooks/needs-you-status.mjs` | 6955 | `e5a4ca9b178fccf0` |
 | `hooks/next-step-capture.mjs` | 82574 | `cf6e6c26990e4ba6` |
@@ -32,6 +32,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/relay-cli.mjs` | 7305 | `ce153d5b858b69e1` |
 | `hooks/relay-inject.mjs` | 7262 | `1dfe51defcc83d7c` |
 | `hooks/relay-lib.mjs` | 23237 | `74acdb292a728a2d` |
+| `hooks/repeat-guard-elsewhere.mjs` | 1421 | `64fe3e64b81c4d79` |
 | `hooks/risky-allow-guard.mjs` | 9320 | `fac0a156d3459fcf` |
 | `hooks/scratchpad-guard.mjs` | 44614 | `0b44eb7c90c9d361` |
 | `hooks/session-census.mjs` | 13231 | `255cc0191545ab46` |
@@ -194,6 +195,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/phx-live-sync.mjs` | 13020 | `4f3f50f7c2caf95a` |
 | `scripts/phx-live.ps1` | 13199 | `ccd2f526fde22fcd` |
 | `scripts/phx-memory-health.ps1` | 9252 | `42a06c3eb1d87266` |
+| `scripts/portal-frame-waits/faithful-loader.mjs` | 2060 | `e77646a0d1130460` |
+| `scripts/portal-frame-waits/faithful.mjs` | 162 | `854844ee58ee9ffd` |
 | `scripts/portal-home-speed/measure.mjs` | 4373 | `839f2fbb28046402` |
 | `scripts/potential-accuracy/build.mjs` | 18268 | `e552866cbdddf5dd` |
 | `scripts/potential-accuracy/clear-potentials/clear-job.sh` | 5864 | `6ce060b4249dab2a` |
@@ -238,7 +241,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/ram-reclaim.ps1` | 6849 | `f1c431c19efe8d79` |
 | `scripts/refresh-whatsapp-apk.sh` | 3650 | `985d05e4b240040e` |
 | `scripts/remove-ftp-github-mcp.mjs` | 6296 | `6686a6d89b0236e7` |
-| `scripts/repeat-audit/weekly.mjs` | 8035 | `87a3ac1511003b24` |
+| `scripts/repeat-audit/weekly.mjs` | 8702 | `d3489a88061d7d50` |
 | `scripts/repo-archive.mjs` | 39620 | `e3e40f96c2303058` |
 | `scripts/restore-drill/fetch.sh` | 1480 | `91583dc7334b1090` |
 | `scripts/restore-drill/run-drill.sh` | 1974 | `0972aef2b646f7fc` |
@@ -260,7 +263,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/slowness-sentinel.mjs` | 17031 | `65ae4c4297738ba7` |
 | `scripts/sos-magic-key-to-railway.ps1` | 9466 | `1d32b085cb961c0f` |
 | `scripts/spare-address.ps1` | 13224 | `cef9aa2ce196b2a7` |
-| `scripts/spare-archive-copy.ps1` | 10337 | `5b1c3866d65616c1` |
+| `scripts/spare-archive-copy.ps1` | 11726 | `468d497314954a6b` |
 | `scripts/spare-archive-links.mjs` | 10798 | `2d3591cf4584ef41` |
 | `scripts/spare-bootstrap.ps1` | 10556 | `76a97228f186bf4e` |
 | `scripts/spare-browser-guard.ps1` | 5993 | `71c76fcb5205ef6c` |

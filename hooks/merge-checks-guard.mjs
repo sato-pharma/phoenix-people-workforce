@@ -54,6 +54,52 @@ function deny(reason) {
   process.exit(0);
 }
 
+// ── a failed read is asked again (copied from phoenix-workforce .claude/hooks/lib/gh-retry.mjs) ─────────
+
+// A GitHub read that FAILED is asked again before a merge is refused for it. Until 26 Dec 2026 one lost
+// read was a refusal: 73 in a week, 46 pull requests, every one of them merged later by the same command
+// (docs/repeat-audit-2026-12-19.md, "The weekly audit of 26 December"). An ANSWER is never asked again,
+// so a red, running or missing check is refused on the first read exactly as before.
+//
+// 🔴 THE WHOLE HOOK HAS 90 s, AND A HOOK THAT RUNS OUT LETS THE MERGE THROUGH. So no retry starts or runs
+// past GH_RETRY_WINDOW_MS from the first read; the reads after it still have their own 20 s each.
+const GH_READ_TIMEOUT_MS = 20000;
+const GH_RETRY_DELAYS_MS = [1000, 3000];
+const GH_RETRY_WINDOW_MS = 25000;
+const GH_RETRY_MIN_MS = 3000;
+
+/** GitHub (or gh) answered, and the same question gets the same answer: no access, no such thing, no quota. */
+const ANSWERED = /HTTP 4(?!08|29)\d\d|Could not resolve to an? |rate limit|gh auth login|authentication|maxBuffer|not recognized as|no pull requests found/i;
+
+/** Why a gh call failed, in one line: its own error text, never only "Command failed: gh …". */
+function ghFailure(error, stderr = '') {
+  if (error?.killed) return `no answer within ${Math.round(GH_READ_TIMEOUT_MS / 1000)} s`;
+  const said = String(stderr).split('\n').map((l) => l.trim()).filter(Boolean)[0];
+  return said || (/maxBuffer/.test(String(error?.message)) ? String(error.message) : `gh exited ${error?.code ?? 'with an error'} and said nothing`);
+}
+
+/**
+ * Runs `read(timeoutMs)` and asks again after a failure that may pass. `read` rejects with an error whose
+ * message is `ghFailure`'s line. Rejects with the last failure and how many times it was asked.
+ */
+async function readWithRetry(read, { startedAt, label = '', now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const left = () => startedAt + GH_RETRY_WINDOW_MS - now();
+  let timeout = GH_READ_TIMEOUT_MS;
+  for (let asked = 1; ; asked++) {
+    try {
+      return await read(timeout);
+    } catch (e) {
+      const why = String(e?.message ?? e);
+      const wait = GH_RETRY_DELAYS_MS[asked - 1];
+      if (wait === undefined || ANSWERED.test(why) || left() < wait + GH_RETRY_MIN_MS) {
+        throw new Error(`${why}; asked ${asked === 1 ? 'once' : `${asked} times`}${label ? `: ${label}` : ''}`);
+      }
+      await sleep(wait);
+      timeout = Math.min(GH_READ_TIMEOUT_MS, left());
+    }
+  }
+}
+
 // ── the verdict (copied from phoenix-workforce scripts/merge-checks-verdict.mjs) ────────────────────
 
 const FAILED = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
@@ -405,12 +451,14 @@ if (mode !== 'selftest') {
     const cwd = input?.cwd && existsSync(String(input.cwd)) ? String(input.cwd) : process.cwd();
     // Each read is ~0.75 s of network. One after another, a merge waited 5–17 s (measured 2026-11-06), so
     // the reads that do not depend on each other go out together: two rounds instead of five.
-    const gh = (args) =>
+    const ghOnce = (args, timeout = GH_READ_TIMEOUT_MS) =>
       new Promise((done, fail) =>
-        execFile('gh', args, { cwd, encoding: 'utf8', timeout: 20000, windowsHide: true, shell: process.platform === 'win32' }, (err, out) =>
-          err ? fail(err) : done(String(out).trim()),
+        execFile('gh', args, { cwd, encoding: 'utf8', timeout, windowsHide: true, shell: process.platform === 'win32' }, (err, out, stderr) =>
+          err ? fail(new Error(ghFailure(err, stderr))) : done(String(out).trim()),
         ),
       );
+    const ghStartedAt = Date.now();
+    const gh = (args) => readWithRetry((timeout) => ghOnce(args, timeout), { startedAt: ghStartedAt, label: `gh ${args.join(' ')}` });
     const standDown = String(input.tool_name).toLowerCase().includes('powershell')
       ? '$env:PHX_RED_MERGE_OK=1; <the same command>'
       : 'PHX_RED_MERGE_OK=1 <the same command>';
@@ -436,7 +484,7 @@ if (mode !== 'selftest') {
       // Round 2: protection (unreadable on the free plan — that is not a failure), check runs and statuses.
       const [contexts, runsJson, statusesJson] = await Promise.all([
         /^[\w./-]+$/.test(base)
-          ? gh(['api', `repos/${repo}/branches/${base}/protection/required_status_checks`, '--jq', '.contexts']).catch(() => null)
+          ? ghOnce(['api', `repos/${repo}/branches/${base}/protection/required_status_checks`, '--jq', '.contexts']).catch(() => null)
           : null,
         gh(['api', `repos/${repo}/commits/${sha}/check-runs?per_page=100`, '--jq', '.check_runs']),
         gh(['api', `repos/${repo}/commits/${sha}/status`, '--jq', '.statuses']),
@@ -557,6 +605,21 @@ if (mode === 'selftest') {
   ok('live protection names win: a required check never reported is refused', d.decision === 'deny' && /not reported.*build/.test(d.reason), d.reason.slice(0, 120));
   d = decide('gh pr merge 9 --squash', shim([]));
   ok('an unreadable read FAILS CLOSED', d.decision === 'deny' && /could not read/.test(d.reason), d.reason.slice(0, 120));
+  {
+    // One lost read is asked again; a red answer after it is still red (26 Dec 2026).
+    const flaky = (runs) => {
+      const bin = shim(answers(PX, runs));
+      const file = join(bin, 'gh.mjs');
+      const lost = join(bin, 'lost').replace(/\\/g, '/');
+      writeFileSync(file, 'import{existsSync,writeFileSync}from"node:fs";' + readFileSync(file, 'utf8').replace('const h=', () =>
+        `if(a.includes("check-runs")&&!existsSync("${lost}")){writeFileSync("${lost}","");process.stderr.write("TLS handshake timeout");process.exit(1)}const h=`));
+      return bin;
+    };
+    d = decide('gh pr merge 17 --squash', flaky(green));
+    ok('one lost read does not refuse a green merge', d.decision === 'allow', d.reason.slice(0, 200));
+    d = decide('gh pr merge 18 --squash', flaky([r('validate', 'completed', 'success'), r('checks', 'completed', 'failure')]));
+    ok('a red answer after a lost read is still refused', d.decision === 'deny' && /red: checks/.test(d.reason), d.reason.slice(0, 200));
+  }
   // The reads run side by side; only the protection read may fail quietly. A lost check-runs or status read denies.
   for (const lost of ['check-runs', `commits/${SHA}/status`]) {
     d = decide('gh pr merge 9 --squash', shim(answers(PX, green).map(([k, v]) => [k, k === lost ? null : v])));

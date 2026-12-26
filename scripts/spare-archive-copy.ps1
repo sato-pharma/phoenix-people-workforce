@@ -11,6 +11,10 @@
     F:\  (his own folders)                       -> own-folders/                 (owner, 26 Dec 2026: "Copy my folders nightly".
                                                     About 8 GB. spare-own-folders.filter beside this file says what is left
                                                     out: code that is on GitHub, caches, films in the making, passwords, keys)
+    F:\SOS                                       -> own-sos/        } owner, 26 Dec 2026: "Add all four". The Desktop, Documents
+    Desktop, Documents, Pictures (in OneDrive)   -> own-desktop/    } and Pictures had no fresh copy since OneDrive stopped on
+                                                    own-documents/  } 25 Jun 2026. spare-own-pc.filter leaves out password files,
+                                                    own-pictures/   } keys and what a program makes again.
 
   🔴 IT NEVER DELETES - not here, not on the spare. `rclone copy` adds new files and replaces changed ones; a file removed
   here stays on the spare. Excel's ~$ lock files are left out. Nothing here is read for any other purpose.
@@ -54,7 +58,11 @@ $sets = @(
   @{ From = 'F:\Phoenix Workforce\phoenix-workforce\xlsx'; To = 'phoenix-xlsx' },
   @{ From = 'F:\PHX backup\05-data-files'; To = 'phx-backup-data-files' },
   @{ From = 'F:\Claude Scratchpad Archive'; To = 'claude-scratchpad-archive'; Links = $true },
-  # last, so a new big folder of his can never hold back the three above
+  # his own folders after the three above, so a new big one can never hold them back; F:\ is the biggest, so it is last
+  @{ From = 'F:\SOS'; To = 'own-sos'; Filter = "$PSScriptRoot\spare-own-pc.filter"; NeedFreeGB = 6 },
+  @{ From = "$env:USERPROFILE\OneDrive\Desktop"; To = 'own-desktop'; Filter = "$PSScriptRoot\spare-own-pc.filter"; NeedFreeGB = 6; Cloud = $true },
+  @{ From = "$env:USERPROFILE\OneDrive\Documents"; To = 'own-documents'; Filter = "$PSScriptRoot\spare-own-pc.filter"; NeedFreeGB = 6; Cloud = $true },
+  @{ From = "$env:USERPROFILE\OneDrive\Pictures"; To = 'own-pictures'; Filter = "$PSScriptRoot\spare-own-pc.filter"; NeedFreeGB = 6; Cloud = $true },
   @{ From = 'F:\'; To = 'own-folders'; Filter = "$PSScriptRoot\spare-own-folders.filter"; NeedFreeGB = 6 }
 )
 $excludeFile = Join-Path $env:USERPROFILE '.claude\logs\spare-archive-links\exclude.txt'   # written by spare-archive-links.mjs
@@ -79,7 +87,9 @@ foreach ($s in $sets) {
     $left = [int][math]::Floor(($deadline - (Get-Date)).TotalMinutes)
     if ($left -lt 1) { $stopped = $true; Log "stopped $($s.From) at the time limit; the next night carries on"; break }
     # Filter: links to folders on D and E are not followed, and a file that changes while it is read is taken as it is.
-    $pick = $(if ($s.Filter) { @('--filter-from', $s.Filter, '--skip-links', '--local-no-check-updated') } else { @('--exclude', '~$*') })
+    # Cloud: OneDrive (stopped since 25 Jun 2026) left its mark on these files and folders, and rclone takes a marked one for
+    # a link: with --skip-links it passed over 2,237 of the Desktop's 2,693 files with no error. --copy-links reads them all.
+    $pick = $(if ($s.Filter) { @('--filter-from', $s.Filter, $(if ($s.Cloud) { '--copy-links' } else { '--skip-links' }), '--local-no-check-updated') } else { @('--exclude', '~$*') })
     $a = @('copy', $s.From, "$remote/$($s.To)") + $pick + $skip + @('--transfers', '2', '--checkers', '4', '--bwlimit', $Limit, '--max-duration', "$($left)m", '--cutoff-mode', 'soft', '--stats-one-line', '--stats', '30m', '--stats-log-level', 'NOTICE', '--log-level', 'NOTICE', '--retries', '1')
     if ($DryRun) { $a += '--dry-run' }
     $ErrorActionPreference = 'Continue'   # rclone writes its notices to stderr, which Windows PowerShell would turn into an error

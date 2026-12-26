@@ -35,6 +35,14 @@
             "type": "command",
             "command": "node",
             "args": [
+              "C:/Users/satoh/.claude/hooks/repeat-guard-elsewhere.mjs"
+            ],
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
               "C:/Users/satoh/.claude/hooks/purged-history-push-guard.mjs"
             ],
             "timeout": 30

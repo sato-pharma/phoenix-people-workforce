@@ -22,38 +22,48 @@ const root = path.join(os.homedir(), '.claude', 'projects');
 
 const calls = []; // { sid, ts, folder, tool, key, id }
 const errors = new Map(); // tool_use_id -> text
+const seen = new Set(); // tool_use ids already counted: a forked chat's file holds a copy of the chat it came from
+let copies = 0;
 const charmap = new Set(); // tool_use_ids whose result shows a Python cp1252 crash, failed or not (a crash before an echo exits 0)
 let files = 0;
+const chats = [];
 for (const d of fs.readdirSync(root)) {
   const dp = path.join(root, d);
   let list;
   try { list = fs.readdirSync(dp).filter((f) => f.endsWith('.jsonl')); } catch { continue; }
   for (const f of list) {
     const fp = path.join(dp, f);
-    if (fs.statSync(fp).mtimeMs < since) continue;
-    files++;
-    const sid = f.slice(0, 8);
-    const rl = readline.createInterface({ input: fs.createReadStream(fp), crlfDelay: Infinity });
-    for await (const line of rl) {
-      if (line.length > 400000) continue;
-      const isUse = line.includes('"tool_use"') && line.includes('"type":"assistant"');
-      const isErr = line.includes('"is_error":true');
-      if (!isUse && !isErr && !line.includes("'charmap' codec")) continue;
-      let j;
-      try { j = JSON.parse(line); } catch { continue; }
-      if (Date.parse(j.timestamp) < since) continue;
-      const c = j.message?.content;
-      if (!Array.isArray(c)) continue;
-      for (const b of c) {
-        if (b.type === 'tool_use') {
-          const i = b.input || {};
-          const key = String(i.command ?? i.file_path ?? i.pattern ?? i.query ?? i.prompt?.slice(0, 200) ?? i.skill ?? i.url ?? JSON.stringify(i).slice(0, 200));
-          calls.push({ sid, ts: j.timestamp, folder: d, tool: b.name, key, id: b.id });
-        } else if (b.type === 'tool_result' && JSON.stringify(b.content ?? '').includes("'charmap' codec can't encode")) charmap.add(b.tool_use_id);
-        if (b.type === 'tool_result' && b.is_error) {
-          const txt = Array.isArray(b.content) ? b.content.map((x) => x.text || '').join(' ') : String(b.content ?? '');
-          errors.set(b.tool_use_id, txt.replace(/\s+/g, ' ').slice(0, 400));
-        }
+    const st = fs.statSync(fp);
+    if (st.mtimeMs >= since) chats.push({ d, f, fp, born: st.birthtimeMs });
+  }
+}
+// Oldest file first, so a call copied into a fork is credited to the chat that made it.
+chats.sort((a, b) => a.born - b.born);
+for (const { d, f, fp } of chats) {
+  files++;
+  const sid = f.slice(0, 8);
+  const rl = readline.createInterface({ input: fs.createReadStream(fp), crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (line.length > 400000) continue;
+    const isUse = line.includes('"tool_use"') && line.includes('"type":"assistant"');
+    const isErr = line.includes('"is_error":true');
+    if (!isUse && !isErr && !line.includes("'charmap' codec")) continue;
+    let j;
+    try { j = JSON.parse(line); } catch { continue; }
+    if (Date.parse(j.timestamp) < since) continue;
+    const c = j.message?.content;
+    if (!Array.isArray(c)) continue;
+    for (const b of c) {
+      if (b.type === 'tool_use') {
+        if (seen.has(b.id)) { copies++; continue; }
+        seen.add(b.id);
+        const i = b.input || {};
+        const key = String(i.command ?? i.file_path ?? i.pattern ?? i.query ?? i.prompt?.slice(0, 200) ?? i.skill ?? i.url ?? JSON.stringify(i).slice(0, 200));
+        calls.push({ sid, ts: j.timestamp, folder: d, tool: b.name, key, id: b.id });
+      } else if (b.type === 'tool_result' && JSON.stringify(b.content ?? '').includes("'charmap' codec can't encode")) charmap.add(b.tool_use_id);
+      if (b.type === 'tool_result' && b.is_error) {
+        const txt = Array.isArray(b.content) ? b.content.map((x) => x.text || '').join(' ') : String(b.content ?? '');
+        errors.set(b.tool_use_id, txt.replace(/\s+/g, ' ').slice(0, 400));
       }
     }
   }
@@ -72,7 +82,8 @@ const count = (arr) => [...arr.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), n
 const errOf = (re) => [...errors.values()].filter((t) => re.test(t)).length;
 
 say(`# Repeat audit — the last ${days} days (to ${new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })} Cairo)`);
-say(`${files} transcripts, ${sessions.size} sessions, ${calls.length} tool calls, ${failed.length} failed.`);
+say(`${files} transcripts, ${sessions.size} sessions, ${calls.length} tool calls, ${failed.length} failed. Each call is counted once: ${copies} copies in forked chats were left out.`);
+if (Date.now() < Date.parse('2027-01-10')) say('(Comparing? The report of 19 Dec 2026 counted copies too, and so did the Totals line of 26 Dec: about 105,000 calls that week, not 142,426.)');
 
 say('\n## HOLDING? — the repeats already fixed, counted again (a fix that works keeps these low)');
 const sql = calls.filter((c) => /__execute_sql$/.test(c.tool));
