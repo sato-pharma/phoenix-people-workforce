@@ -11,6 +11,7 @@ import { applyImportStoreRules, discardPendingImportBatch } from "@/lib/sales/im
 import { loadProductPeriodPrices, repriceValue } from "@/lib/sales/product-period-price";
 import type { MappingReferences } from "@/lib/sales/normalizer/brick-area";
 import { resolveDistributorProfile } from "@/lib/sales/normalizer/distributor-profile-store";
+import { keepLocationCodes } from "@/lib/pharmacy-register/server/location-code-store";
 import { applyCustomerBrickCorrections } from "@/lib/sales/normalizer/customer-map";
 import { pickBestSheet, profileForWorkbook } from "@/lib/sales/normalizer/engine";
 import { HEADER_SCAN_ROWS } from "@/lib/sales/normalizer/header-normalize";
@@ -729,6 +730,8 @@ export async function persistNormalizedBatch(input: {
   invalidateSalesDashboardCache("source of sales import — split net written, attribution refreshed");
   // The tail landed: cross the repair note off, so the drain never rebuilds this file again.
   await releaseImportTailRepair(supabase, tailRepair);
+
+  await keepLocationCodes(rows);
 
   // Self-heal the customer->brick crosswalk from what this CONFIRMED import's sheet itself resolved
   // (see engine.ts's customerBrickCorrections) — only after the batch is validated, never on a preview.

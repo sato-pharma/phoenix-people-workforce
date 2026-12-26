@@ -1,14 +1,22 @@
 /** The pharmacy register, read a page at a time for its screen. Read by the Super Admin and the CEO (Pharmacy Master). */
 
+import { DIRECTORIES, DIRECTORY_SOURCES, type DirectorySource, type DirectoryWitness } from "@/lib/pharmacy-register/directories";
+import type { CheckerSays, GoogleSays } from "@/lib/pharmacy-register/pair-checker";
 import {
+  CHECKER_ORDER,
+  CHECKER_SIGNATURE,
   companyName,
   readRegisterSearch,
   type RegisterPharmacy,
   type RegisterQuery,
+  type RegisterDirectoryRow,
   type RegisterQuestionCard,
+  type RegisterQuestionCounts,
   type RegisterSide,
   type RegisterTerritories,
+  type RegisterWitnessSource,
   type TerritoryChoice,
+  TIED_BY_CHECKER,
 } from "@/lib/pharmacy-register/register-view";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
@@ -83,7 +91,7 @@ export async function loadRegisterPharmacies(query: RegisterQuery, territories: 
   const ids = await pharmaciesByCode(search);
   let read = admin
     .from("pharmacy_register")
-    .select("id, sato_code, pharmacy_name, brick_id, brick_count, pharmacy_register_codes(company, code_key, customer_code, sheet_name, sheet_address, brick_id)", { count: "exact" })
+    .select("id, sato_code, pharmacy_name, brick_id, brick_count, pharmacy_register_codes(company, code_key, customer_code, sheet_name, sheet_address, brick_id, tied_by, likelihood)", { count: "exact" })
     .is("merged_into_pharmacy_id", null);
   // "الشماع 2" is a name with a number in it: what is no code is looked for as a name.
   if (ids.length > 0) read = read.in("id", ids);
@@ -112,18 +120,43 @@ export async function loadRegisterPharmacies(query: RegisterQuery, territories: 
           name: text(code.sheet_name) || null,
           address: text(code.sheet_address) || null,
           brick: place(code.brick_id).brick,
+          sureBy: code.tied_by === TIED_BY_CHECKER ? Number(code.likelihood) : null,
         }))
         .sort((left, right) => left.company.localeCompare(right.company) || left.customerCode.localeCompare(right.customerCode)),
     })),
   };
 }
 
+/** The pairs that wait in the territory chosen, by what the checker makes of them. */
+export async function countRegisterQuestions(query: RegisterQuery, territories: RegisterTerritories): Promise<RegisterQuestionCounts> {
+  const bricks = bricksOf(query, territories);
+  const count = async (says: CheckerSays | null) => {
+    let read = getSupabaseAdmin().from("pharmacy_register_questions").select("id", { count: "exact", head: true }).is("answer", null).is("closed_at", null);
+    if (says) read = read.eq("checker_says", says);
+    if (bricks) read = read.in("brick_id", bricks);
+    const { count: found, error } = await read;
+    if (error) throw toQueryError(error);
+    return found ?? 0;
+  };
+  const [all, one, unclear, notProven] = await Promise.all([null, ...CHECKER_ORDER].map(count));
+  return { all, one, unclear, not_proven: notProven };
+}
+
+const directoryRow = ({ source, name, place, address, like }: DirectoryWitness): RegisterDirectoryRow => ({ list: DIRECTORIES[source]?.title ?? "", name, where: [address, place].filter(Boolean).join(" - "), like });
+
+/** The surest pairs first; one no run has marked yet is last. */
 export async function loadRegisterQuestions(query: RegisterQuery, territories: RegisterTerritories): Promise<{ questions: RegisterQuestionCard[]; total: number }> {
   const admin = getSupabaseAdmin();
-  let read = admin.from("pharmacy_register_questions").select("id, left_shop, right_shop, brick_id, likelihood, reason", { count: "exact" }).is("answer", null).is("closed_at", null);
+  let read = admin
+    .from("pharmacy_register_questions")
+    .select("id, left_shop, right_shop, brick_id, likelihood, reason, checker_mark, checker_says, google_says, directory_rows", { count: "exact" })
+    .is("answer", null)
+    .is("closed_at", null);
+  if (query.says) read = read.eq("checker_says", query.says);
   const bricks = bricksOf(query, territories);
   if (bricks) read = read.in("brick_id", bricks);
   const { data, error, count } = await read
+    .order("checker_mark", { ascending: false, nullsFirst: false })
     .order("likelihood", { ascending: false })
     .order("id", { ascending: true })
     .range(query.page * QUESTIONS_A_PAGE, (query.page + 1) * QUESTIONS_A_PAGE - 1);
@@ -165,8 +198,55 @@ export async function loadRegisterQuestions(query: RegisterQuery, territories: R
   };
   return {
     total: count ?? 0,
-    questions: rows.map((row) => ({ id: Number(row.id), likelihood: Number(row.likelihood), reason: text(row.reason), ...place(row.brick_id), left: side(row.left_shop), right: side(row.right_shop) })),
+    questions: rows.map((row) => ({
+      id: Number(row.id),
+      mark: row.checker_mark === null ? null : Number(row.checker_mark),
+      says: (row.checker_says as CheckerSays | null) ?? null,
+      likelihood: Number(row.likelihood),
+      reason: text(row.reason),
+      google: (row.google_says as GoogleSays | null) ?? null,
+      directories: ((row.directory_rows ?? []) as DirectoryWitness[]).map(directoryRow),
+      ...place(row.brick_id),
+      left: side(row.left_shop),
+      right: side(row.right_shop),
+    })),
   };
+}
+
+/** The nine sources that speak about the waiting pairs, what each holds and when it was last read. */
+export async function loadWitnessSources(): Promise<RegisterWitnessSource[]> {
+  const admin = getSupabaseAdmin();
+  const [marked, linked, places, directories, locationCodes] = await Promise.all([
+    admin.from("pharmacy_register_questions").select("id", { count: "exact", head: true }).is("answer", null).is("closed_at", null).not("checker_mark", "is", null),
+    admin.from("pharmacy_register_questions").select("id", { count: "exact", head: true }).eq("answered_by_hr_id", CHECKER_SIGNATURE),
+    admin.from("pharmacy_register_address_places").select("asked_at", { count: "exact" }).order("asked_at", { ascending: false }).limit(1),
+    admin.from("pharmacy_register_directories").select("source, entry_count, read_at, problem"),
+    admin.from("pharmacy_register_location_codes").select("last_seen_at", { count: "exact" }).order("last_seen_at", { ascending: false }).limit(1),
+  ]);
+  for (const read of [marked, linked, places, directories, locationCodes]) if (read.error) throw toQueryError(read.error);
+  const counted = (count: number | null, what: string) => `${(count ?? 0).toLocaleString("en-US")} ${what}`;
+  const lists = new Map(((directories.data ?? []) as Row[]).map((row) => [text(row.source) as DirectorySource, row]));
+  return [
+    { title: "Phoenix's own checker", says: "How likely the two are one pharmacy, from their names, addresses and the shops around them. It links a new pair it is at least 97% sure of.", holds: counted(marked.count, "pairs marked"), readAt: null, note: `Every night. ${counted(linked.count, "linked by itself")}` },
+    { title: "Google place search", says: "Whether the two addresses are one place.", holds: counted(places.count, "addresses asked"), readAt: text((places.data?.[0] as Row | undefined)?.asked_at) || null, note: null },
+    ...DIRECTORY_SOURCES.map((source) => {
+      const row = lists.get(source);
+      return {
+        title: DIRECTORIES[source].title,
+        says: "How a public list writes the pharmacy and its address.",
+        holds: counted(Number(row?.entry_count ?? 0), "pharmacies"),
+        readAt: text(row?.read_at) || null,
+        note: text(row?.problem) ? "The last try did not read it. The older rows stay." : null,
+      };
+    }),
+    {
+      title: "Drug Authority location code",
+      says: "The place's own 13-digit number. Two lists with one number are one pharmacy.",
+      holds: counted(locationCodes.count, "codes"),
+      readAt: text((locationCodes.data?.[0] as Row | undefined)?.last_seen_at) || null,
+      note: locationCodes.count ? null : "No distributor's file has written one yet",
+    },
+  ];
 }
 
 export async function countRegister(): Promise<{ pharmacies: number; questions: number }> {

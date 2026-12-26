@@ -5,11 +5,12 @@
  * turned up since, and asks about the pairs it is not certain of.
  *
  * 🔴 A run never takes anything back. A code stays on its pharmacy, a Sato code stays with the pharmacy that got it, and
- * two registered pharmacies become one only when a person says so.
+ * two registered pharmacies become one only when a person says so or the checker is sure of it (`surestPairs`).
  *
  * Pure: no read and no server, React or Next import.
  */
 
+import type { PairWitnesses } from "@/lib/pharmacy-register/pair-witnesses";
 import type { PharmacyGroup, Tie } from "@/lib/pharmacy-register/pharmacy-groups";
 import { shopKey, type RegisterCompany, type SheetShop } from "@/lib/pharmacy-register/sheet-shops";
 import { sheetTitle, sheetWords, wordsMatch } from "@/lib/pharmacy-register/sheet-text";
@@ -27,7 +28,7 @@ export type RegisterCode = {
 };
 export type NewPharmacy = { satoCode: string | null; name: string; brickId: string; codes: RegisterCode[] };
 export type QuestionSide = Omit<RegisterCode, "reason" | "likelihood"> & { title: string };
-export type RegisterQuestion = { pairKey: string; left: QuestionSide; right: QuestionSide; brickId: string; likelihood: number; reason: string };
+export type RegisterQuestion = { pairKey: string; left: QuestionSide; right: QuestionSide; brickId: string; likelihood: number; reason: string } & Partial<PairWitnesses>;
 
 export type StoredPharmacy = { id: string; name: string; brickId: string };
 export type StoredCode = { pharmacyId: string; name: string | null; address: string | null; brickId: string };
@@ -44,6 +45,16 @@ export type RegisterPlan = {
   refresh: Array<{ pharmacyId: string; name: string; brickId: string }>;
   questions: RegisterQuestion[];
 };
+
+/**
+ * The pairs a night links by itself, the surest first (owner, 26 Dec 2026: "Yes, link them"). Only what this run marked: a
+ * night whose evidence was not read links nothing. `phx_pharmacy_register_link_surest` leaves out what a person read.
+ */
+export const surestPairs = ({ questions }: Pick<RegisterPlan, "questions">): string[] =>
+  questions
+    .filter((question) => question.says === "one")
+    .sort((left, right) => (right.mark ?? 0) - (left.mark ?? 0))
+    .map((question) => question.pairKey);
 
 const keyOf = (shop: SheetShop) => shopKey(shop.company, shop.codeKey);
 
@@ -146,8 +157,8 @@ export function planRegister(
   const groupOf = new Map<SheetShop, ReadonlyArray<SheetShop>>();
   for (const { shops } of groups) for (const shop of shops) groupOf.set(shop, shops);
   const sideOf = (shop: SheetShop): QuestionSide => ({ ...codeOf(shop), title: pharmacyTitle(groupOf.get(shop) ?? [shop]) });
-  for (const { left, right, likelihood, reason } of questions) {
-    const [first, second] = [left, right].sort((one, other) => keyOf(one).localeCompare(keyOf(other)));
+  // `groupPharmacies` gives the two sides in the order of their keys, so a pair has one key for ever.
+  for (const { left: first, right: second, likelihood, reason } of questions) {
     plan.questions.push({
       pairKey: `${keyOf(first)}~${keyOf(second)}`,
       left: sideOf(first),

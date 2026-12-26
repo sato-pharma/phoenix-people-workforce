@@ -1573,8 +1573,10 @@ const HAND_MODULES = [
     scope: "The double-visit panel on a District Manager's and a National Sales Manager's home: whose days it reads, the field set it leaves out, and the settled weeks it counts from a copy up to an hour old.",
     globs: [
       "src/lib/double-visit-analytics/service.ts",
+      "src/lib/double-visit-analytics/warm-weeks.ts",
       "tests/private-calendar-double-visit-days*",
       "tests/double-visit-weeks-in-one-request*",
+      "tests/manager-cards-waits*",
     ],
     keywords: ["double-visit focus", "focus panel", "double visit panel", "settled weeks", "withoutVisitDetail", "shareSettledWeeks", "getDoubleVisitPortalFocus", "double_visit_focus"],
     tables: [],
@@ -1741,8 +1743,10 @@ const HAND_MODULES = [
       "app/api/cron/pharmacy-register/**",
       "supabase/migrations/*pharmacy_register*",
       "tests/pharmacy-register*",
+      "scripts/pharmacy-register/**",
+      "docs/pharmacy-register-witnesses.md",
     ],
-    keywords: ["pharmacy register", "pharmacy master", "sato code", "same pharmacy", "distributor codes of a pharmacy", "link the pharmacies"],
+    keywords: ["pharmacy register", "pharmacy master", "to confirm", "pairs that wait", "location code", "gln", "sato code", "same pharmacy", "distributor codes of a pharmacy", "link the pharmacies"],
     tables: ["pharmacy_register"],
   },
   // 🔴 SPLIT 2026-11-03, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the nightly pharmacy-code
@@ -2277,12 +2281,14 @@ const HAND_MODULES = [
       "app/(admin)/admin/training-passes/**",
       "src/components/admin/training-passes/**",
       "scripts/issue-pv-training-badges*",
+      "src/components/badges/**",
+      "tests/my-badges*",
       "tests/*open-badges*",
       "tests/training-badges*",
       "supabase/migrations/*open_badges*",
       "supabase/migrations/*training_passes*",
     ],
-    keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass"],
+    keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass", "add to linkedin", "my badges"],
     tables: ["employee_open_badges", "employee_training_passes"],
   },
   {
@@ -2538,8 +2544,13 @@ const HAND_MODULES = [
       "src/components/employee-portal/portal-command-center.tsx",
       "tests/portal-landing-light-open*",
       "tests/portal-frame-waits*",
+      "public/manifest.json",
+      "public/shortcuts/**",
+      "tests/home-screen-shortcuts*",
+      "tests/manager-cards-waits*",
+      "tests/support/round-trips.ts",
     ],
-    keywords: ["landing slow", "portal home slow", "speed up portal home", "today tab", "weak signal", "best order", "landing download", "topbar panels"],
+    keywords: ["home screen shortcut", "phoenix icon", "landing slow", "portal home slow", "speed up portal home", "today tab", "weak signal", "best order", "landing download", "topbar panels"],
     tables: [],
   },
   // 🔴 SPLIT 2026-11-18, FOR THE REASON `phoenix-crm-approvals` RECORDS: `portal` measured a 4,026-byte pointer
@@ -3044,6 +3055,21 @@ const HAND_MODULES = [
     ],
     keywords: ["cloudflare r2", "r2 bucket", "off-site copy", "offsite copy", "evidence photos backup", "evidence-offsite-copy"],
     tables: [],
+  },
+  // Its own module from the start (26 Dec 2026), for the reason above: `platform` and `platform-observability`
+  // are both at their margin, and nothing there is read while editing this one watch.
+  {
+    id: "platform-lookalike-domains",
+    title: "Platform — web addresses that look like satopharma.com",
+    scope: "The weekly check that asks which web addresses spelled almost like satopharma.com are registered: the spellings, the name services it asks, the list it remembers and the one notice to the Super Admin.",
+    globs: [
+      "src/lib/security/lookalike-*.ts",
+      "app/api/cron/lookalike-domains/**",
+      "tests/lookalike-domains*",
+      "supabase/migrations/*lookalike_domains*",
+    ],
+    keywords: ["lookalike", "lookalike domain", "lookalike address", "fake satopharma", "typosquat", "domain like satopharma"],
+    tables: ["lookalike_domains"],
   },
   // Its own module from the start (15 Dec 2026): its rule took `platform-observability` to a 4,154-byte
   // pointer against the 4,000-byte margin, and it is read while editing the root layout, not the error log.

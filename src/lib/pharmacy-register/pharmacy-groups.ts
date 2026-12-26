@@ -6,6 +6,7 @@
  * same name AND the same address, because a region holds many shops of any name.
  *
  * 🔴 What no evidence may do:
+ *   - put two codes together that carry two location codes of the Drug Authority;
  *   - put two codes of one distributor together, unless that distributor itself wrote one name at one address twice;
  *   - put two direct-order pharmacies together. Two venues are merged by a person on their own screen;
  *   - put two pharmacies that already have a Sato code together. That pair is asked about.
@@ -14,8 +15,8 @@
  */
 
 import { openAddressBook, type AddressBook } from "@/lib/pharmacy-register/address-match";
-import { ASK_FROM, isASlip, judgePair, nameRelation, ONE_PLACE_METRES, writesTheArticle, type NameRelation, type PairEvidence } from "@/lib/pharmacy-register/match-rules";
-import { namesAnotherPlace, type MapPoint, type Pause, type SheetShop, type SheetWorld } from "@/lib/pharmacy-register/sheet-shops";
+import { ASK_FROM, isASlip, isOnRecord, judgePair, nameRelation, ONE_PLACE_METRES, writesTheArticle, type NameRelation, type PairEvidence } from "@/lib/pharmacy-register/match-rules";
+import { namesAnotherPlace, shopKey, type MapPoint, type Pause, type SheetShop, type SheetWorld } from "@/lib/pharmacy-register/sheet-shops";
 import { soundOf } from "@/lib/pharmacy-register/sheet-text";
 
 /** Two shops tied, and why. */
@@ -34,9 +35,11 @@ export type RecordedTies = {
   venueOf: (shop: SheetShop) => string | null;
   /** The stored pharmacy a code belongs to. */
   storedOf: (shop: SheetShop) => string | null;
+  /** The Drug Authority's own number for the shop. Two numbers are two shops. */
+  locationCodeOf: (shop: SheetShop) => string | null;
 };
 
-export const NOTHING_RECORDED: RecordedTies = { facts: [], apart: [], recorded: () => null, venueOf: () => null, storedOf: () => null };
+export const NOTHING_RECORDED: RecordedTies = { facts: [], apart: [], recorded: () => null, venueOf: () => null, storedOf: () => null, locationCodeOf: () => null };
 
 export function metresBetween(left: Pick<MapPoint, "latitude" | "longitude">, right: Pick<MapPoint, "latitude" | "longitude">): number {
   const radians = Math.PI / 180;
@@ -143,6 +146,8 @@ class Pharmacies {
         if (own.company === other.company && own.company !== "DIRECTREQ" && !this.twiceAtOne.has(pair)) return "two_shops";
         if (this.keptApart.has(pair)) return "two_shops";
         if (own.numbers.length > 0 && other.numbers.length > 0 && own.numbers.join() !== other.numbers.join()) return "two_shops";
+        const [place, otherPlace] = [this.known.locationCodeOf(own), this.known.locationCodeOf(other)];
+        if (place && otherPlace && place !== otherPlace) return "two_shops";
         const [venue, otherVenue] = [this.venueOf(own), this.venueOf(other)];
         if (venue && otherVenue && venue !== otherVenue) return "two_venues";
         const [record, otherRecord] = [this.known.storedOf(own), this.known.storedOf(other)];
@@ -212,7 +217,7 @@ function settleBrick(shops: ReadonlyArray<SheetShop>, book: AddressBook, town: R
   });
 
   for (const pair of evidence) {
-    if (pair.metresApart !== null && pair.metresApart > ONE_PLACE_METRES && pair.recorded !== "person") pharmacies.keepApart(pair.left, pair.right);
+    if (pair.metresApart !== null && pair.metresApart > ONE_PLACE_METRES && !isOnRecord(pair.recorded)) pharmacies.keepApart(pair.left, pair.right);
   }
   for (const pair of evidence) {
     if (pair.left.company !== pair.right.company || pair.left.company === "DIRECTREQ" || pair.relation !== "same" || pair.address !== "same" || pair.houseNumbers < 0 || pair.namesAnotherPlace) continue;
@@ -262,12 +267,12 @@ function settleRegion(shops: ReadonlyArray<SheetShop>, brickNames: ReadonlySet<s
         if (left.brickId === right.brickId || left.company === right.company || nameRelation(left, right) !== "same") continue;
         const metres = left.point && right.point ? metresBetween(left.point, right.point) : null;
         const recorded = known.recorded(left, right);
-        if (metres !== null && metres > ONE_PLACE_METRES && recorded !== "person") {
+        if (metres !== null && metres > ONE_PLACE_METRES && !isOnRecord(recorded)) {
           pharmacies.keepApart(left, right);
           continue;
         }
-        if (recorded === "person") {
-          ties.push({ left, right, likelihood: 0.999, reason: "same name, recorded by a person, two bricks" });
+        if (isOnRecord(recorded)) {
+          ties.push({ left, right, likelihood: 0.999, reason: `same name, ${recorded === "person" ? "recorded by a person" : "one Drug Authority location code"}, two bricks` });
           continue;
         }
         if (nearerNamesake(left, right) || nearerNamesake(right, left)) continue;
@@ -286,6 +291,12 @@ function settleRegion(shops: ReadonlyArray<SheetShop>, brickNames: ReadonlySet<s
   }
   for (const tie of ties.sort(byStrength)) if (!pharmacies.join(tie)) asked.push(tie);
   return asked;
+}
+
+/** A question's two sides in the order its row keeps them, so what is said of the left is said of the left one. */
+function inKeyOrder(tie: Tie): Tie {
+  const [left, right] = [tie.left, tie.right].sort((one, other) => shopKey(one.company, one.codeKey).localeCompare(shopKey(other.company, other.codeKey)));
+  return { ...tie, left, right };
 }
 
 /** The whole country: a group for every shop, tied or alone, and the pairs only a person can settle. */
@@ -328,5 +339,5 @@ export async function groupPharmacies(
     const held = best.get(roots);
     if (!held || held.likelihood < tie.likelihood) best.set(roots, tie);
   }
-  return { groups: pharmacies.groups(), questions: [...best.values()].sort(byStrength) };
+  return { groups: pharmacies.groups(), questions: [...best.values()].sort(byStrength).map(inKeyOrder) };
 }

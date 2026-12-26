@@ -41530,14 +41530,7 @@ CREATE FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same bo
     AS $$
 declare
   v_q public.pharmacy_register_questions%rowtype;
-  v_left public.pharmacy_register%rowtype;
-  v_right public.pharmacy_register%rowtype;
-  v_left_codes text[];
-  v_right_codes text[];
   v_keep uuid;
-  v_drop uuid;
-  v_side jsonb;
-  v_sato text;
 begin
   if coalesce(btrim(p_actor_hr_id), '') = '' then
     raise exception 'pharmacy_register_answer_needs_a_person';
@@ -41556,17 +41549,145 @@ begin
   if not p_same then
     return jsonb_build_object('answer', 'different');
   end if;
+  v_keep := public.phx_pharmacy_register_join(p_question, 'confirmed by a person', 1, p_actor_hr_id);
+  return (select jsonb_build_object('answer', 'same', 'pharmacyId', p.id, 'satoCode', p.sato_code, 'codes', p.code_count) from public.pharmacy_register p where p.id = v_keep);
+end;
+$$;
 
+ALTER FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same boolean, p_actor_hr_id text) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_ask(uuid, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '120s'
+    AS $$
+declare
+  v_asked integer;
+  v_closed integer := 0;
+begin
+  insert into public.pharmacy_register_questions as q
+    (pair_key, left_shop, right_shop, brick_id, likelihood, reason, last_run_id, checker_mark, checker_says, google_says, directory_rows)
+  select value->>'pairKey', value->'left', value->'right', value->>'brickId', (value->>'likelihood')::numeric, value->>'reason', p_run,
+         (value->>'mark')::numeric, value->>'says', value->>'google', coalesce(value->'directories', '[]'::jsonb)
+  from jsonb_array_elements(coalesce(p_questions, '[]'::jsonb))
+  on conflict (pair_key) do update
+    set left_shop = excluded.left_shop, right_shop = excluded.right_shop, brick_id = excluded.brick_id,
+        likelihood = excluded.likelihood, reason = excluded.reason, last_run_id = excluded.last_run_id, closed_at = null,
+        checker_mark = coalesce(excluded.checker_mark, q.checker_mark),
+        checker_says = coalesce(excluded.checker_says, q.checker_says),
+        google_says = case when excluded.checker_mark is null then q.google_says else excluded.google_says end,
+        directory_rows = case when excluded.checker_mark is null then q.directory_rows else excluded.directory_rows end
+    where q.answer is null;
+  get diagnostics v_asked = row_count;
+  if p_last then
+    update public.pharmacy_register_questions
+       set closed_at = now()
+     where answer is null and closed_at is null and last_run_id is distinct from p_run;
+    get diagnostics v_closed = row_count;
+  end if;
+  return jsonb_build_object('asked', v_asked, 'closed', v_closed);
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_codes_beside(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) RETURNS text[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select array[(p_shop->>'company') || '|' || (p_shop->>'codeKey')]
+    || coalesce((
+      select array_agg(beside.company || '|' || beside.code_key)
+      from public.pharmacy_register_codes own
+      join public.pharmacy_register_codes beside on beside.pharmacy_id = own.pharmacy_id
+      where own.company = p_shop->>'company' and own.code_key = p_shop->>'codeKey'
+    ), array[]::text[]);
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_directory_save(text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '120s'
+    AS $$
+declare
+  v_entries integer;
+begin
+  if jsonb_array_length(coalesce(p_entries, '[]'::jsonb)) = 0 then
+    raise exception 'pharmacy_register_directory_is_empty';
+  end if;
+  with read_now as materialized (
+    select distinct value->>'name' as pharmacy_name, coalesce(value->>'place', '') as place, coalesce(value->>'address', '') as address
+    from jsonb_array_elements(p_entries)
+  ),
+  held_now as (
+    insert into public.pharmacy_register_directory_entries as held (source, pharmacy_name, place, address)
+    select p_source, pharmacy_name, place, address from read_now
+    on conflict on constraint pharmacy_register_directory_entries_once do update set gone_at = null where held.gone_at is not null
+    returning 1
+  ),
+  gone as (
+    update public.pharmacy_register_directory_entries held
+       set gone_at = now()
+     where held.source = p_source and held.gone_at is null
+       and not exists (select 1 from read_now n where n.pharmacy_name = held.pharmacy_name and n.place = held.place and n.address = held.address)
+    returning 1
+  )
+  select count(*) into v_entries from read_now;
+  update public.pharmacy_register_directories set entry_count = v_entries, read_at = now(), tried_at = now(), problem = null where source = p_source;
+  if not found then
+    raise exception 'pharmacy_register_directory_unknown';
+  end if;
+  return v_entries;
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_join(bigint, text, numeric, text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_q public.pharmacy_register_questions%rowtype;
+  v_left public.pharmacy_register%rowtype;
+  v_right public.pharmacy_register%rowtype;
+  v_left_codes text[];
+  v_right_codes text[];
+  v_keep uuid;
+  v_drop uuid;
+  v_side jsonb;
+  v_sato text;
+begin
+  select * into v_q from public.pharmacy_register_questions where id = p_question;
+  if not found then
+    raise exception 'pharmacy_register_question_not_found';
+  end if;
   select p.* into v_left from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
    where c.company = v_q.left_shop->>'company' and c.code_key = v_q.left_shop->>'codeKey';
   select p.* into v_right from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
    where c.company = v_q.right_shop->>'company' and c.code_key = v_q.right_shop->>'codeKey';
 
   if v_left.id is distinct from v_right.id or v_left.id is null then
-    v_left_codes := array[(v_q.left_shop->>'company') || '|' || (v_q.left_shop->>'codeKey')]
-      || coalesce((select array_agg(c.company || '|' || c.code_key) from public.pharmacy_register_codes c where c.pharmacy_id = v_left.id), array[]::text[]);
-    v_right_codes := array[(v_q.right_shop->>'company') || '|' || (v_q.right_shop->>'codeKey')]
-      || coalesce((select array_agg(c.company || '|' || c.code_key) from public.pharmacy_register_codes c where c.pharmacy_id = v_right.id), array[]::text[]);
+    v_left_codes := public.phx_pharmacy_register_codes_beside(v_q.left_shop);
+    v_right_codes := public.phx_pharmacy_register_codes_beside(v_q.right_shop);
     if exists (select 1 from unnest(v_left_codes) l join unnest(v_right_codes) r on split_part(l, '|', 1) = split_part(r, '|', 1)) then
       raise exception 'pharmacy_register_two_codes_of_one_distributor';
     end if;
@@ -41603,48 +41724,76 @@ begin
     insert into public.pharmacy_register_codes
       (pharmacy_id, company, code_key, distributor_code, customer_code, brick_id, sheet_name, sheet_address, tied_by, likelihood, linked_by_hr_id)
     values (v_keep, v_side->>'company', v_side->>'codeKey', v_side->>'distributorCode', v_side->>'customerCode', v_side->>'brickId',
-            v_side->>'name', v_side->>'address', 'confirmed by a person', 1, p_actor_hr_id)
+            v_side->>'name', v_side->>'address', p_tied_by, p_likelihood, p_linked_by_hr_id)
     on conflict (company, code_key) do nothing;
   end loop;
   perform public.phx_pharmacy_register_recount(array[v_keep]);
-  return (select jsonb_build_object('answer', 'same', 'pharmacyId', p.id, 'satoCode', p.sato_code, 'codes', p.code_count) from public.pharmacy_register p where p.id = v_keep);
+  return v_keep;
 end;
 $$;
 
-ALTER FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same boolean, p_actor_hr_id text) OWNER TO postgres;
+ALTER FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) OWNER TO postgres;
 
 --
--- Name: phx_pharmacy_register_ask(uuid, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: phx_pharmacy_register_link_surest(text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) RETURNS jsonb
+CREATE FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     SET statement_timeout TO '120s'
     AS $$
 declare
-  v_asked integer;
-  v_closed integer := 0;
+  v_pair text;
+  v_q public.pharmacy_register_questions%rowtype;
+  v_left_codes text[];
+  v_right_codes text[];
+  v_linked_now text[] := array[]::text[];
+  v_linked integer := 0;
 begin
-  insert into public.pharmacy_register_questions as q (pair_key, left_shop, right_shop, brick_id, likelihood, reason, last_run_id)
-  select value->>'pairKey', value->'left', value->'right', value->>'brickId', (value->>'likelihood')::numeric, value->>'reason', p_run
-  from jsonb_array_elements(coalesce(p_questions, '[]'::jsonb))
-  on conflict (pair_key) do update
-    set left_shop = excluded.left_shop, right_shop = excluded.right_shop, brick_id = excluded.brick_id,
-        likelihood = excluded.likelihood, reason = excluded.reason, last_run_id = excluded.last_run_id, closed_at = null
-    where q.answer is null;
-  get diagnostics v_asked = row_count;
-  if p_last then
+  perform pg_advisory_xact_lock(hashtext('pharmacy_register'));
+  foreach v_pair in array coalesce(p_pairs, array[]::text[]) loop
+    exit when v_linked >= p_most;
+    select * into v_q from public.pharmacy_register_questions
+     where pair_key = v_pair and answer is null and closed_at is null and checker_says = 'one'
+     for update;
+    continue when not found;
+    v_left_codes := public.phx_pharmacy_register_codes_beside(v_q.left_shop);
+    v_right_codes := public.phx_pharmacy_register_codes_beside(v_q.right_shop);
+    continue when (v_left_codes || v_right_codes) && v_linked_now;
+    continue when exists (
+      select 1 from unnest(array[v_q.left_shop, v_q.right_shop]) side
+      join public.pharmacy_register_codes c on c.company = side->>'company' and c.code_key = side->>'codeKey'
+      where c.brick_id is distinct from side->>'brickId'
+    );
+    continue when exists (
+      select 1 from public.pharmacy_register_questions q
+      cross join lateral (select (q.left_shop->>'company') || '|' || (q.left_shop->>'codeKey') as one, (q.right_shop->>'company') || '|' || (q.right_shop->>'codeKey') as two) k
+      where q.left_open_at is not null
+        and ((k.one = any (v_left_codes) and k.two = any (v_right_codes)) or (k.two = any (v_left_codes) and k.one = any (v_right_codes)))
+    );
+    begin
+      perform public.phx_pharmacy_register_join(v_q.id, 'linked by the checker', v_q.checker_mark, null);
+    exception when raise_exception then
+      continue;
+    end;
     update public.pharmacy_register_questions
-       set closed_at = now()
-     where answer is null and closed_at is null and last_run_id is distinct from p_run;
-    get diagnostics v_closed = row_count;
-  end if;
-  return jsonb_build_object('asked', v_asked, 'closed', v_closed);
+       set answer = 'same', answered_at = now(), answered_by_hr_id = 'phoenix-checker'
+     where id = v_q.id;
+    v_linked := v_linked + 1;
+    v_linked_now := v_linked_now || v_left_codes || v_right_codes;
+  end loop;
+  return jsonb_build_object('linked', v_linked);
 end;
 $$;
 
-ALTER FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) OWNER TO postgres;
+ALTER FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_link_surest(p_pairs text[], p_most integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) IS 'The nightly run''s own answer (owner, 26 Dec 2026): links the pairs its checker marks 0.97 and over, signed phoenix-checker. Never a pair a person read and left open.';
 
 --
 -- Name: phx_pharmacy_register_recount(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
@@ -69693,6 +69842,28 @@ ALTER SEQUENCE public.lines_id_seq OWNER TO postgres;
 ALTER SEQUENCE public.lines_id_seq OWNED BY public.lines.id;
 
 --
+-- Name: lookalike_domains; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.lookalike_domains (
+    domain text NOT NULL,
+    registered_on date,
+    mail_since timestamp with time zone,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    told_at timestamp with time zone,
+    CONSTRAINT lookalike_domains_domain_check CHECK (((domain = lower(domain)) AND (domain ~~ '%.%'::text) AND (domain <> 'satopharma.com'::text)))
+);
+
+ALTER TABLE public.lookalike_domains OWNER TO postgres;
+
+--
+-- Name: TABLE lookalike_domains; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.lookalike_domains IS 'Registered web addresses spelled almost like satopharma.com, found by the weekly check (src/lib/security/lookalike-watch.ts). A row says an address exists, never that it is a fraud.';
+
+--
 -- Name: mailbox_monitor_access_log; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -73890,6 +74061,25 @@ ALTER TABLE public.pharmacy_register OWNER TO postgres;
 COMMENT ON TABLE public.pharmacy_register IS 'One pharmacy to a row, for every pharmacy two or more distributors sell to, with its Sato code (owner, 24 Dec 2026). Written by phx_pharmacy_register_save and phx_pharmacy_register_answer only; the rules are in src/lib/pharmacy-register.';
 
 --
+-- Name: pharmacy_register_address_places; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_address_places (
+    words text NOT NULL,
+    place_ids text[] NOT NULL,
+    asked_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pharmacy_register_address_places_words_check CHECK ((btrim(words) <> ''::text))
+);
+
+ALTER TABLE public.pharmacy_register_address_places OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_address_places; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_address_places IS 'The Google place ids of one written address, for the pharmacy register''s waiting pairs. Ids alone: the free search.';
+
+--
 -- Name: pharmacy_register_codes; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -73934,6 +74124,80 @@ ALTER TABLE public.pharmacy_register_codes ALTER COLUMN id ADD GENERATED ALWAYS 
 );
 
 --
+-- Name: pharmacy_register_directories; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_directories (
+    source text NOT NULL,
+    entry_count integer DEFAULT 0 NOT NULL,
+    read_at timestamp with time zone,
+    tried_at timestamp with time zone,
+    problem text,
+    CONSTRAINT pharmacy_register_directories_source_check CHECK ((source = ANY (ARRAY['help_at_care'::text, 'banque_misr'::text, 'eds'::text, 'commerce_syndicate'::text, 'inaya'::text, 'medmisr'::text])))
+);
+
+ALTER TABLE public.pharmacy_register_directories OWNER TO postgres;
+
+--
+-- Name: pharmacy_register_directory_entries; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_directory_entries (
+    id bigint NOT NULL,
+    source text NOT NULL,
+    pharmacy_name text NOT NULL,
+    place text DEFAULT ''::text NOT NULL,
+    address text DEFAULT ''::text NOT NULL,
+    first_read_at timestamp with time zone DEFAULT now() NOT NULL,
+    gone_at timestamp with time zone,
+    CONSTRAINT pharmacy_register_directory_entries_pharmacy_name_check CHECK ((btrim(pharmacy_name) <> ''::text))
+);
+
+ALTER TABLE public.pharmacy_register_directory_entries OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_directory_entries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_directory_entries IS 'Pharmacies as six public lists write them, laid beside the pairs that wait in Pharmacy Master. They tie nothing.';
+
+--
+-- Name: pharmacy_register_directory_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_directory_entries ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.pharmacy_register_directory_entries_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
+-- Name: pharmacy_register_location_codes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_location_codes (
+    company text NOT NULL,
+    code_key text NOT NULL,
+    location_code text NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pharmacy_register_location_codes_code_key_check CHECK ((code_key <> ''::text)),
+    CONSTRAINT pharmacy_register_location_codes_company_check CHECK ((company = ANY (ARRAY['DIRECTREQ'::text, 'IS'::text, 'PS'::text, 'RM'::text, 'SF'::text, 'EG'::text, 'EP'::text, 'EPPHS'::text, 'MC'::text, 'EZB'::text]))),
+    CONSTRAINT pharmacy_register_location_codes_location_code_check CHECK ((location_code ~ '^[0-9]{13}$'::text))
+);
+
+ALTER TABLE public.pharmacy_register_location_codes OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_location_codes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_location_codes IS 'The Drug Authority''s 13-digit location code (GLN) a distributor''s sales file wrote beside a customer code.';
+
+--
 -- Name: pharmacy_register_questions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -73951,8 +74215,17 @@ CREATE TABLE public.pharmacy_register_questions (
     answered_at timestamp with time zone,
     answered_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    checker_mark numeric(5,4),
+    checker_says text,
+    google_says text,
+    directory_rows jsonb DEFAULT '[]'::jsonb NOT NULL,
+    left_open_at timestamp with time zone,
     CONSTRAINT pharmacy_register_questions_answer_check CHECK ((answer = ANY (ARRAY['same'::text, 'different'::text]))),
     CONSTRAINT pharmacy_register_questions_answer_is_signed CHECK ((((answer IS NULL) AND (answered_at IS NULL) AND (answered_by_hr_id IS NULL)) OR ((answer IS NOT NULL) AND (answered_at IS NOT NULL) AND (answered_by_hr_id IS NOT NULL)))),
+    CONSTRAINT pharmacy_register_questions_checker_mark_check CHECK (((checker_mark >= (0)::numeric) AND (checker_mark <= (1)::numeric))),
+    CONSTRAINT pharmacy_register_questions_checker_says_check CHECK ((checker_says = ANY (ARRAY['one'::text, 'unclear'::text, 'not_proven'::text]))),
+    CONSTRAINT pharmacy_register_questions_directory_rows_check CHECK ((jsonb_typeof(directory_rows) = 'array'::text)),
+    CONSTRAINT pharmacy_register_questions_google_says_check CHECK ((google_says = ANY (ARRAY['same'::text, 'near'::text, 'apart'::text]))),
     CONSTRAINT pharmacy_register_questions_likelihood_check CHECK (((likelihood > (0)::numeric) AND (likelihood <= (1)::numeric)))
 );
 
@@ -73963,6 +74236,18 @@ ALTER TABLE public.pharmacy_register_questions OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.pharmacy_register_questions IS 'Pairs of distributor codes Phoenix is not certain are one pharmacy, and the Super Admin''s answers, which are final.';
+
+--
+-- Name: COLUMN pharmacy_register_questions.checker_mark; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.pharmacy_register_questions.checker_mark IS 'The chance, 0 to 1, that reading this pair ends in "one pharmacy" (src/lib/pharmacy-register/pair-checker.ts). It sorts the list, and the nightly run links the surest by phx_pharmacy_register_link_surest.';
+
+--
+-- Name: COLUMN pharmacy_register_questions.left_open_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.pharmacy_register_questions.left_open_at IS 'When a person read this pair and left it open. The checker never links these two pharmacies; the Super Admin''s answer still does.';
 
 --
 -- Name: pharmacy_register_questions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -86938,6 +87223,13 @@ ALTER TABLE ONLY public.lines
     ADD CONSTRAINT lines_pkey PRIMARY KEY (id);
 
 --
+-- Name: lookalike_domains lookalike_domains_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.lookalike_domains
+    ADD CONSTRAINT lookalike_domains_pkey PRIMARY KEY (domain);
+
+--
 -- Name: mailbox_monitor_access_log mailbox_monitor_access_log_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -88043,6 +88335,13 @@ ALTER TABLE ONLY public.pg_stat_statements_snapshots
     ADD CONSTRAINT pg_stat_statements_snapshots_pkey PRIMARY KEY (id);
 
 --
+-- Name: pharmacy_register_address_places pharmacy_register_address_places_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_address_places
+    ADD CONSTRAINT pharmacy_register_address_places_pkey PRIMARY KEY (words);
+
+--
 -- Name: pharmacy_register_codes pharmacy_register_codes_one_pharmacy; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -88055,6 +88354,34 @@ ALTER TABLE ONLY public.pharmacy_register_codes
 
 ALTER TABLE ONLY public.pharmacy_register_codes
     ADD CONSTRAINT pharmacy_register_codes_pkey PRIMARY KEY (id);
+
+--
+-- Name: pharmacy_register_directories pharmacy_register_directories_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directories
+    ADD CONSTRAINT pharmacy_register_directories_pkey PRIMARY KEY (source);
+
+--
+-- Name: pharmacy_register_directory_entries pharmacy_register_directory_entries_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directory_entries
+    ADD CONSTRAINT pharmacy_register_directory_entries_once UNIQUE (source, pharmacy_name, place, address);
+
+--
+-- Name: pharmacy_register_directory_entries pharmacy_register_directory_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directory_entries
+    ADD CONSTRAINT pharmacy_register_directory_entries_pkey PRIMARY KEY (id);
+
+--
+-- Name: pharmacy_register_location_codes pharmacy_register_location_codes_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_location_codes
+    ADD CONSTRAINT pharmacy_register_location_codes_once PRIMARY KEY (company, code_key, location_code);
 
 --
 -- Name: pharmacy_register pharmacy_register_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -96494,6 +96821,12 @@ CREATE INDEX pharmacy_register_codes_key_idx ON public.pharmacy_register_codes U
 CREATE INDEX pharmacy_register_codes_pharmacy_idx ON public.pharmacy_register_codes USING btree (pharmacy_id);
 
 --
+-- Name: pharmacy_register_location_codes_code_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_location_codes_code_idx ON public.pharmacy_register_location_codes USING btree (location_code);
+
+--
 -- Name: pharmacy_register_merged_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96504,6 +96837,12 @@ CREATE INDEX pharmacy_register_merged_idx ON public.pharmacy_register USING btre
 --
 
 CREATE INDEX pharmacy_register_questions_brick_idx ON public.pharmacy_register_questions USING btree (brick_id);
+
+--
+-- Name: pharmacy_register_questions_marked_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_questions_marked_idx ON public.pharmacy_register_questions USING btree (checker_mark DESC NULLS LAST, likelihood DESC, id) WHERE ((answer IS NULL) AND (closed_at IS NULL));
 
 --
 -- Name: pharmacy_register_questions_open_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -103969,6 +104308,13 @@ ALTER TABLE ONLY public.pharmacy_register_codes
     ADD CONSTRAINT pharmacy_register_codes_pharmacy_id_fkey FOREIGN KEY (pharmacy_id) REFERENCES public.pharmacy_register(id);
 
 --
+-- Name: pharmacy_register_directory_entries pharmacy_register_directory_entries_source_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directory_entries
+    ADD CONSTRAINT pharmacy_register_directory_entries_source_fkey FOREIGN KEY (source) REFERENCES public.pharmacy_register_directories(source);
+
+--
 -- Name: pharmacy_register pharmacy_register_merged_into_pharmacy_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -108276,6 +108622,12 @@ ALTER TABLE public.job_leases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lines ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: lookalike_domains; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.lookalike_domains ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: mailbox_monitor_access_log; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -109430,10 +109782,34 @@ ALTER TABLE public.pg_stat_statements_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pharmacy_register ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: pharmacy_register_address_places; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_address_places ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: pharmacy_register_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
 ALTER TABLE public.pharmacy_register_codes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_directories; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_directories ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_directory_entries; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_directory_entries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_location_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_location_codes ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: pharmacy_register_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -110874,6 +111250,12 @@ CREATE POLICY phx_job_leases_service_role ON public.job_leases TO service_role U
 --
 
 CREATE POLICY phx_lines_service_role ON public.lines TO service_role USING ((( SELECT auth.role() AS role) = 'service_role'::text)) WITH CHECK ((( SELECT auth.role() AS role) = 'service_role'::text));
+
+--
+-- Name: lookalike_domains phx_lookalike_domains_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_lookalike_domains_service_role ON public.lookalike_domains TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: market_news phx_market_news_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -116991,6 +117373,34 @@ REVOKE ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions 
 GRANT ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) TO service_role;
 
 --
+-- Name: FUNCTION phx_pharmacy_register_codes_beside(p_shop jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_codes_beside(p_shop jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_directory_save(p_source text, p_entries jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_join(p_question bigint, p_tied_by text, p_likelihood numeric, p_linked_by_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_link_surest(p_pairs text[], p_most integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_link_surest(p_pairs text[], p_most integer) TO service_role;
+
+--
 -- Name: FUNCTION phx_pharmacy_register_recount(p_pharmacies uuid[]); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -121035,6 +121445,12 @@ GRANT ALL ON SEQUENCE public.lines_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.lines_id_seq TO service_role;
 
 --
+-- Name: TABLE lookalike_domains; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.lookalike_domains TO service_role;
+
+--
 -- Name: TABLE mailbox_monitor_access_log; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -121922,6 +122338,12 @@ GRANT ALL ON SEQUENCE public.pg_stat_statements_snapshots_id_seq TO service_role
 GRANT ALL ON TABLE public.pharmacy_register TO service_role;
 
 --
+-- Name: TABLE pharmacy_register_address_places; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_address_places TO service_role;
+
+--
 -- Name: TABLE pharmacy_register_codes; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -121932,6 +122354,30 @@ GRANT ALL ON TABLE public.pharmacy_register_codes TO service_role;
 --
 
 GRANT ALL ON SEQUENCE public.pharmacy_register_codes_id_seq TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_directories; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_directories TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_directory_entries; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_directory_entries TO service_role;
+
+--
+-- Name: SEQUENCE pharmacy_register_directory_entries_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.pharmacy_register_directory_entries_id_seq TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_location_codes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_location_codes TO service_role;
 
 --
 -- Name: TABLE pharmacy_register_questions; Type: ACL; Schema: public; Owner: postgres

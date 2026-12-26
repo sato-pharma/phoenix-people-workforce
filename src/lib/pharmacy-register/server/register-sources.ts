@@ -2,13 +2,15 @@
  * The pharmacy register: everything Phoenix holds about the distributors' customers, read for one run.
  *
  * It only reads: every distributor's customer list, the verified direct-order pharmacies, the codes people tied before
- * (Direct Orders, Marketing, the reps' own links), the shops placed on the map, Sofico's old and new codes, and what the
- * register already holds.
+ * (Direct Orders, Marketing, the reps' own links), the shops placed on the map, Sofico's old and new codes, the Drug
+ * Authority location codes the sales files carried, and what the register already holds.
  */
 
 import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
 import { NOTHING_RECORDED, type RecordedTies } from "@/lib/pharmacy-register/pharmacy-groups";
+import { ownLocationCodes } from "@/lib/pharmacy-register/location-code";
+import { CHECKER_SIGNATURE } from "@/lib/pharmacy-register/register-view";
 import { isAnotherShopNow, type StoredCode, type StoredPharmacy, type StoredRegister } from "@/lib/pharmacy-register/register-plan";
 import { buildSheetWorld, registerCodeKey, registerCompanyOf, shopKey, type MapPoint, type Pause, type RegisterCompany, type SheetRow, type SheetShop, type SheetWorld } from "@/lib/pharmacy-register/sheet-shops";
 import { sheetWords } from "@/lib/pharmacy-register/sheet-text";
@@ -56,10 +58,10 @@ async function readSoficoRenumbering(): Promise<Array<{ before: string; after: s
   return [...pairs.values()];
 }
 
-export type RegisterSources = { world: SheetWorld; brickWords: Map<string, string[]>; known: RecordedTies; stored: StoredRegister };
+export type RegisterSources = { world: SheetWorld; brickNames: Map<string, string>; brickWords: Map<string, string[]>; known: RecordedTies; stored: StoredRegister };
 
 export async function loadRegisterSources(pause: Pause): Promise<RegisterSources> {
-  const [map, bricks, venues, venueCodes, captures, marketing, marketingCodes, repLinks, locations, pins, renumbered, pharmacies, codes, answers] = await Promise.all([
+  const [map, bricks, venues, venueCodes, captures, marketing, marketingCodes, repLinks, locations, pins, renumbered, pharmacies, codes, answers, locationCodes] = await Promise.all([
     readCustomerMap(),
     readTable("source_of_sales_bricks", "brick_id, brick_name, area_code, region_code", "brick_id"),
     readTable("direct_order_pharmacies", "id, phoenix_pharmacy_code, pharmacy_name, pharmacy_address, brick_id, merged_into_pharmacy_id, verification_status, venue_type, record_latitude, record_longitude"),
@@ -74,7 +76,8 @@ export async function loadRegisterSources(pause: Pause): Promise<RegisterSources
     readSoficoRenumbering(),
     readTable("pharmacy_register", "id, pharmacy_name, brick_id", "id", (query) => query.is("merged_into_pharmacy_id", null)),
     readTable("pharmacy_register_codes", "id, pharmacy_id, company, code_key, sheet_name, sheet_address, brick_id"),
-    readTable("pharmacy_register_questions", "id, left_shop, right_shop, answer", "id", (query) => query.not("answer", "is", null)),
+    readTable("pharmacy_register_questions", "id, left_shop, right_shop, answer, answered_by_hr_id", "id", (query) => query.not("answer", "is", null)),
+    fetchAllRows<Row>(() => getSupabaseAdmin().from("pharmacy_register_location_codes").select("company, code_key, location_code, last_seen_at").order("company").order("location_code"), "code_key"),
   ]);
 
   const keyOf = (distributorCode: unknown, customerCode: unknown): string | null => {
@@ -98,7 +101,8 @@ export async function loadRegisterSources(pause: Pause): Promise<RegisterSources
   for (const shop of [...pins, ...locations]) for (const code of text(shop.customer_code).split("/")) place(keyOf(shop.distributor_code, code), shop.latitude, shop.longitude, false);
 
   const brickById = new Map(bricks.map((brick) => [text(brick.brick_id), brick]));
-  const brickWords = new Map(bricks.map((brick) => [text(brick.brick_id), sheetWords(text(brick.brick_name))]));
+  const brickNames = new Map(bricks.map((brick) => [text(brick.brick_id), text(brick.brick_name)]));
+  const brickWords = new Map([...brickNames].map(([brickId, name]) => [brickId, sheetWords(name)]));
   const survivorOf = (id: string): Row | undefined => {
     let venue = venueById.get(id);
     for (let step = 0; step < 5 && venue?.merged_into_pharmacy_id; step += 1) venue = venueById.get(text(venue.merged_into_pharmacy_id));
@@ -121,8 +125,8 @@ export async function loadRegisterSources(pause: Pause): Promise<RegisterSources
   const world = await buildSheetWorld(rows, brickWords, { pointOf: (key) => points.get(key) ?? null, pause });
 
   const stored = readStored(pharmacies, codes);
-  const known = readKnown({ world, keyOf, venueCodes, survivorOf, isVerified, marketingById, marketingCodes, repLinks, renumbered, stored, answers });
-  return { world, brickWords, known, stored };
+  const known = readKnown({ world, keyOf, venueCodes, survivorOf, isVerified, marketingById, marketingCodes, repLinks, renumbered, stored, answers, locationCodes });
+  return { world, brickNames, brickWords, known, stored };
 }
 
 function readStored(pharmacies: ReadonlyArray<Row>, codes: ReadonlyArray<Row>): StoredRegister {
@@ -147,6 +151,7 @@ type KnownInput = {
   renumbered: ReadonlyArray<{ before: string; after: string }>;
   stored: StoredRegister;
   answers: ReadonlyArray<Row>;
+  locationCodes: ReadonlyArray<Row>;
 };
 
 function readKnown(input: KnownInput): RecordedTies {
@@ -172,12 +177,24 @@ function readKnown(input: KnownInput): RecordedTies {
   }
   for (const link of input.repLinks) hold(`rep|${text(link.crm_customer_id)}`, at(keyOf(link.distributor_code, link.customer_code)));
   const pairOf = (left: SheetShop, right: SheetShop) => (left.index < right.index ? `${left.index}|${right.index}` : `${right.index}|${left.index}`);
-  const recorded = new Map<string, "person" | "rep">();
+  const recorded = new Map<string, "authority" | "person" | "rep">();
   for (const [record, shops] of byRecord) {
     const maker = record.startsWith("person") ? "person" : "rep";
     const list = [...shops];
     for (const [at, left] of list.entries()) for (const right of list.slice(at + 1)) if (recorded.get(pairOf(left, right)) !== "person") recorded.set(pairOf(left, right), maker);
   }
+
+  // A shop's newest location code speaks for it, and two shops that carry one code are one place.
+  const locationCodeOf = new Map<number, string>();
+  const byLocationCode = new Map<string, SheetShop[]>();
+  const written = input.locationCodes.map((row) => ({ company: text(row.company) as RegisterCompany, codeKey: text(row.code_key), locationCode: text(row.location_code), seenAt: text(row.last_seen_at) }));
+  for (const { company, codeKey, locationCode } of ownLocationCodes(written).sort((left, right) => right.seenAt.localeCompare(left.seenAt))) {
+    const shop = at(shopKey(company, codeKey));
+    if (!shop || locationCodeOf.has(shop.index)) continue;
+    locationCodeOf.set(shop.index, locationCode);
+    byLocationCode.set(locationCode, [...(byLocationCode.get(locationCode) ?? []), shop]);
+  }
+  for (const shops of byLocationCode.values()) for (const [at, left] of shops.entries()) for (const right of shops.slice(at + 1)) recorded.set(pairOf(left, right), "authority");
 
   const facts: Array<RecordedTies["facts"][number]> = [];
   // What the register holds is not judged again: a pharmacy's codes start a run already together.
@@ -196,8 +213,9 @@ function readKnown(input: KnownInput): RecordedTies {
     const side = (value: unknown) => at(shopKey(text((value as Row | null)?.company) as RegisterCompany, text((value as Row | null)?.codeKey)));
     const [left, right] = [side(row.left_shop), side(row.right_shop)];
     if (!left || !right) continue;
-    if (row.answer === "same") facts.push({ left, right, reason: "confirmed by a person" });
-    else apart.push([left, right]);
+    // What the checker linked stands by the register's own codes, never as a person's word.
+    if (row.answer === "different") apart.push([left, right]);
+    else if (row.answered_by_hr_id !== CHECKER_SIGNATURE) facts.push({ left, right, reason: "confirmed by a person" });
   }
   for (const { before, after } of input.renumbered) {
     const [left, right] = [at(keyOf("SF", before)), at(keyOf("SF", after))];
@@ -210,5 +228,6 @@ function readKnown(input: KnownInput): RecordedTies {
     recorded: (left, right) => recorded.get(pairOf(left, right)) ?? null,
     venueOf: (shop) => venueOf.get(shop.index) ?? null,
     storedOf: (shop) => storedOf.get(shop.index) ?? null,
+    locationCodeOf: (shop) => locationCodeOf.get(shop.index) ?? null,
   };
 }

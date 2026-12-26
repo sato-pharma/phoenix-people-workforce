@@ -216,7 +216,7 @@ fold splits off is in its parent's group by itself.
 | `crm` — Field CRM analytics (iReports360) — visits, KPIs, reps lists and plans | `src/lib/{crm,crm-integrity,customer-360,customer-identity,customer-master,double-visit-analytics,visits-report,field-activity,weekly-planning}/**` and 10 more |
 | `crm-board-reads` — Field CRM — how a board reads: the shared minute-old copies and the one-statement functions | `src/lib/crm/{shared-windows,reps-list,reps-list-board,reps-weekly-plans-board,plan-board,contact-trade,rep-kpi-reports-data,region-brick,people-rows}.ts` and 5 more |
 | `crm-doctor-lists` — Doctor lists — the contact master, its refresh and the list changes | `src/lib/crm/contact-lists/**` and 8 more |
-| `crm-double-visit-focus` — Field CRM — the double-visit focus panel on a manager's home | `src/lib/double-visit-analytics/service.ts` and 2 more |
+| `crm-double-visit-focus` — Field CRM — the double-visit focus panel on a manager's home | `src/lib/double-visit-analytics/service.ts` and 4 more |
 | `crm-field-reports` — Field reports — the Visits Report and Younis | `src/lib/{visits-list,younis}/**` and 3 more |
 | `crm-kpis` — KPIs — the board, its three reports and the manager rows | `src/lib/crm/kpis*` and 5 more |
 | `crm-sync` — Field CRM sync — the retired iReports360 sync's record, the cutover switch and the housekeeping timer | `src/lib/crm/{sync-run-groups,cutover,housekeeping-scheduler,vendor-row-types}.ts` and 2 more |
@@ -230,7 +230,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |
-| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 10 more |
+| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 12 more |
 | `devices` — Devices and tablet management (Headwind MDM) | `src/lib/devices/**` and 4 more |
 | `devices-positions` — Devices — the tablets' own position agent and the location trail | `src/lib/devices/positions/**` and 4 more |
 
@@ -280,7 +280,7 @@ fold splits off is in its parent's group by itself.
 | `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies,potential-pharmacies,pharmacy-search,pharmacy-code-recognition}*` and 5 more |
 | `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 11 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
-| `pharmacy-register` — Pharmacy register — one pharmacy across every distributor, and its Sato code | `src/lib/pharmacy-register/**` and 6 more |
+| `pharmacy-register` — Pharmacy register — one pharmacy across every distributor, and its Sato code | `src/lib/pharmacy-register/**` and 8 more |
 
 ### 16. Medical, quality and production (8)
 
@@ -302,7 +302,7 @@ fold splits off is in its parent's group by itself.
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |
 | `portal-executive-landings` — What the Super Admin's and the CEO's overviews read | `src/lib/ceo/command-center.ts` and 10 more |
 | `portal-manager-boards` — A manager's team boards on the portal home | `src/components/employee-portal/dashboards/**` and 4 more |
-| `portal-landing-speed` — How fast the portal landing opens | `src/components/employee-portal/landing-later.tsx` and 7 more |
+| `portal-landing-speed` — How fast the portal landing opens | `src/components/employee-portal/landing-later.tsx` and 12 more |
 
 ### 18. Email, notifications and Phoenix Support (10)
 
@@ -319,7 +319,7 @@ fold splits off is in its parent's group by itself.
 | `support-bot-owner-desk` — Phoenix Support — the owner's desk (screen, Telegram console, alerts, reminders, stand-in) | `src/lib/support-bot/{admin,all-chats,owner-admin,owner-store,console,digest,draft,handover}.ts` and 4 more |
 | `support-bot-reaching-out` — Phoenix Support — what the bot starts itself (outage notice, reminders, new-joiner pages, weekly report, AI cost) | `src/lib/support-bot/{outage,outreach,outreach-store,report,report-admin,cost,watch,guides-joiner,resend,resend-store,resend-outreach,announcement,announcement-live}.ts` and 7 more |
 
-### 19. Platform and database (14)
+### 19. Platform and database (15)
 
 | Module | Loads when a session touches |
 | --- | --- |
@@ -333,6 +333,7 @@ fold splits off is in its parent's group by itself.
 | `platform-page-files` — Platform — the page files: how small they travel, and one that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 6 more |
 | `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 4 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
+| `platform-lookalike-domains` — Platform — web addresses that look like satopharma.com | `src/lib/security/lookalike-*.ts` and 3 more |
 | `phoenix-record` — The Phoenix record — the look of a PDF report Phoenix issues | `src/lib/pdf/phoenix-record/**` and 2 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
