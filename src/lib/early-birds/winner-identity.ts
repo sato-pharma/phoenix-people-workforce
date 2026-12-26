@@ -32,7 +32,10 @@ export type WinnerIdentityIndex = ReadonlyMap<string, WinnerIdentity>;
 /** Where the area names come from — the shared reference list by default; a test injects its own. */
 export type WinnerAreaLoader = () => Promise<ReadonlyArray<{ id?: string | number | null; name?: string | null }>>;
 
-type EmployeeRow = {
+/** The employee columns a winner's name and area are read from. */
+export const WINNER_EMPLOYEE_COLUMNS = "hr_id,full_name,nickname,area_id";
+
+export type WinnerEmployeeRow = {
   hr_id?: string | null;
   full_name?: string | null;
   nickname?: string | null;
@@ -60,26 +63,32 @@ export async function loadWinnerIdentities(
   loadAreas: WinnerAreaLoader = loadReferenceAreas,
 ): Promise<WinnerIdentityIndex> {
   const keys = [...new Set([...hrIds].flatMap((hrId) => hrIdLookupKeys(hrId)))];
-  const index = new Map<string, WinnerIdentity>();
-  if (keys.length === 0) return index;
+  if (keys.length === 0) return new Map();
 
   const db = client ?? (getSupabaseAdmin() as unknown as EmployeeNameLookupClient);
-  const areaIdByKey = new Map<string, string>();
-
+  const employees: WinnerEmployeeRow[] = [];
   for (const chunk of chunked(keys, HR_ID_LOOKUP_CHUNK)) {
-    const { data, error } = await db.from("employees").select("hr_id,full_name,nickname,area_id").in("hr_id", chunk);
+    const { data, error } = await db.from("employees").select(WINNER_EMPLOYEE_COLUMNS).in("hr_id", chunk);
     if (error || !data) continue;
-    for (const row of data as EmployeeRow[]) {
-      const key = canonicalHrIdKey(row.hr_id);
-      if (!key) continue;
-      const fullName = String(row.full_name ?? "").trim();
-      index.set(key, {
-        name: fullName ? resolvePersonDisplayName(fullName, row.nickname ?? null, row.hr_id ?? null) : null,
-        areaName: null,
-      });
-      if (row.area_id !== null && row.area_id !== undefined && String(row.area_id).trim() !== "") {
-        areaIdByKey.set(key, String(row.area_id));
-      }
+    employees.push(...(data as WinnerEmployeeRow[]));
+  }
+  return indexWinnerIdentities(employees, loadAreas);
+}
+
+/** The index itself, from employee rows somebody has already read. Never throws: the area names are a fallback. */
+async function indexWinnerIdentities(employees: Iterable<WinnerEmployeeRow>, loadAreas: WinnerAreaLoader): Promise<WinnerIdentityIndex> {
+  const index = new Map<string, WinnerIdentity>();
+  const areaIdByKey = new Map<string, string>();
+  for (const row of employees) {
+    const key = canonicalHrIdKey(row.hr_id);
+    if (!key) continue;
+    const fullName = String(row.full_name ?? "").trim();
+    index.set(key, {
+      name: fullName ? resolvePersonDisplayName(fullName, row.nickname ?? null, row.hr_id ?? null) : null,
+      areaName: null,
+    });
+    if (row.area_id !== null && row.area_id !== undefined && String(row.area_id).trim() !== "") {
+      areaIdByKey.set(key, String(row.area_id));
     }
   }
 
@@ -120,6 +129,18 @@ function withLiveWinnerIdentity<T extends WinnerIdentityFields>(
       areaName: storedArea ?? live?.areaName ?? null,
     };
   });
+}
+
+/**
+ * Complete `winners` from the employee rows their own read brought along, so the names cost no second trip
+ * (getLatestLineEarlyBirds). The same rule and the same words as {@link completeWinnerIdentities}. Never throws.
+ */
+export async function completeWinnersFromEmployees<T extends WinnerIdentityFields>(
+  winners: readonly T[],
+  employees: Iterable<WinnerEmployeeRow>,
+  loadAreas: WinnerAreaLoader = loadReferenceAreas,
+): Promise<T[]> {
+  return winners.length === 0 ? [] : withLiveWinnerIdentity(winners, await indexWinnerIdentities(employees, loadAreas));
 }
 
 /** Read the live identities for `winners` and complete them. Never throws; on a failure the rows come back as stored. */

@@ -52,7 +52,7 @@ import { getNsmCrmCompliance, nsmCrmComplianceUnavailable, type NsmCrmCompliance
 import { loadRepRankStanding, type RepRankStanding } from "@/lib/employee-portal/rep-rank";
 import { resolveServingRoster, servingRosterManagers } from "@/lib/employee-portal/serving-roster";
 import { managersWithoutPublishedMonth, type UnrankedManager } from "@/lib/employee-portal/unranked-managers";
-import { getLatestLineEarlyBirds, type EarlyBirdsWinnerRecord } from "@/lib/early-birds/service";
+import { getLatestLineEarlyBirds, type EarlyBirdStar } from "@/lib/early-birds/service";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { logError } from "@/lib/observability/log";
 import { recordTiming } from "@/lib/observability/timings";
@@ -404,7 +404,7 @@ export type PortalHomeSnapshot = {
   /** This fortnight's stars, one per line, shown as a compact card on every audience's landing
    * page. Empty until the first fortnight is confirmed — the card renders nothing rather than an
    * empty box. */
-  earlyBirdStars: Streamed<EarlyBirdsWinnerRecord[]>;
+  earlyBirdStars: Streamed<EarlyBirdStar[]>;
   pendingVacationCount: number;
   pendingExcuseCount: number;
   /**
@@ -1358,7 +1358,7 @@ export async function getPortalHomeSnapshot(
   // Not read at all on the streamed rep landing: the Early Bird card is retired from the Medical
   // Rep's page (owner, 2026-09-30, see the note where it was in portal-command-center.tsx), so
   // waiting for it there was pure cost.
-  const earlyBirdStarsPromise: Promise<EarlyBirdsWinnerRecord[]> = streamRepCards || skippedOnLanding.earlyBirds
+  const earlyBirdStarsPromise: Promise<EarlyBirdStar[]> = streamRepCards || skippedOnLanding.earlyBirds
     ? Promise.resolve([])
     : card(streamLandingCards, () => timedCard("early_birds", getLatestLineEarlyBirds().catch(() => [])));
   // Also outside the role branches, and for a stronger reason: the plan module's population does not

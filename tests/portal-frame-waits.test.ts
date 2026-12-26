@@ -14,6 +14,7 @@ import { getEmployeePortalShellData } from "../src/lib/employee-portal/service.t
 import { resolveInterviewCalendarRole } from "../src/lib/recruitment/interview-calendar.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
+import { tripsOf, waitsInARow, type Trip } from "./support/round-trips.ts";
 
 const MATRIX = "role_permission_overrides";
 const LOCKS = "user_module_locks";
@@ -22,40 +23,6 @@ const BOOKINGS = "ats_interview_bookings";
 
 const viewer = (role: PhoenixRole, hrId = "ZZ-7"): AccessContext =>
   createAccessContext({ hrId: hrId.toLowerCase(), loginId: hrId, role, source: "session" });
-
-type Trip = { ended: number; started: number; table: string };
-
-/** Every answer takes a moment, and each read is noted as it leaves and as it returns. */
-async function tripsOf(run: () => Promise<void>): Promise<Trip[]> {
-  const trips: Trip[] = [];
-  let step = 0;
-  const answer = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    const trip: Trip = { ended: Infinity, started: (step += 1), table: url.pathname.replace("/rest/v1/", "") };
-    trips.push(trip);
-    await new Promise((resolve) => setTimeout(resolve, 15));
-    const response = await answer(input, init);
-    trip.ended = step += 1;
-    return response;
-  }) as typeof fetch;
-  try {
-    await run();
-  } finally {
-    globalThis.fetch = answer;
-  }
-  return trips;
-}
-
-/** How many reads stand one behind another: a read that left after another had already answered waited for it. */
-function waitsInARow(trips: Trip[]): number {
-  const depth = new Map<Trip, number>();
-  for (const trip of trips) {
-    const before = trips.filter((other) => other.ended < trip.started).map((other) => depth.get(other) ?? 0);
-    depth.set(trip, 1 + Math.max(0, ...before));
-  }
-  return Math.max(0, ...depth.values());
-}
 
 async function testTheAccessChecksAreUnderWayBeforeAnyoneAsks() {
   const standIn: StandIn = { tables: { [LOCKS]: [], [MATRIX]: [] } };
@@ -88,7 +55,7 @@ async function testTheAccessChecksAreUnderWayBeforeAnyoneAsks() {
     assert.equal(await canAccess(viewer("Medical Rep"), "expenses", "read"), false, "🔴 a locked module stays locked");
     assert.equal(await canAccess(viewer("Medical Rep", "ZZ-8"), "expenses", "read"), true, "for the person it was locked for, nobody else");
   });
-  const down = { body: { message: "the database is away" }, status: 503 };
+  const down = { body: { code: "57014", message: "the database is away" }, status: 500 };
   await withPostgrestStandIn({ failReads: { [LOCKS]: down, [MATRIX]: down }, tables: {} }, async () => {
     warmAccessChecks();
     assert.equal(await canAccess(viewer("Medical Rep"), "employee_profile", "read"), false, "🔴 no matrix, no access, exactly as before");
@@ -174,7 +141,7 @@ async function testTheInterviewCalendarAsksItsThreeQuestionsTogether() {
   assert.deepEqual((await role({ tables: {} }, "Super Admin")).trips, [], "and its owner asks nothing");
 
   // A read that turns out not to be needed may fail; one that is needed still says so.
-  const down = { body: { message: "the database is away" }, status: 503 };
+  const down = { body: { code: "57014", message: "the database is away" }, status: 500 };
   const failing = { [BOOKINGS]: down, employees: down };
   assert.equal((await role({ failReads: failing, tables: { [SHARES]: share } }, "District Manager")).answer, "editor", "🔴 a share answers without them");
   await assert.rejects(role({ failReads: failing, tables: { [SHARES]: [] } }, "District Manager"), "🔴 never a quiet no");
