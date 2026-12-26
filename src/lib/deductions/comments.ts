@@ -13,6 +13,7 @@ import { compactDeductionsHrId } from "./candidate-key.ts";
 import { assertDeductionsDecisionActor, isDeductionsDecisionActor } from "./permissions.ts";
 import { deductionOpenForDispute } from "./dispute-open.ts";
 import { deductionDisputeAwaitsHr } from "./dispute-waiting.ts";
+import { countDailyDisputesAwaitingReviewer } from "@/lib/dispute-center/daily-waiting.ts";
 import { listCaseSettledAt } from "@/lib/dispute-center/events.ts";
 import type { CheckedDisputeImage } from "./comment-attachment-rules.ts";
 import { attachCommentAttachments, discardDisputeComment, removeCommentPictures, storeDisputeAttachments } from "./comment-attachments.ts";
@@ -611,11 +612,21 @@ async function notifyDeductionsComment(input: {
  * for a number polled every 30 seconds. It reads the whole history page by page: a single read is
  * cut at 1,000 rows, and a thread whose newest line sat past that would be judged by an older one.
  *
+ * A DISPUTE ON A RELEASED DAILY DEDUCTION COUNTS TOO (owner, 2026-12-26: "Why I can't find this
+ * dispute?"). It keeps its own table, so three of them waited with this number at 0. The month
+ * threads and the daily cases are counted together; either read failing fails the count.
+ *
  * Deliberately NOT gated in here. Every other badge domain in /api/approvals/badge-counts asserts
  * at its own door and settles at 0 for a role that cannot see it; this one's door is
  * assertDeductionsReadActor on the route.
  */
 export async function countOpenDeductionsDisputes(): Promise<number> {
+  const [month, daily] = await Promise.all([countMonthDisputesAwaitingHr(), countDailyDisputesAwaitingReviewer()]);
+  return month + daily;
+}
+
+/** The month deductions' half: the threads whose newest line came from the employee's side. */
+async function countMonthDisputesAwaitingHr(): Promise<number> {
   // `id` descending too, so two lines written in the same instant still arrive newest first.
   const data = await fetchAllRows<{
     author_role?: string | null;

@@ -289,9 +289,48 @@ export async function loadDeductionRowDisputes(
     }
   }
 
-  // 2. The daily disputes of the same people. Matched to a row by type and day in selectRowDisputes.
+  // 2. The daily disputes of the same people (matched to a row by type and day in selectRowDisputes), and
+  // each case's own history — the decision, a reopen, a reopen request.
+  const [monthEvents, daily] = await Promise.all([
+    listCaseEvents("deduction", Array.from(openedAtByCandidate.keys())),
+    loadDailyDisputesOf(candidates.map((candidate) => candidate.employeeHrId)),
+  ]);
+
+  return selectRowDisputes({ ...daily, candidates, monthEvents, openedAtByCandidate });
+}
+
+/**
+ * The disputes on RELEASED daily deductions, keyed by line id: what the Daily Deductions screen marks on
+ * each line it lists (owner, 2026-12-26). Matched by person, type and day, exactly as a month row is, so a
+ * line withdrawn and released again still shows that its day was argued. Throws on a failed read.
+ */
+export async function loadReleasedLineDisputes(
+  lines: ReadonlyArray<{ category: string; dates: readonly string[]; employeeHrId: string; id: string; unit: "days" | "amount" }>,
+): Promise<Map<string, DeductionRowDispute[]>> {
+  if (lines.length === 0) return new Map();
+  const daily = await loadDailyDisputesOf(lines.map((line) => line.employeeHrId));
+  return selectRowDisputes({
+    ...daily,
+    candidates: lines.map((line) => ({
+      category: line.category,
+      dates: line.dates,
+      decisionDecidedAt: null,
+      decisionStatus: null,
+      employeeHrId: line.employeeHrId,
+      hasActiveLine: false,
+      id: line.id,
+      unit: line.unit,
+    })),
+    monthEvents: new Map(),
+    openedAtByCandidate: new Map(),
+  });
+}
+
+/** Every dispute these people opened on a released daily deduction, with its history and who decided it. */
+async function loadDailyDisputesOf(employeeHrIds: readonly string[]) {
+  const supabase = getSupabaseAdmin();
   const owners = Array.from(
-    new Set(candidates.map((candidate) => compactDeductionsHrId(candidate.employeeHrId)).filter((value): value is string => Boolean(value))),
+    new Set(employeeHrIds.map((hrId) => compactDeductionsHrId(hrId)).filter((value): value is string => Boolean(value))),
   );
   const dailyDisputes: RowDailyDisputeRow[] = [];
   for (let i = 0; i < owners.length; i += 100) {
@@ -302,10 +341,7 @@ export async function loadDeductionRowDisputes(
       )),
     );
   }
-
-  // 3. Each case's own history — the decision, a reopen, a reopen request.
-  const [monthEvents, dailyEvents, names] = await Promise.all([
-    listCaseEvents("deduction", Array.from(openedAtByCandidate.keys())),
+  const [dailyEvents, names] = await Promise.all([
     listCaseEvents(
       "daily",
       dailyDisputes.map((row) => row.id),
@@ -317,6 +353,5 @@ export async function loadDeductionRowDisputes(
     const name = nameFor(names, row.decided_by_hr_id);
     if (name) dailyDecidedByNames.set(row.id, name);
   }
-
-  return selectRowDisputes({ candidates, dailyDecidedByNames, dailyDisputes, dailyEvents, monthEvents, openedAtByCandidate });
+  return { dailyDecidedByNames, dailyDisputes, dailyEvents };
 }

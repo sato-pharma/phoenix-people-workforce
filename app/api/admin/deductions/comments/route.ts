@@ -10,6 +10,7 @@ import { assertDeductionsDecisionActor, assertDeductionsReadActor } from "@/lib/
 import { listPublishedDeductionCommentThreads } from "@/lib/deductions/portal.ts";
 import type { DeductionsCategory } from "@/lib/deductions/types.ts";
 import { listAcceptedDeductionDisputes } from "@/lib/dispute-center/accepted-deduction-disputes.ts";
+import { listDailyCases } from "@/lib/dispute-center/daily.ts";
 import { parseFormBody, parseJsonBody } from "@/lib/http/request-body";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
@@ -55,11 +56,16 @@ export async function GET(request: Request) {
     // every dispute that stands accepted, month-end and daily. It is a second, independent read, so
     // its failure must not take the inbox down — `accepted: null` tells the tab the list is UNKNOWN,
     // which it says in words and never renders as "none".
-    const [threads, accepted] = await Promise.all([
+    //
+    // `daily` is every dispute on a RELEASED DAILY deduction, open and decided (owner, 2026-12-26: "Why I
+    // can't find this dispute?"). They keep their own table, so this inbox listed none of them. Null means
+    // the read failed, and the tab says so.
+    const [threads, accepted, daily] = await Promise.all([
       listPublishedDeductionCommentThreads(),
       listAcceptedDeductionDisputes({ categoryLabel: acceptedCategoryLabel }).catch(() => null),
+      listDailyCases(access).catch(() => null),
     ]);
-    return NextResponse.json({ accepted, success: true, threads });
+    return NextResponse.json({ accepted, daily, success: true, threads });
   } catch (error) {
     return jsonError(error, "Failed to load deduction comments.");
   }

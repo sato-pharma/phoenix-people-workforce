@@ -272,7 +272,7 @@ export async function runDeductionsAcceptedDisputesListTests(): Promise<void> {
       /listAcceptedDeductionDisputes\(\{ categoryLabel: acceptedCategoryLabel \}\)\.catch\(\(\) => null\)/,
       "a failed accepted read is handed over as null (unknown), and never takes the inbox down",
     );
-    assert.match(route, /NextResponse\.json\(\{ accepted, success: true, threads \}\)/, "the tab's one read carries the accepted list");
+    assert.match(route, /NextResponse\.json\(\{ accepted, daily, success: true, threads \}\)/, "the tab's one read carries the accepted list");
     assert.ok(
       route.indexOf("assertDeductionsReadActor(access);") < route.indexOf("listAcceptedDeductionDisputes({"),
       "the list is read only after the module's read gate",
