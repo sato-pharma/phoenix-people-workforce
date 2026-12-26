@@ -117,6 +117,7 @@ import {
 import { blindVisitForm } from "@/lib/phoenix-crm/server/blind-payloads";
 import { type CaptureClient } from "@/lib/phoenix-crm/server/capture-client";
 import { recordCaptureProvenance } from "@/lib/phoenix-crm/server/capture-provenance";
+import { watchLocationPatterns } from "@/lib/phoenix-crm/server/location-patterns";
 import { dayActivityShownTo, loadDayActivitiesOn, loadDayActivityOn, type DayActivityRow, type NamedDayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
 import { callPhoenixCrm, numberOrNull, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { departedBy } from "@/lib/phoenix-crm/server/departures";
@@ -2264,6 +2265,8 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         readingMarks: parseReadingMarks(body.readingMarks),
         isTest,
       });
+      // Last, because it reads the row just filed. The Super Admin's own desk entries are nobody's day in the field.
+      if (!isTest && !viewer.isSuperAdmin) await watchLocationPatterns(viewer.hrId);
     });
   }
 

@@ -33,7 +33,10 @@ import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import {
   canJudgeRepeats,
   FAKE_LOCATION_SIGNS,
+  isLongAndroidPoint,
   judgeFakeLocation,
+  LONG_POINT_ORDINARY_SAVES,
+  LONG_POINT_OTHER_PEOPLE,
   needsOneMetreHistory,
   parseFakeLocationSigns,
   pointKey,
@@ -43,9 +46,11 @@ import {
   type FakeLocationSign,
 } from "@/lib/phoenix-crm/fake-location-rules";
 import { fakeLocationNotice, phoneInWords, type FakeLocationFacts } from "@/lib/phoenix-crm/fake-location-notice";
+import { parseDeviceInstallId } from "@/lib/phoenix-crm/entry-rules";
 import { distanceMeters } from "@/lib/phoenix-crm/geo";
 import { personKey, territoryName, territoryReviewer, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
-import { requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
+import { requestAddress, requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
+import { isOwnHomeLine } from "@/lib/phoenix-crm/server/location-patterns";
 import { parseReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 import { type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 import { numberOrNull } from "@/lib/phoenix-crm/server/db";
@@ -175,6 +180,34 @@ export async function fakeLocationSignsOf(senderHrId: string, reading: FakeLocat
   }
 }
 
+/**
+ * Is this position longer than this very phone writes? Two counts, asked only when a long one arrives from Chrome on Android:
+ * the ordinary positions this phone has saved, and how many other people's phones have just begun to write long ones.
+ *
+ * 🔴 THE SECOND COUNT IS THE BRAKE. The length is Google's to change, and the day it does every phone in the field would be
+ * refused at once. Then the visits are saved, the sign stands down for everybody, and the log says so. Unread is "no".
+ */
+async function isLongForThisPhone(capture: Pick<FakeLocationCapture, "raw" | "senderHrId">, reading: FakeLocationReading, now: Date): Promise<boolean> {
+  const install = parseDeviceInstallId(capture.raw.deviceInstallId);
+  if (!install || !isLongAndroidPoint(reading, await requestUserAgent())) return false;
+  try {
+    const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_long_point_facts", { p_install: install, p_hr_id: capture.senderHrId.toUpperCase(), p_at: now.toISOString() });
+    const facts = ((data ?? []) as Row[])[0];
+    const ordinary = numberOrNull(facts?.ordinary_saves);
+    const others = numberOrNull(facts?.other_people);
+    if (error || ordinary === null || others === null) throw new Error(error?.message ?? "no answer");
+    if (ordinary < LONG_POINT_ORDINARY_SAVES) return false;
+    if (others < LONG_POINT_OTHER_PEOPLE) return true;
+    logError("Phoenix CRM long positions come from many phones at once; the sign stands down", {
+      error: new Error(`${others} other people in three days`),
+      labels: { event: "phoenix_crm_long_point_stands_down" },
+    });
+  } catch (error) {
+    logError("Phoenix CRM long position not looked up; judged without it", { error, labels: { event: "phoenix_crm_long_point_unread" } });
+  }
+  return false;
+}
+
 /** Is this visit already on file? Asked only of a capture about to be refused. Unread is "no": the save answers next. */
 async function alreadySaved(visitId: string): Promise<boolean> {
   try {
@@ -199,8 +232,9 @@ export async function readFakeLocationSigns(
   if (capture.isTest) return [];
   const today = cairoBusinessDay(now);
   const photo = capture.photoReading;
+  const reading = readingOf(capture);
   const found = await Promise.all([
-    fakeLocationSignsOf(capture.senderHrId, readingOf(capture), today),
+    isLongForThisPhone(capture, reading, now).then((longForThisPhone) => fakeLocationSignsOf(capture.senderHrId, { ...reading, longForThisPhone }, today)),
     photo ? fakeLocationSignsOf(capture.senderHrId, { ...photo, deviceMocked: null, readerReplaced: null, marks: null }, today) : Promise.resolve([]),
   ]);
   const signs = FAKE_LOCATION_SIGNS.filter((sign) => found.some((each) => each.includes(sign)));
@@ -217,8 +251,9 @@ export async function refuseFakeLocation(capture: FakeLocationCapture, read?: Fa
   const reading = readingOf(capture);
   const signs = read ?? (await readFakeLocationSigns(capture, now));
   if (signs.length === 0) return;
-  const [userAgent, attempt, audience] = await Promise.all([
+  const [userAgent, networkAddress, attempt, audience] = await Promise.all([
     requestUserAgent(),
+    requestAddress(),
     readFakeLocationAttempt(
       capture.senderHrId,
       { lat: reading.lat, lon: reading.lon, deviceCapturedAt: capture.deviceCapturedAt ?? null },
@@ -244,13 +279,14 @@ export async function refuseFakeLocation(capture: FakeLocationCapture, read?: Fa
       deviceMocked: reading.deviceMocked,
       readingMarks: reading.marks ?? null,
       userAgent,
+      networkAddress,
       attempt: attempt.number,
       toldHrIds: told,
       now,
     });
     const filedAs = refusalId;
     await afterResponse("phoenix-crm fake location: tell the people above", () =>
-      tellThePeopleAbove({ capture, reading, signs, userAgent, today, now, attempt: attempt.number, told, refusalId: filedAs }),
+      tellThePeopleAbove({ capture, reading, signs, userAgent, networkAddress, today, now, attempt: attempt.number, told, refusalId: filedAs }),
     );
     // Filing it put this customer's requests in approval on hold (fake_location_request_holds): the administrator is told.
     await afterResponse("phoenix-crm fake location: requests now on hold", tellAdministratorOfHolds);
@@ -308,6 +344,7 @@ type Refusal = {
   reading: FakeLocationReading;
   signs: readonly FakeLocationSign[];
   userAgent: string | null;
+  networkAddress: string | null;
   today: string;
   now: Date;
   attempt: number | null;
@@ -317,17 +354,19 @@ type Refusal = {
 };
 
 /** Everything the notice states, each piece left out rather than guessed when it cannot be read. */
-async function gatherFacts({ capture, reading, signs, userAgent, now, attempt, told }: Refusal): Promise<FakeLocationFacts> {
+async function gatherFacts({ capture, reading, signs, userAgent, networkAddress, now, attempt, told }: Refusal): Promise<FakeLocationFacts> {
   const supabase = getSupabaseAdmin();
   const manager = territoryReviewer(capture.org, capture.seat.seatId)?.hrId ?? null;
   const companions = (capture.visit?.companionHrIds ?? []).filter((hrId): hrId is string => Boolean(hrId));
-  const [names, customer, places, lastOrdinary] = await Promise.all([
+  const [names, customer, places, lastOrdinary, fromHome] = await Promise.all([
     loadPeopleNames([capture.senderHrId, ...(manager ? [manager] : []), ...companions, ...told]),
     capture.customerId ? supabase.from("phoenix_crm_customers").select("name, list_type").eq("id", capture.customerId).maybeSingle() : Promise.resolve({ data: null }),
     capture.customerId
       ? supabase.from("phoenix_crm_places").select("lat, lon").eq("customer_id", capture.customerId).eq("status", "active").eq("is_test", false)
       : Promise.resolve({ data: [] }),
     lastOrdinaryReading(capture.senderHrId, reading, now).catch(() => null),
+    // A try kept without signal arrives from wherever the phone is later, so its address says nothing about the press.
+    networkAddress && (capture.queuedSeconds ?? 0) <= 120 ? isOwnHomeLine(capture.senderHrId, networkAddress) : false,
   ]);
   const row = (customer.data ?? null) as Row | null;
   const metres = ((places.data ?? []) as Row[])
@@ -352,6 +391,7 @@ async function gatherFacts({ capture, reading, signs, userAgent, now, attempt, t
     marks: reading.marks ?? null,
     metresFromPlace: metres.length > 0 ? Math.round(Math.min(...metres)) : null,
     phone: phoneInWords(userAgent),
+    fromHome,
     lastOrdinary,
     attempt: attempt === null ? null : attemptInWords(attempt),
     app: fakeAppName(signs),

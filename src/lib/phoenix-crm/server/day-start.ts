@@ -21,13 +21,16 @@
  * told he started; he reads which app it is, and the try takes its place in the one count (server/fake-location.ts).
  */
 
+import { afterResponse } from "@/lib/http/after-response";
 import { validationError } from "@/lib/http/api-errors";
 import { NO_FIX_FOR_A_DAY_START, type DayStartView } from "@/lib/phoenix-crm/day-start-rules";
 import { parseCapturedFix } from "@/lib/phoenix-crm/entry-rules";
 import { isPlanDaySent } from "@/lib/phoenix-crm/plan-rules";
 import { readTestFlag, territoryForRepWrite, territoryForView, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { requestAddress } from "@/lib/phoenix-crm/server/capture-provenance";
 import { callPhoenixCrm, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { refuseFakeLocation } from "@/lib/phoenix-crm/server/fake-location";
+import { watchLocationPatterns } from "@/lib/phoenix-crm/server/location-patterns";
 import { loadPlanDayFacts, PLAN_DAY_COLUMNS, PLAN_STATUSES_WITH_SENT_DAYS } from "@/lib/phoenix-crm/server/plan-day-status";
 import { notifyPhoenixCrm } from "@/lib/phoenix-crm/server/notifications";
 import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
@@ -217,6 +220,15 @@ export async function startDay(viewer: PhoenixCrmViewer, raw: Record<string, unk
       },
       isTest,
     );
+    // After the reply, and nothing of it reaches him: where it came from, and what it says beside the other saves.
+    const startId = (result.day_start as Row).id;
+    if (!isTest && typeof startId === "string") {
+      await afterResponse("phoenix-crm start of work: location patterns", async () => {
+        const address = await requestAddress();
+        if (address) await getSupabaseAdmin().from("phoenix_crm_day_starts").update({ network_address: address }).eq("id", startId);
+        await watchLocationPatterns(seat.occupantHrId ?? viewer.hrId);
+      });
+    }
   }
 
   return { created, dayStart };
