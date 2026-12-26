@@ -12,9 +12,10 @@ import { badgeSigningKey, buildCredential, signCredential, type BadgeAchievement
 
 /**
  * What earned a badge: a field coaching report, a training pass HR recorded (employee_training_passes.id),
- * or one signed PV training sheet (its serial and page, e.g. "01/2026#p2").
+ * one signed PV training sheet (its serial and page, e.g. "01/2026#p2"), or a project the Super Admin
+ * awarded (employee_project_awards.id).
  */
-export type BadgeSourceType = "field_coaching_report" | "training_pass" | "pv_training_sheet";
+export type BadgeSourceType = "field_coaching_report" | "training_pass" | "project_award" | "pv_training_sheet";
 
 export type IssueBadgeInput = {
   achievement: BadgeAchievementId;

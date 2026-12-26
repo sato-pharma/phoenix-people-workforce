@@ -4381,11 +4381,12 @@ export const peopleManagementPageItems: readonly AdminToolsPageItem[] = [
   },
   {
     // Training passes earn the Open Badge "Training passed" (owner, 15 Dec 2026). Recording needs
-    // employees:update, which the route checks on its own; this card only needs the read.
+    // employees:update, which the route checks on its own; this card only needs the read. The Super Admin
+    // also awards "Project completed" here (26 Dec 2026).
     href: "/admin/training-passes",
     icon: Award,
-    label: "Training Passes",
-    description: "Record who passed a training; each earns a signed badge anyone can check.",
+    label: "Training and Project Badges",
+    description: "Record who passed a training or completed a project; each earns a signed badge anyone can check.",
     permissions: [{ resource: "employees", action: "read" }],
   },
   {
