@@ -303,16 +303,6 @@ type PortalCurrentUser = {
   role: string;
 };
 
-type PortalAuthRow = {
-  hr_id: string | null;
-  line: string | null;
-  login_id: string | null;
-  manager_hr_id: string | null;
-  name: string | null;
-  role: string | null;
-  sales_scope_override: string | null;
-};
-
 export const EMPLOYEE_PORTAL_PROFILE_NOT_LINKED_MESSAGE =
   "Your employee profile is not linked yet. Please contact HR.";
 
@@ -1104,44 +1094,21 @@ function resolveSalesFilterValues(filters: PortalSalesFilters) {
 // one to two app_auth_users reads apiece on every navigation. `access` is the request-cached object
 // resolveAccessContextFromPage hands every caller by reference, so it is a stable key. No caller
 // mutates the returned object (it is only read), and cache() never spans two requests.
+//
+// NO ACCOUNT READ HERE (26 Dec 2026, "speed up portal home"). Until then it asked app_auth_users for this person
+// twice, one read after the other, by a login and an HR id folded to small letters, and every account in that table
+// is stored in capitals: 0 of 281 could ever match. Every portal page waited two round trips for an answer that was
+// always empty, and the person came from the session and the directory, exactly as below.
 const resolvePortalCurrentUser = cache(async (access: AccessContext): Promise<PortalCurrentUser> => {
-  const supabase = getSupabaseAdmin();
-  const fallbackHr = normalizeHrId(resolveEmployeeIdentityId(access));
-  const loginId = normalizeHrId(access.loginId);
-
-  let row: PortalAuthRow | null = null;
-  if (loginId) {
-    const { data: loginData } = await supabase
-      .from("app_auth_users")
-      .select("login_id,hr_id,line,manager_hr_id,name,role,sales_scope_override")
-      .eq("login_id", loginId)
-      .maybeSingle();
-    if (loginData) row = loginData as PortalAuthRow;
-  }
-
-  if (!row && fallbackHr) {
-    const { data: hrData } = await supabase
-      .from("app_auth_users")
-      .select("login_id,hr_id,line,manager_hr_id,name,role,sales_scope_override")
-      .eq("hr_id", fallbackHr)
-      .maybeSingle();
-    if (hrData) row = hrData as PortalAuthRow;
-  }
-
-  const resolvedHrId = normalizeHrId(row?.hr_id) ?? normalizeHrId(fallbackHr);
-  const resolvedSalesScopeOverride = normalizeFilter(row?.sales_scope_override);
-  const scopedRole = row?.role ? normalizeRole(row.role) : normalizeRole(access.role);
-
-  const currentUser = {
-    hrId: resolvedHrId ? resolvedHrId.toUpperCase().trim() : null,
-    line: normalizeFilter(row?.line) || null,
-    loginId: (row?.login_id || access.loginId || "") as string,
-    managerHrId: normalizeFilter(row?.manager_hr_id),
-    name: normalizeFilter(row?.name),
-    role: (scopedRole || access.role) as PhoenixRole,
-    salesScopeOverride: (resolvedSalesScopeOverride
-      ? resolvedSalesScopeOverride.toUpperCase()
-      : null) as BusinessScope | null,
+  const hrId = normalizeHrId(resolveEmployeeIdentityId(access));
+  const currentUser: PortalCurrentUser = {
+    hrId: hrId ? hrId.toUpperCase().trim() : null,
+    line: null,
+    loginId: access.loginId || "",
+    managerHrId: null,
+    name: null,
+    role: normalizeRole(access.role) || access.role,
+    salesScopeOverride: null,
   };
 
   try {
@@ -4514,8 +4481,8 @@ export async function getMedicalRepPortalData(
       extraCostOfLiving: fixedSalary.extraCostOfLiving,
     },
     sales: {
-      // Resolved at the top of this function from the viewer's own auth row, so an explicit
-      // sales_scope_override is honoured here exactly as every other consumer honours it.
+      // The ROLE's scope, resolved at the top of this function. A per-account sales_scope_override never
+      // reaches it (resolvePortalCurrentUser, 26 Dec 2026); the sales engine reads that setting for itself.
       viewerSalesScope: salesScope,
       achievementPercent: Number.isFinite(achievementPercent) ? achievementPercent : 0,
       currentMonthLabel: latestTrend ? toPeriodLabel(latestTrend.period) : "No period",
