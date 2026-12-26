@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 const ABOUT: Readonly<Record<RegisterTab, string>> = {
   pharmacies: "Every pharmacy found in two or more distributor lists, once, with its Sato code and what each list calls it. New codes join by themselves every night.",
-  confirm: "Two names that may be one pharmacy, with too little to be certain, the likeliest first. They stay apart until you answer.",
+  confirm: "Two names that may be one pharmacy, with too little to be certain, the likeliest first. They stay apart until you answer. A new pair Phoenix is at least 97% sure of is linked by itself at night.",
   marketing: "Marketing pharmacies that may be recorded twice. This is a report only; nothing changes here.",
 };
 

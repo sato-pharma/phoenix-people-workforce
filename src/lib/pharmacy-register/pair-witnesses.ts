@@ -2,7 +2,8 @@
  * The pharmacy register: what speaks about each pair that waits for the Super Admin (owner, 26 Dec 2026).
  *
  * Three things are laid beside a pair: the checker's mark, which sorts the list; what Google makes of the two addresses;
- * and the rows of public lists that name the same pharmacy. 🔴 None of them ties two codes.
+ * and the rows of public lists that name the same pharmacy. 🔴 Of the three only the mark can tie two codes, from 0.97 and at
+ * the end of the run (`surestPairs`).
  *
  * Pure: no read and no server, React or Next import.
  */

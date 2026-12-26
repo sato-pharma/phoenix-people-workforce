@@ -5,7 +5,7 @@
  * turned up since, and asks about the pairs it is not certain of.
  *
  * 🔴 A run never takes anything back. A code stays on its pharmacy, a Sato code stays with the pharmacy that got it, and
- * two registered pharmacies become one only when a person says so.
+ * two registered pharmacies become one only when a person says so or the checker is sure of it (`surestPairs`).
  *
  * Pure: no read and no server, React or Next import.
  */
@@ -45,6 +45,16 @@ export type RegisterPlan = {
   refresh: Array<{ pharmacyId: string; name: string; brickId: string }>;
   questions: RegisterQuestion[];
 };
+
+/**
+ * The pairs a night links by itself, the surest first (owner, 26 Dec 2026: "Yes, link them"). Only what this run marked: a
+ * night whose evidence was not read links nothing. `phx_pharmacy_register_link_surest` leaves out what a person read.
+ */
+export const surestPairs = ({ questions }: Pick<RegisterPlan, "questions">): string[] =>
+  questions
+    .filter((question) => question.says === "one")
+    .sort((left, right) => (right.mark ?? 0) - (left.mark ?? 0))
+    .map((question) => question.pairKey);
 
 const keyOf = (shop: SheetShop) => shopKey(shop.company, shop.codeKey);
 
