@@ -127,7 +127,7 @@ function savedAsAnOtherClaimThatWaits() {
 
   const form = readFileSync(new URL("../src/components/employee-portal/medical-rep-expenses.tsx", import.meta.url), "utf8");
   assert.ok(form.includes("medicalRepOtherFileProblem("), "the form judges the files with the server's own rule");
-  assert.ok(form.includes("!invoiceProblem &&"), "Submit stays locked until the invoice is attached");
+  assert.ok(form.includes("medicalRepOtherMissing("), "Submit stays locked until nothing is missing, the invoice included");
   assert.ok(form.includes('accept="image/*,application/pdf,.pdf"'), "a PDF or a photo can be picked");
   assert.ok(form.includes('formData.set("kind", "other")'));
   assert.ok(!form.includes("Traveling only"), "the form is no longer traveling only");

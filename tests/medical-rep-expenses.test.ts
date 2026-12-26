@@ -6,8 +6,10 @@ import {
   MEDICAL_REP_MAX_PHOTOS,
   MEDICAL_REP_MIN_PHOTOS,
   isSameMedicalRepFile,
+  medicalRepOtherMissing,
   medicalRepPhotoProblem,
   medicalRepRepeatedFileProblem,
+  medicalRepTravelingMissing,
   validateMedicalRepOtherExpenseInput,
   validateMedicalRepSimpleExpenseInput,
   type MedicalRepSimpleExpenseAttachment,
@@ -22,6 +24,67 @@ const attachment: MedicalRepSimpleExpenseAttachment = {
 };
 /** A different photo: same type and length, other content. */
 const secondPhoto: MedicalRepSimpleExpenseAttachment = { ...attachment, bytes: Buffer.from("return"), fileName: "return.jpg" };
+
+/**
+ * THE GREY BUTTON SAYS WHY (owner, 2026-12-27: "show what is missing beside the grey Submit Expense
+ * button"). The button is live exactly when the list is empty, so whatever the server would refuse for
+ * is named here first.
+ */
+function missingItemsAreNamed() {
+  const photo = { contentType: "image/jpeg" };
+  const ready = {
+    canSubmit: true,
+    fare: "none" as const,
+    noTicket: false,
+    notes: "Hospital visits",
+    photos: [photo, photo],
+    ticketTotal: 240,
+    toLocation: "Asyut",
+    tripEndDate: "2026-12-15",
+    tripStartDate: "2026-12-15",
+  };
+  const noTicket = { ...ready, fare: "priced" as const, noTicket: true, photos: [] };
+  const cases: Array<[Parameters<typeof medicalRepTravelingMissing>[0], string[], string]> = [
+    [ready, [], "a full Ticket trip is ready"],
+    [noTicket, [], "a No-ticket trip is ready without photos"],
+    [{ ...ready, notes: "  ", photos: [] }, ["2 photos", "Note"], "HEADLINE: the reported form names both parts"],
+    [{ ...noTicket, notes: "" }, ["Note"], "with No ticket only the note is left"],
+    [{ ...ready, photos: [photo] }, ["1 more photo"], "one photo of two"],
+    [{ ...ready, photos: [photo, { contentType: "application/pdf" }] }, ["Every attachment must be a photo (JPG or PNG)."], "the photo rule's own words"],
+    [{ ...ready, ticketTotal: 0 }, ["Ticket amount"], "no amount"],
+    [{ ...ready, tripEndDate: "2026-12-14" }, ["A To Date on or after the From Date"], "the dates are the wrong way round"],
+    [{ ...noTicket, fare: "none", ticketTotal: 0, toLocation: "" }, ["Destination"], "the fare is not asked for before the place"],
+    [{ ...noTicket, fare: "loading", ticketTotal: 0 }, ["Train fare (being worked out)"], "the fare is on its way"],
+    [{ ...noTicket, fare: "refused", ticketTotal: 0 }, ["Train fare"], "the fare could not be worked out"],
+    [{ ...ready, canSubmit: false }, ["Your home address (contact HR)"], "no home address on file"],
+    [
+      { ...ready, notes: "", photos: [], ticketTotal: 0, toLocation: "", tripEndDate: "", tripStartDate: "" },
+      ["2 photos", "From Date", "To Date", "Ticket amount", "Destination", "Note"],
+      "an empty form, in the form's own order",
+    ],
+  ];
+  for (const [form, expected, why] of cases) assert.deepEqual(medicalRepTravelingMissing(form), expected, why);
+
+  const other = {
+    amount: 350,
+    canSubmit: true,
+    expenseDate: "2026-12-20",
+    files: [{ contentType: "application/pdf", size: 10 }],
+    notes: "Printing",
+    today: "2026-12-27",
+  };
+  assert.deepEqual(medicalRepOtherMissing(other), []);
+  assert.deepEqual(medicalRepOtherMissing({ ...other, expenseDate: "2026-12-28" }), ["A date that is today or earlier"]);
+  assert.deepEqual(medicalRepOtherMissing({ ...other, amount: 0, expenseDate: "", files: [], notes: "" }), [
+    "Date",
+    "Invoice amount",
+    "Invoice (PDF or photo)",
+    "Comment",
+  ]);
+
+  const form = readFileSync(new URL("../src/components/employee-portal/medical-rep-expenses.tsx", import.meta.url), "utf8");
+  assert.match(form, /Still missing: \{missing\.join\(" · "\)\}/, "the list is printed beside the button");
+}
 
 /**
  * ONE CLAIM NEVER CARRIES THE SAME PHOTO TWICE (owner, 2026-12-15: "make the rep expense form refuse the
@@ -107,6 +170,7 @@ async function photoDecodesWithoutFetch() {
 export async function runMedicalRepExpensesTests() {
   await photoDecodesWithoutFetch();
   samePhotoTwiceIsRefused();
+  missingItemsAreNamed();
   const normalized = validateMedicalRepSimpleExpenseInput({
     attachments: [attachment, secondPhoto],
     goTicketAmount: 120,
@@ -178,7 +242,7 @@ export async function runMedicalRepExpensesTests() {
     "utf8",
   );
   assert.ok(form.includes("medicalRepPhotoProblem("), "the form must judge photos with the server's own rule");
-  assert.ok(form.includes("!photoProblem &&"), "Submit must stay locked until the photos are enough");
+  assert.match(form, /const canSend = missing\.length === 0 && !isSubmitting && !isPreparingFiles;/, "Submit is derived from the list of what is missing, and from nothing beside it");
   assert.match(form, /medicalRepPhotoProblem\([\s\S]{0,120}\{ noTicket \},?\s*\)/, "the form tells the rule which choice the rep made");
   assert.match(form, /noTicket \? "Photos \(optional\)" : `Photos \(at least/, "the upload is optional with No ticket only");
 

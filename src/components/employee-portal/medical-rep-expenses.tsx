@@ -50,7 +50,9 @@ import {
   MEDICAL_REP_OTHER_MAX_FILES,
   isSameMedicalRepFile,
   medicalRepOtherFileProblem,
+  medicalRepOtherMissing,
   medicalRepPhotoProblem,
+  medicalRepTravelingMissing,
   type MedicalRepExpenseKind,
 } from "@/lib/outstation/medical-rep-expenses";
 import { BreakableCode } from "@/components/ui/breakable-code";
@@ -470,28 +472,38 @@ export function MedicalRepExpensesWorkspace({
     { noTicket },
   );
 
-  const canSendTraveling =
-    canSubmit &&
-    !isSubmitting &&
-    !isPreparingPhotos &&
-    !photoProblem &&
-    Boolean(tripStartDate && tripEndDate && toLocation.trim() && notes.trim() && ticketTotal > 0);
-
-  // Other: the date, the amount, the comment and the invoice — all four required. The file check is
-  // the same function the server refuses with.
+  // Other: the invoice check is the same function the server refuses with.
   const invoiceProblem = medicalRepOtherFileProblem(
     invoices.map((invoice) => ({ contentType: invoice.file.type, size: invoice.file.size })),
   );
   const otherAmountValue = Number(otherAmount || 0);
   const today = todayInCairo();
-  const canSendOther =
-    canSubmitOther &&
-    !isSubmitting &&
-    !isPreparingInvoices &&
-    !invoiceProblem &&
-    Boolean(expenseDate && expenseDate <= today && otherNotes.trim() && otherAmountValue > 0);
 
-  const canSend = kind === "other" ? canSendOther : canSendTraveling;
+  // THE BUTTON IS DERIVED FROM THE LIST THAT NAMES WHAT IS MISSING (owner, 2026-12-27: "show what is
+  // missing beside the grey Submit Expense button"). Never add a condition beside it: add it to the list.
+  const missing =
+    kind === "other"
+      ? medicalRepOtherMissing({
+          amount: otherAmountValue,
+          canSubmit: canSubmitOther,
+          expenseDate,
+          files: invoices.map((invoice) => ({ contentType: invoice.file.type, size: invoice.file.size })),
+          notes: otherNotes,
+          today,
+        })
+      : medicalRepTravelingMissing({
+          canSubmit,
+          fare: fareQuote.status,
+          noTicket,
+          notes,
+          photos: attachments.map((photo) => ({ contentType: photo.file.type })),
+          ticketTotal,
+          toLocation,
+          tripEndDate,
+          tripStartDate,
+        });
+  const isPreparingFiles = kind === "other" ? isPreparingInvoices : isPreparingPhotos;
+  const canSend = missing.length === 0 && !isSubmitting && !isPreparingFiles;
   const formTotal = kind === "other" ? otherAmountValue : ticketTotal;
 
   /** Adds invoice files — a photo is shrunk to a JPEG, a PDF goes as it is (the wizard's own helper). */
@@ -600,9 +612,7 @@ export function MedicalRepExpensesWorkspace({
     setMessage(null);
 
     if (!canSend) {
-      setMessage(
-        (kind === "other" ? invoiceProblem : photoProblem) ?? "Complete the required fields before submitting.",
-      );
+      setMessage(missing.length > 0 ? `Still missing: ${missing.join(" · ")}` : "Your files are still being added.");
       return;
     }
 
@@ -1147,7 +1157,16 @@ export function MedicalRepExpensesWorkspace({
                 <CalendarDays className="h-5 w-5 shrink-0 text-orange-500" />
                 <span>Total: {egp(formTotal)}</span>
               </div>
+              {missing.length > 0 && !isSubmitting ? (
+                <p
+                  className="w-full text-sm font-semibold text-amber-800 sm:w-auto sm:min-w-0 sm:flex-1 sm:text-right"
+                  id="medical-rep-expense-missing"
+                >
+                  Still missing: {missing.join(" · ")}
+                </p>
+              ) : null}
               <button
+                aria-describedby={missing.length > 0 && !isSubmitting ? "medical-rep-expense-missing" : undefined}
                 className={cn(phxButtonAccentClassName, "w-full sm:w-auto sm:min-w-[220px]")}
                 disabled={!canSend}
                 type="submit"
