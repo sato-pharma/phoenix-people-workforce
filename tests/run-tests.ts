@@ -1604,6 +1604,7 @@ import { runNavBadgeStoreTests } from "./nav-badge-store.test.ts";
 import { runSessionPulseTests } from "./session-pulse.test.ts";
 import { runBadgeCountsViewerCacheTests } from "./badge-counts-viewer-cache.test.ts";
 import { runBadgePollStaysLightTests } from "./badge-poll-stays-light.test.ts";
+import { runMenuNumbersSpeedTests } from "./menu-numbers-speed.test.ts";
 import { runWeeklyRowCacheTests } from "./weekly-row-cache.test.ts";
 import { runWeeklySharedDerivationTests } from "./weekly-shared-derivation.test.ts";
 import { runExecutiveLandingRenderCostTests } from "./executive-landing-render-cost.test.ts";
@@ -7087,6 +7088,7 @@ await runTest(
   "the sidebar badge poll stays light: no full Vacation Report, no discarded inbox sources, and the same deciding code as the pages",
   runBadgePollStaysLightTests,
 );
+await runTest("the menu numbers: the open leave requests and their steps in one question, what needs no other answer asked together, no staff list for a number that decides nothing by it, and a page that opens with its own last numbers (26 Dec 2026)", runMenuNumbersSpeedTests);
 await runTest("weekly row cache: kept until a sheet's stamp moves and then only that sheet is read again, 60 s lifetime without stamps, dropped by every weekly write, shared loads, copies on read, bounded, read in short lanes, a month cut from the history it is in, filled when the server starts", runWeeklyRowCacheTests);
 await runTest("weekly rows are re-priced and de-cumulated once per load and price list, so nine reps opening Weekly Stock cannot freeze the server (12 Nov 2026)", runWeeklySharedDerivationTests);
 await runTest("the SFE overview names each sales row's territory without building a date formatter per row, and the sales dashboard groups in place (13 Nov 2026 freeze)", runExecutiveLandingRenderCostTests);

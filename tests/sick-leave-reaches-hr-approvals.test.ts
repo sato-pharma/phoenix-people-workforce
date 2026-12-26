@@ -69,7 +69,7 @@ export function runSickLeaveReachesHrApprovalsTests() {
 
   const partition = bodyOf("async function partitionVacationApprovals(");
   assert.ok(
-    partition.includes("getSickLeaveTurnsForViewer(access, sickCandidates)"),
+    partition.includes("getSickLeaveTurnsForViewer(access, sickCandidates, stepsByRequest)"),
     "the list and the badge read the sick-leave turn from the pending steps",
   );
   assert.ok(
