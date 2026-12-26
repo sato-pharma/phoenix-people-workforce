@@ -2212,10 +2212,12 @@ try {
       child.stdin?.end();
     });
   // A read that FAILED is asked again, inside a window that keeps the whole hook under its own limit
-  // (lib/gh-retry.mjs). `retry: false` is for a read with a fallback of its own.
+  // (lib/gh-retry.mjs). Only for C21 and C22, which refuse a merge they cannot read. C10's and C13's reads
+  // let it through, and protection has a fallback of its own: each of those is asked once.
+  const RETRY = { retry: true };
   const ghStartedAt = Date.now();
   const ghReads = new Map();
-  const ghRead = (args, { retry = true } = {}) => {
+  const ghRead = (args, { retry = false } = {}) => {
     const key = JSON.stringify(args);
     if (!ghReads.has(key)) {
       const read = retry
@@ -2229,9 +2231,8 @@ try {
   const SAFE_REPO = /^[\w.-]+\/[\w.-]+$/;
   // Speculative: every PR here targets `main`. C21 asks for its PR's real base and gets this same read
   // when the base is `main`; C10 always asks for `main`.
-  // Not retried: it answers 403 on the free plan, and AGENTS.md's declaration stands in for it.
   const protectionRead = (repo, base = 'main') =>
-    ghRead(['api', `repos/${repo}/branches/${base}/protection/required_status_checks`, '--jq', '.contexts'], { retry: false });
+    ghRead(['api', `repos/${repo}/branches/${base}/protection/required_status_checks`, '--jq', '.contexts']);
 
   // C21 — a merge of a PR whose checks are RED, STILL RUNNING or NOT REPORTED on its head commit is
   // refused (2026-11-04, the owner's "make all the CI safe and fast in all repos, all sessions").
@@ -2294,18 +2295,18 @@ try {
     const { prNumber, namedRepo } = merge;
     const phoenixNamed = namedRepo === PHOENIX_REPO.toLowerCase();
     if (!redMergeStoodDown) {
-      if (namedRepo === null) ghRead(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+      if (namedRepo === null) ghRead(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], RETRY);
       else {
         const repoArg = phoenixNamed ? PHOENIX_REPO : namedRepo;
         if (SAFE_REPO.test(repoArg)) {
-          ghRead(['pr', 'view', ...(prNumber ? [prNumber] : []), '--json', 'headRefOid,baseRefName', '--repo', repoArg]);
+          ghRead(['pr', 'view', ...(prNumber ? [prNumber] : []), '--json', 'headRefOid,baseRefName', '--repo', repoArg], RETRY);
           protectionRead(repoArg);
         }
       }
     }
     // C22's file list, for a numbered Phoenix merge it is about to judge.
     if (prNumber && (namedRepo === null || phoenixNamed) && !migrationMergeStoodDown) {
-      ghRead(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}/files?per_page=100`, '--paginate', '--jq', '.[]']);
+      ghRead(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}/files?per_page=100`, '--paginate', '--jq', '.[]'], RETRY);
     }
     const minFiles = Number(process.env.PHX_MERGE_MIN_FILES ?? 4);
     if (
@@ -2330,7 +2331,7 @@ try {
     // Not `async`: the in-process contract (tests/hook-dispatch.test.ts) refuses a module-level call to
     // a local async function that is not awaited on the spot, and C21 starts its reads before it awaits
     // them. Every one of them is awaited before the verdict below.
-    const gh = (args) => ghRead(args).then((out) => out.trim());
+    const gh = (args) => ghRead(args, RETRY).then((out) => out.trim());
     const standDown = String(input?.tool_name ?? '').toLowerCase().includes('powershell')
       ? '$env:PHX_RED_MERGE_OK=1; <the same command>'
       : 'PHX_RED_MERGE_OK=1 <the same command>';
@@ -2431,7 +2432,7 @@ try {
   if (merge && !migrationMergeStoodDown) {
     let prNumber = merge.prNumber;
     const namedRepo = merge.namedRepo;
-    const gh = (args) => ghRead(args).then((out) => out.trim());
+    const gh = (args) => ghRead(args, RETRY).then((out) => out.trim());
     const standDown = String(input?.tool_name ?? '').toLowerCase().includes('powershell')
       ? '$env:PHX_MIGRATION_MERGE_OK=1; <the same command>'
       : 'PHX_MIGRATION_MERGE_OK=1 <the same command>';

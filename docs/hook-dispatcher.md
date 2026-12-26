@@ -390,8 +390,8 @@ One lost read refused the merge 73 times in a week, on 46 PRs that all merged la
 `ghRead` now goes through `readWithRetry` (`.claude/hooks/lib/gh-retry.mjs`): up to three tries, 1 s and
 3 s apart, none starting or running past 25 s from the first read. 🔴 Never widen that window without counting
 the reads after it: the hook has 90 s, and one that runs out lets the merge through. An answer is never asked
-again, nor is a failure that is itself an answer (no access, not found, no quota), nor protection, which has
-its own fallback. Still fails closed. Pinned by `retryCases` and `retryWindowCases` in
+again, nor is a failure that is itself an answer (no access, not found, no quota). Only C21's and C22's reads
+are retried: C10 and C13 let a merge through when they cannot read, and protection has a fallback of its own. Still fails closed. Pinned by `retryCases` and `retryWindowCases` in
 `tests/merge-checks-guard.test.ts`; the user-level `merge-checks-guard.mjs` carries the same retry.
 
 ## bash-guard C22 — a merge waits for its migration to be on production

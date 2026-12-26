@@ -18,11 +18,10 @@ import os from "node:os";
 import path from "node:path";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
-const FLAGS = ["--session", "--days", "--only", "--max", "--full"];
 refuseUnknownFlags({
   name: "chat-search",
   entry: import.meta.url,
-  known: FLAGS,
+  known: ["--session", "--days", "--only", "--max", "--full"],
   hints: ['node scripts/chat-search.mjs "<words>" ["<more words>"] [--session <id>] [--days 7] [--only you,claude,call,result] [--max 40] [--full]'],
 });
 
