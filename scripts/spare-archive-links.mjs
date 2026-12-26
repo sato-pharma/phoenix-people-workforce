@@ -111,6 +111,9 @@ async function spare(job, lines, minutes) {
 }
 const link = async (root, asks, minutes = 30) => (asks.length ? JSON.parse((await spare({ do: 'link', root }, asks, minutes))[0]) : { made: 0, already: 0, saved: 0, waiting: 0, different: 0, failed: 0, notes: [] });
 
+// Password and key files never go to the spare (spare-passwords.exclude is the same rule for rclone).
+const SECRET = /^\.env|\.(pem|key|p12|pfx|jks|keystore|ppk|kdbx)$|(password|credential|secret).*\.(txt|csv|json)$/i;
+
 // Files with more than one name here: [[{ name, size, time }, ...], ...]
 function groupsHere(root) {
   const seen = new Map();
@@ -119,7 +122,7 @@ function groupsHere(root) {
       const p = path.join(dir, e.name), name = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) { walk(p, name); continue; }
       // Excel's lock files are never copied; names with these signs are written differently by rclone, so they are left to it.
-      if (!e.isFile() || e.name.startsWith('~$') || /[\uFF01-\uFF5E\u2400-\u2426]/.test(name)) continue;
+      if (!e.isFile() || e.name.startsWith('~$') || SECRET.test(e.name) || /[\uFF01-\uFF5E\u2400-\u2426]/.test(name)) continue;
       let s; try { s = fs.statSync(p, { bigint: true }); } catch { continue; }
       if (s.nlink < 2n || s.size === 0n) continue;
       if (!seen.has(s.ino)) seen.set(s.ino, []);

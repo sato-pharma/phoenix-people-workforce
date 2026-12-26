@@ -36,3 +36,5 @@ const now = Date.now();
 show("before (25 Dec 00:00 to 26 Dec 12:00 Cairo)", await read(iso("2026-12-24T22:00Z"), iso("2026-12-26T10:00Z")));
 show("before, 26 Dec 09:00 to 12:00 only", await read(iso("2026-12-26T07:00Z"), iso("2026-12-26T10:00Z")));
 show("after (26 Dec from 13:00 Cairo)", await read(iso("2026-12-26T11:00Z"), iso(now)));
+// Like for like: the same three morning hours, the day of the change against the working day after it.
+if (now >= Date.parse("2026-12-27T10:00Z")) show("after, 27 Dec 09:00 to 12:00 only", await read(iso("2026-12-27T07:00Z"), iso("2026-12-27T10:00Z")));
