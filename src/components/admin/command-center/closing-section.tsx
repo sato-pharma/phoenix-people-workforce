@@ -40,7 +40,7 @@ export function ClosingSection({ published }: { published: PublishedClosingSales
             label={`${months.length} months against target`}
             months={months.map((row) => ({
               key: row.period,
-              name: monthName(row.period).slice(0, 3),
+              name: monthName(row.period),
               target: row.target,
               top: percent(row.value, row.target) ?? egpShort(row.value),
               value: row.value,
