@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { DISTRIBUTORS_WHOSE_CODE_IS_NOT_PROOF } from "../src/lib/customer-identity/suggestions.ts";
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
@@ -436,7 +436,31 @@ async function theHeldCopy() {
   assert.equal((code.match(/forgetPotentialSalesBasis\(\);/g) ?? []).length, 7, "saved, linked, coded, and the four administered moves");
 }
 
+// The Find button stood 4px above its search box (owner, 26 Dec 2026: "fix the Find button on Potential vs sales"):
+// the box is h-10 and the button was min-h-11. Heights are compared in Tailwind's own steps, 4px each.
+function theFindButton() {
+  const folder = new URL("../src/components/phoenix-crm/", import.meta.url);
+  const field = readFileSync(new URL("../src/components/ui/form-tokens.ts", import.meta.url), "utf8").match(/phxFieldClassName =\s*"h-(\d+) /);
+  const button = readFileSync(new URL("crm-button.tsx", folder), "utf8").match(/^ {2}field: "min-h-(\d+) px-4 py-2 text-sm sm:min-h-(\d+)",$/m);
+  assert.ok(field && button, "the field's height and the button's field size are both readable");
+  assert.equal(button[2], field[1], "from a tablet up, a button beside a field is exactly as tall as the field");
+  assert.equal(button[1], "11", "on a phone it has a row of its own and keeps a thumb's 44px");
+
+  // Every search row that puts its button beside the box, wherever it is drawn next.
+  const rows: string[] = [];
+  for (const name of readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".tsx"))) {
+    const source = readFileSync(new URL(name.replaceAll("\\", "/"), folder), "utf8");
+    for (const [form] of source.matchAll(/<form className="[^"]*sm:flex-row sm:items-end[\s\S]*?<\/form>/g)) {
+      const buttons = form.split("<CrmButton").slice(1);
+      rows.push(name);
+      assert.ok(buttons.length > 0 && buttons.every((text) => /^[\s\S]{0,400}?size="field"/.test(text)), `${name}: every button on the search row is size="field"`);
+    }
+  }
+  assert.ok(rows.includes("potential-sales-view.tsx") && rows.includes("potential-detailed.tsx"), `the two Find rows were read, found ${rows.join(", ")}`);
+}
+
 export async function runPhoenixCrmPotentialSalesTests() {
+  theFindButton();
   theTargetAndTheSplit();
   theCodes();
   thePharmacyStates();
