@@ -7,6 +7,7 @@ import { utcTaggedWallClock } from "@/lib/format/cairo-zone";
 import { dayRouteLine } from "@/lib/outstation/day-route-line";
 import {
   importGoogleLibrary,
+  type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
@@ -193,8 +194,8 @@ export function FieldWorkforceRouteMap({
   /** The map as last drawn, with its day line, for the road that arrives after it. */
   const [drawn, setDrawn] = useState<{
     dayLine: GooglePolylineHandle | null;
-    map: InstanceType<GoogleMapsApi["Map"]>;
-    Polyline: GoogleMapsApi["Polyline"];
+    map: GoogleMapHandle;
+    Polyline: NonNullable<GoogleMapsApi["Polyline"]>;
   } | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -344,7 +345,7 @@ export function FieldWorkforceRouteMap({
           });
           polylinesRef.current.push(dayLine);
         }
-        setDrawn({ Polyline: PolylineCtor, dayLine, map });
+        setDrawn(PolylineCtor ? { Polyline: PolylineCtor, dayLine, map } : null);
 
         const bounds = LatLngBoundsCtor ? new LatLngBoundsCtor() : null;
         linePath.forEach((point) => bounds?.extend(point));
@@ -367,9 +368,9 @@ export function FieldWorkforceRouteMap({
   useEffect(() => {
     const road = drawn && dayRoad ? decodePolyline(dayRoad) : [];
     if (!drawn || road.length < 2) return;
-    drawn.dayLine?.setMap?.(null);
+    drawn.dayLine?.setMap(null);
     const line = new drawn.Polyline({ map: drawn.map, path: road, strokeColor: "#334155", strokeOpacity: 0.85, strokeWeight: 4, zIndex: 2 });
-    return () => line.setMap?.(null);
+    return () => line.setMap(null);
   }, [dayRoad, drawn]);
 
   if (frame === "bare") {

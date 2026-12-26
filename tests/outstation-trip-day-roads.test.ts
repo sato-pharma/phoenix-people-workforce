@@ -74,5 +74,5 @@ export async function runOutstationTripDayRoadsTests() {
   assert.match(box, /Roads: \$\{credit\}/, "with the credit the licence asks for");
   assert.match(code("src/components/outstation/approvals-desk/desk-days.tsx"), /readingRoads \? \(\s*<span aria-busy="true"/, "the PDF of the page waits for the roads, so it prints the same map");
   const map = code("src/components/field-workforce-compliance/field-workforce-route-map.tsx");
-  assert.match(map, /drawn\.dayLine\?\.setMap\?\.\(null\);/, "the road takes the straight line's place, never both");
+  assert.match(map, /drawn\.dayLine\?\.setMap\(null\);/, "the road takes the straight line's place, never both");
 }
