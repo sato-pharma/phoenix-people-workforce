@@ -42,6 +42,7 @@ import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
 import { downloadPhoto } from "@/lib/phoenix-crm/server/photos";
 import { runPhoenixCrmSignboardSweep, type SignboardSweepResult } from "@/lib/phoenix-crm/server/signboard-sweep";
+import { saveSmallPhoto } from "@/lib/phoenix-crm/server/small-photos";
 import { runPhoenixCrmSilentSweep, type SilentSweepResult } from "@/lib/phoenix-crm/server/silent-detectors";
 import { runLostTimetableRereads, type LostTimetableRereadResult } from "@/lib/phoenix-crm/server/venue-timetable";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
@@ -234,6 +235,9 @@ export async function runPhoenixCrmPhotoSweep(options: { limit?: number; include
         const hashes = await hashBytes(bytes);
         sha256 = hashes.sha256;
         dhash = hashes.dhash;
+        // The list's small copy, from the bytes already in hand. It says nothing about the photo, so a copy
+        // that could not be made is not a failure of this row.
+        await saveSmallPhoto(candidate.photoPath, bytes);
       }
     } catch (error) {
       failure = String(error instanceof Error ? error.message : error).slice(0, 200);
