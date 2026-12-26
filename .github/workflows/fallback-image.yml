@@ -170,6 +170,7 @@ jobs:
           cp scripts/fallback-image-deploy.mjs "${RUNNER_TEMP}/fallback-tools/fallback-image-deploy.mjs"
           cp scripts/lib/refuse-arguments.mjs "${RUNNER_TEMP}/fallback-tools/lib/refuse-arguments.mjs"
           cp scripts/required-check-names.mjs "${RUNNER_TEMP}/fallback-tools/required-check-names.mjs"
+          cp infra/release-files/check-served-page-files.mjs "${RUNNER_TEMP}/fallback-tools/check-served-page-files.mjs"
 
       - name: Check out the commit to build
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -373,6 +374,23 @@ jobs:
           echo "::error::The new container does not serve the page file the previous one had."
           docker logs next-release 2>&1 | tail -60
           exit 1
+
+      # The Brotli copies on the real image (docs/deployment.md, "Smaller page files"): every page file is asked for
+      # twice, as gzip and as Brotli, and both must open to the same bytes and carry the same headers.
+      - name: Prove every smaller page file is the same file
+        run: |
+          set -euo pipefail
+          if ! docker cp smoke:/app/.next/static-br/index.json "${RUNNER_TEMP}/page-files.json"; then
+            if [ "${{ github.event_name }}" != "pull_request" ]; then
+              echo "This commit is from before the smaller page files; there is nothing to compare."
+              exit 0
+            fi
+            echo "::error::The image holds no list of smaller page files."
+            exit 1
+          fi
+          docker logs smoke 2>&1 | grep page_files_ready || true
+          node "${RUNNER_TEMP}/fallback-tools/check-served-page-files.mjs" http://127.0.0.1:8080 "${RUNNER_TEMP}/page-files.json" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Push the image to ghcr.io
         if: ${{ env.PUSH == 'true' }}

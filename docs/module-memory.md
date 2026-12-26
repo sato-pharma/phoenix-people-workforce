@@ -330,7 +330,7 @@ fold splits off is in its parent's group by itself.
 | `platform-design-tokens` — Platform — design tokens, the form kit and the square-edge look | `src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*` and 9 more |
 | `platform-observability` — Platform — structured logging, the error log and the audit trail's own persistence | `src/lib/observability/**` and 17 more |
 | `platform-system-audit` — Platform — the System Audit board, its daily message and the error screenshots | `src/lib/system-audit/**` and 7 more |
-| `platform-page-files` — Platform — a page file that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 5 more |
+| `platform-page-files` — Platform — the page files: how small they travel, and one that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 6 more |
 | `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 4 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
 | `phoenix-record` — The Phoenix record — the look of a PDF report Phoenix issues | `src/lib/pdf/phoenix-record/**` and 2 more |
