@@ -17,6 +17,7 @@
  * (BADGES_GAP_MS, 31 Oct 2026). Any other `src` keeps the original per-src fetch path.
  */
 
+import { systemAssets } from "@/config/system-settings";
 import {
   PULSE_RETURN_GAP_MS,
   pulseBadgesSnapshot,
@@ -161,7 +162,7 @@ function applyCount(src: string, newCount: number, overdue: boolean, unavailable
     } else if (Notification.permission === "granted") {
       new Notification("Action Center", {
         body: "New items are awaiting your approval.",
-        icon: "/brand/phoenix-notification-icon.png",
+        icon: systemAssets.notificationIcon,
       });
     }
   }

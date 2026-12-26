@@ -1,3 +1,5 @@
+import { systemAssets } from "@/config/system-settings";
+
 export type PushSendInput = {
   actionUrl?: string | null;
   externalId: string;
@@ -40,6 +42,14 @@ function resolvePushActionUrl(path: string) {
   if (!base) return path;
   if (/^https?:\/\//.test(path)) return path;
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+// The picture beside a phone or desktop push. OneSignal fetches it itself, so it goes only as a full
+// https address; without one the send leaves it out and OneSignal shows its dashboard's own picture.
+// An iPhone ignores it and shows Phoenix's Home Screen icon.
+function pushIconFields() {
+  const icon = resolvePushActionUrl(systemAssets.notificationIcon);
+  return icon.startsWith("https://") ? { chrome_web_icon: icon, firefox_icon: icon } : {};
 }
 
 function cleanPushText(value: string) {
@@ -119,6 +129,7 @@ export async function sendPushNotification(input: PushSendInput): Promise<PushSe
         contents: { en: message || title },
         headings: { en: title || "Phoenix Workforce" },
         include_external_user_ids: [input.externalId.trim()],
+        ...pushIconFields(),
         ...(input.actionUrl ? { url: resolvePushActionUrl(input.actionUrl) } : {}),
       }),
       headers: {
