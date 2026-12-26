@@ -105,7 +105,7 @@ export function MarketingPharmacyCodeSuggestionsPanel() {
                 <bdi>{shop.name}</bdi>
               </p>
               <p className="break-words text-xs tabular-nums text-slate-700">{`${shopLabel(shop)}${shop.brickName ? ` · ${shop.brickName}` : ""}`}</p>
-              {shop.address ? <p className="break-words text-xs text-slate-500" dir="auto">{shop.address}</p> : null}
+              {shop.address ? <p className="break-words text-xs text-slate-500"><bdi>{shop.address}</bdi></p> : null}
               <p className="break-words text-xs text-slate-500">{`Why: ${shop.reasons.join(", ")}.`}</p>
               {shop.heldBy ? (
                 <p className="break-words text-xs font-semibold text-amber-800">
@@ -129,12 +129,12 @@ export function MarketingPharmacyCodeSuggestionsPanel() {
     );
   }
 
-  const photo = (row: CodeSuggestionRow) =>
+  const photo = (row: CodeSuggestionRow, size: string) =>
     row.photo ? (
       <ZoomablePhoto
         alt={`Photo of ${row.pharmacyName}`}
         caption={`${row.pharmacyName} · ${cairoDate(row.photo.capturedAt)}`}
-        className="h-28 w-full max-w-44 bg-slate-50 object-contain"
+        className={`${size} bg-slate-50 object-contain`}
         lazy
         src={row.photo.signedUrl}
       />
@@ -153,7 +153,7 @@ export function MarketingPharmacyCodeSuggestionsPanel() {
 
   return (
     <PortalSection
-      actions={page ? <Badge variant="neutral">{`${page.suggestions.length} to confirm`}</Badge> : null}
+      actions={page ? <Badge className="shrink-0 whitespace-nowrap" variant="neutral">{`${page.suggestions.length} to confirm`}</Badge> : null}
       description="A rep typed these codes and no distributor's list holds them, so their sales are not counted. Phoenix looked for the pharmacy by its name, the typed number and the place, and changes nothing until you press."
       eyebrow="Marketing Control"
       title="Typed codes and the pharmacy they were meant for"
@@ -184,7 +184,7 @@ export function MarketingPharmacyCodeSuggestionsPanel() {
                     { label: "Doctor", value: row.doctors.length > 0 ? <bdi>{row.doctors.join("، ")}</bdi> : "None recorded" },
                   ]}
                 />
-                <div className="mt-3">{photo(row)}</div>
+                <div className="mt-3">{photo(row, "h-64 w-48")}</div>
                 <div className="mt-3 text-sm">{shops(row)}</div>
               </PortalRecordCard>
             )}
@@ -224,7 +224,7 @@ export function MarketingPharmacyCodeSuggestionsPanel() {
                         ) : null}
                         <span className="mt-2 block">{fit(row)}</span>
                       </td>
-                      <td className="px-3 py-3">{photo(row)}</td>
+                      <td className="px-3 py-3">{photo(row, "h-40 w-full max-w-32")}</td>
                       <td className="px-3 py-3">{shops(row)}</td>
                       <td className="px-3 py-3 text-right">{leaveButton(row)}</td>
                     </tr>
