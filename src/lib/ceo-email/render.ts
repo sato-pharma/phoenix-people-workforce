@@ -246,7 +246,7 @@ export function renderCeoEmail(content: CeoEmailContent): { html: string; text: 
     `${escapeHtml(footnote)}</div></td></tr>`;
 
   const documentBlock =
-    '<tr><td class="ceo-pad" style="padding:30px 34px 30px 34px">' +
+    '<tr><td class="ceo-pad" style="padding:22px 18px;mso-padding-alt:30px 34px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ' +
     `style="width:100%;border-collapse:collapse;${MSO_TABLE_RESET}">` +
     masthead +
@@ -263,18 +263,24 @@ export function renderCeoEmail(content: CeoEmailContent): { html: string; text: 
     footer +
     "</table></td></tr>";
 
-  // The only stylesheet in the message, and nothing depends on it: a client that discards it gets
-  // the 640px layout it would have got anyway. It exists so a phone gets its gutter back.
+  // The only stylesheet in the message, and nothing depends on it: a client that discards it still
+  // gets a letter that fits its screen.
+  //
+  // 🔴 The frame's own spaces are the other way round (2026-12-26): inline is the PHONE's, and the
+  // computer's come back here, because the Gmail app on a mailbox that is not Google's drops this
+  // whole sheet and keeps only what is inline. Old Outlook has the computer's in `mso-padding-alt`.
   const responsiveCss =
+    "@media only screen and (min-width:621px){" +
+    ".ceo-shell{padding:36px 24px !important}" +
+    ".ceo-pad{padding:30px 34px !important}" +
+    ".sato-message wbr{display:none !important}" +
+    ".sato-cell{padding:8px 11px !important;font-size:15px !important;line-height:22px !important}}" +
     "@media only screen and (max-width:620px){" +
-    ".ceo-shell{padding:20px 12px !important}" +
-    ".ceo-pad{padding:22px 18px !important}" +
     ".ceo-title{font-size:21px !important;line-height:29px !important}" +
     ".ceo-kicker{letter-spacing:1.4px !important}" +
     ".ceo-std{letter-spacing:0 !important}" +
     ".ceo-prov{display:block !important;width:100% !important;text-align:left !important;" +
-    "padding:0 0 14px 0 !important}" +
-    ".sato-cell{padding:6px 7px !important;font-size:14px !important;line-height:20px !important}}";
+    "padding:0 0 14px 0 !important}}";
 
   const html =
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
@@ -287,7 +293,7 @@ export function renderCeoEmail(content: CeoEmailContent): { html: string; text: 
     preheader() +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ' +
     `style="width:100%;border-collapse:collapse;${MSO_TABLE_RESET};background:#ffffff">` +
-    '<tr><td align="center" class="ceo-shell" style="padding:36px 24px">' +
+    '<tr><td align="center" class="ceo-shell" style="padding:20px 12px;mso-padding-alt:36px 24px">' +
     `<table role="presentation" width="${MAX_WIDTH}" cellpadding="0" cellspacing="0" border="0" ` +
     `style="width:100%;max-width:${MAX_WIDTH}px;border-collapse:collapse;${MSO_TABLE_RESET};` +
     `font-family:${FONT_STACK};color:${HOUSE_COLORS.body}">` +

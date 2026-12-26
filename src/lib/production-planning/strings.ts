@@ -1242,7 +1242,6 @@ export const PRODUCTION_PLANNING_EMAIL_EN = {
   colCover: "COVER",
   colExpiryDate: "EXPIRY DATE",
   colHeld: "HELD NOW",
-  colLocation: "HELD AT",
   colMaterial: "MATERIAL",
   colPerRun: "NEEDED PER RUN",
   colQtyHeld: "QUANTITY HELD",
@@ -1295,8 +1294,8 @@ export const EXPIRY_EMAIL_COLUMNS: readonly ProductionPlanningEmailColumn[] = [
   { label: PRODUCTION_PLANNING_EMAIL_EN.colMaterial },
   { label: PRODUCTION_PLANNING_EMAIL_EN.colExpiryDate },
   { align: "right", label: PRODUCTION_PLANNING_EMAIL_EN.colTimeLeft },
+  // Where it is held stands under the quantity: a fifth column ran 24 px off a phone in every mail app.
   { align: "right", label: PRODUCTION_PLANNING_EMAIL_EN.colQtyHeld },
-  { label: PRODUCTION_PLANNING_EMAIL_EN.colLocation },
 ];
 
 /** How loudly a row is coloured. Out of stock is the only one that cannot wait for the next run. */
@@ -1724,8 +1723,7 @@ export function buildExpiryEmailRow(parts: {
     { note: parts.severityLabel, text: parts.materialName, tone: parts.tone },
     { text: parts.expiryDate },
     { text: parts.daysNote },
-    { text: unit === "" ? parts.heldText : `${parts.heldText} ${unit}` },
-    { text: parts.locationName },
+    { sub: parts.locationName, text: unit === "" ? parts.heldText : `${parts.heldText} ${unit}` },
   ];
 }
 
