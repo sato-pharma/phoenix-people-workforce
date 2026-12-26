@@ -179,7 +179,7 @@ export type NavigationSectionItem = {
    * shortcuts carry his exact wording here (27 Nov 2026).
    */
   fullLabel?: string;
-  navBadge?: "direct-orders-needs-action" | "direct-orders-approvals-pending" | "direct-orders-unbooked" | "approvals-hub-pending" | "vacation-approvals-pending" | "excuse-approvals-pending" | "plan-approvals-pending" | "marketing-approvals-pending" | "market-awareness-approvals-pending" | "calendar-disputes-pending" | "deduction-disputes-pending" | "place-checks-pending" | "sfe-recommended-checks-pending" | "camera-reviews-pending" | "recorded-visits-pending" | "owner-list-adds" | "owner-double-visit-requests" | "owner-visit-asks" | "owner-probation" | "owner-contract-renewals" | "owner-held-emails";
+  navBadge?: "direct-orders-needs-action" | "direct-orders-approvals-pending" | "direct-orders-unbooked" | "approvals-hub-pending" | "vacation-approvals-pending" | "excuse-approvals-pending" | "plan-approvals-pending" | "marketing-approvals-pending" | "market-awareness-approvals-pending" | "calendar-disputes-pending" | "deduction-disputes-pending" | "place-checks-pending" | "sfe-recommended-checks-pending" | "camera-reviews-pending" | "recorded-visits-pending" | "owner-list-adds" | "owner-double-visit-requests" | "owner-visit-asks" | "owner-probation" | "owner-contract-renewals" | "owner-held-emails" | "owner-request-holds";
 };
 
 export type NavigationSection = {
@@ -702,6 +702,9 @@ export const adminNavigationSectionSeeds = [
       // unbooked half is a booking duty, not an approval, and it is the Finance Manager's only
       // chaser — so it stays on the workspace row and does not follow the module name in here.
       { href: "/admin/direct-orders?view=needs-action", icon: ReceiptText, label: "D.Orders Approvals", permissions: [{ resource: "direct_orders", action: "read" }], navBadge: "direct-orders-approvals-pending" },
+      // ON HOLD (owner, 2026-12-26): marketing requests and direct orders whose customer a rep used a fake
+      // location on. Nobody decides one until he releases it or cancels it, so the row is his alone.
+      { href: "/admin/approvals/on-hold", icon: PauseCircle, label: "On Hold", fullLabel: "Requests on hold for a fake location", roles: ["Super Admin"], navBadge: "owner-request-holds" },
       // MARKETING INBOX and AWARENESS APPROVALS moved out of "Marketing Workspace" with their
       // gates and badges unchanged — same roles, same permissions, same badge kinds, so nobody
       // gains or loses a route. Both keep their measured labels: "Marketing Inbox" was shortened to

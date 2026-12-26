@@ -68,6 +68,7 @@ import {
 import { resolveSubmittedCampaignId } from "@/lib/direct-orders/campaign-link";
 import { pingDirectOrderSheet } from "@/lib/direct-orders/sheet-webhook";
 import { afterResponse } from "@/lib/http/after-response";
+import { assertNotOnHold, heldForAdministrator, isOnHoldError, loadRequestHold, onHoldError, requestsOnHold, tellAdministratorOfHolds } from "@/lib/approvals/fake-location-holds";
 import { invalidateFinanceDashboardCache } from "@/lib/dashboard/invalidation";
 import { loadOffsetTotalForOrder } from "@/lib/direct-orders/marketing-offset-service";
 import {
@@ -355,6 +356,9 @@ async function ccRecipients(): Promise<string[]> {
   return [...sfe, ...admins];
 }
 
+/** The notices that ask an approver to act. On an order the administrator holds, he is told and nobody else is asked. */
+const ASKS_AN_APPROVER = new Set(["submitted", "resubmitted", "approve", "released", "revived", "approval_rung_repaired"]);
+
 async function notifyDirectOrder(input: {
   recipients: Array<string | null | undefined>;
   title: string;
@@ -406,6 +410,10 @@ async function notifyDirectOrder(input: {
     ).values(),
   );
   if (recipientHrIds.length === 0) return;
+  if (ASKS_AN_APPROVER.has(input.eventType) && (await heldForAdministrator("direct_order", input.requestId).catch(() => false))) {
+    await tellAdministratorOfHolds();
+    return;
+  }
   // createSystemNotificationForRecipients consolidates email into ONE To/Cc envelope and
   // suffixes the idempotency key per recipient itself — looping createSystemNotification here
   // is exactly the per-recipient-copies bug it was built to close (2026-07-22).
@@ -2698,6 +2706,43 @@ export async function cancelHeldDirectOrder(
 
   pingDirectOrderSheet("held_cancelled");
   return { requestId: detail.request.id, status: "cancelled" };
+}
+
+/**
+ * The administrator answered an order he had on hold (fake-location-hold-decision.ts). Released: whoever holds its current
+ * step is told it waits for him. Cancelled: the requester is told, and never why.
+ */
+export async function announceDirectOrderAfterHold(requestId: string, outcome: "released" | "cancelled"): Promise<void> {
+  pingDirectOrderSheet(outcome === "released" ? "hold_released" : "hold_cancelled");
+  const { data, error } = await getSupabaseAdmin().from("direct_order_requests").select("*").eq("id", requestId).maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  const request = mapRequestRow(data as Record<string, unknown>);
+  const [resolveName, pharmacies] = await Promise.all([nameLookup(), loadPharmaciesByIds([request.pharmacyId])]);
+  const context = await buildNotifyContext(request, resolveName(request.requesterHrId) ?? request.requesterHrId, pharmacies.get(request.pharmacyId) ?? null);
+  const about = { metrics: buildDirectOrderNotificationMetrics(context), requestId, subjectHrId: request.requesterHrId };
+  if (outcome === "cancelled") {
+    await notifyDirectOrder({
+      ...about,
+      channels: ["in_app", "telegram", "push"],
+      eventType: "cancelled",
+      message: `${buildDirectOrderNotificationLine(context)} It was cancelled by the administrator.`,
+      recipients: [request.requesterHrId],
+      title: "Direct order cancelled",
+    });
+    return;
+  }
+  const step = resolveActiveStep(await loadSteps(requestId));
+  if (!step) return;
+  await notifyDirectOrder({
+    ...about,
+    eventType: "released",
+    // An order can be held and released more than once, and each release is news.
+    idempotencySuffix: new Date().toISOString(),
+    message: `${buildDirectOrderNotificationLine(context)} It is back in approval and waits for you.`,
+    recipients: step.kind === "role" && step.role ? await hrIdsForRole(step.role) : [step.approverHrId],
+    title: "Direct order awaiting your approval",
+  });
 }
 
 // ── The Held Desk (spec C3) ───────────────────────────────────────────────────
@@ -5094,6 +5139,8 @@ export async function decideDirectOrder(
   if (!isSuperAdmin && !isAssigned) {
     badRequest("Only the current assigned approver can act on this request.");
   }
+  // Refused for the Super Admin too: he releases it or cancels it, and never answers it from a step.
+  await assertNotOnHold("direct_order", request.id);
 
   const comment = input.comment?.trim() || null;
   if ((input.decision === "reject" || input.decision === "return") && !comment) {
@@ -5174,7 +5221,7 @@ export async function decideDirectOrder(
     p_now: now.toISOString(),
     p_sales_month: salesMonth,
   });
-  if (rpcError) throw rpcError;
+  if (rpcError) throw isOnHoldError(rpcError) ? onHoldError() : rpcError;
   const result = mapRequestRow((Array.isArray(updated) ? updated[0] : updated) as Record<string, unknown>);
   // The finance landing counts awaiting and approved orders; this decision just moved one.
   invalidateFinanceDashboardCache("direct order decided");
@@ -6069,7 +6116,9 @@ export async function getDirectOrderWorkspaceData(
         return heldRequests;
       })();
 
-  const [pending, historyRequests, heldRequests] = await Promise.all([pendingRead, historyRead, heldRead]);
+  const [allPending, historyRequests, heldRequests, onHold] = await Promise.all([pendingRead, historyRead, heldRead, requestsOnHold("direct_order")]);
+  // One on hold with the administrator asks nobody here for anything: he answers it on the On Hold page.
+  const pending = allPending.filter((request) => !onHold.has(request.id));
 
   const allRequests = [...pending, ...historyRequests, ...heldRequests];
   // Five independent reads — none consumes another's result — batched together instead of run
@@ -6167,7 +6216,10 @@ export async function countDirectOrderAwaitingFast(access: AccessContext): Promi
     .eq("status", "pending_approval");
   if (pendingError) throw pendingError;
 
-  const ids = ((pendingRows ?? []) as Array<{ id: string }>).map((row) => String(row.id));
+  const pendingIds = ((pendingRows ?? []) as Array<{ id: string }>).map((row) => String(row.id));
+  if (pendingIds.length === 0) return 0;
+  const onHold = await requestsOnHold("direct_order");
+  const ids = pendingIds.filter((id) => !onHold.has(id));
   if (ids.length === 0) return 0;
 
   // Same 100-id batching as loadStepsForRequests, and for the same reason: PostgREST folds every
@@ -6902,6 +6954,7 @@ export async function getDirectOrderApprovalDetail(
     collections,
     possibleDistributorMatches,
     { photoTerritory, photoPinUnresolved },
+    fakeLocationHold,
   ] = await Promise.all([
     namesRead,
     pharmacyRead,
@@ -6974,6 +7027,8 @@ export async function getDirectOrderApprovalDetail(
     // panel can never disagree with the words printed on the photo. Read from the raw row — the
     // adjudicator-facing note is stripped for some viewers, the coordinates are not that note.
     evidenceRead.then((evidence) => resolveDirectOrderPhotoTerritory(evidence)),
+    // On hold with the administrator: the band, with why for him alone. Never throws.
+    loadRequestHold(access, "direct_order", request.id),
   ]);
   const collectionHistory: DirectOrderApprovalDetail["collectionHistory"] = collections.map((entry) => ({
     ...entry,
@@ -6981,7 +7036,7 @@ export async function getDirectOrderApprovalDetail(
   }));
   const priceRow = productPrices.data as { pharmacy_price?: number | null; public_price?: number | null } | null;
   const active = resolveActiveStep(steps);
-  const canAct = request.status === "pending_approval" && viewerCanActOnStep(access, active);
+  const canAct = request.status === "pending_approval" && fakeLocationHold === null && viewerCanActOnStep(access, active);
   const bonusOverCap = isRequestOverCap(request, caps);
   // Derived from the chain that was actually built, plus the role AS STORED ON THE REQUEST — never
   // from today's org. The two live cases were built while their manager did not yet exist, and
@@ -7141,6 +7196,7 @@ export async function getDirectOrderApprovalDetail(
     pharmacyFieldEvidenceGap,
     venueValidationPhotos,
     samePharmacyMarketingRequests,
+    fakeLocationHold,
     orderInvoice,
     invoiceExpected,
     canAttachInvoice,

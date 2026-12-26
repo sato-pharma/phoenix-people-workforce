@@ -202,6 +202,11 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "marketing_requests.request_assigned": { channels: ["in_app", "email", "telegram", "push"], priority: "high", recipientStrategy: ["assigned_approver", "cc"], telegramAllowed: true },
   "marketing_requests.request_completed": { channels: ["in_app", "email", "telegram", "push"], recipientStrategy: ["request_owner", "workflow_step_approver"], telegramAllowed: true },
   "marketing_requests.request_rejected": { channels: ["in_app", "email", "telegram", "push"], priority: "high", recipientStrategy: ["request_owner"], telegramAllowed: true },
+  // On hold for a fake location on its customer (owner, 26 Dec 2026): to the Super Admin alone, who releases or cancels it.
+  // The requester is told only that it was cancelled. Neither by email.
+  "direct_orders.request_on_hold": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  "marketing_requests.request_on_hold": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  "marketing_requests.request_cancelled": { channels: ["in_app", "telegram", "push"], priority: "high", recipientStrategy: ["request_owner"], telegramAllowed: true },
   "marketing_requests.request_returned": { channels: ["in_app", "email", "telegram", "push"], priority: "high", recipientStrategy: ["request_owner"], telegramAllowed: true },
   // Goes to the REQUESTER as a submission confirmation, not the approver. createMarketingRequestDraft
   // emits request_assigned (recipientStrategy: assigned_approver + cc) immediately before this one,
@@ -271,7 +276,7 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // A capture refused for a fake location (owner, 25 Dec 2026: "SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL
   // DETAILS"): to the Super Admin alone, and the one notice of this module that emails
   // (PHOENIX_CRM_EMAIL_EVENT_TYPES).
-  "phoenix_crm.fake_location_refused": { actionUrlRequired: true, channels: ["in_app", "email", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  "phoenix_crm.fake_location_refused": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "telegram", "push", "email"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
   // The same refusal, to the managers above (owner, 26 Dec 2026): the direct manager from the second try, the National
   // Sales Manager from the third. Never by email.
   "phoenix_crm.suspicious_visit": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },

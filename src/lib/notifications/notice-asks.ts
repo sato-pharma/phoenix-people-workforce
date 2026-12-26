@@ -26,7 +26,7 @@ export type NoticeFacts = {
 export type NoticeReader = { hrId: string; role: string; today: string };
 
 /** What to look up to know whether the notice still asks. */
-export type OpenRequest = { id: string; source: "direct_order" | "leave" | "list_request" | "marketing" | "plan_edit" | "rep_plan" };
+export type OpenRequest = { id: string; source: "direct_order" | "leave" | "list_request" | "marketing" | "plan_edit" | "rep_plan" | "request_hold" };
 
 export type NoticeAsk =
   | { asks: false }
@@ -60,6 +60,8 @@ const LEAVE: Rule = { open: field("leave", "requestId") };
 const MARKETING: Rule = { open: keyId("marketing") };
 const DIRECT_ORDER: Rule = { open: field("direct_order", "directOrderId") };
 const LIST_REQUEST: Rule = { open: keyId("list_request") };
+/** On hold for a fake location: it asks the administrator until he releases it or cancels it. */
+const REQUEST_HOLD: Rule = { open: keyId("request_hold") };
 
 /** module → the types that ask, each with how. */
 const ASKING: Record<string, Record<string, Rule>> = {
@@ -83,6 +85,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     receipt_due_reminder: UNTIL_OPENED,
     receipt_late_reminder: UNTIL_OPENED,
     released: DIRECT_ORDER,
+    request_on_hold: REQUEST_HOLD,
     resubmitted: DIRECT_ORDER,
     return: DIRECT_ORDER,
     reversal_submitted: DIRECT_ORDER,
@@ -113,6 +116,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     invoice_overdue: UNTIL_OPENED,
     overdue_reminder: MARKETING,
     request_assigned: MARKETING,
+    request_on_hold: REQUEST_HOLD,
     request_returned: MARKETING,
   },
   needs_you: { needs_you_daily_digest: UNTIL_OPENED, needs_you_weekly_digest: UNTIL_OPENED },

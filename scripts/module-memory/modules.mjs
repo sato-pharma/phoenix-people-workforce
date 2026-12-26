@@ -825,6 +825,22 @@ const HAND_MODULES = [
     keywords: ["refused reading", "refused readings", "blocked permission", "location blocked", "camera blocked", "off listing", "off_listing", "rough location", "impossible travel", "impossible location", "stuck rep", "far-visit hold", "held for SFE", "far visits held", "refused attempt", "far-visit week"],
     tables: ["phoenix_crm_refused_readings", "phoenix_crm_far_visit_holds"],
   },
+  // Owner, 26 Dec 2026. It belongs to two request modules and to approvals, and none of the three would load it for the others.
+  {
+    id: "fake-location-holds",
+    title: "Requests on hold for a fake location",
+    scope: "The marketing requests and direct orders the administrator holds because a rep used a fake location on their customer: what holds one, who is told why, Release and Cancel, and every queue that leaves a held one out.",
+    globs: [
+      "src/lib/approvals/fake-location-hold*.ts",
+      "src/lib/finance/requests-on-hold.ts",
+      "src/components/approvals-hub/fake-location-hold-band.tsx",
+      "app/**/approvals/on-hold/**",
+      "supabase/migrations/*fake_location_request_holds*",
+      "tests/fake-location-holds*",
+    ],
+    keywords: ["fake location hold", "request on hold", "requests on hold", "on hold page", "held for a fake location"],
+    tables: ["fake_location_request_holds"],
+  },
   // 🔴 SPLIT, 2026-10-26: the signed-out 401 rule took `phoenix-crm`'s pointer to 4,031, over the 4,000
   // margin. What a Phoenix CRM request hands the screen is one family — the value it returns, the sentence a
   // refusal reads as, the Try again a dropped connection leaves, the 401 an ended sign-in answers — and none of

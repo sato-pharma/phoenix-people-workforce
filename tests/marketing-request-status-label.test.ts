@@ -70,7 +70,7 @@ export function runMarketingRequestStatusLabelTests() {
 
   const serviceSource = readFileSync("src/lib/marketing-requests/case-file-service.ts", "utf8");
   assert.ok(
-    serviceSource.includes("statusLabel: marketingRequestStatusLabel({"),
+    serviceSource.includes("statusLabel: hold ? ON_HOLD : marketingRequestStatusLabel({"),
     "the case file service must compute the label server-side, so every viewer sees the same words",
   );
 }

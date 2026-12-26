@@ -261,6 +261,8 @@ export function runApprovalsHubSeparateInboxesTests() {
     "/admin/approvals/plan",
     "/admin/outstation/expense-approvals",
     "/admin/direct-orders?view=needs-action",
+    // Owner, 26 Dec 2026: held for a fake location on the customer, his alone to release or cancel.
+    "/admin/approvals/on-hold",
     "/admin/marketing-requests/inbox",
     "/admin/market-awareness/inbox",
     "/admin/approvals-hub",

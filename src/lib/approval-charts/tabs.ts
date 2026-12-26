@@ -27,6 +27,7 @@ export const APPROVAL_CHART_TAB = {
   marketing: "Marketing approvals",
   marketing_functions: "Marketing functions approvals",
   offers: "Offer approvals",
+  on_hold: "On hold approvals",
   payroll: "Payroll approvals",
   payroll_batch: "Payroll approvals",
   pharmacy_links: "Mapping approvals",

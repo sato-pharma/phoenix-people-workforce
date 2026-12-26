@@ -42,7 +42,7 @@ const asAccess = (role: string) => ({ role, hrId: "B-10", loginId: "test", scope
 export async function runOwnerQueueShortcutsTests() {
   // ── 1. counts, unavailable, refusals ────────────────────────────────────────────────────────────────
   {
-    const counts = [27, 4, 1, 3, 1, 0];
+    const counts = [27, 4, 1, 3, 1, 0, 2];
     const readers = Object.fromEntries(OWNER_QUEUE_KEYS.map((key, index) => [key, async () => counts[index]])) as unknown as Parameters<typeof loadOwnerQueueBadges>[1];
     const badges = await loadOwnerQueueBadges(asAccess("Super Admin"), readers);
     OWNER_QUEUE_KEYS.forEach((key, index) => assert.deepEqual(badges[key], { count: counts[index] }, `1a: ${key} carries its reader's count`));
@@ -69,7 +69,7 @@ export async function runOwnerQueueShortcutsTests() {
   assert.deepEqual(
     Object.values(OWNER_QUEUE_SLOT_BY_NAME).sort(),
     [...OWNER_QUEUE_KEYS].sort(),
-    "1c: the route's ?queue= names cover exactly the six slots",
+    "1c: the route's ?queue= names cover exactly the slots",
   );
 
   // ── 2. nobody else pays a read ───────────────────────────────────────────────────────────────────────
@@ -124,7 +124,9 @@ export async function runOwnerQueueShortcutsTests() {
   const band = adminNavigationSections.find((section) => section.id === "owner-queues");
   assert.ok(band, "4: the owner-queues band exists");
   assert.deepEqual(band.items.map((item) => item.fullLabel), SIX_FULL_LABELS, "4: the six rows carry his exact words, in his order");
-  assert.equal(OWNER_QUEUE_KEYS.length, 6, "4: six slots, one a row");
+  const onHold = adminNavigationSections.flatMap((section) => section.items).filter((item) => item.navBadge === "owner-request-holds");
+  assert.deepEqual(onHold.map((item) => [item.href, item.label, item.roles, item.permissions]), [["/admin/approvals/on-hold", "On Hold", ["Super Admin"], undefined]], "4: On Hold is one row, the Super Admin's alone, and carries its own count");
+  assert.equal(OWNER_QUEUE_KEYS.length, band.items.length + onHold.length, "4: one slot a row: the six shortcuts and On Hold");
   assert.equal(band.items.some((item) => item.href.includes("far-visit-holds")), false, "🔴 4: far visits are refused by default, so that page is no queue and carries no number");
   for (const item of band.items) {
     assert.deepEqual(item.roles, ["Super Admin"], `4: ${item.label} is the Super Admin's alone`);

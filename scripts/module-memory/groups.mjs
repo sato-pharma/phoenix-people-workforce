@@ -12,7 +12,7 @@ const ids = (/** @type {string} */ text) => text.trim().split(/\s+/);
 
 /** @type {ReadonlyArray<{ title: string, modules: ReadonlyArray<string> }>} */
 export const MODULE_GROUPS = [
-  { title: "People and the HR lifecycle", modules: ids("employees employees-hiring employees-history employee-360 probation resignations org approvals medical-insurance") },
+  { title: "People and the HR lifecycle", modules: ids("employees employees-hiring employees-history employee-360 probation resignations org approvals fake-location-holds medical-insurance") },
   { title: "Time off, attendance and calendars", modules: ids("time-off leave-balance national-holidays private-calendar company-activity-report") },
   {
     title: "Payroll, incentives and expenses",

@@ -162,6 +162,9 @@ export const needsYouSourceIds = [
   // Notifications — the same rows that screen lists (listExhaustedDurableEmails). The drain alarm sees
   // them for a week; this keeps each one on the board until it is sent again.
   "stopped-approval-emails",
+  // Added 2026-12-26. A marketing request or a direct order on hold because a rep used a fake location on its customer
+  // (src/lib/approvals/fake-location-holds.ts). Every other queue leaves it out, so without this it would wait on no board.
+  "fake-location-holds",
   // Added 2026-11-03, after GitHub suspended the account on 2 Nov and no board said so. Three sources rather
   // than one, so one failed read cannot hide another or print a false all-clear (vendor-accounts-rules.ts).
   "vendor-github",
@@ -205,6 +208,7 @@ export const needsYouSourceLabels: Record<NeedsYouSourceId, string> = {
   "hire-handoff-gaps": "New hires whose hand-off did not finish",
   "deduction-disputes": "Deduction disputes waiting for a reply",
   "stopped-approval-emails": "Approval emails that stopped retrying",
+  "fake-location-holds": "Requests on hold for a fake location",
   "vendor-github": "The GitHub account",
   "vendor-whatsapp": "The WhatsApp account",
   "vendor-telegram": "The Telegram bot",
@@ -276,6 +280,7 @@ export const needsYouDestinations: Record<NeedsYouSourceId, { href: `/${string}`
   // Email Notifications, whose "Approval emails that did not send" list carries the "send again"
   // button for each one. The board links; it never re-queues anything itself.
   "stopped-approval-emails": { href: "/admin/email-notifications", screen: "Email Notifications" },
+  "fake-location-holds": { href: "/admin/approvals/on-hold", screen: "On Hold" },
   // An account is settled on the vendor's own site, and no Phoenix screen can do it. System Audit is where the
   // failed runs behind these rows are recorded, so that is where the board sends him to read more.
   "vendor-github": { href: "/admin/system-audit", screen: "System Audit" },

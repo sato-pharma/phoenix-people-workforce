@@ -73,7 +73,8 @@ type BatchKey =
   | "ownerVisitAsks"
   | "ownerProbation"
   | "ownerContractRenewals"
-  | "ownerHeldEmails";
+  | "ownerHeldEmails"
+  | "ownerRequestHolds";
 
 /** Maps each legacy per-src badge URL to its key in the batched response. */
 const BATCH_KEY_BY_SRC: Record<string, BatchKey> = {
@@ -119,6 +120,7 @@ const BATCH_KEY_BY_SRC: Record<string, BatchKey> = {
   "/api/approvals/owner-queues/pending-count?queue=probation": "ownerProbation",
   "/api/approvals/owner-queues/pending-count?queue=contract-renewals": "ownerContractRenewals",
   "/api/approvals/owner-queues/pending-count?queue=held-emails": "ownerHeldEmails",
+  "/api/approvals/owner-queues/pending-count?queue=request-holds": "ownerRequestHolds",
 };
 
 /**

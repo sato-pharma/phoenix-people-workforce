@@ -172,6 +172,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "direct_orders", eventType: "revived", label: "A held direct order came back into approval", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "expired", label: "A held direct order expired because its pharmacy was never validated", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "cancelled", label: "A direct order was cancelled", sentFrom: [DIRECT_ORDERS] },
+  { module: "direct_orders", eventType: "request_on_hold", label: "A direct order is on hold for you: a fake location was used on its customer", sentFrom: ["src/lib/approvals/fake-location-holds.ts"] },
   { module: "direct_orders", eventType: "reversal_submitted", label: "A direct order reversal is waiting for your approval", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "approval_rung_repaired", label: "A direct order is now waiting on you after its approver changed", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "direct_order_comment", label: "A new comment on a direct order", sentFrom: [DIRECT_ORDERS] },
@@ -257,6 +258,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "marketing_requests", eventType: "request_approved", label: "A marketing request was approved", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_rejected", label: "Your marketing request was rejected", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_returned", label: "Your marketing request was sent back for changes", sentFrom: [MARKETING_REQUESTS] },
+  { module: "marketing_requests", eventType: "request_on_hold", label: "A marketing request is on hold for you: a fake location was used on its customer", sentFrom: ["src/lib/approvals/fake-location-holds.ts"] },
+  { module: "marketing_requests", eventType: "request_cancelled", label: "Your marketing request was cancelled by the administrator", sentFrom: ["src/lib/approvals/fake-location-hold-decision.ts"] },
   // The daily SLA pass sends the more urgent of the two for each request (mostUrgentMarketingSla).
   { module: "marketing_requests", eventType: "due_date_reminder", label: "A marketing request is close to its due date without a decision", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "overdue_reminder", label: "A marketing request is overdue for a decision", sentFrom: [MARKETING_REQUESTS] },

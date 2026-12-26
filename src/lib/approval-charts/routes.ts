@@ -36,6 +36,9 @@ const APPROVE_RETURN_REFUSE = ["Approved", "Returned to edit", "Refused"] as con
 
 const step = (name: string, actor: string, outcomes: readonly string[]): ChartStep => ({ actor, name, outcomes });
 
+/** On the marketing and direct-order charts, which every approver reads: that it can be held, never why. */
+const HELD_NOTE = "The administrator can hold a request. Nobody answers it until it is released, and it goes on from the step it stood at.";
+
 const LEAVE_NOTES = [
   "A returned request starts again from the first step when its dates change. When they do not, it goes back to the step that returned it.",
   "HR can refuse or return at any step, and approves only after every manager has.",
@@ -428,6 +431,7 @@ const MARKETING_NOTES = [
   "A corrected request goes back to the step that returned it. It starts from the first step when the cost, the customer or the targets changed.",
   "Nobody approves their own request: that step is skipped.",
   "The Finance Manager carries it out and cannot return or refuse it. The invoice is due within 7 days.",
+  HELD_NOTE,
 ] as const;
 
 const marketingSteps = (reviewer: string): ChartStep[] => [
@@ -481,6 +485,7 @@ const DIRECT_ORDER_NOTES = [
   "An order over a bonus or discount limit is flagged, not stopped.",
   "A pharmacy that paid nothing on a product gets no second order of it. One that paid in part or pays late needs the CEO in person.",
   "Taking an approved order back goes through the same steps.",
+  HELD_NOTE,
 ] as const;
 
 const ORDER = ["Approved", "Returned to correct", "Refused"] as const;
@@ -690,6 +695,26 @@ const marketingFunctions: ApprovalChart = {
   title: "How a month of marketing functions is reviewed",
 };
 
+const onHold: ApprovalChart = {
+  routes: [
+    {
+      id: "fake_location",
+      label: "A fake location on its customer",
+      notes: [
+        "It holds a marketing request or a direct order in approval, never one already approved.",
+        "Released: it goes on from the step it stood at, with every approval already given. A new fake location holds it again.",
+        "Cancelled: the reason is read by the administrator alone. The person who raised it is told it is cancelled, never why.",
+      ],
+      steps: [
+        step("Hold the request", "Phoenix, when a rep used a fake location on its customer", ["On hold"]),
+        step("Only decision", "System administrator", ["Released to the approvals", "Cancelled"]),
+      ],
+    },
+  ],
+  source: ["src/lib/approvals/fake-location-holds.ts", "src/lib/approvals/fake-location-hold-decision.ts"],
+  title: "How a request on hold is decided",
+};
+
 const earlyBird: ApprovalChart = {
   routes: [
     {
@@ -755,6 +780,7 @@ export const APPROVAL_CHARTS: Readonly<Record<ApprovalChartId, ApprovalChart>> =
   marketing,
   marketing_functions: marketingFunctions,
   offers,
+  on_hold: onHold,
   payroll: { routes: [MONTHLY_RUN], source: PAYROLL_SOURCE, title: "How the monthly payroll is confirmed" },
   payroll_batch: { routes: [OLD_BATCH, MONTHLY_RUN], source: PAYROLL_SOURCE, title: "How a payroll is confirmed" },
   pharmacy_links: pharmacyLinks,

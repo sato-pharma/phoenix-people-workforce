@@ -116,7 +116,8 @@ function pushBlocked(eventType: string | null | undefined): boolean {
 export function phoenixCrmChannels(eventType: string, inAppOnly = false): SystemNotificationChannel[] {
   if (inAppOnly) return ["in_app"];
   if (pushBlocked(eventType)) return ["in_app", "telegram"];
-  return emailAllowed(eventType) ? ["in_app", "email", "telegram", "push"] : ["in_app", "telegram", "push"];
+  // The channels are sent one after another in this order, so the email is last: a slow one must never hold his Telegram.
+  return emailAllowed(eventType) ? ["in_app", "telegram", "push", "email"] : ["in_app", "telegram", "push"];
 }
 
 export function enforcePhoenixCrmEmailBlock(

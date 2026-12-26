@@ -88,6 +88,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/approvals/direct-orders": { admin: "/admin/direct-orders", portal: "/employee-portals/direct-orders" },
   "/api/approvals/early-bird": { admin: "/admin/early-birds", portal: "/employee-portals/early-birds" },
   "/api/approvals/excuse": { admin: "/admin/approvals/excuse", portal: "/employee-portals/approvals/excuse" },
+  "/api/approvals/on-hold": { admin: "/admin/approvals/on-hold" },
   "/api/approvals/plan": { admin: "/admin/approvals/plan", portal: "/employee-portals/approvals/plan" },
   "/api/approvals/vacation": { admin: "/admin/approvals/vacation", portal: "/employee-portals/approvals/vacation" },
   "/api/approvals-hub": { admin: "/admin/approvals-hub", portal: "/employee-portals/approvals-hub" },
