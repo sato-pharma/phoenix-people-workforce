@@ -40,6 +40,7 @@ import {
   orphanedRequestModuleScreens,
   summarizeOrphans,
 } from "@/lib/approvals/orphaned-requests";
+import { countRequestHolds } from "@/lib/approvals/fake-location-holds";
 import { getPayrollAwaitingPublish } from "@/lib/automated-payroll/awaiting-publish";
 import { getUncollectedLeaverDeductions } from "@/lib/deductions/uncollected-leaver-deductions";
 import {

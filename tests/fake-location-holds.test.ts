@@ -8,8 +8,10 @@ import type { AccessContext } from "../src/lib/auth/permissions.ts";
 import type { FinanceCommandCenterData } from "../src/lib/finance/command-center.ts";
 import { withoutRequestsOnHold } from "../src/lib/finance/requests-on-hold.ts";
 import { toApiError } from "../src/lib/http/api-errors.ts";
+import { needsYouAdapters } from "../src/lib/needs-you/sources.ts";
 import { noticeAsk } from "../src/lib/notifications/notice-asks.ts";
 import { noticesStillWaiting } from "../src/lib/notifications/notice-open-requests.ts";
+import { clearTelegramGovernanceCache } from "../src/lib/notifications/telegram-governance.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 import { getSupabaseAdmin } from "../src/lib/supabase/server.ts";
@@ -222,6 +224,15 @@ async function runTheRestOfTheApp(): Promise<void> {
     assert.deepEqual([...(await noticesStillWaiting(getSupabaseAdmin(), theirs, approver))], ["n-2"], "and asks again once released");
   });
 
+  // His Needs You board says how many wait, and nobody else's board says a word of it.
+  await withPostgrestStandIn(world(), async () => {
+    const board = needsYouAdapters.find((adapter) => adapter.id === "fake-location-holds")!;
+    const his = await board.load(as("Super Admin"), new Date("2026-12-26T10:00:00.000Z"));
+    assert.ok(his.status === "ok");
+    assert.deepEqual(his.items.map((item) => [item.count, item.lane, item.href]), [[2, "yours", "/admin/approvals/on-hold"]]);
+    assert.equal((await board.load(as("CEO"), new Date())).status, "not-applicable");
+  });
+
   const desk = { marketing: { awaitingMyStep: 4, toPayCount: 3, toPayValue: 50000 } } as unknown as FinanceCommandCenterData;
   await withPostgrestStandIn(world(), async () => {
     assert.deepEqual((await withoutRequestsOnHold(desk, "fm-0002")).marketing, { awaitingMyStep: 3, toPayCount: 2, toPayValue: 38000 }, "neither his turn nor money to pay");
@@ -281,4 +292,6 @@ export async function runFakeLocationHoldsTests(): Promise<void> {
   await runTheRestOfTheApp();
   runTheMigration();
   runEveryQueueAsks();
+  // What this pretend database said about Telegram is not left for the next test.
+  clearTelegramGovernanceCache();
 }

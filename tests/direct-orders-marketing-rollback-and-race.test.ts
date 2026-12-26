@@ -90,7 +90,9 @@ async function harness(
   body: (seen: Seen[], outside: Outside) => Promise<void>,
   gate?: RaceGate,
 ): Promise<void> {
-  await withStandIn(standIn, async (seen) => {
+  // No request here is on hold for a fake location, which the decision asks the database first.
+  const free: StandIn = { ...standIn, rpc: { phx_hold_for_fake_location: () => ({ body: null, status: 200 }), ...standIn.rpc } };
+  await withStandIn(free, async (seen) => {
     const env = process.env as Record<string, string | undefined>;
     const saved = Object.fromEntries(Object.keys(PING_ENV).map((key) => [key, env[key]]));
     const standInFetch = globalThis.fetch;
