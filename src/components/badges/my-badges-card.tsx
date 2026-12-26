@@ -1,5 +1,6 @@
-import { Award, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
+import { BadgeSeal } from "@/components/badges/badge-seal";
 import { Card } from "@/components/ui/card";
 import type { MyBadge } from "@/lib/badges/my-badges";
 
@@ -11,7 +12,7 @@ export function MyBadgesCard({ badges, className = "" }: { badges: MyBadge[] | n
   if (badges?.length === 0) return null;
   return (
     <Card className={`rounded border border-slate-200 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.06)] sm:p-6 ${className}`}>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
           Badges
         </span>
@@ -21,17 +22,16 @@ export function MyBadgesCard({ badges, className = "" }: { badges: MyBadge[] | n
         <>
           <ul className="divide-y divide-slate-100">
             {badges.map((badge) => (
-              <li className="flex flex-col gap-3 py-3 md:flex-row md:items-center" key={badge.pageHref}>
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-slate-100 text-slate-500">
-                    <Award aria-hidden className="h-3.5 w-3.5" />
-                  </span>
+              <li className="flex flex-col gap-3 py-4 md:flex-row md:items-center" key={badge.pageHref}>
+                <div className="flex min-w-0 flex-1 items-center gap-4">
+                  <BadgeSeal className="h-11 w-11" seed={badge.seal} small />
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-bold text-slate-900">{badge.name}</p>
-                    <p className="mt-0.5 break-words text-xs text-slate-600">{badge.title}</p>
+                  {/* The training's own name leads: two badges of one kind read apart at a glance. */}
+                  <p className="break-words text-sm font-semibold text-slate-900">{badge.title}</p>
+                  <p className="mt-1 break-words text-xs text-slate-600">{badge.day ? `${badge.name}, ${badge.day.replaceAll(" ", "\u00a0")}` : badge.name}</p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-10 md:pl-0">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                   <a
                     className="inline-flex min-h-10 items-center text-xs font-semibold text-slate-700 underline underline-offset-2 hover:text-orange-700"
                     href={badge.pageHref}

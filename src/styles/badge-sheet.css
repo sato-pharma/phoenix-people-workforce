@@ -1,0 +1,112 @@
+/*
+   The sheet a badge's public page is drawn on (owner, 26 Dec 2026): src/components/badges/badge-certificate.tsx.
+   Here is only what a class cannot say: the engraved frame, which repeats a whole phrase or none of it (`round`),
+   the serif, the seal being drawn once as the page opens, and the paper. The corners and the four lines of small type are one drawing, public/brand/badge-frame.svg.
+*/
+@font-face {
+  font-family: "Badge Serif";
+  src: url("/fonts/source-serif-4-display-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* Flat gold, as a foil stamp prints it (the house's prestige gold): never a gradient, never a sheen. It is named here
+   and not in the components, so the portal's recolouring of hand-written golds leaves the seal alone. */
+.phx-badge-page,
+.phx-badge-seal {
+  --badge-gold: #a07a3a;
+}
+
+.phx-badge-page {
+  background: #0a1b2e;
+}
+
+.phx-badge-serif {
+  font-family: "Badge Serif", Georgia, "Times New Roman", serif;
+  font-variant-numeric: lining-nums;
+}
+
+.phx-badge-frame {
+  border: 18px solid transparent;
+  border-image: url("/brand/badge-frame.svg") 22 / 18px round;
+}
+
+@media (min-width: 640px) {
+  .phx-badge-frame {
+    border-width: 22px;
+    border-image-width: 22px;
+  }
+}
+
+/* The seal draws itself once, line by line, and rests. It is whole without this. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .phx-badge-page .phx-badge-seal path {
+    stroke-dasharray: 1;
+    animation: phx-badge-engrave 1.8s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+
+  .phx-badge-page .phx-badge-seal > path {
+    animation-duration: 0.5s;
+    animation-delay: 1.5s;
+  }
+}
+
+@keyframes phx-badge-engrave {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* One landscape A4, nothing else on it. */
+@page phx-badge {
+  size: A4 landscape;
+  margin: 0;
+}
+
+@media print {
+  html:has(.phx-badge-page),
+  body:has(.phx-badge-page) {
+    background: #fff;
+    height: auto;
+    min-height: 0;
+  }
+
+  .phx-badge-page {
+    page: phx-badge;
+    print-color-adjust: exact;
+    background: #fff;
+    width: 297mm;
+    height: 209mm;
+    overflow: hidden;
+    min-height: 0;
+    padding: 8mm;
+  }
+
+  .phx-badge-frame {
+    max-width: none;
+    height: 100%;
+    /* A browser prints a repeated drawing as a soft picture, so the paper has its own frame, drawn once at its size. */
+    border-width: 22px;
+    border-image: url("/brand/badge-frame-a4.svg") 22 / 22px stretch;
+  }
+
+  .phx-badge-paper {
+    padding: 0 48px 72px;
+  }
+
+  .phx-badge-paper .phx-badge-seal {
+    width: 122px;
+    height: 122px;
+  }
+
+  .phx-badge-proof {
+    position: absolute;
+    inset: auto 26px 22px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
