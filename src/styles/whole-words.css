@@ -256,9 +256,13 @@
    to the eye and none in the text, so the browser reads "MohamedSohag2" as one word and breaks it wherever the cell
    ends: a tablet read "Meno / ufia 2". An unseen break before the label (or after one that comes first) sends the whole
    label to the next line. It takes no width, is not copied, and is not read aloud.
+
+   It is still a line of text, so it stays out of a box that has no line to turn: one placed out of the flow, an empty
+   mark, and one that opens (or ends) with a picture, which it would push a whole line down. The "new page" dot fell
+   under its word that way (26 Dec 2026).
 */
-:where(span, a, strong, em, b, small, code):where([class*="ml-"], [class*="ms-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="before:"]))::before,
-:where(span, a, strong, em, b, small, code):where([class*="mr-"], [class*="me-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="after:"]))::after {
+:where(span, a, strong, em, b, small, code):where([class*="ml-"], [class*="ms-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="before:"], [class*="absolute"], [class*="fixed"], :empty, :has(> :is(svg, img):first-child)))::before,
+:where(span, a, strong, em, b, small, code):where([class*="mr-"], [class*="me-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="after:"], [class*="absolute"], [class*="fixed"], :empty, :has(> :is(svg, img):last-child)))::after {
   content: "\200B";
   content: "\200B" / "";
 }

@@ -49,7 +49,7 @@ export function MoneySection({ finance, now }: { finance: FinanceCommandCenterVi
             label="Paid each month"
             months={months.map((row) => ({
               key: row.period,
-              name: monthName(row.period).slice(0, 3),
+              name: monthName(row.period),
               note: `${n(row.employees)} paid`,
               top: egpShort(row.net, 2),
               value: row.net,

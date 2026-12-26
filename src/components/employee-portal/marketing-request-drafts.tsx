@@ -280,12 +280,6 @@ function coverageGradient(pct: number): string {
   return "from-rose-600 to-rose-300";
 }
 
-/** #6 - Shorten product name for <select> on narrow screens */
-function shortProductName(name: string, maxLen = 28): string {
-  if (name.length <= maxLen) return name;
-  return `${name.slice(0, Math.max(0, maxLen - 3))}...`;
-}
-
 function emptyPayload(): DraftWorkspacePayload {
   return {
     approvedRequests: [],
@@ -2132,7 +2126,7 @@ function MarketingRequestDraftWorkspaceInner() {
                                   key={item.id}
                                   value={item.id}
                                 >
-                                  {shortProductName(item.productName)}{" "}
+                                  {item.productName}{" "}
                                   - {egp(item.factoryPrice)}
                                 </option>
                               ))}

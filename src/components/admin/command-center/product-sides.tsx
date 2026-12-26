@@ -40,7 +40,7 @@ function Side({ months, owner, reach, side }: { months: number; owner: "sato" | 
             label={`${monthly.length} months against target`}
             months={monthly.map((row) => ({
               key: row.period,
-              name: monthName(row.period).slice(0, 3),
+              name: monthName(row.period),
               target: row.target,
               top: percent(row.value, row.target) ?? egpShort(row.value),
               value: row.value,
