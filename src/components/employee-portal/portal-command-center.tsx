@@ -33,6 +33,7 @@ import {
 
 import { IdentityCard } from "@/components/employee-portal/identity-card";
 import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
+import { ChristmasCardOffer } from "@/components/christmas-card/christmas-card-offer";
 import { RepIdentityPanel } from "@/components/employee-portal/rep-identity-panel";
 import { RepTodayPlanPanel, RepTodayUnreadNote } from "@/components/employee-portal/rep-today-plan-panel";
 import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
@@ -367,6 +368,7 @@ export function PortalIdentityBand({
     <>
       <IdentityCard data={shell} />
       {details ?? <ProfileIntelBar shell={shell} />}
+      <ChristmasCardOffer />
       {/* Each fills in on its own, and draws nothing until it does: most people have neither card, so a
           placeholder here would be an empty square for nearly everyone (2026-11-01, "fix the portal home
           slow opens"). Suspense adds no element, so they stay direct children of the caller's rhythm. */}

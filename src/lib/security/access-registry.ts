@@ -2846,6 +2846,9 @@ export const accessRegistry = [
   // why permission is null and guard is domain-helper. It does not record a print row, so it is not a
   // mutation and needs no CSRF.
   sessionApi({ csrfExemptReason: "Self-scoped read: builds only the caller's own keepsake card (POST) or mints a public share link to it (GET); records no row, sets no cookie.", guard: "domain-helper", methods: ["GET", "POST"], pattern: "/api/milestones/my-card", permission: null }),
+  // Everybody's own Christmas card with their photo on it, until 10 January 2027 (owner, 26 Dec 2026). Always the card of
+  // access.hrId: nothing in the address names a person, so it needs no grant beyond an employee's own session.
+  sessionApi({ audit: { classification: "export", required: false }, guard: "domain-helper", methods: readOnly, pattern: "/api/christmas-card", permission: null }),
   // A whole window of cards as one PDF, one card per page. Same publishing right as the single card,
   // and a mutation (it records a print row per card), so csrfRequired. Prints from the record only —
   // it carries no handed-in photograph.

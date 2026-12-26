@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { ChristmasCardDoor } from "@/components/christmas-card/christmas-card-door";
 import { CalculatorWidget } from "@/components/layout/calculator-widget";
 import { CalendarWidget } from "@/components/layout/calendar-widget";
 import { COMMAND_PALETTE_EVENT } from "@/components/layout/command-palette";
@@ -23,6 +24,9 @@ import type { ViewerIdentity } from "@/lib/auth/server";
 import { usesAdminChrome } from "@/lib/navigation/active-path";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
 import { personalWorkspaceEntryHref } from "@/lib/workspace/personal-workspace-nav";
+
+const christmasDoorClassName =
+  "hidden h-9 w-9 shrink-0 items-center justify-center rounded text-[#D4DDE8] hover:bg-[#1a1a1a] hover:text-[#F8B56B] sm:inline-flex";
 
 export function Topbar({
   navigationMode = "admin",
@@ -161,6 +165,8 @@ export function Topbar({
           >
             <Search className="h-5 w-5" />
           </button>
+          {/* Until 10 January: the person's own Christmas card. A phone has it in the account menu below. */}
+          {isAdminMode ? <ChristmasCardDoor className={christmasDoorClassName} iconOnly /> : null}
           {/* Admin chrome only, which is where the owner asked for it. The panel it opens is a
               portal, not a dropdown — see calculator-widget.tsx for why that matters here. */}
           {isAdminMode ? <CalculatorWidget isAdminMode={isAdminMode} /> : null}
@@ -228,6 +234,13 @@ export function Topbar({
                   <UserCog className="h-4 w-4" />
                   My Profile
                 </Link>
+                <ChristmasCardDoor
+                  className={`flex w-full items-center gap-2 px-4 py-2 text-sm ${
+                    isAdminMode ? "text-[#D4DDE8] hover:bg-[#1a1a1a] hover:text-[#F8B56B]" : "text-phx-ink hover:bg-phx-paper"
+                  }`}
+                  onOpen={() => setUserMenuOpen(false)}
+                  role="menuitem"
+                />
                 {/* The way back to an emptied nav row. An empty row now renders nothing (owner,
                     2026-09-03), and the row’s own "+" panel is what used to offer the way back, so
                     it disappeared along with the row.
