@@ -101,7 +101,7 @@ fold splits off is in its parent's group by itself.
 | `employees-history` — Employees — the change history: the two logs and the panel that reads them | `src/lib/employees/change-history*.ts` and 4 more |
 | `employee-360` — Employee 360 — one person's report, its figures and who may open it | `src/lib/employee-360/**` and 7 more |
 | `probation` — Probation and employee milestones | `src/lib/{probation,milestones}/**` and 4 more |
-| `resignations` — Resignations — completing an exit and the seat it frees | `src/lib/resignations/**` and 4 more |
+| `resignations` — Resignations — completing an exit, the seat it frees, and the When People Leave page | `src/lib/resignations/**` and 7 more |
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**` and 4 more |
 | `approvals` — Approvals and workflow | `src/lib/{approvals-hub,workflow-control,workflow-registry,approvals,approval-charts}/**` and 6 more |
 | `fake-location-holds` — Requests on hold for a fake location | `src/lib/approvals/fake-location-hold*.ts` and 5 more |
