@@ -47,6 +47,7 @@ def dex(b):
                     elif o==0x15: out.append(f'v{a}={fl(W[q+1]<<16):.9g}f')
                     elif o==0x16: out.append(f'v{a}={struct.unpack("<h",struct.pack("<H",W[q+1]))[0]}L')
                     elif o==0x18: v=W[q+1]|W[q+2]<<16|W[q+3]<<32|W[q+4]<<48; out.append(f'v{a}={db(v):.12g}d')
+                    elif o==0x1a: out.append(f"v{a}='{st(W[q+1])}'")
                     elif o==0x19: out.append(f'v{a}={db(W[q+1]<<48):.12g}d')
                     elif 0x6e<=o<=0x78 and o!=0x73:
                         r=W[q+1]

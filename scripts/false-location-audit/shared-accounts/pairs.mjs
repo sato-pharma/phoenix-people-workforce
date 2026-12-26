@@ -1,0 +1,24 @@
+// node pairs.mjs <dir>   every pair of accounts, four independent signs of one phone behind both
+import { readFileSync } from "node:fs"; const dir = process.argv[2]; const J = f => JSON.parse(readFileSync(`${dir}/${f}.json`, "utf8"));
+const V0 = J("visits"), P = new Map(J("prov").map(p => [p.visit_id, p])), S = J("sess"), E = J("people");
+const U = s => (s ?? "").toUpperCase(); const day = t => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(t);
+const V = V0.filter(v => !v.archived_at && !v.linked_from_visit_id).map(v => ({ ...v, who: U(v.entered_by_hr_id ?? v.rep_hr_id), t: Date.parse(v.captured_at), i: P.get(v.id)?.device_install_id, ua: P.get(v.id)?.user_agent ?? "" })).map(v => ({ ...v, d: day(v.t) }));
+const dist = (a, b) => 111320 * Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180));
+const style = ua => /iPhone/.test(ua) ? "iPhone" : /iPad|Macintosh/.test(ua) ? "Mac/iPad" : /Firefox/.test(ua) ? "Firefox" : /SamsungBrowser/.test(ua) ? "Samsung" : /EdgA/.test(ua) ? "Edge" : /OPR/.test(ua) ? "Opera" : /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Chrome" : "other";
+const field = new Set(V.map(v => v.who));
+console.log("accounts", field.size, "visits", V.length, "sign-ins", S.length);
+// 2a sign-ins, same address, same browser, 15 min; 2b any browser
+const ss = S.filter(s => s.ip && s.hr_id).map(s => ({ w: U(s.hr_id), t: Date.parse(s.created_at), ip: s.ip.split(",")[0].trim(), ua: s.user_agent })).sort((a, b) => a.t - b.t);
+const pair = {}; const byIp = {}; for (const s of ss) (byIp[s.ip] ??= []).push(s);
+for (const ip in byIp) { const L = byIp[ip]; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length && L[j].t - L[i].t <= 15 * 6e4; j++) { const a = L[i], b = L[j]; if (a.w === b.w) continue; const k = [a.w, b.w].sort().join(" "); const p = pair[k] ??= { n: 0, days: new Set, sameUa: new Set, ips: new Set, uas: new Set }; p.n++; p.days.add(day(a.t)); p.ips.add(ip); if (a.ua === b.ua) p.sameUa.add(day(a.t)); p.uas.add(style(a.ua) + "/" + style(b.ua)); } }
+console.log("\n2. sign-ins within 15 min from one address, all accounts, 3 days or more");
+console.table(Object.entries(pair).map(([k, p]) => ({ k, n: p.n, days: p.days.size, sameBrowserDays: p.sameUa.size, addresses: p.ips.size, first: [...p.days].sort()[0], last: [...p.days].sort().at(-1), how: [...p.uas].join(" ").slice(0, 60) })).filter(x => x.days >= 3).sort((a, b) => b.sameBrowserDays - a.sameBrowserDays || b.days - a.days).slice(0, 40));
+// 3 side by side
+const byDay = {}; for (const v of V) if (v.lat) (byDay[v.d] ??= []).push(v); const near = {}; const daysOf = {}; for (const v of V) (daysOf[v.who] ??= new Set).add(v.d);
+for (const d in byDay) { const L = byDay[d].sort((a, b) => a.t - b.t); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length && L[j].t - L[i].t <= 10 * 6e4; j++) { const a = L[i], b = L[j]; if (a.who === b.who || dist(a, b) > 100) continue; const k = [a.who, b.who].sort().join(" "); const p = near[k] ??= { days: {}, }; const q = p.days[d] ??= { [a.who]: new Set, [b.who]: new Set }; q[a.who] ??= new Set; q[b.who] ??= new Set; q[a.who].add(a.id); q[b.who].add(b.id); } }
+console.log("\n3. visits within 100 m and 10 min of each other");
+console.table(Object.entries(near).map(([k, p]) => { const [a, b] = k.split(" "); const ds = Object.keys(p.days); let na = 0, nb = 0, full = 0; for (const d of ds) { na += p.days[d][a].size; nb += p.days[d][b].size; const ta = V.filter(v => v.who === a && v.d === d).length, tb = V.filter(v => v.who === b && v.d === d).length; if (p.days[d][a].size === ta || p.days[d][b].size === tb) full++; } const both = [...daysOf[a]].filter(d => daysOf[b].has(d)).length; return { k, days: ds.length, bothWorked: both, share: +(ds.length / both).toFixed(2), a: na, b: nb, wholeDay: full }; }).sort((x, y) => y.a + y.b - x.a - x.b).slice(0, 30));
+// 4 two browsers on one account, used in turn
+console.log("\n4. accounts whose visits come from two or more phones/browsers IN TURN on the same day");
+const alt = []; for (const w of field) { const L = V.filter(v => v.who === w && v.i).sort((a, b) => a.t - b.t); const ds = {}; for (const v of L) (ds[v.d] ??= []).push(v); let turn = 0, multi = 0; const st = {}; for (const v of L) st[style(v.ua)] = (st[style(v.ua)] ?? 0) + 1; for (const d in ds) { const s = ds[d].map(v => v.i); const u = new Set(s); if (u.size > 1) { multi++; let sw = 0; for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) sw++; if (sw > u.size - 1) turn++; } } if (multi) alt.push({ w, visits: L.length, days: Object.keys(ds).length, numbers: new Set(L.map(v => v.i)).size, daysTwoNumbers: multi, backAndForth: turn, browsers: JSON.stringify(st) }); }
+console.table(alt.sort((a, b) => b.daysTwoNumbers - a.daysTwoNumbers).slice(0, 30));
