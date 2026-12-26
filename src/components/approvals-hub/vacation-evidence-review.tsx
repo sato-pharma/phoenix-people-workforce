@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { evidenceReviewNotice, type EvidenceNextStep } from "@/lib/vacation/evidence-review-notice";
 import type { VacationEvidenceReview, VacationEvidenceReviewStatus, VacationEvidenceType } from "@/lib/vacation/types";
 import {
   phxButtonApproveClassName,
@@ -13,6 +14,8 @@ import {
 type Props = {
   evidenceType: VacationEvidenceType;
   existingReview: VacationEvidenceReview | null;
+  /** What HR still has to do on the leave itself, so accepting the document never reads as approving it. */
+  nextStep: EvidenceNextStep;
   requestId: string;
 };
 
@@ -26,12 +29,13 @@ const STATUS_LABEL: Record<VacationEvidenceReviewStatus, string> = {
 // Lets HR accept/reject the sick/compensatory evidence attachment right here on the Approvals Hub
 // request page — the same window used for Approve/Reject/Acknowledge — instead of requiring a
 // separate trip to the Vacation Report to review evidence before coming back to decide.
-export function VacationEvidenceReviewActions({ evidenceType, existingReview, requestId }: Props) {
+export function VacationEvidenceReviewActions({ evidenceType, existingReview, nextStep, requestId }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState<VacationEvidenceReviewStatus>(existingReview?.status ?? "pending");
   const [note, setNote] = useState(existingReview?.reviewNote ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const notice = busy ? null : evidenceReviewNotice({ evidenceType, nextStep, status });
 
   async function submit(next: "accepted" | "needs_follow_up" | "rejected") {
     setBusy(true);
@@ -73,6 +77,21 @@ export function VacationEvidenceReviewActions({ evidenceType, existingReview, re
         value={note}
       />
       {error ? <p className="text-sm font-semibold text-rose-600">{error}</p> : null}
+      {busy ? (
+        <p className="text-sm font-semibold text-slate-600" role="status">
+          Saving…
+        </p>
+      ) : null}
+      {notice && !error ? (
+        <p
+          className={`border-l-4 px-3 py-2 text-sm font-bold ${
+            notice.tone === "accepted" ? "border-emerald-600 bg-emerald-50 text-emerald-900" : "border-amber-500 bg-amber-50 text-amber-900"
+          }`}
+          role="status"
+        >
+          {notice.text}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <button
           className={phxButtonApproveClassName}
