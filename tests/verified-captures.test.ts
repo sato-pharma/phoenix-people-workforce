@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   ALL,
@@ -17,7 +18,10 @@ import {
   parseCapturedAddress,
 } from "../src/lib/verified-captures/location.ts";
 import { canOpenVerifiedCaptures } from "../src/lib/verified-captures/access.ts";
-import type { PhoenixRole } from "../src/lib/auth/permissions.ts";
+import { listVerifiedDirectOrderCaptures } from "../src/lib/verified-captures/direct-orders.ts";
+import type { AccessContext, PhoenixRole } from "../src/lib/auth/permissions.ts";
+import { listDirectOrderPharmacyValidations } from "../src/lib/direct-orders/pharmacy-validation.ts";
+import { withPostgrestStandIn, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // The Verified Captures gallery is the Super Admin AND the SFE Manager (owner, 2026-09-24, then
 // widened 2026-09-29 when the photo-vs-location readout landed on it), and the rep/DM/search
@@ -57,7 +61,80 @@ const ROWS: FilterableCapture[] = [
   },
 ];
 
-export function runVerifiedCapturesTests() {
+const ADMIN = { hrId: "B-10", loginId: "verified-captures-test", role: "Super Admin", scope: "all" } as unknown as AccessContext;
+
+/** Two areas far apart, five decided claims between them, and a sixth in an area Phoenix has no brick for. */
+const capturesWorld = (): StandIn => {
+  const claim = (index: number, area: string, latitude: number, over: Row = {}): Row => ({
+    captured_at: "2026-12-01T10:00:00+00:00", captured_latitude: latitude, captured_longitude: 30,
+    decided_at: "2026-12-02T10:00:00+00:00", decided_by_hr_id: "B-10", id: `claim-${index}`, pharmacy_id: `venue-${index}`,
+    requested_at: `2026-12-01T10:0${index}:00+00:00`, requested_by_hr_id: "REP-1", requester_area_code: area, status: "matched_existing",
+    storage_bucket: "direct-order-evidence", storage_path: `venue-${index}/photo.jpg`, validation_route: "field", ...over,
+  });
+  const customers = (area: string, firstId: number): Row[] =>
+    Array.from({ length: 4 }, (_, index) => ({ active: true, area_code: area, brick_id: `BR-${area}`, id: firstId + index }));
+  const centroid = (area: string, latitude: number): Row => ({
+    geocode_status: "success", id: `geo-${area}`, latitude, longitude: 30, source_key: `BR-${area}`, source_type: "brick_centroid",
+  });
+  return {
+    storage: (seen: Seen) => (seen.target.includes("/object/sign/") ? { body: { signedURL: "/object/sign/photo?token=t" }, status: 200 } : null),
+    tables: {
+      areas: [],
+      direct_order_pharmacies: [1, 2, 3, 4, 5, 6].map((index) => ({ id: `venue-${index}`, pharmacy_name: `Pharmacy ${index}`, venue_type: "pharmacy" })),
+      direct_order_pharmacy_distributor_codes: [],
+      direct_order_pharmacy_validations: [
+        claim(1, "NORTH", 31.1), claim(2, "SOUTH", 24.1), claim(3, "NORTH", 31.2), claim(4, "SOUTH", 24.2, { status: "rejected" }),
+        claim(5, "NORTH", 31), claim(6, "NOWHERE", 27),
+      ],
+      employees: [],
+      geo_locations: [centroid("NORTH", 31), centroid("SOUTH", 24)],
+      source_of_sales_bricks: [],
+      source_of_sales_channel_customer_rollup: [],
+      source_of_sales_customer_map: [...customers("NORTH", 1), ...customers("SOUTH", 5)],
+      source_of_sales_distributors: [],
+    },
+  };
+};
+
+/**
+ * The Direct Orders tab took minutes to answer (owner, 26 Dec 2026, "Fix the photos page"): every claim read its
+ * rep's whole area again, page by page, 536,341 customer rows for 190 claims, to work out a distance the
+ * gallery does not show.
+ */
+async function eachAreaIsReadOnce(): Promise<void> {
+  const areaReads = (seen: Seen[]) => seen.filter((entry) => entry.table === "source_of_sales_customer_map").length;
+
+  await withPostgrestStandIn(capturesWorld(), async (seen) => {
+    const rows = await listDirectOrderPharmacyValidations(ADMIN);
+    assert.deepEqual(rows.map((row) => row.id), [1, 2, 3, 4, 5, 6].map((index) => `claim-${index}`), "the desk keeps the order they were filed in");
+    assert.deepEqual(rows.map((row) => row.areaDistanceKm), [11.1, 11.1, 22.2, 22.2, 0, null], "each claim is measured from its OWN area, and an area with no brick is unknown");
+    assert.equal(areaReads(seen), 3, "three areas are three reads, however many claims they hold");
+  });
+
+  await withPostgrestStandIn(capturesWorld(), async (seen) => {
+    const rows = await listVerifiedDirectOrderCaptures(ADMIN);
+    assert.deepEqual(rows.map((row) => row.id), ["claim-1", "claim-2", "claim-3", "claim-5", "claim-6"], "the gallery shows what was decided real");
+    assert.ok(rows.every((row) => row.photoUrl), "every capture carries its photo");
+    assert.equal(areaReads(seen), 0, "the gallery shows no distance, so it reads no area's customers");
+  });
+}
+
+/** Two tiles to a phone's row left a label 70px, and "PHARMACIES" needs 94: it read "PHARMA / CIES". */
+function noTileCutsItsWord(): void {
+  const source = readFileSync(new URL("../src/components/admin/verified-captures-workspace.tsx", import.meta.url), "utf8");
+  const rows = [...source.matchAll(/<div className="([^"]*)">\s*(?:<PortalMetricCard|\{\[0, 1, 2, 3\]\.map)/g)].map((match) => match[1]);
+  assert.equal(rows.length, 3, "both tabs' tiles, and the row that stands in while they load");
+  for (const row of rows) {
+    const least = Number(/\[--tile-min:([\d.]+)rem\]/.exec(row)?.[1] ?? 0) * 16;
+    assert.match(row, /(^|\s)phx-tiles-4(\s|$)/, "a row of tiles chooses from its own width");
+    assert.ok(least >= 94 + 68, "a tile holds its icon, its padding and the longest word in one piece");
+  }
+}
+
+export async function runVerifiedCapturesTests() {
+  await eachAreaIsReadOnce();
+  noTileCutsItsWord();
+
   // ── The gate is the narrowest one there is ─────────────────────────────────
   assert.equal(
     canOpenVerifiedCaptures({ role: "Super Admin", scope: "self" }),

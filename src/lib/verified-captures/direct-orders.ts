@@ -36,7 +36,8 @@ export async function listVerifiedDirectOrderCaptures(
 
   // Super Admin (this page's only viewer) sees every lane. Ask with no status filter and keep the
   // two decided-real statuses ourselves, so a future third status cannot silently slip onto the tab.
-  const validations = await listDirectOrderPharmacyValidations(access);
+  // The gallery never shows how far a capture is from the rep's area, so that is not worked out.
+  const validations = await listDirectOrderPharmacyValidations(access, { areaDistance: false });
   const verified = validations.filter((row) => VERIFIED_STATUSES.includes(row.status));
   if (verified.length === 0) return [];
 
