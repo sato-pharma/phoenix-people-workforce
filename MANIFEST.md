@@ -101,6 +101,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/external-drive-backup/mem-look.ps1` | 1215 | `683a2df6b8d5bfec` |
 | `scripts/external-drive-backup/mem-now.ps1` | 2631 | `7925da4c9cc09fae` |
 | `scripts/external-drive-backup/mk-watch3.mjs` | 739 | `11752deb8532345d` |
+| `scripts/external-drive-backup/move-26-dec/clean.mjs` | 5367 | `95fa5746b84a70c6` |
+| `scripts/external-drive-backup/move-26-dec/move.mjs` | 6319 | `d8b702b9b10d4dea` |
 | `scripts/external-drive-backup/prio.ps1` | 900 | `1baea51e625925c7` |
 | `scripts/external-drive-backup/rebuild.mjs` | 3142 | `67ef6b6c3e8dc019` |
 | `scripts/external-drive-backup/rec-alive.ps1` | 457 | `9bbde4c47e521d80` |
@@ -123,6 +125,9 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/external-drive-backup/watch3.ps1` | 5729 | `3d15e30c3bfc6d02` |
 | `scripts/facebook-hiring-keys.ps1` | 5343 | `37e7bddc1e1500f4` |
 | `scripts/fair-queue-office-test.sh` | 2491 | `0c52878e719563ee` |
+| `scripts/false-location-audit/all-reps/book.mjs` | 8288 | `1fcdfe48476519f5` |
+| `scripts/false-location-audit/all-reps/homeline.cjs` | 2326 | `6af2c7acdf442fc4` |
+| `scripts/false-location-audit/all-reps/judge.cjs` | 12469 | `c150d7da25ba2ffd` |
 | `scripts/false-location-audit/analyse.mjs` | 3118 | `6f8a0eeacea07db5` |
 | `scripts/false-location-audit/evidence-data.mjs` | 12591 | `0940a6420ad7b829` |
 | `scripts/false-location-audit/home.mjs` | 3216 | `f1dd45d49bb81176` |
@@ -271,8 +276,14 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/portal-home-speed/measure.mjs` | 4373 | `839f2fbb28046402` |
 | `scripts/potential-accuracy/build-two-ways.mjs` | 19991 | `d547eebe8aed9088` |
 | `scripts/potential-accuracy/build.mjs` | 18268 | `e552866cbdddf5dd` |
-| `scripts/potential-accuracy/by-doctor/book.py` | 9974 | `1db6ba128b008d41` |
+| `scripts/potential-accuracy/by-doctor/book.py` | 10029 | `0ff8b4fbd39ec15d` |
+| `scripts/potential-accuracy/by-doctor/check/audit-job.sh` | 5131 | `b72f5cd55bab00dd` |
+| `scripts/potential-accuracy/by-doctor/check/final.py` | 5769 | `caf44f0e46310d3b` |
+| `scripts/potential-accuracy/by-doctor/check/office-job.sh` | 695 | `91eafab2e5ffd0ef` |
+| `scripts/potential-accuracy/by-doctor/check/raw.mjs` | 2602 | `24c8f36b46e1c6b0` |
+| `scripts/potential-accuracy/by-doctor/check/second.py` | 3390 | `1e109bf50e5ccb60` |
 | `scripts/potential-accuracy/by-doctor/shape.mjs` | 3475 | `1dce868e7e1a694f` |
+| `scripts/potential-accuracy/by-doctor/summary.mjs` | 12188 | `975487b9b93c7031` |
 | `scripts/potential-accuracy/by-rep/score.mjs` | 2950 | `d5db4653c3da702b` |
 | `scripts/potential-accuracy/by-rep/team.mjs` | 995 | `4f6480ef911fe296` |
 | `scripts/potential-accuracy/clear-potentials/clear-job.sh` | 5864 | `6ce060b4249dab2a` |

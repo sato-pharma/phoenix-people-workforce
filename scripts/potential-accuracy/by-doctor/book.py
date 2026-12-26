@@ -93,7 +93,7 @@ for key,L in D["lines"].items():
             y+=1; continue
         ws.write_url(y,0,f"internal:'{tab}'!A1",F(bold=True,font_color=ink,underline=1,**e),r["name"]); end,jp,pots=m
         ws.write_number(y,4,pots,F(num_format="#,##0",**e)); R=lambda c:f"'{tab}'!{at(5,c)}:{at(end-1,c)}"
-        for c,s,k in ((5,5,"last"),(6,6,"avg")): ws.write_formula(y,c,f"=AVERAGE({R(s)})",F(bold=True,num_format="0.0%",align="right",**e),S(x,k))
+        for c,s,k in ((5,5,"last"),(6,6,"avg")): ws.write_formula(y,c,f"=AVERAGE({R(s)})",F(bold=True,num_format='0%' if S(x,k)==0 else '"<0.1%"' if S(x,k)<0.0005 else '0.0%',align="right",**e),S(x,k))
         for c,s,k in ((7,5,"last"),(8,6,"avg")): ws.write_formula(y,c,f'=COUNTIF({R(s)},">=1")',F(num_format="#,##0",align="right",**e),sum(p[k]>=p["said"] for p in jp))
         ws.write_number(y,9,sum(p["noneAvg"] for p in jp),F(num_format="#,##0",align="right",**e)); y+=1
     ws.autofilter(3,0,y-1,9)
