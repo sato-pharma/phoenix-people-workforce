@@ -249,6 +249,12 @@ export function runPhoenixCrmMyMapTests(): void {
     /<MyMapCardMap points=\{snapshot\.points\}>\s*<Picture snapshot=\{snapshot\} \/>\s*<\/MyMapCardMap>/,
     "the card draws a real map, with the drawn picture under it",
   );
+  // The drawn picture stretches to the height of the figures beside it (#1682), so its ground is its whole box: a pale
+  // square drawn inside was a band across a white box until the streets loaded (owner, 26 Dec 2026).
+  const cardSource = stripComments(read("src/components/phoenix-crm/my-map/my-map-snapshot-card.tsx"));
+  const picture = cardSource.slice(cardSource.indexOf("function Picture("), cardSource.indexOf("export function MyMapSnapshotView("));
+  assert.match(picture, /<svg [^>]*className="[^"]*\bgrow\b[^"]*"[^>]*style=\{\{ backgroundColor: GROUND \}\}/, "the box that grows carries the ground");
+  assert.doesNotMatch(picture, /<rect [^>]*(?:height=\{HEIGHT\}|width=\{WIDTH\})/, "and no ground is drawn at the drawing's own size inside it");
   const cardMap = stripComments(read("src/components/phoenix-crm/my-map/my-map-card-map.tsx"));
   assert.ok(!cardMap.includes("process.env"), "the card's map reads no environment value");
   assert.ok(cardMap.includes("new IntersectionObserver("), "the card waits until it is on screen");
