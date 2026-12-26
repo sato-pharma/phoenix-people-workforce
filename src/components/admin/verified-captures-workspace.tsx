@@ -658,7 +658,7 @@ function MarketingTab({ rows }: { rows: VerifiedMarketingCaptureRow[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="phx-tiles-4 gap-3 [--tile-gap:0.75rem] [--tile-min:10.5rem]">
         <PortalMetricCard accent="orange" icon={Sparkles} label="Verified customers" value={rows.length} />
         <PortalMetricCard accent="sky" icon={UserRound} label="Reps" value={options.reps.length} />
         <PortalMetricCard accent="emerald" icon={Users} label="District managers" value={options.managers.length} />
@@ -825,7 +825,7 @@ function DirectOrdersTab({ rows }: { rows: VerifiedDirectOrderCaptureRow[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="phx-tiles-4 gap-3 [--tile-gap:0.75rem] [--tile-min:10.5rem]">
         <PortalMetricCard accent="orange" icon={ShoppingBag} label="Verified pharmacies" value={rows.length} />
         <PortalMetricCard accent="sky" icon={UserRound} label="Reps" value={options.reps.length} />
         <PortalMetricCard accent="emerald" icon={MapPin} label="Field captures" value={fieldCount} />
@@ -882,7 +882,7 @@ function DirectOrdersTab({ rows }: { rows: VerifiedDirectOrderCaptureRow[] }) {
 function TabLoading() {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="phx-tiles-4 gap-3 [--tile-gap:0.75rem] [--tile-min:10.5rem]">
         {[0, 1, 2, 3].map((index) => (
           <PortalSkeleton className="h-20" key={index} />
         ))}
