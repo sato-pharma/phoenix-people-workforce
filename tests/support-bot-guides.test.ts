@@ -782,7 +782,7 @@ function testThePhoneEmailPageGivesTheServersPhoenixUses() {
   };
   assert.ok(TURBIFY_IMAP.secure && TURBIFY_SMTP.secure, "both servers are reached over SSL from the first byte, which is what “SSL on” tells people");
   for (const language of LANGUAGES) {
-    const said = page.body[language].split("\n");
+    const said: string[] = page.body[language].split("\n");
     for (const line of lines[language]) {
       assert.ok(said.includes(line), `🔴 HEADLINE H: ${named(page)} (${LANGUAGE_NAME[language]}) no longer gives the mail server Phoenix itself uses — it should read "${line}"`);
     }
