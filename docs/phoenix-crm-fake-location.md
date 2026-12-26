@@ -188,7 +188,7 @@ position there; the other seven open only for a buyer or an advertisement, or sh
 
 | App (Google Play id) | Error | Height | Direction | Speed | The point | Read from | First try |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Fake GPS Location Spoofer (com.incorporateapps.fakegps.fre) | 1.2 to 1.7 m | 107 | 0 | 0 | the same | Android; Chrome received nothing | refused |
+| Fake GPS Location Spoofer (com.incorporateapps.fakegps.fre) | 1.2 to 1.7 m | 107 | 0 | 0 | the same, or shaken by its own switch | Chrome | refused, named |
 | Location Changer (com.locationchanger) | 1 m | 0 | none | 2.7778 | the same | Chrome | refused, named |
 | VPNa (com.xdoapp.virtualphonenavigation) | 2 m | 55 | 1 | none | the same | code | refused, named |
 | Gmocker (location.changer.fake.gps.spoof.emulator) | 0.01 m | 50 | 90 | 100 | the same | code | refused, named |
@@ -207,12 +207,21 @@ position there; the other seven open only for a buyer or an advertisement, or sh
 | GPS Go (com.thanhtung.gps.go) | 3 m | none | none | none | the same | Chrome | refused |
 | Alter GPS (com.mcsedition.altergps) | 4 m | 30 | set | set | the same | code | refused |
 | Fake GPS & Joystick by neocode (com.neocode.fakegps) | 1 m | typed, 150 | 0 | 0 | the same | code: an advertisement that never ended | refused |
+| Fake GPS Location: Joystick, on the phone "Fake GPS Pro", 6.0.0 (com.gsmartstudio.fakegps) | typed, 1 m | 0 | 0 | none | the same | Chrome | refused |
 | Location Joystick (com.locationjoystick.app) | 2.2 to 4.1 m | 70 to 74 | none | 0 or 0.002 | moves | Chrome | saved |
 | GPS Spoofer (com.gpspoofer.app) | varies | varies | varies | varies | moves | code: opens only for a buyer | saved |
 
 Not run: Fake GPS Go Location Spoofer, Fake GPS Joystick & Routes Go, Fake GPS Pro and Fake GPS GO are paid; GPSMock is not sold in
 Egypt; Fake GPS Joystick and Route is offered to older Androids only. Never install a cracked copy of a paid one: it cannot be
 trusted on a phone with accounts, and it writes what the bought one writes.
+
+He put two more on the tablet by hand the same evening. Fake GPS Location Spoofer 6.1 is the maker's own file, and the code that fills in
+a position is that of the Google Play copy above; this time Chrome received it, seventeen readings. It has a switch that shakes the
+point, so it is named by its three figures whether the point holds or not. Fake GPS Location: Joystick, by gsmartstudio, was not on his list; it is on Google
+Play, and his file is the maker's own. Its height box does nothing: it writes 0 whatever is typed. Fly GPS writes the same figures, so neither is
+named. 🔴 It is the closest to the app B-145 uses, and it is not proven: that phone sent an error of exactly 0 until
+24 December and of 5 on the 26th, so its error is typed, with a height of 0 and no speed, as here. It gave no direction, where this
+app gave 0 on the tablet; B-132's phone lost the same 0 from Fake GPS that day, so that alone does not rule it out.
 
 **What an app cannot copy is a phone lying still.** Over some fifteen readings the tablet itself, not touched, gave a new point every
 time, an error that shrank and no direction. An app gives one point, and beside it figures it fills in or leaves empty. So

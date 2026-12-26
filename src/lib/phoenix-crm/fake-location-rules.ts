@@ -38,8 +38,9 @@
  *                           answers from its memory repeats the error too (one honest rep did, on four days), so a
  *                           changed error means the phone measured again and could not land on the same digit.
  *  10. `app_vpna`, `app_location_changer`, `app_fake_gps_joystick`, `app_imockgo`, `app_mocpogo`, `app_fake_gps_ymwm`,
- *      `app_fake_gps_turbo`, `app_fake_gps_appanchor` — more apps by the figures fixed in their own code (owner, 26 Dec 2026: "Install them all and
- *                           train yourself on all of them"). Which were also read off a phone: the table in the doc.
+ *      `app_fake_gps_turbo`, `app_fake_gps_appanchor`, `app_fake_gps_spoofer` — more apps by the figures fixed in their
+ *                           own code (owner, 26 Dec 2026: "Install them all and train yourself on all of them"). Which were
+ *                           also read off a phone: the table in the doc.
  *  11. `made_up_figures`  — an app nobody has named yet: five readings or more give one single point at an error under
  *                           50 m, beside a figure nobody measured (`isMadeUp`). Most of the apps tested write that way.
  *
@@ -65,6 +66,7 @@ export const FAKE_LOCATION_SIGNS = [
   "app_fake_gps_ymwm",
   "app_fake_gps_turbo",
   "app_fake_gps_appanchor",
+  "app_fake_gps_spoofer",
   "made_up_figures",
   "zero_accuracy",
   "one_metre_long_point",
@@ -134,7 +136,8 @@ export type FakeApp =
   | "mocpogo"
   | "fake_gps_ymwm"
   | "fake_gps_turbo"
-  | "fake_gps_appanchor";
+  | "fake_gps_appanchor"
+  | "fake_gps_spoofer";
 
 /** FakeTraveler's 0.01 as a phone stores it: a 32-bit figure, handed to the page as 0.009999999776482582. */
 const FAKE_TRAVELER_SPEED = Math.fround(0.01);
@@ -239,6 +242,9 @@ export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMar
   if (marks.accuracy === 1 && marks.altitude === 0 && marks.speed === 60 && marks.heading === 0) return "mocpogo";
   if (marks.accuracy === 5 && marks.altitude === 60 && marks.speed === 0 && marks.heading === 0 && isHeldPoint(marks)) return "fake_gps_ymwm";
   if (marks.accuracy === 5 && marks.altitude === 10 && marks.speed === 1 && marks.heading !== null && isHeldPoint(marks)) return "fake_gps_appanchor";
+  // 🔴 THE POINT IS NOT ASKED TO HOLD: this app has a switch that shakes it. Two fresh copies wrote the same three figures, and
+  // of 572 visits that carry what the phone said, none stood at exactly 107 m and none said direction 0 beside speed 0.
+  if (marks.altitude === 107 && marks.speed === 0 && marks.heading === 0) return "fake_gps_spoofer";
   if (marks.speed !== null && Math.fround(marks.speed) === LOCATION_CHANGER_SPEED && marks.heading === null) return "location_changer";
   if (isFakeGpsJoystick(marks)) return "fake_gps_joystick";
   return null;

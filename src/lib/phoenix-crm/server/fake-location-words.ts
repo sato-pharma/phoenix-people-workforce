@@ -24,6 +24,7 @@ export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   app_fake_gps_ymwm: "The app is Fake GPS - Mock Location: the error, height, heading and speed are the exact figures it puts on every position it makes up.",
   app_fake_gps_turbo: "The app is Fake GPS - GPS Emulator: the heading and speed are the exact figures it puts on every position it makes up, while every reading gives one single point.",
   app_fake_gps_appanchor: "The app is Fake GPS Location and Joystick: it says the phone moves at exactly 1 metre a second while every reading gives one single point, with the error and height it puts on every position it makes up.",
+  app_fake_gps_spoofer: "The app is Fake GPS Location Spoofer: the height, heading and speed are the exact figures it puts on every position it makes up.",
   made_up_figures: "Every reading gave one single point, beside a height, speed or direction that no phone measures: figures an app fills in or leaves empty. A real phone moves a little with every reading, even on a desk. Which app it is cannot be told.",
   zero_accuracy: "The phone claimed an error of exactly 0 metres. A real phone never does; a fake-location app does.",
   one_metre_long_point: "The phone claimed an error of exactly 1 metre on a position with more than eight decimals. An app writes the two together; no real phone that writes positions this long has ever claimed less than 1.5 metres.",
@@ -46,6 +47,7 @@ const APP_NAMES: Partial<Record<FakeLocationSign, string>> = {
   app_fake_gps_ymwm: "Fake GPS - Mock Location",
   app_fake_gps_turbo: "Fake GPS - GPS Emulator",
   app_fake_gps_appanchor: "Fake GPS Location and Joystick",
+  app_fake_gps_spoofer: "Fake GPS Location Spoofer",
 };
 
 /** The app behind these signs, or null when they prove an app and not which. Never a guess. */
