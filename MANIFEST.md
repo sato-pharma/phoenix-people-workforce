@@ -132,6 +132,13 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/logs.mjs` | 2051 | `816065e81f939133` |
 | `scripts/false-location-audit/one-rep-fakes.mjs` | 8501 | `67d7db5945f6c84e` |
 | `scripts/false-location-audit/random-days/sheet.mjs` | 16952 | `60ed86531fc81b55` |
+| `scripts/false-location-audit/real-tablet/dexclass.py` | 4646 | `8c7e679f9a53cfd8` |
+| `scripts/false-location-audit/real-tablet/dexfind.py` | 4571 | `841ef1b3b06d0a09` |
+| `scripts/false-location-audit/real-tablet/inst.sh` | 890 | `4d5abf9c6fcffeec` |
+| `scripts/false-location-audit/real-tablet/move.sh` | 728 | `88bdca947602ee86` |
+| `scripts/false-location-audit/real-tablet/probe.py` | 1387 | `b77544588b3e6dc4` |
+| `scripts/false-location-audit/real-tablet/pull.sh` | 676 | `d7daeb56336d327a` |
+| `scripts/false-location-audit/real-tablet/tl.sh` | 3683 | `717e0488a28d56c5` |
 | `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
 | `scripts/false-location-audit/startcheck.mjs` | 2203 | `723ffa0643f4b588` |
 | `scripts/false-location-audit/virtual-phone/avd-setup.sh` | 211 | `ee9b7e572548e828` |
