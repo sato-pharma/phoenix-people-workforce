@@ -50,6 +50,8 @@ export default async function TerritoryManagementPage() {
       // link is at least as privileged as moving a pin, and the server enforces it again — this
       // only decides whether the affordance is drawn.
       canEditPins={access.role === "Super Admin"}
+      // A drawn border decides which brick a photo falls in, so it carries the pin's own bar.
+      canDrawBorders={access.role === "Super Admin"}
       canPublishPreview={access.role === "Super Admin"}
       // The same bar as the Database Mapping page a finding links to; anyone else would only be bounced.
       canReviewBricks={access.role === "Super Admin" || access.scope === "system"}

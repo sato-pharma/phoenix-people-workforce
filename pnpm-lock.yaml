@@ -203,6 +203,15 @@ importers:
       tailwind-merge:
         specifier: ^3.6.0
         version: 3.7.3
+      terra-draw:
+        specifier: 1.40.0
+        version: 1.40.0
+      terra-draw-google-maps-adapter:
+        specifier: 1.7.0
+        version: 1.7.0(@googlemaps/js-api-loader@2.1.3)(terra-draw@1.40.0)
+      terra-draw-maplibre-gl-adapter:
+        specifier: 1.5.0
+        version: 1.5.0(maplibre-gl@5.24.2)(terra-draw@1.40.0)
       tesseract.js:
         specifier: ^7.0.0
         version: 7.0.0
@@ -497,6 +506,9 @@ packages:
 
   '@formatjs/icu-skeleton-parser@2.1.13':
     resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
+
+  '@googlemaps/js-api-loader@2.1.3':
+    resolution: {integrity: sha512-1t6umwRufEGzIPjHPjPeuuY1dCal0zU2bZeomkf4OA0MprFdlKCnXY3zeFkzDaCvKjwbFubeapm61P5+EbrAoA==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -2559,6 +2571,9 @@ packages:
 
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
+
+  '@types/google.maps@3.67.1':
+    resolution: {integrity: sha512-QdE8NLNQqtcviVa9THwgLVMU1prlZtYWYcOFQzhsjRBTQgTbcvLT2mgPsa7SeLsQJToMb83pvAiEEH01AZlHWw==}
 
   '@types/istanbul-lib-coverage@2.0.6':
     resolution: {integrity: sha512-2QF/t/auWm0lsy8XtKVPG19v3sSOQlJe/YHZgfjb/KBBHOGSV+J2q/S671rcq9uTBrLAXmZpqJiaQbMT+zNU1w==}
@@ -5615,6 +5630,21 @@ packages:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
+  terra-draw-google-maps-adapter@1.7.0:
+    resolution: {integrity: sha512-XB9X2k4r+j07MN8REDc0cHTsvu1exf+x+m3qXeYV2Ke/T0x5fQpplaWAGxbe5vn2ezP+fdH8CO7vcXiP+cdifw==}
+    peerDependencies:
+      '@googlemaps/js-api-loader': ^1.14.3 || ^2.0.0
+      terra-draw: ^1.0.0
+
+  terra-draw-maplibre-gl-adapter@1.5.0:
+    resolution: {integrity: sha512-wUv7WDIKln+cWkJOJZ68cOLwFhcBXlSN3GF56Dx8GLnmTTnQEZbIyzWRHjsxhn+TOXvxBOlCDl5JmCghIW3L4g==}
+    peerDependencies:
+      maplibre-gl: '>=4'
+      terra-draw: ^1.0.0
+
+  terra-draw@1.40.0:
+    resolution: {integrity: sha512-HMq/Eo0pU5nAm+KqKYYCoTChenh5PWXOFguIwIM1+w6jy7+smBElC3a7NRRqLGBb9oq/zOVZYypFUMui+JeqIA==}
+
   tesseract.js-core@7.0.0:
     resolution: {integrity: sha512-WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw==}
 
@@ -6306,6 +6336,10 @@ snapshots:
       '@formatjs/icu-skeleton-parser': 2.1.13
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
+
+  '@googlemaps/js-api-loader@2.1.3':
+    dependencies:
+      '@types/google.maps': 3.67.1
 
   '@hexagon/base64@1.1.28': {}
 
@@ -8205,6 +8239,8 @@ snapshots:
   '@types/estree@1.0.11': {}
 
   '@types/geojson@7946.0.16': {}
+
+  '@types/google.maps@3.67.1': {}
 
   '@types/istanbul-lib-coverage@2.0.6': {}
 
@@ -11615,6 +11651,18 @@ snapshots:
       fs-constants: 1.0.0
       inherits: 2.0.4
       readable-stream: 3.6.2
+
+  terra-draw-google-maps-adapter@1.7.0(@googlemaps/js-api-loader@2.1.3)(terra-draw@1.40.0):
+    dependencies:
+      '@googlemaps/js-api-loader': 2.1.3
+      terra-draw: 1.40.0
+
+  terra-draw-maplibre-gl-adapter@1.5.0(maplibre-gl@5.24.2)(terra-draw@1.40.0):
+    dependencies:
+      maplibre-gl: 5.24.2
+      terra-draw: 1.40.0
+
+  terra-draw@1.40.0: {}
 
   tesseract.js-core@7.0.0: {}
 

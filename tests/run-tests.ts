@@ -475,6 +475,7 @@ import { runScimStaffListTests } from "./scim-staff-list.test.ts";
 import { runNamesAndWordDiffTests } from "./names-and-word-diff.test.ts";
 import { runProspectionTests } from "./prospection.test.ts";
 import { runTerritoryFairShareTests } from "./territory-fair-share.test.ts";
+import { runBrickBordersTests } from "./brick-borders.test.ts";
 import { runMyMapPointLayerTests } from "./my-map-point-layer.test.ts";
 import { runAegisInPhoenixTests } from "./aegis-in-phoenix.test.ts";
 import { runAegisForHrTests } from "./aegis-for-hr.test.ts";
@@ -14444,6 +14445,7 @@ await runTest("the staff list in SCIM 2.0: read only, on its own token, the AEGI
 await runTest("country and currency names in both languages, and the changed words of an employee's record marked with no word lost", runNamesAndWordDiffTests);
 await runTest("Prospection: the open map sorted to what our lines visit, one area at a time, with nobody who is on any of our reps' lists, behind My map's gate", runProspectionTests);
 await runTest("the fair share of customers: only a border brick crosses, no area breaks apart, a vacant area is left out, no customer is lost, and nothing is written", runTerritoryFairShareTests);
+await runTest("brick borders: a place inside a border is in that brick, a drawn border speaks first, no border takes a capture out of the rep's own area, and with no border nothing changes", runBrickBordersTests);
 await runTest("My map draws its pins as one layer, and a town's AM, PM and pharmacy counts never cover each other", runMyMapPointLayerTests);
 await runTest("Phoenix CRM: a fake location is refused before anything is saved, the person reads which app and what the next try does, each try goes one step higher, and no honest reading is refused", runPhoenixCrmFakeLocationTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);

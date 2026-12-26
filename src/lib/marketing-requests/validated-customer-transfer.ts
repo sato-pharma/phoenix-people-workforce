@@ -1589,7 +1589,7 @@ export async function transferValidatedCustomerToDirectOrders(
     reasonParts.push(`Brick ${brick.brickId} and area ${geography.areaCode} come from the Phoenix master database.`);
   } else if (brick.brickId && geography.source === "photo_pin") {
     reasonParts.push(
-      `Brick ${brick.brickId} and area ${geography.areaCode} come from the evidence photo's own GPS pin (${brick.distanceKm} km from that brick's centre) — the photo is the primary source of trust, not the marketing area.`,
+      `Brick ${brick.brickId} and area ${geography.areaCode} come from the evidence photo's own GPS pin (${brick.distanceKm === 0 ? "inside that brick" : `${brick.distanceKm} km from that brick's centre`}) — the photo is the primary source of trust, not the marketing area.`,
     );
     if (overrode) {
       reasonParts.push(

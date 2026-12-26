@@ -186,6 +186,10 @@ export function runOpenMapEngineTests(): void {
   assert.match(keeper, /contains\(MAP_LIGHT_CLASS\)\) element\.classList\.add\(MAP_LIGHT_CLASS\)/, "and it is put back like the edge class");
   const release = engine.slice(engine.indexOf("release(): void {"), engine.indexOf("whenStyled(run: () => void): void {"));
   assert.match(release, /this\.keepEdge\?\.disconnect\(\);\s*this\.native\.remove\(\);/, "a released map stops watching before MapLibre takes its class off");
+  // "load" comes once, and isStyleLoaded() is false again for a moment after every layer, so on a loaded map the first of
+  // several lines was drawn and the rest waited for ever (26 Dec 2026: 1 of 20 brick borders on the screen).
+  assert.match(engine, /this\.native\.once\("load", \(\) => \{\s*this\.loaded = true;/, "the map remembers that it has loaded");
+  assert.match(engine, /if \(this\.loaded \|\| this\.native\.isStyleLoaded\(\)\) run\(\);/, "HEADLINE: a line drawn on a map already loaded is drawn at once, never left waiting for a load that has passed");
 
   // ── 5. The pinned version ──────────────────────────────────────────────────────────────────────────
   const version = (JSON.parse(read("package.json")) as { dependencies: Record<string, string> }).dependencies["maplibre-gl"];
