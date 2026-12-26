@@ -53,7 +53,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type CSSProperties, Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { ApprovalNavBadge, GroupNavBadge } from "@/components/layout/nav-badge";
+import { ApprovalNavBadge, GroupNavBadge, navBadgeSrc } from "@/components/layout/nav-badge";
 import { useIsNavItemLocked } from "@/components/layout/module-lock-context";
 import { hasNewPage, NameWithNewDot, NewPageDot, useNewPages } from "@/components/layout/new-page-dot";
 import { useSeason } from "@/components/layout/season-provider";
@@ -77,6 +77,7 @@ import {
   usesSectionDrawers,
   type PermissionLookup,
 } from "@/lib/navigation/active-path";
+import { rememberNavBadgePages } from "@/lib/nav-badge-store";
 import { applyPersonalLayout, type PersonalNavigationLayout } from "@/lib/navigation/personal-layout";
 import { CHRISTMAS_MENU_LOGO } from "@/lib/theme/season";
 import { cn } from "@/lib/utils";
@@ -904,19 +905,20 @@ function SidebarNav({
   // so applying one document to both navs would let a portal render overwrite the admin
   // arrangement. Nothing is lost by the restriction: the employee portal builds its own sidebar
   // entirely (buildEmployeePortalSections), and system-navigation.ts does not drive it.
-  const applied = useMemo(
-    () =>
-      applyPersonalLayout(
-        getSections(
-          getNavigationSections(mode),
-          mode,
-          permissionLookup,
-          currentRole,
-        ),
-        mode === "admin" ? personalLayout : null,
-      ),
-    [currentRole, mode, permissionLookup, personalLayout],
+  const permitted = useMemo(
+    () => getSections(getNavigationSections(mode), mode, permissionLookup, currentRole),
+    [currentRole, mode, permissionLookup],
   );
+  const applied = useMemo(
+    () => applyPersonalLayout(permitted, mode === "admin" ? personalLayout : null),
+    [mode, permitted, personalLayout],
+  );
+  // Read before the personal arrangement, so moving a row never changes the page a notification opens.
+  useEffect(() => {
+    rememberNavBadgePages(
+      permitted.flatMap((section) => section.items.map((item) => ({ href: item.href, src: navBadgeSrc(item.navBadge) }))),
+    );
+  }, [permitted]);
   const sections = applied.sections;
   // Layer 1 — the pages promoted out of the modules entirely. Rendered above Favourites.
   const stripItems = applied.strip;
