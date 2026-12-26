@@ -123,6 +123,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/facebook-hiring-keys.ps1` | 5343 | `37e7bddc1e1500f4` |
 | `scripts/fair-queue-office-test.sh` | 2491 | `0c52878e719563ee` |
 | `scripts/false-location-audit/analyse.mjs` | 3118 | `6f8a0eeacea07db5` |
+| `scripts/false-location-audit/evidence-data.mjs` | 12591 | `0940a6420ad7b829` |
 | `scripts/false-location-audit/home.mjs` | 3216 | `f1dd45d49bb81176` |
 | `scripts/false-location-audit/joint.mjs` | 1905 | `3aed656228aa790e` |
 | `scripts/false-location-audit/list.mjs` | 1031 | `7fd685097a1c1720` |
@@ -138,9 +139,9 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/virtual-phone/run.sh` | 936 | `50d3fb992fdb6622` |
 | `scripts/false-location-audit/virtual-phone/setup.sh` | 359 | `a14e483b5e1c24bf` |
 | `scripts/false-location-audit/virtual-phone/ui.py` | 991 | `65da866007e7a0fa` |
-| `scripts/false-location-audit/visits-excel-simple.mjs` | 10862 | `79dfbc1f08e055fd` |
+| `scripts/false-location-audit/visits-excel-simple.mjs` | 21200 | `0409fc8d9facf545` |
 | `scripts/false-location-audit/visits-excel.mjs` | 14844 | `6a46abf480d671ef` |
-| `scripts/false-location-audit/visits-real-location.mjs` | 9898 | `9504194e9304c759` |
+| `scripts/false-location-audit/visits-real-location.mjs` | 10990 | `3982d52bdfe3941b` |
 | `scripts/ff-primary-when-free-detached.sh` | 2569 | `0ed193a11dd4fe96` |
 | `scripts/field-day-nightly.mjs` | 6525 | `0abe551cf78b101f` |
 | `scripts/firefox-user.js-backup-20260913-prememory.js` | 886 | `a2f95371f8d50e95` |
