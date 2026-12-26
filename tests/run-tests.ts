@@ -3281,6 +3281,7 @@ import { runOutageStandbyTests } from "./outage-standby.test.ts";
 import { runFallbackImageDeployTests } from "./fallback-image-deploy.test.ts";
 import { runDockerfileReproducibleTests } from "./dockerfile-reproducible.test.ts";
 import { runCarryReleaseFilesTests } from "./carry-release-files.test.ts";
+import { runCompressedPageFilesTests } from "./compressed-page-files.test.ts";
 import { runEmergencyHostTests } from "./emergency-host.test.ts";
 import { runRollupBuildVerdictTests } from "./rollup-build-verdict.test.ts";
 import { runRailwayDeployConfigTests } from "./railway-deploy-config.test.ts";
@@ -13298,6 +13299,10 @@ await runTest("fallback image: bakes the Dockerfile's NEXT_PUBLIC values, stamps
 await runTest(
   "the previous release's page files stay available after a release (owner, 15 Dec 2026): the image copies what the live release has and this one lacks before its server starts, the previous release always and earlier ones for 6 hours; a wrong, missing or unsafe file is never written, and nothing that goes wrong stops the server starting",
   runCarryReleaseFilesTests,
+);
+await runTest(
+  "page files travel as Brotli (owner, 26 Dec 2026): the image makes a copy of every script and style, a browser that accepts Brotli gets it with exactly the headers Next sends for the same file, and any doubt - no list, a changed file, a damaged copy, a carried file, a range, a revalidation - goes to Next as before and never stops the server",
+  runCompressedPageFilesTests,
 );
 await runTest("the production image is built from pinned inputs (audit F-22, 2026-10-23): the base image is pinned by digest, sharp and puppeteer-core come from npm ci against the committed infra/runtime-extras lockfile with an integrity hash on every package, no npm install or hand-typed version is left in the Dockerfile, the two versions equal the ones pnpm-lock.yaml resolves, and the fallback route can still build a digest-pinned base from a mirror", runDockerfileReproducibleTests);
 await runTest("emergency host: the Fly.io standby is web-only (no scheduler, no CRM poller, no Railway identity), flips the domain only from a known state to a host that answers with a certificate, needs a green release-gate, and is started by hand only", runEmergencyHostTests);

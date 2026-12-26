@@ -459,7 +459,7 @@ function PhotoLightbox({
           "This is the small copy: the photo itself did not load. Close it and open it again."
         ) : part && !waitingForFull && !straightened ? (
           <button
-            className="inline-flex min-h-11 items-center gap-2 border border-orange-400 px-5 py-1.5 text-phx-sm font-black text-orange-200 transition hover:bg-orange-500 hover:text-slate-950"
+            className="inline-flex min-h-11 items-center gap-2 border border-orange-400 px-5 py-1.5 text-phx-sm font-black text-orange-200 transition hover:bg-white/10 hover:text-white"
             onClick={goToPart}
             type="button"
           >

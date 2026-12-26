@@ -3045,17 +3045,18 @@ const HAND_MODULES = [
   // pointer against the 4,000-byte margin, and it is read while editing the root layout, not the error log.
   {
     id: "platform-page-files",
-    title: "Platform — a page file that does not arrive (the retry, the previous release's files, the reload)",
-    scope: "What the browser does when one of a page's script files is lost on the way or replaced by a release: the early inline retry, the previous release's files each new release keeps, and the one guarded reload behind them.",
+    title: "Platform — the page files: how small they travel, and one that does not arrive (the retry, the previous release's files, the reload)",
+    scope: "How a page's script and style files reach the browser: the Brotli copies the image makes and sends, and what happens when a file is lost on the way or replaced by a release — the early inline retry, the previous release's files each new release keeps, and the one guarded reload behind them.",
     globs: [
       "src/lib/error-monitor/page-file-retry.ts",
       "src/lib/utils/stale-deploy-recovery.ts",
       "tests/page-file-retry.test.ts",
       "infra/release-files/**",
       "tests/carry-release-files.test.ts",
+      "tests/compressed-page-files.test.ts",
       "tests/*stale-deploy*",
     ],
-    keywords: ["failed to load chunk", "chunkloaderror", "page file", "stale deploy", "stale-deploy", "release files", "release_files_carried"],
+    keywords: ["failed to load chunk", "chunkloaderror", "page file", "stale deploy", "stale-deploy", "release files", "release_files_carried", "brotli", "page_files_ready", "smaller page files"],
     tables: [],
   },
   // Its own module from the start (18 Dec 2026): its rule took `platform-observability` to a 4,104-byte
