@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   ALL,
@@ -118,8 +119,21 @@ async function eachAreaIsReadOnce(): Promise<void> {
   });
 }
 
+/** Two tiles to a phone's row left a label 70px, and "PHARMACIES" needs 94: it read "PHARMA / CIES". */
+function noTileCutsItsWord(): void {
+  const source = readFileSync(new URL("../src/components/admin/verified-captures-workspace.tsx", import.meta.url), "utf8");
+  const rows = [...source.matchAll(/<div className="([^"]*)">\s*(?:<PortalMetricCard|\{\[0, 1, 2, 3\]\.map)/g)].map((match) => match[1]);
+  assert.equal(rows.length, 3, "both tabs' tiles, and the row that stands in while they load");
+  for (const row of rows) {
+    const least = Number(/\[--tile-min:([\d.]+)rem\]/.exec(row)?.[1] ?? 0) * 16;
+    assert.match(row, /(^|\s)phx-tiles-4(\s|$)/, "a row of tiles chooses from its own width");
+    assert.ok(least >= 94 + 68, "a tile holds its icon, its padding and the longest word in one piece");
+  }
+}
+
 export async function runVerifiedCapturesTests() {
   await eachAreaIsReadOnce();
+  noTileCutsItsWord();
 
   // ── The gate is the narrowest one there is ─────────────────────────────────
   assert.equal(
