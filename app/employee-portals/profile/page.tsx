@@ -22,11 +22,13 @@ import { BottomNavCustomizer } from "@/components/employee-portal/bottom-nav-cus
 import { EmployeePhotoEditor } from "@/components/employee-portal/employee-photo-editor";
 import { BiometricDevicesCard } from "@/components/auth/biometric-devices-card";
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
+import { MyBadgesCard } from "@/components/badges/my-badges-card";
 import { NotificationSettingsPanel } from "@/components/notifications/notification-settings-panel";
 import { Card } from "@/components/ui/card";
 import { employeeHasActiveDeviceMapping } from "@/lib/attendance/device-user-mapping";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
+import { loadMyBadges } from "@/lib/badges/my-badges";
 import { formatDateOnly } from "@/lib/date-only";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { getEmployeePortalShellData } from "@/lib/employee-portal/service";
@@ -90,6 +92,12 @@ export default async function EmployeePortalProfilePage() {
       ])
     : Promise.resolve<[boolean, boolean, PhoenixCrmSidebarEntries]>([false, false, NO_PHOENIX_CRM_ENTRIES]);
 
+  // Beside the rest, and never in its way: a failed read is null, and the card says so.
+  const badgesRead = loadMyBadges(access.hrId).catch((error: unknown) => {
+    logPortalFailure({ route: "/employee-portals/profile", module: "badges", role: access.role, hrId: access.hrId }, error);
+    return null;
+  });
+
   let data: Awaited<ReturnType<typeof getEmployeePortalShellData>> | null = null;
   try {
     data = await getEmployeePortalShellData(access);
@@ -128,6 +136,7 @@ export default async function EmployeePortalProfilePage() {
     .join("")
     .toUpperCase();
   const [hasDeviceMapping, sharedInterviewCalendar, phoenixCrm] = await navFlags;
+  const badges = await badgesRead;
   const navVisibility = resolveEmployeePortalNavVisibility(
     employee.roleLabel,
     access.role,
@@ -318,6 +327,8 @@ export default async function EmployeePortalProfilePage() {
               })}
             </dl>
           </Card>
+
+          <MyBadgesCard badges={badges} className="lg:col-span-2" />
 
           {/* ONE way to reach HR, and it goes somewhere. This used to be two identical
               "Contact HR to update this information" chips (here and beside the old scope chip) that

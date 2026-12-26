@@ -759,6 +759,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     health: { kind: "heartbeat", slugs: ["phoenix-fuel-price-watch"] },
   },
   {
+    id: "lookalike-domains",
+    name: "Lookalike web addresses",
+    provider: "Google and Cloudflare public DNS, and Verisign's .com registry",
+    category: "Open data and assets",
+    usedFor: "Asks every Sunday whether somebody registered a web address spelled almost like satopharma.com, and tells the Super Admin once.",
+    credential: { kind: "none", why: "Public services with no key. Only the spellings are sent." },
+    health: { kind: "heartbeat", slugs: ["phoenix-lookalike-domains"] },
+  },
+  {
     id: "leaked-passwords",
     name: "Leaked password check",
     provider: "Have I Been Pwned range service",

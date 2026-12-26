@@ -81,7 +81,7 @@ export const MODULE_GROUPS = [
   {
     title: "Platform and database",
     modules: ids(`platform platform-access platform-sessions platform-ai platform-design-tokens platform-observability platform-system-audit
-      platform-page-files platform-page-timings platform-offsite-copy phoenix-record database database-migrations database-performance`),
+      platform-page-files platform-page-timings platform-offsite-copy platform-lookalike-domains phoenix-record database database-migrations database-performance`),
   },
   {
     title: "Engineering: tests, releases and Git",

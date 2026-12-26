@@ -28,6 +28,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "mailboxes_due_for_deletion",
   // Built for him on 25 Dec 2026: a key he saved is in use on the website and the worker. Telegram only.
   "saved_key_in_use",
+  // Built for him on 26 Dec 2026: a new web address that looks like satopharma.com.
+  "lookalike_domain_found",
   "tablet_fleet_watch",
   "whatsapp_handset_echoes_off",
   "whatsapp_handset_open_reminder",

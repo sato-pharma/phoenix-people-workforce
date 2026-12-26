@@ -291,6 +291,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // means no price both pages agree on for three days, or a new price nobody was told of. Matches
   // scripts/cronjob-sync.mjs exactly.
   { slug: "phoenix-fuel-price-watch", kind: "cron", schedule: "13 9 * * *", graceSeconds: 2 * HOUR },
+  // 09:29 Cairo on Sunday (owner, 26 Dec 2026): has anybody registered a web address spelled almost like
+  // satopharma.com. A red means the name services did not answer, so the week was not looked at. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-lookalike-domains", kind: "cron", schedule: "29 9 * * 0", graceSeconds: 2 * HOUR },
   { slug: "phoenix-retention-risk-sweep", kind: "cron", schedule: "40 7 * * *", graceSeconds: 1 * HOUR },
   // Day 25 only. The pre-payroll half of the same feature: Part 1 pays at the start of the month,
   // so the 25th leaves several working days to check on someone before any money moves. The other

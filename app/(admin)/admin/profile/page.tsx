@@ -6,14 +6,17 @@ import { AdminProfileForm } from "@/components/admin/admin-profile-form";
 import { BiometricDevicesCard } from "@/components/auth/biometric-devices-card";
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { SecondStepCard } from "@/components/auth/second-step-card";
+import { MyBadgesCard } from "@/components/badges/my-badges-card";
 import { EmployeePhotoEditor } from "@/components/employee-portal/employee-photo-editor";
 import { NotificationSettingsPanel } from "@/components/notifications/notification-settings-panel";
 import { Card } from "@/components/ui/card";
 import { displayTitleForAccount } from "@/lib/auth/account-job-titles";
 import { SECOND_STEP_SWITCHED_ON, secondStepRequiredForRole } from "@/lib/auth/second-step";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { loadMyBadges } from "@/lib/badges/my-badges";
 import { storedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
+import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { BreakableCode } from "@/components/ui/breakable-code";
 
@@ -114,6 +117,14 @@ export default async function AdminProfilePage({
     loadError = error instanceof Error ? error.message : "Unknown error occurred";
   }
 
+  const badges =
+    activeTab === "profile"
+      ? await loadMyBadges(profile?.hrId).catch((error: unknown) => {
+          logPortalFailure({ route: "/admin/profile", module: "badges", role: access.role, hrId: access.hrId }, error);
+          return null;
+        })
+      : [];
+
   let uploadedPhoto: string | null = null;
   if (profile?.hrId) {
     uploadedPhoto = await storedEmployeePhotoUrl(profile.hrId).catch(() => null);
@@ -137,13 +148,14 @@ export default async function AdminProfilePage({
         {activeTab === "profile" && (
           <>
             {profile.hrId && (
-              <div className="px-4 sm:px-6 lg:px-8">
+              <div className="space-y-6 px-4 sm:px-6 lg:px-8">
                 <EmployeePhotoEditor
                   currentPhotoUrl={currentPhotoUrl}
                   fullName={profile.name ?? profile.loginId}
                   hasUploadedPhoto={Boolean(uploadedPhoto)}
                   initials={photoInitials}
                 />
+                <MyBadgesCard badges={badges} />
               </div>
             )}
             <AdminProfileForm profile={profile} />

@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+import ts from "typescript";
+
+import { linkedInAddHref, loadMyBadges, type MyBadge } from "../src/lib/badges/my-badges.ts";
+import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
+
+// A person sees their own badges on their own profile page, each with "Add to LinkedIn" (owner, 26 Dec 2026).
+
+const row = (id: string, change: Row = {}): Row => ({
+  achievement: "pv-training-completed",
+  hr_id: "ZZ-0001",
+  id,
+  issued_at: "2026-12-14T22:30:00Z",
+  revoked_at: null,
+  title: "PV training for all departments, 25 Feb 2026",
+  ...change,
+});
+
+/** The real card, drawn by React. The runner loads no .tsx file, so its text is compiled here. */
+function drawCard(badges: MyBadge[] | null): string {
+  const realRequire = createRequire(import.meta.url);
+  const { createElement } = realRequire("react") as { createElement: (type: unknown, props: unknown, ...children: unknown[]) => unknown };
+  const { renderToStaticMarkup } = realRequire("react-dom/server") as { renderToStaticMarkup: (node: unknown) => string };
+  const { outputText } = ts.transpileModule(readFileSync("src/components/badges/my-badges-card.tsx", "utf8"), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exported = {} as { MyBadgesCard: unknown };
+  const shim = (name: string) => {
+    if (name === "@/components/ui/card") return { Card: (props: { children?: unknown }) => createElement("section", null, props.children) };
+    if (name === "lucide-react") return { Award: () => null, ExternalLink: () => null };
+    return realRequire(name);
+  };
+  new Function("require", "exports", outputText)(shim, exported);
+  return renderToStaticMarkup(createElement(exported.MyBadgesCard, { badges }));
+}
+
+export function runMyBadgesLinkedInTests() {
+  const badge = { achievement: "pv-training-completed" as const, id: "11111111-2222-4333-8444-555555555555", issuedAt: "2026-12-31T22:30:00Z", title: "PV training & more, 25 Feb 2026" };
+  const url = new URL(linkedInAddHref(badge, "https://phoenix.test"));
+  assert.equal(url.origin + url.pathname, "https://www.linkedin.com/profile/add");
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    certId: badge.id,
+    certUrl: `https://phoenix.test/badges/${badge.id}`,
+    issueMonth: "1",
+    issueYear: "2027",
+    name: "Pharmacovigilance training completed",
+    organizationName: "Sato Pharma",
+    startTask: "CERTIFICATION_NAME",
+  }, "the public page's own facts and nothing else; the day is Cairo's");
+  const passed = new URL(linkedInAddHref({ ...badge, achievement: "training-passed", title: "Cardiology, part 2, 14 Dec 2026" }));
+  assert.equal(passed.searchParams.get("name"), "Cardiology, part 2", "a passed training goes by its own name, without its day");
+  assert.match(passed.searchParams.get("certUrl")!, /^https:\/\/phoenix-hr\.satopharma\.com\/badges\//, "the live site, wherever the page was drawn");
+}
+
+export async function runMyBadgesReadTests() {
+  const tables = {
+    employee_open_badges: [
+      row("old", { issued_at: "2026-10-01T08:00:00Z" }),
+      row("new", { achievement: "coaching-completed", title: "Field coaching, 16 Dec 2026" }),
+      row("withdrawn", { revoked_at: "2026-12-20T08:00:00Z" }),
+      row("somebody-else", { hr_id: "ZZ-0002" }),
+      row("unknown-kind", { achievement: "not-a-badge" }),
+    ],
+  };
+  await withPostgrestStandIn({ tables }, async (seen) => {
+    const mine = await loadMyBadges("zz-0001");
+    assert.deepEqual(mine.map((badge) => [badge.pageHref, badge.name]), [["/badges/new", "Coaching completed"], ["/badges/old", "Pharmacovigilance training completed"]], "their own, newest first, never a withdrawn one or another person's");
+    assert.ok(!/zz-?0001|@/i.test(JSON.stringify(mine)), "neither the HR ID nor an email address leaves with it");
+    const asked = seen.length;
+    assert.deepEqual([await loadMyBadges(null), await loadMyBadges("")], [[], []]);
+    assert.equal(seen.length, asked, "a login with no employee behind it reads nothing");
+    assert.ok(seen.every((entry) => entry.kind === "read"), "looking changes nothing");
+
+    const html = drawCard(mine);
+    assert.equal(html.match(/Add to LinkedIn/g)?.length, 2);
+    assert.match(html, /href="\/badges\/new"[^>]*target="_blank"/);
+    assert.match(html, /Adding a badge is your choice/, "they are told what others will see before they press");
+  });
+  const failing = { status: 500, body: { message: "down" } };
+  await withPostgrestStandIn({ failReads: { employee_open_badges: failing }, tables }, async () => {
+    await assert.rejects(loadMyBadges("ZZ-0001"), "a read that failed is never an empty list");
+  });
+  assert.equal(drawCard([]), "", "nobody without a badge sees the card");
+  assert.match(drawCard(null), /could not be loaded/);
+
+  // Each profile page asks for the signed-in person's own badges, never for one the address names.
+  const portal = readFileSync("app/employee-portals/profile/page.tsx", "utf8");
+  assert.match(portal, /loadMyBadges\(access\.hrId\)/);
+  assert.match(portal, /<MyBadgesCard badges=\{badges\}/);
+  const admin = readFileSync("app/(admin)/admin/profile/page.tsx", "utf8");
+  assert.match(admin, /\.eq\("login_id", access\.loginId\)/);
+  assert.match(admin, /loadMyBadges\(profile\?\.hrId\)/);
+  assert.match(admin, /<MyBadgesCard badges=\{badges\}/);
+}
