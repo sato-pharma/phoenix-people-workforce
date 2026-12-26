@@ -463,6 +463,10 @@ export function ZoomablePhoto({
       alt={alt}
       aria-hidden={ariaHidden ? "true" : undefined}
       className={cn(className, "cursor-zoom-in")}
+      // A caller that asks for the loaded photo reads its pixels, and the browser refuses that on a photo
+      // from storage (another site) unless it was asked for this way: until 26 Dec 2026 every real photo
+      // came back unread, so the approver's "Blank image" mark never appeared on a black one.
+      crossOrigin={onLoad ? "anonymous" : undefined}
       // A lazy thumbnail is one of a long list: it is decoded off the main thread, so a scroll never waits on it.
       decoding={lazy ? "async" : undefined}
       loading={lazy ? "lazy" : undefined}
