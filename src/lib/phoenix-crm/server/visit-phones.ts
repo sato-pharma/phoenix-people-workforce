@@ -315,18 +315,19 @@ export async function decideAccountPhone(viewer: PhoenixCrmViewer, raw: unknown)
   if (!viewer.isSuperAdmin) throw notFoundError("Not found.");
   const body = (raw && typeof raw === "object" ? raw : {}) as Row;
   if (!isUuid(body.phoneId)) throw validationError("Choose the phone.");
-  if (body.status !== "own" && body.status !== "not_own") throw validationError("Say whether the phone is theirs.");
+  const status = body.status === "own" || body.status === "not_own" ? body.status : null;
+  if (!status) throw validationError("Say whether the phone is theirs.");
   const phoneId = String(body.phoneId).toLowerCase();
   const now = new Date().toISOString();
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_account_phones")
-    .update({ status: body.status, decided_by_hr_id: viewer.hrId.toUpperCase(), decided_at: now, updated_at: now })
+    .update({ status, decided_by_hr_id: viewer.hrId.toUpperCase(), decided_at: now, updated_at: now })
     .eq("id", phoneId)
     .select("id")
     .maybeSingle();
   throwIfError(error);
   if (!data) throw notFoundError("This phone is no longer on the list. Reload the page.");
-  return { phoneId, status: body.status };
+  return { phoneId, status };
 }
 
 // ── The first list ───────────────────────────────────────────────────────────────────────────────────────────────────
