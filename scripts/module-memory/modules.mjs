@@ -1743,8 +1743,10 @@ const HAND_MODULES = [
       "app/api/cron/pharmacy-register/**",
       "supabase/migrations/*pharmacy_register*",
       "tests/pharmacy-register*",
+      "scripts/pharmacy-register/**",
+      "docs/pharmacy-register-witnesses.md",
     ],
-    keywords: ["pharmacy register", "pharmacy master", "sato code", "same pharmacy", "distributor codes of a pharmacy", "link the pharmacies"],
+    keywords: ["pharmacy register", "pharmacy master", "to confirm", "pairs that wait", "location code", "gln", "sato code", "same pharmacy", "distributor codes of a pharmacy", "link the pharmacies"],
     tables: ["pharmacy_register"],
   },
   // 🔴 SPLIT 2026-11-03, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the nightly pharmacy-code

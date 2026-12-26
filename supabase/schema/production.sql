@@ -12441,6 +12441,150 @@ $$;
 ALTER FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_find_location_patterns(text, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_find_location_patterns(p_hr_id text DEFAULT NULL::text, p_from timestamp with time zone DEFAULT (now() - '14 days'::interval), p_to timestamp with time zone DEFAULT now()) RETURNS TABLE(rep_hr_id text, pattern text, other_hr_id text, saves integer, days integer, first_at timestamp with time zone, last_at timestamp with time zone, detail jsonb)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+with v as materialized (
+  select x.id, upper(x.entered_by_hr_id) as p, x.customer_id, x.captured_at as t, x.visit_date as d, x.lat, x.lon,
+    x.accuracy_meters::numeric as a, c.device_install_id::text as phone, coalesce(c.user_agent, '') as ua,
+    c.network_address as ip,
+    -- Kept on the phone without signal, or read a while before the press: it arrives from wherever the phone is by then.
+    coalesce(c.queued_seconds, 0) > 120 or coalesce(c.fix_age_seconds, 0) > 120 as read_earlier,
+    greatest(length(split_part(x.lat::text, '.', 2)), length(split_part(x.lon::text, '.', 2))) > 8 as long_number
+  from public.phoenix_crm_visits x
+  left join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
+  where not x.is_test
+    and x.imported_from_ireports360_at is null
+    -- A pharmacy filed with its visit copies the visit's own point: the same reading, never a second one.
+    and x.linked_from_visit_id is null
+    and x.lat is not null
+    and x.captured_at >= p_from and x.captured_at < p_to
+    and (p_hr_id is null or x.entered_by_hr_id in (p_hr_id, upper(p_hr_id)))
+),
+-- ── held_point ────────────────────────────────────────────────────────────────────────────────────────────────────
+in_a_row as (
+  select v.*, lag(v.lat) over w as before_lat, lag(v.lon) over w as before_lon, lag(v.a) over w as before_a,
+    lag(v.t) over w as before_t, lag(v.customer_id) over w as before_customer
+  from v where v.a < 50
+  window w as (partition by v.p order by v.t, v.id)
+),
+held as (
+  select * from in_a_row
+  where t - before_t < interval '100 minutes' and lat = before_lat and lon = before_lon
+    and abs(a - before_a) > 0.2 and customer_id is distinct from before_customer
+),
+-- ── home_line ─────────────────────────────────────────────────────────────────────────────────────────────────────
+-- The company's fixed home lines come from these ranges; a phone on mobile data almost never does. An address in them
+-- that moves with a phone is told apart by asking for a sign-in from it at night or on a Friday.
+sign_in as materialized (
+  select upper(s.hr_id) as p, s.created_at as t, trim(split_part(s.ip, ',', 1)) as ip,
+    extract(hour from s.created_at at time zone 'Africa/Cairo') as h, extract(isodow from s.created_at at time zone 'Africa/Cairo') as w
+  from public.app_sessions s
+  where s.hr_id is not null and s.created_at >= p_from - interval '7 days' and s.created_at < p_to + interval '7 days'
+    and s.ip ~ '^(156\.(19[2-9]|2[0-9][0-9])|197\.(3[2-9]|4[0-9]|5[0-9]|6[0-3])|41\.(3[2-9]|4[0-9]|23[2-9]))\.'
+),
+save as materialized (
+  select v.id, v.p, v.t, v.lat, v.lon, v.a, v.ip, v.customer_id, 'visit'::text as kind from v where v.a < 100 and not v.read_earlier
+  union all
+  select b.id, upper(b.rep_hr_id), b.started_at, b.lat, b.lon, b.accuracy_meters::numeric, b.network_address, null::uuid, 'day_start'
+  from public.phoenix_crm_day_starts b
+  where not b.is_test and b.lat is not null and b.accuracy_meters < 100 and b.started_at >= p_from and b.started_at < p_to
+    and (p_hr_id is null or b.rep_hr_id in (p_hr_id, upper(p_hr_id)))
+),
+-- The address the save itself arrived from; before it was recorded, the sign-in of the ten minutes before.
+from_line as materialized (
+  select distinct on (save.id, save.kind) save.*, coalesce(save.ip, near.ip) as line
+  from save left join sign_in near
+    on save.ip is null and near.p = save.p and near.t <= save.t and near.t > save.t - interval '10 minutes'
+  where coalesce(save.ip, near.ip) is not null
+  order by save.id, save.kind, near.t desc nulls last
+),
+own_line as materialized (
+  select f.* from from_line f
+  where (select count(distinct s.p) from sign_in s where s.ip = f.line) between 1 and 2
+    and exists (
+      select 1 from sign_in n
+      where n.p = f.p and n.ip = f.line and (n.h >= 22 or n.h < 8 or n.w = 5)
+        and abs(extract(epoch from n.t - f.t)) between 3600 and 604800
+    )
+),
+apart as (
+  select one.p, one.t as t1, two.t as t2, one.customer_id as c1, two.customer_id as c2, one.kind as k1, two.kind as k2,
+    gap.metres, one.lat as lat1, one.lon as lon1, two.lat as lat2, two.lon as lon2
+  from own_line one
+  join own_line two on two.p = one.p and two.line = one.line and two.t > one.t and two.t - one.t < interval '3 days'
+  cross join lateral (
+    select 6371000 * 2 * asin(least(1, sqrt(
+      power(sin(radians(one.lat - two.lat) / 2), 2)
+      + cos(radians(one.lat)) * cos(radians(two.lat)) * power(sin(radians(one.lon - two.lon) / 2), 2)))) as metres
+  ) gap
+  where gap.metres > 1000 + one.a + two.a
+),
+-- ── two_number_styles ─────────────────────────────────────────────────────────────────────────────────────────────
+-- An iPhone and a Huawei write long numbers honestly, always.
+styles as (
+  select v.p, v.phone, count(*) filter (where v.long_number) as long_ones, count(*) filter (where not v.long_number) as short_ones,
+    count(*) filter (where v.long_number and v.a = trunc(v.a)) as whole_ones,
+    count(distinct v.d) filter (where v.long_number) as long_days,
+    min(v.t) filter (where v.long_number) as first_long, max(v.t) filter (where v.long_number) as last_long
+  from v
+  where v.phone is not null and v.a < 100 and v.ua !~* '(iphone|ipad|macintosh|hmscore|huawei)'
+  group by 1, 2
+),
+-- ── one_phone_two_people ──────────────────────────────────────────────────────────────────────────────────────────
+-- A rep's own visits only: a manager may log his own visit on the phone of the rep he is out with.
+shared_phone as materialized (
+  select c.device_install_id::text as phone, upper(x.entered_by_hr_id) as p, count(*) as n, count(distinct x.visit_date) as days,
+    min(x.captured_at) as first_at, max(x.captured_at) as last_at
+  from public.phoenix_crm_visit_capture_provenance c
+  join public.phoenix_crm_visits x on x.id = c.visit_id
+  where not x.is_test and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null
+    and upper(x.entered_by_hr_id) = upper(x.rep_hr_id)
+    and x.captured_at >= p_from and x.captured_at < p_to
+    and c.device_install_id is not null
+    and (p_hr_id is null or c.device_install_id::text in (select mine.phone from v mine where mine.phone is not null))
+  group by 1, 2
+),
+ranked_phone as (
+  select s.*, row_number() over (partition by s.phone order by s.n desc, s.p) as place, first_value(s.p) over (partition by s.phone order by s.n desc, s.p) as owner
+  from shared_phone s
+)
+select h.p, 'held_point', '', count(*)::integer, count(distinct h.d)::integer, min(h.before_t), max(h.t),
+  jsonb_build_object('examples', (
+    select jsonb_agg(jsonb_build_object('at', e.t, 'minutes', round(extract(epoch from e.t - e.before_t) / 60), 'lat', e.lat, 'lon', e.lon,
+      'error', e.a, 'error_before', e.before_a, 'customer_id', e.customer_id, 'customer_before', e.before_customer) order by e.t desc)
+    from (select * from held x where x.p = h.p order by x.t desc limit 3) e))
+from held h group by h.p having count(*) >= 3
+union all
+select a.p, 'home_line', '', count(distinct a.t2)::integer, count(distinct (a.t2 at time zone 'Africa/Cairo')::date)::integer, min(a.t1), max(a.t2),
+  jsonb_build_object('farthest_metres', round(max(a.metres)), 'examples', (
+    select jsonb_agg(jsonb_build_object('at', e.t2, 'before_at', e.t1, 'metres', round(e.metres), 'kind', e.k2, 'kind_before', e.k1,
+      'lat', e.lat2, 'lon', e.lon2, 'lat_before', e.lat1, 'lon_before', e.lon1, 'customer_id', e.c2, 'customer_before', e.c1) order by e.t2 desc)
+    from (select * from apart x where x.p = a.p order by x.t2 desc, x.metres desc limit 3) e))
+from apart a group by a.p
+union all
+select s.p, 'two_number_styles', '', sum(s.long_ones)::integer, max(s.long_days)::integer, min(s.first_long), max(s.last_long),
+  jsonb_build_object('ordinary', sum(s.short_ones), 'whole_errors', sum(s.whole_ones))
+from styles s where s.long_ones >= 5 and s.short_ones >= 1 and s.whole_ones >= 0.7 * s.long_ones group by s.p
+union all
+select r.p, 'one_phone_two_people', r.owner, sum(r.n)::integer, sum(r.days)::integer, min(r.first_at), max(r.last_at),
+  jsonb_build_object('phones', count(*))
+from ranked_phone r where r.place > 1 group by r.p, r.owner having sum(r.n) >= 2
+$$;
+
+ALTER FUNCTION public.phoenix_crm_find_location_patterns(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_find_location_patterns(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_find_location_patterns(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) IS 'The four patterns of phoenix_crm_location_patterns, found fresh from the saves between two moments. Reads only.';
+
+--
 -- Name: phoenix_crm_focus_visits(uuid[], boolean, date, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -13429,6 +13573,39 @@ CREATE FUNCTION public.phoenix_crm_ireports360_conversion_page(p_after uuid DEFA
 $$;
 
 ALTER FUNCTION public.phoenix_crm_ireports360_conversion_page(p_after uuid, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_is_home_line(text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone DEFAULT now()) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+with sign_in as materialized (
+  select upper(s.hr_id) as p, s.created_at as t,
+    extract(hour from s.created_at at time zone 'Africa/Cairo') as h, extract(isodow from s.created_at at time zone 'Africa/Cairo') as w
+  from public.app_sessions s
+  where s.hr_id is not null and s.created_at >= p_at - interval '14 days' and s.created_at < p_at + interval '7 days'
+    and trim(split_part(s.ip, ',', 1)) = p_address
+)
+-- The same ranges and the same conditions as home_line in phoenix_crm_find_location_patterns.
+select coalesce(p_address ~ '^(156\.(19[2-9]|2[0-9][0-9])|197\.(3[2-9]|4[0-9]|5[0-9]|6[0-3])|41\.(3[2-9]|4[0-9]|23[2-9]))\.', false)
+  and (select count(distinct sign_in.p) from sign_in) between 1 and 2
+  and exists (
+    select 1 from sign_in
+    where sign_in.p = upper(p_hr_id) and (sign_in.h >= 22 or sign_in.h < 8 or sign_in.w = 5)
+      and abs(extract(epoch from sign_in.t - p_at)) between 3600 and 604800
+  )
+$$;
+
+ALTER FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone) IS 'Whether an internet address is the home line this person signs in from at night, shared with at most one more. Reads only.';
 
 --
 -- Name: phoenix_crm_is_super_admin(text); Type: FUNCTION; Schema: public; Owner: postgres
@@ -41449,12 +41626,18 @@ declare
   v_asked integer;
   v_closed integer := 0;
 begin
-  insert into public.pharmacy_register_questions as q (pair_key, left_shop, right_shop, brick_id, likelihood, reason, last_run_id)
-  select value->>'pairKey', value->'left', value->'right', value->>'brickId', (value->>'likelihood')::numeric, value->>'reason', p_run
+  insert into public.pharmacy_register_questions as q
+    (pair_key, left_shop, right_shop, brick_id, likelihood, reason, last_run_id, checker_mark, checker_says, google_says, directory_rows)
+  select value->>'pairKey', value->'left', value->'right', value->>'brickId', (value->>'likelihood')::numeric, value->>'reason', p_run,
+         (value->>'mark')::numeric, value->>'says', value->>'google', coalesce(value->'directories', '[]'::jsonb)
   from jsonb_array_elements(coalesce(p_questions, '[]'::jsonb))
   on conflict (pair_key) do update
     set left_shop = excluded.left_shop, right_shop = excluded.right_shop, brick_id = excluded.brick_id,
-        likelihood = excluded.likelihood, reason = excluded.reason, last_run_id = excluded.last_run_id, closed_at = null
+        likelihood = excluded.likelihood, reason = excluded.reason, last_run_id = excluded.last_run_id, closed_at = null,
+        checker_mark = coalesce(excluded.checker_mark, q.checker_mark),
+        checker_says = coalesce(excluded.checker_says, q.checker_says),
+        google_says = case when excluded.checker_mark is null then q.google_says else excluded.google_says end,
+        directory_rows = case when excluded.checker_mark is null then q.directory_rows else excluded.directory_rows end
     where q.answer is null;
   get diagnostics v_asked = row_count;
   if p_last then
@@ -41468,6 +41651,49 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_directory_save(text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '120s'
+    AS $$
+declare
+  v_entries integer;
+begin
+  if jsonb_array_length(coalesce(p_entries, '[]'::jsonb)) = 0 then
+    raise exception 'pharmacy_register_directory_is_empty';
+  end if;
+  with read_now as materialized (
+    select distinct value->>'name' as pharmacy_name, coalesce(value->>'place', '') as place, coalesce(value->>'address', '') as address
+    from jsonb_array_elements(p_entries)
+  ),
+  held_now as (
+    insert into public.pharmacy_register_directory_entries as held (source, pharmacy_name, place, address)
+    select p_source, pharmacy_name, place, address from read_now
+    on conflict on constraint pharmacy_register_directory_entries_once do update set gone_at = null where held.gone_at is not null
+    returning 1
+  ),
+  gone as (
+    update public.pharmacy_register_directory_entries held
+       set gone_at = now()
+     where held.source = p_source and held.gone_at is null
+       and not exists (select 1 from read_now n where n.pharmacy_name = held.pharmacy_name and n.place = held.place and n.address = held.address)
+    returning 1
+  )
+  select count(*) into v_entries from read_now;
+  update public.pharmacy_register_directories set entry_count = v_entries, read_at = now(), tried_at = now(), problem = null where source = p_source;
+  if not found then
+    raise exception 'pharmacy_register_directory_unknown';
+  end if;
+  return v_entries;
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) OWNER TO postgres;
 
 --
 -- Name: phx_pharmacy_register_recount(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
@@ -73735,6 +73961,25 @@ ALTER TABLE public.pharmacy_register OWNER TO postgres;
 COMMENT ON TABLE public.pharmacy_register IS 'One pharmacy to a row, for every pharmacy two or more distributors sell to, with its Sato code (owner, 24 Dec 2026). Written by phx_pharmacy_register_save and phx_pharmacy_register_answer only; the rules are in src/lib/pharmacy-register.';
 
 --
+-- Name: pharmacy_register_address_places; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_address_places (
+    words text NOT NULL,
+    place_ids text[] NOT NULL,
+    asked_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pharmacy_register_address_places_words_check CHECK ((btrim(words) <> ''::text))
+);
+
+ALTER TABLE public.pharmacy_register_address_places OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_address_places; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_address_places IS 'The Google place ids of one written address, for the pharmacy register''s waiting pairs. Ids alone: the free search.';
+
+--
 -- Name: pharmacy_register_codes; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -73779,6 +74024,80 @@ ALTER TABLE public.pharmacy_register_codes ALTER COLUMN id ADD GENERATED ALWAYS 
 );
 
 --
+-- Name: pharmacy_register_directories; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_directories (
+    source text NOT NULL,
+    entry_count integer DEFAULT 0 NOT NULL,
+    read_at timestamp with time zone,
+    tried_at timestamp with time zone,
+    problem text,
+    CONSTRAINT pharmacy_register_directories_source_check CHECK ((source = ANY (ARRAY['help_at_care'::text, 'banque_misr'::text, 'eds'::text, 'commerce_syndicate'::text, 'inaya'::text, 'medmisr'::text])))
+);
+
+ALTER TABLE public.pharmacy_register_directories OWNER TO postgres;
+
+--
+-- Name: pharmacy_register_directory_entries; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_directory_entries (
+    id bigint NOT NULL,
+    source text NOT NULL,
+    pharmacy_name text NOT NULL,
+    place text DEFAULT ''::text NOT NULL,
+    address text DEFAULT ''::text NOT NULL,
+    first_read_at timestamp with time zone DEFAULT now() NOT NULL,
+    gone_at timestamp with time zone,
+    CONSTRAINT pharmacy_register_directory_entries_pharmacy_name_check CHECK ((btrim(pharmacy_name) <> ''::text))
+);
+
+ALTER TABLE public.pharmacy_register_directory_entries OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_directory_entries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_directory_entries IS 'Pharmacies as six public lists write them, laid beside the pairs that wait in Pharmacy Master. They tie nothing.';
+
+--
+-- Name: pharmacy_register_directory_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_directory_entries ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.pharmacy_register_directory_entries_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
+-- Name: pharmacy_register_location_codes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_location_codes (
+    company text NOT NULL,
+    code_key text NOT NULL,
+    location_code text NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pharmacy_register_location_codes_code_key_check CHECK ((code_key <> ''::text)),
+    CONSTRAINT pharmacy_register_location_codes_company_check CHECK ((company = ANY (ARRAY['DIRECTREQ'::text, 'IS'::text, 'PS'::text, 'RM'::text, 'SF'::text, 'EG'::text, 'EP'::text, 'EPPHS'::text, 'MC'::text, 'EZB'::text]))),
+    CONSTRAINT pharmacy_register_location_codes_location_code_check CHECK ((location_code ~ '^[0-9]{13}$'::text))
+);
+
+ALTER TABLE public.pharmacy_register_location_codes OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_location_codes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_location_codes IS 'The Drug Authority''s 13-digit location code (GLN) a distributor''s sales file wrote beside a customer code.';
+
+--
 -- Name: pharmacy_register_questions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -73796,8 +74115,16 @@ CREATE TABLE public.pharmacy_register_questions (
     answered_at timestamp with time zone,
     answered_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    checker_mark numeric(5,4),
+    checker_says text,
+    google_says text,
+    directory_rows jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT pharmacy_register_questions_answer_check CHECK ((answer = ANY (ARRAY['same'::text, 'different'::text]))),
     CONSTRAINT pharmacy_register_questions_answer_is_signed CHECK ((((answer IS NULL) AND (answered_at IS NULL) AND (answered_by_hr_id IS NULL)) OR ((answer IS NOT NULL) AND (answered_at IS NOT NULL) AND (answered_by_hr_id IS NOT NULL)))),
+    CONSTRAINT pharmacy_register_questions_checker_mark_check CHECK (((checker_mark >= (0)::numeric) AND (checker_mark <= (1)::numeric))),
+    CONSTRAINT pharmacy_register_questions_checker_says_check CHECK ((checker_says = ANY (ARRAY['one'::text, 'unclear'::text, 'not_proven'::text]))),
+    CONSTRAINT pharmacy_register_questions_directory_rows_check CHECK ((jsonb_typeof(directory_rows) = 'array'::text)),
+    CONSTRAINT pharmacy_register_questions_google_says_check CHECK ((google_says = ANY (ARRAY['same'::text, 'near'::text, 'apart'::text]))),
     CONSTRAINT pharmacy_register_questions_likelihood_check CHECK (((likelihood > (0)::numeric) AND (likelihood <= (1)::numeric)))
 );
 
@@ -73808,6 +74135,12 @@ ALTER TABLE public.pharmacy_register_questions OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.pharmacy_register_questions IS 'Pairs of distributor codes Phoenix is not certain are one pharmacy, and the Super Admin''s answers, which are final.';
+
+--
+-- Name: COLUMN pharmacy_register_questions.checker_mark; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.pharmacy_register_questions.checker_mark IS 'The chance, 0 to 1, that reading this pair ends in "one pharmacy" (src/lib/pharmacy-register/pair-checker.ts). It sorts the list and ties nothing.';
 
 --
 -- Name: pharmacy_register_questions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -74369,7 +74702,8 @@ CREATE TABLE public.phoenix_crm_day_starts (
     accuracy_meters numeric(8,1),
     planned_am_minute integer,
     is_test boolean DEFAULT false NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    network_address text
 )
 WITH (autovacuum_analyze_threshold='5', autovacuum_analyze_scale_factor='0.0');
 
@@ -74380,6 +74714,12 @@ ALTER TABLE public.phoenix_crm_day_starts OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.phoenix_crm_day_starts IS 'When a medical rep confirmed he started working, with where he was. Owner ruling 2026-10-03: shown only before his first AM visit, and sent to his district manager and the SFE Manager.';
+
+--
+-- Name: COLUMN phoenix_crm_day_starts.network_address; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_day_starts.network_address IS 'The internet address "I started working" arrived from, read by the server from the request. Null before 26 December 2026.';
 
 --
 -- Name: phoenix_crm_double_visit_plans; Type: TABLE; Schema: public; Owner: postgres
@@ -74836,6 +75176,35 @@ COMMENT ON COLUMN public.phoenix_crm_location_integrity.settled_note IS 'Why it 
 --
 
 COMMENT ON COLUMN public.phoenix_crm_location_integrity.settled_flags IS 'The flags as they stood when it was settled. The case counts as settled only while this still equals flags, so a NEW finding on the same subject reopens it with no filer knowing settling exists.';
+
+--
+-- Name: phoenix_crm_location_patterns; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_location_patterns (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    rep_hr_id text NOT NULL,
+    pattern text NOT NULL,
+    other_hr_id text DEFAULT ''::text NOT NULL,
+    saves integer NOT NULL,
+    days integer NOT NULL,
+    first_at timestamp with time zone NOT NULL,
+    last_at timestamp with time zone NOT NULL,
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    told_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_location_patterns_other_check CHECK (((pattern = 'one_phone_two_people'::text) = (other_hr_id <> ''::text))),
+    CONSTRAINT phoenix_crm_location_patterns_pattern_check CHECK ((pattern = ANY (ARRAY['home_line'::text, 'held_point'::text, 'two_number_styles'::text, 'one_phone_two_people'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_location_patterns OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_location_patterns; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_location_patterns IS 'What several saves of one person say together about where the phone was (owner, 26 December 2026). HR alone reads it, on Suspicious. Evidence for a person to read: it refuses nothing and nobody else is told.';
 
 --
 -- Name: phoenix_crm_manager_customers; Type: TABLE; Schema: public; Owner: postgres
@@ -76129,6 +76498,7 @@ CREATE TABLE public.phoenix_crm_refused_readings (
     fake_attempt integer,
     fake_told_hr_ids text[],
     fake_details jsonb,
+    network_address text,
     CONSTRAINT phoenix_crm_refused_readings_blocked_permission_check CHECK (
 CASE
     WHEN (reason = 'blocked'::text) THEN ((blocked_permission IS NOT NULL) AND (blocked_permission = ANY (ARRAY['location'::text, 'camera'::text])))
@@ -76230,6 +76600,12 @@ COMMENT ON COLUMN public.phoenix_crm_refused_readings.fake_told_hr_ids IS 'For r
 --
 
 COMMENT ON COLUMN public.phoenix_crm_refused_readings.fake_details IS 'For reason fake_location: every detail the notice said, as [{label, value}], written after the reply has gone.';
+
+--
+-- Name: COLUMN phoenix_crm_refused_readings.network_address; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_refused_readings.network_address IS 'For reason fake_location: the internet address the blocked try arrived from, read by the server from the request.';
 
 --
 -- Name: phoenix_crm_removed_plans; Type: TABLE; Schema: public; Owner: postgres
@@ -76768,6 +77144,7 @@ CREATE TABLE public.phoenix_crm_visit_capture_provenance (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     queued_seconds integer,
     reading_marks jsonb,
+    network_address text,
     CONSTRAINT phoenix_crm_visit_capture_provenance_fix_age_seconds_check CHECK (((fix_age_seconds IS NULL) OR (fix_age_seconds >= 0))),
     CONSTRAINT phoenix_crm_visit_capture_provenance_queued_seconds_check CHECK (((queued_seconds IS NULL) OR ((queued_seconds >= 1) AND (queued_seconds <= 7200))))
 );
@@ -76803,6 +77180,12 @@ COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.queued_seconds IS 
 --
 
 COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.reading_marks IS 'Altitude, heading, speed and the count of readings the phone gave beside the position (src/lib/phoenix-crm/reading-marks.ts). Null is not asked: an older page. Evidence only, refused to nobody by itself.';
+
+--
+-- Name: COLUMN phoenix_crm_visit_capture_provenance.network_address; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.network_address IS 'The internet address this save arrived from, read by the server from the request, never from the phone. Null before 26 December 2026.';
 
 --
 -- Name: phoenix_crm_visit_comment_readings; Type: TABLE; Schema: public; Owner: postgres
@@ -87845,6 +88228,13 @@ ALTER TABLE ONLY public.pg_stat_statements_snapshots
     ADD CONSTRAINT pg_stat_statements_snapshots_pkey PRIMARY KEY (id);
 
 --
+-- Name: pharmacy_register_address_places pharmacy_register_address_places_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_address_places
+    ADD CONSTRAINT pharmacy_register_address_places_pkey PRIMARY KEY (words);
+
+--
 -- Name: pharmacy_register_codes pharmacy_register_codes_one_pharmacy; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -87857,6 +88247,34 @@ ALTER TABLE ONLY public.pharmacy_register_codes
 
 ALTER TABLE ONLY public.pharmacy_register_codes
     ADD CONSTRAINT pharmacy_register_codes_pkey PRIMARY KEY (id);
+
+--
+-- Name: pharmacy_register_directories pharmacy_register_directories_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directories
+    ADD CONSTRAINT pharmacy_register_directories_pkey PRIMARY KEY (source);
+
+--
+-- Name: pharmacy_register_directory_entries pharmacy_register_directory_entries_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directory_entries
+    ADD CONSTRAINT pharmacy_register_directory_entries_once UNIQUE (source, pharmacy_name, place, address);
+
+--
+-- Name: pharmacy_register_directory_entries pharmacy_register_directory_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directory_entries
+    ADD CONSTRAINT pharmacy_register_directory_entries_pkey PRIMARY KEY (id);
+
+--
+-- Name: pharmacy_register_location_codes pharmacy_register_location_codes_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_location_codes
+    ADD CONSTRAINT pharmacy_register_location_codes_once PRIMARY KEY (company, code_key, location_code);
 
 --
 -- Name: pharmacy_register pharmacy_register_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -88130,6 +88548,20 @@ ALTER TABLE ONLY public.phoenix_crm_location_integrity
 
 ALTER TABLE ONLY public.phoenix_crm_location_integrity
     ADD CONSTRAINT phoenix_crm_location_integrity_subject_source_key UNIQUE (subject_kind, subject_id, source);
+
+--
+-- Name: phoenix_crm_location_patterns phoenix_crm_location_patterns_person_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_location_patterns
+    ADD CONSTRAINT phoenix_crm_location_patterns_person_key UNIQUE (rep_hr_id, pattern, other_hr_id);
+
+--
+-- Name: phoenix_crm_location_patterns phoenix_crm_location_patterns_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_location_patterns
+    ADD CONSTRAINT phoenix_crm_location_patterns_pkey PRIMARY KEY (id);
 
 --
 -- Name: phoenix_crm_manager_customers phoenix_crm_manager_customers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -96282,6 +96714,12 @@ CREATE INDEX pharmacy_register_codes_key_idx ON public.pharmacy_register_codes U
 CREATE INDEX pharmacy_register_codes_pharmacy_idx ON public.pharmacy_register_codes USING btree (pharmacy_id);
 
 --
+-- Name: pharmacy_register_location_codes_code_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_location_codes_code_idx ON public.pharmacy_register_location_codes USING btree (location_code);
+
+--
 -- Name: pharmacy_register_merged_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96292,6 +96730,12 @@ CREATE INDEX pharmacy_register_merged_idx ON public.pharmacy_register USING btre
 --
 
 CREATE INDEX pharmacy_register_questions_brick_idx ON public.pharmacy_register_questions USING btree (brick_id);
+
+--
+-- Name: pharmacy_register_questions_marked_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_questions_marked_idx ON public.pharmacy_register_questions USING btree (checker_mark DESC NULLS LAST, likelihood DESC, id) WHERE ((answer IS NULL) AND (closed_at IS NULL));
 
 --
 -- Name: pharmacy_register_questions_open_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -103757,6 +104201,13 @@ ALTER TABLE ONLY public.pharmacy_register_codes
     ADD CONSTRAINT pharmacy_register_codes_pharmacy_id_fkey FOREIGN KEY (pharmacy_id) REFERENCES public.pharmacy_register(id);
 
 --
+-- Name: pharmacy_register_directory_entries pharmacy_register_directory_entries_source_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_directory_entries
+    ADD CONSTRAINT pharmacy_register_directory_entries_source_fkey FOREIGN KEY (source) REFERENCES public.pharmacy_register_directories(source);
+
+--
 -- Name: pharmacy_register pharmacy_register_merged_into_pharmacy_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -109224,10 +109675,34 @@ ALTER TABLE public.pg_stat_statements_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pharmacy_register ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: pharmacy_register_address_places; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_address_places ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: pharmacy_register_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
 ALTER TABLE public.pharmacy_register_codes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_directories; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_directories ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_directory_entries; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_directory_entries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_location_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_location_codes ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: pharmacy_register_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -109570,6 +110045,18 @@ ALTER TABLE public.phoenix_crm_location_integrity ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY phoenix_crm_location_integrity_service_role ON public.phoenix_crm_location_integrity TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: phoenix_crm_location_patterns; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_location_patterns ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_location_patterns phoenix_crm_location_patterns_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_location_patterns_service_role ON public.phoenix_crm_location_patterns TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: phoenix_crm_manager_customers; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -114288,6 +114775,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) FROM PU
 GRANT ALL ON FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_find_location_patterns(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_find_location_patterns(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_find_location_patterns(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_focus_visits(p_customer_ids uuid[], p_is_test boolean, p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -114328,6 +114822,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_insert_place(p_customer_id uuid, p_seat
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_ireports360_conversion_page(p_after uuid, p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_ireports360_conversion_page(p_after uuid, p_limit integer) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_is_super_admin(p_hr_id text); Type: ACL; Schema: public; Owner: postgres
@@ -116763,6 +117264,13 @@ GRANT ALL ON FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_s
 
 REVOKE ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_directory_save(p_source text, p_entries jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_directory_save(p_source text, p_entries jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phx_pharmacy_register_recount(p_pharmacies uuid[]); Type: ACL; Schema: public; Owner: postgres
@@ -121702,6 +122210,12 @@ GRANT ALL ON SEQUENCE public.pg_stat_statements_snapshots_id_seq TO service_role
 GRANT ALL ON TABLE public.pharmacy_register TO service_role;
 
 --
+-- Name: TABLE pharmacy_register_address_places; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_address_places TO service_role;
+
+--
 -- Name: TABLE pharmacy_register_codes; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -121712,6 +122226,30 @@ GRANT ALL ON TABLE public.pharmacy_register_codes TO service_role;
 --
 
 GRANT ALL ON SEQUENCE public.pharmacy_register_codes_id_seq TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_directories; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_directories TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_directory_entries; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_directory_entries TO service_role;
+
+--
+-- Name: SEQUENCE pharmacy_register_directory_entries_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.pharmacy_register_directory_entries_id_seq TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_location_codes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_location_codes TO service_role;
 
 --
 -- Name: TABLE pharmacy_register_questions; Type: ACL; Schema: public; Owner: postgres
@@ -121892,6 +122430,12 @@ GRANT ALL ON TABLE public.phoenix_crm_list_requests TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_location_integrity TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_location_patterns; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_location_patterns TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_manager_customers; Type: ACL; Schema: public; Owner: postgres
