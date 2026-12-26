@@ -2614,6 +2614,8 @@ export const accessRegistry = [
   // Computes and stores nothing. A POST only because the per-material "what I will actually deliver"
   // map does not belong in a query string, which is why its classification is access-read.
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["POST"], pattern: "/api/production-planning/plan", permission: { resource: "production_planning", action: "read" }, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/production-planning/order-timing", permission: { resource: "production_planning", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/production-planning/order-timing", permission: { resource: "production_planning", action: "update" }, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/production-planning/plans", permission: { resource: "production_planning", action: "read" }, guard: "domain-helper" }),
   // The Excel model. `export` rather than `read`, which is what separates taking the costed plan out
   // of the building from looking at it on a screen — and the Finance Manager holds export for exactly

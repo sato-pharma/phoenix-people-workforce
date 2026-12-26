@@ -174,7 +174,7 @@ export { T as PRODPLAN_TABLES };
 // Explicit column lists, never `select("*")`: a `*` read is how a column added for one screen
 // quietly starts travelling to every other one.
 const PRODUCT_COLUMNS =
-  "id, code, name_ar, name_en, manufacturer_name, run_volume_ml, dose_ml, good_unit_ml, sample_unit_ml, whole_runs_only, units_per_box, sample_in_own_box, strips_per_box, measure_unit, factory_location_id, default_sample_units, is_active, notes, batch_weight_display::text, unit_weight_display::text";
+  "id, code, name_ar, name_en, manufacturer_name, run_volume_ml, dose_ml, good_unit_ml, sample_unit_ml, whole_runs_only, units_per_box, sample_in_own_box, strips_per_box, measure_unit, factory_location_id, default_sample_units, is_active, notes, batch_weight_display::text, unit_weight_display::text, sales_product_code";
 /** Which materials belong to which product. Before Guamusin every material belonged to the only one. */
 const PRODUCT_MATERIAL_COLUMNS = "product_id, material_id, sort_order, is_active, supplier";
 const MATERIAL_COLUMNS =
@@ -193,7 +193,7 @@ const PRICE_COLUMNS =
 const FX_COLUMNS =
   "rate_date, fetched_usd_to_egp::text, fetch_ok, fetch_source, fetch_error, manual_usd_to_egp::text, manual_note";
 const SETTINGS_COLUMNS =
-  "id, default_overage_pct::text, reorder_cover_runs::text, alarm_enabled, alarm_dry_run, fx_fetch_enabled, fx_fetch_dry_run, fx_fallback_usd_to_egp::text, alarm_last_evaluated_on, alarm_last_sent_on, expiry_warn_days, expiry_alarm_enabled, expiry_alarm_dry_run, expiry_last_evaluated_on, expiry_last_sent_on, updated_by_hr_id, updated_by_login, updated_at";
+  "id, default_overage_pct::text, reorder_cover_runs::text, alarm_enabled, alarm_dry_run, fx_fetch_enabled, fx_fetch_dry_run, fx_fallback_usd_to_egp::text, alarm_last_evaluated_on, alarm_last_sent_on, expiry_warn_days, expiry_alarm_enabled, expiry_alarm_dry_run, expiry_last_evaluated_on, expiry_last_sent_on, updated_by_hr_id, updated_by_login, updated_at, reorder_safety_days";
 const RUN_COLUMNS =
   "id, product_id, plan_id, run_label, runs_count, actual_good_units, actual_sample_units, snap_run_volume_ml, snap_dose_ml, snap_good_unit_ml, snap_sample_unit_ml, produced_on, is_excluded_from_learning, exclusion_reason, notes, recorded_by_login, created_at, stage, saleable_boxes, exact_runs::text, balanced_on, balanced_by_login, cancelled_reason";
 const RUN_MATERIAL_COLUMNS =
@@ -316,6 +316,8 @@ export type LoadedProduct = {
    */
   readonly batchWeightDisplay?: string | null;
   readonly unitWeightDisplay?: string | null;
+  /** The product's code in the monthly closing (IV001), or null when it is not linked — order-timing.ts. */
+  readonly salesProductCode?: string | null;
   readonly notes: string | null;
 };
 
@@ -384,6 +386,8 @@ type LoadedPrice = {
 type LoadedSettings = {
   readonly defaultOveragePct: bigint;
   readonly reorderCoverRuns: bigint;
+  /** Days kept between an order arriving and the stock running out — the When to order tab only. */
+  readonly reorderSafetyDays?: number;
   readonly alarmEnabled: boolean;
   readonly alarmDryRun: boolean;
   readonly fxFetchEnabled: boolean;
@@ -456,6 +460,7 @@ export type ProductionPlanningData = {
 const DEFAULT_SETTINGS: LoadedSettings = {
   defaultOveragePct: parsePct("3"),
   reorderCoverRuns: QTY_SCALE,
+  reorderSafetyDays: 30,
   // Fail-safe: a settings row that will not load must not be able to arm the email.
   alarmEnabled: false,
   alarmDryRun: true,
@@ -546,6 +551,7 @@ async function loadProductionPlanningDataAtLevel(level: ProductionPlanningLevel)
     // Trimmed through the micro units, so numeric(14,4)'s "70.0000" reads 70 and "847.6000" 847.6.
     batchWeightDisplay: row.batch_weight_display == null ? null : formatQty(parseQty(String(row.batch_weight_display))),
     unitWeightDisplay: row.unit_weight_display == null ? null : formatQty(parseQty(String(row.unit_weight_display))),
+    salesProductCode: asText(row.sales_product_code),
     notes: asText(row.notes),
     geometry: {
       runVolumeMl: BigInt(row.run_volume_ml),
@@ -694,6 +700,10 @@ async function loadProductionPlanningDataAtLevel(level: ProductionPlanningLevel)
         fxFallbackUsdToEgp: optionalQty(settingsRow.fx_fallback_usd_to_egp, "fx_fallback_usd_to_egp"),
         alarmLastEvaluatedOn: asText(settingsRow.alarm_last_evaluated_on),
         alarmLastSentOn: asText(settingsRow.alarm_last_sent_on),
+        reorderSafetyDays:
+          typeof settingsRow.reorder_safety_days === "number"
+            ? settingsRow.reorder_safety_days
+            : DEFAULT_SETTINGS.reorderSafetyDays,
         expiryWarnDays:
           typeof settingsRow.expiry_warn_days === "number" && settingsRow.expiry_warn_days > 0
             ? settingsRow.expiry_warn_days
@@ -4038,7 +4048,7 @@ export async function evaluateReorderAlarms(data: ProductionPlanningData, produc
     : data.products[0];
   if (!product) return { product: null, verdicts: [] as ReturnType<typeof evaluateAlarms> };
 
-  const plan = computePlanInternal(data, product.id);
+  const plan = computeOneRunRequirements(data, product.id);
   const thresholdByMaterialId = new Map<string, bigint>();
   for (const material of materialsForProduct(data, product.id)) {
     if (material.reorderCoverRuns !== null) thresholdByMaterialId.set(material.id, material.reorderCoverRuns);
@@ -4062,7 +4072,7 @@ export async function evaluateReorderAlarms(data: ProductionPlanningData, produc
  * visible: `needed_per_run_qty` is stored on every alarm row, so the email says which figure it used
  * rather than implying a number nobody chose.
  */
-function computePlanInternal(data: ProductionPlanningData, productId: string) {
+export function computeOneRunRequirements(data: ProductionPlanningData, productId: string) {
   const product = data.products.find((candidate) => candidate.id === productId)!;
   const run = resolveRunGeometry(product.geometry, { mode: "runs", requestedQty: BigInt(1), sampleUnits: BigInt(0) });
   const compositions = data.compositionsByProductId.get(productId) ?? [];

@@ -614,3 +614,38 @@ export type WireWorkspace = {
   /** The selected product's stock entries, newest first. Optional so a hand-built fixture need not carry it. */
   stockEntries?: WireStockEntry[];
 };
+
+/** The "When to order" tab: how long each material lasts at the pace the closings show. */
+export type WireOrderTimingRow = {
+  materialId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  status: "out_of_stock" | "order_now" | "order_soon" | "enough" | "no_delivery_time";
+  coverBatches: string;
+  daysLeft: number;
+  /** The stock outlives the five years the tab counts to, so `lastsUntil` is a floor and not a date. */
+  overCeiling: boolean;
+  lastsUntil: string;
+  orderBy: string | null;
+  daysLate: number;
+  leadTimeDays: number | null;
+};
+
+export type WireOrderTiming = {
+  productId: string | null;
+  canWrite: boolean;
+  /** Null when the product is not linked to the monthly closing. */
+  salesProductCode: string | null;
+  safetyDays: number;
+  /** Null when no published month carries a sale of it. */
+  batchesPerMonth: string | null;
+  boxesPerBatch: string | null;
+  /** Null for a reader without full control: the boxes sold are the sales team's figures. */
+  boxesPerMonth: string | null;
+  monthlySales: { period: string; units: number }[] | null;
+  monthsCounted: number;
+  /** Other products carrying the same closing code — the same medicine at a second factory. */
+  sharedWith: { nameAr: string; nameEn: string }[];
+  rows: WireOrderTimingRow[];
+};

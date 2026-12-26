@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, ChevronRight, ClipboardList, ExternalLink, TrendingUp, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardList, ExternalLink, Scale, TrendingUp, Users } from "lucide-react";
 
 import {
   PortalDesktopTable,
@@ -9,6 +9,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { MarketingSalesLiftPanel } from "@/components/marketing-requests/roi-lift-panel";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary";
 import {
@@ -374,7 +375,7 @@ function SummaryStat({ label, value, hint }: { label: string; value: string; hin
   );
 }
 
-type Tab = "requester" | "customer" | "performance";
+type Tab = "requester" | "customer" | "performance" | "lift";
 
 function CohortTable({ entityLabel, title, hint, rows, showForecast }: { entityLabel: string; title: string; hint: string; rows: RoiCohortRow[]; showForecast?: boolean }) {
   return (
@@ -483,7 +484,8 @@ function PerformanceCohorts({ cohorts, loading, error }: { cohorts: RoiCohorts |
   );
 }
 
-export function MarketingRoiReportWorkspace() {
+/** `showsExtraSales`: only a reader of every request in the company (readsMarketingSalesLift) gets the last tab. */
+export function MarketingRoiReportWorkspace({ showsExtraSales = false }: { showsExtraSales?: boolean }) {
   const [tab, setTab] = React.useState<Tab>("requester");
   const [options, setOptions] = React.useState<Options>({ customers: [], requesters: [] });
   const [optionsLoading, setOptionsLoading] = React.useState(true);
@@ -536,6 +538,7 @@ export function MarketingRoiReportWorkspace() {
     setRows([]);
     setSelectedRow(null);
     setRowsError(null);
+    if (nextTab === "lift") return;
     if (nextTab === "performance") {
       if (!cohorts && !cohortsLoading) void loadCohorts();
       return;
@@ -547,7 +550,7 @@ export function MarketingRoiReportWorkspace() {
     <WorkspaceErrorBoundary fallbackTitle="Marketing ROI Report error">
       <div className="space-y-4">
         {/* Tabs */}
-        <div className={`${adminSoftPanelClassName} inline-flex rounded-[6px] p-1`}>
+        <div className={`${adminSoftPanelClassName} inline-flex flex-wrap rounded-[6px] p-1`}>
           <button
             type="button"
             onClick={() => switchTab("requester")}
@@ -578,9 +581,23 @@ export function MarketingRoiReportWorkspace() {
           >
             <TrendingUp className="h-3.5 w-3.5" /> Performance
           </button>
+          {showsExtraSales ? (
+            <button
+              type="button"
+              onClick={() => switchTab("lift")}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 text-phx-sm font-black transition",
+                tab === "lift" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:bg-phx-paper",
+              )}
+            >
+              <Scale className="h-3.5 w-3.5" /> Extra sales
+            </button>
+          ) : null}
         </div>
 
-        {tab === "performance" ? (
+        {tab === "lift" ? (
+          <MarketingSalesLiftPanel />
+        ) : tab === "performance" ? (
           <PerformanceCohorts cohorts={cohorts} loading={cohortsLoading} error={cohortsError} />
         ) : (
           <>
