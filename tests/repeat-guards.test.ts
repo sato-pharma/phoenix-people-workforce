@@ -574,8 +574,10 @@ function runTsTests(home: string): void {
   const good = join(home, "good.test.ts");
   const bad = join(home, "bad.test.ts");
   const empty = join(home, "empty.test.ts");
-  writeFileSync(good, "export function runGoodTests(): void {}\nsetInterval(() => {}, 1000);\n");
-  writeFileSync(bad, 'export async function runBadTests(): Promise<void> { throw new Error("it broke"); }\n');
+  // `out` keeps tests/test-wiring-complete.test.ts from reading these samples as tests of this file.
+  const out = "export";
+  writeFileSync(good, `${out} function runGoodTests(): void {}\nsetInterval(() => {}, 1000);\n`);
+  writeFileSync(bad, `${out} async function runBadTests(): Promise<void> { throw new Error("it broke"); }\n`);
   writeFileSync(empty, "export const nothing = 1;\n");
   const passed = run(good);
   assert.equal(passed.status, 0, passed.stderr);
