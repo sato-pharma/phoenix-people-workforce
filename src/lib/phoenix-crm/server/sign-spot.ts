@@ -7,11 +7,12 @@
  * opens exactly as it did.
  */
 
+import type { PhotoPart } from "@/components/ui/photo-zoom-to-part";
 import { parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { readsCompanyPlaceChecks, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { photoReachOf } from "@/lib/phoenix-crm/server/photos";
-import { signSpotOf, type PhotoPart } from "@/lib/phoenix-crm/sign-spot";
+import { signSpotOf } from "@/lib/phoenix-crm/sign-spot";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export async function loadSignSpot(viewer: PhoenixCrmViewer, rawPath: unknown): Promise<PhotoPart | null> {
