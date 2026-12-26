@@ -102,6 +102,7 @@ import {
   SECRET_SCAN_TIMEOUT_MS,
   withKnownSubstitutions,
 } from './lib/secret-scan.mjs';
+import { GH_READ_TIMEOUT_MS, ghFailure, readWithRetry } from './lib/gh-retry.mjs';
 import { declaredRequiredChecks, REPO as PHOENIX_REPO } from '../../scripts/required-check-names.mjs';
 
 function deny(reason) {
@@ -2198,10 +2199,10 @@ try {
   // maxBuffer length exceeded", and C22 refused a merge whose migration WAS on production (23 Nov
   // 2026). Every read here holds this much; the hand script's reader names the same figure.
   const GH_READ_MAX_BYTES = 64 * 1024 * 1024;
-  const ghFresh = (args) =>
+  const ghFresh = (args, timeout = GH_READ_TIMEOUT_MS) =>
     new Promise((resolve, reject) => {
-      const options = { cwd: ghCwd, encoding: 'utf8', timeout: 20000, windowsHide: true, maxBuffer: GH_READ_MAX_BYTES };
-      const done = (err, out) => (err ? reject(err) : resolve(String(out)));
+      const options = { cwd: ghCwd, encoding: 'utf8', timeout, windowsHide: true, maxBuffer: GH_READ_MAX_BYTES };
+      const done = (err, out, stderr) => (err ? reject(new Error(ghFailure(err, stderr))) : resolve(String(out)));
       // On Windows a PATH lookup without a shell resolves .exe but NOT .cmd, and gh ships both, so it
       // goes through cmd.exe. `exec` of the joined line is what `execFile(…, { shell: true })` ran —
       // the same unescaped concatenation — without node's DEP0190 warning on the hook's stderr. Every
@@ -2210,11 +2211,16 @@ try {
         process.platform === 'win32' ? exec(['gh', ...args].join(' '), options, done) : execFile('gh', args, options, done);
       child.stdin?.end();
     });
+  // A read that FAILED is asked again, inside a window that keeps the whole hook under its own limit
+  // (lib/gh-retry.mjs). `retry: false` is for a read with a fallback of its own.
+  const ghStartedAt = Date.now();
   const ghReads = new Map();
-  const ghRead = (args) => {
+  const ghRead = (args, { retry = true } = {}) => {
     const key = JSON.stringify(args);
     if (!ghReads.has(key)) {
-      const read = ghFresh(args);
+      const read = retry
+        ? readWithRetry((timeout) => ghFresh(args, timeout), { startedAt: ghStartedAt, label: `gh ${args.join(' ')}` })
+        : ghFresh(args);
       read.catch(() => {}); // a prefetched read nobody awaits must not end the hook as an unhandled rejection
       ghReads.set(key, read);
     }
@@ -2223,8 +2229,9 @@ try {
   const SAFE_REPO = /^[\w.-]+\/[\w.-]+$/;
   // Speculative: every PR here targets `main`. C21 asks for its PR's real base and gets this same read
   // when the base is `main`; C10 always asks for `main`.
+  // Not retried: it answers 403 on the free plan, and AGENTS.md's declaration stands in for it.
   const protectionRead = (repo, base = 'main') =>
-    ghRead(['api', `repos/${repo}/branches/${base}/protection/required_status_checks`, '--jq', '.contexts']);
+    ghRead(['api', `repos/${repo}/branches/${base}/protection/required_status_checks`, '--jq', '.contexts'], { retry: false });
 
   // C21 — a merge of a PR whose checks are RED, STILL RUNNING or NOT REPORTED on its head commit is
   // refused (2026-11-04, the owner's "make all the CI safe and fast in all repos, all sessions").

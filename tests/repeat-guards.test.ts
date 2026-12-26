@@ -24,6 +24,12 @@
 //   schema-answer.mjs  the pre-flight: a production query naming a column or table the baseline lacks is
 //                      turned back with the real columns (about 250 of 308 failed queries, 4-19 Dec)
 //
+// And the weekly audit of 26 Dec 2026 (its merge-guard fix is pinned in tests/merge-checks-guard.test.ts):
+//
+//   repeat-guard.mjs   R7 a hand-written script that parses saved chats (643 in 140 sessions), and
+//                      R8 one that writes the memory index's inbox line (96 in 58), each refused once a session
+//   scripts/chat-search.mjs, scripts/module-memory/note-line.mjs   the two commands they name
+//
 // Each hook runs as a subprocess, the way hook-dispatch runs it, with USERPROFILE pointed at a temp
 // folder so its state never touches the real ~/.claude. The allow half matters as much as the deny
 // half: a first read, a read after the end notification, several files in one command, a log file, a
@@ -31,7 +37,7 @@
 
 import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -363,6 +369,124 @@ async function nextFiveRuleTests(): Promise<void> {
   assert.equal(settings.env?.PYTHONIOENCODING, "utf-8", ".claude/settings.json env.PYTHONIOENCODING must be utf-8");
 }
 
+// ── The weekly audit of 26 Dec 2026 ──────────────────────────────────────────────────────────────
+
+function handScriptTests(home: string): void {
+  const call = (command: string, session = "s-hand", tool = "Bash") =>
+    runHook("repeat-guard.mjs", home, { tool_name: tool, session_id: session, cwd: resolve("."), tool_input: { command } });
+
+  const parse = `node -e 'const fs=require("fs");for(const l of fs.readFileSync("C:/Users/x/.claude/projects/F--A/a0cee446-291c-483e-a16c-6efa2ee11754.jsonl","utf8").split("\\n")){const j=JSON.parse(l)}'`;
+  const refused = call(parse);
+  assert.equal(refused.decision, "deny");
+  assert.match(refused.reason, /^R7 — .*node scripts\/chat-search\.mjs/);
+  assert.equal(call(parse).decision, "allow", "sent again it passes: the search cannot answer everything");
+  assert.equal(call(parse, "s-hand-2").decision, "deny", "another session is told once too");
+  assert.equal(call(`cd ~/.claude/projects/F--A && python - <<'E'\nimport json\nfor l in open("x.jsonl"): json.loads(l)\nE`, "s-py").decision, "deny");
+
+  const inbox = `node -e 'const fs=require("fs");let t=fs.readFileSync("MEMORY.md","utf8");const h="## Inbox";fs.writeFileSync("MEMORY.md",t)'`;
+  const note = call(inbox);
+  assert.equal(note.decision, "deny");
+  assert.match(note.reason, /^R8 — .*node scripts\/module-memory\/note-line\.mjs/);
+  assert.equal(call(inbox).decision, "allow");
+
+  for (const passes of [
+    'node scripts/chat-search.mjs "JSON.parse(" --session a0cee446-291c-483e-a16c-6efa2ee11754.jsonl',
+    "node -e 'JSON.parse(require(\"fs\").readFileSync(\"build/readings.jsonl\",\"utf8\").split(\"\\n\")[0])'",
+    "ls ~/.claude/projects/F--A/*.jsonl",
+    'grep -n "## Inbox" MEMORY.md',
+    'node scripts/module-memory/note-line.mjs a-note.md "A title"',
+  ]) {
+    assert.equal(call(passes, "s-pass").decision, "allow", passes);
+  }
+}
+
+function chatSearchTests(home: string): void {
+  const line = (o: Record<string, unknown>) => JSON.stringify(o);
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60000).toISOString();
+  const typed = (uuid: string, text: string, ago: number, extra = {}) =>
+    line({ parentUuid: null, type: "user", uuid, timestamp: at(ago), message: { role: "user", content: text }, ...extra });
+  const root = join(home, ".claude", "projects");
+  for (const d of ["F--A", "F--B"]) mkdirSync(join(root, d), { recursive: true });
+  // Made up, and masked in the output; built from parts so no secret scanner reads it as a real key.
+  const key = ["sb", "p_"].join("") + "0123456789abcdef0123";
+  const shared = [
+    typed("u1", "Merge 9001 then tell فلان\n<system-reminder>needle inside a reminder</system-reminder>", 50),
+    line({ parentUuid: "u1", type: "assistant", uuid: "a1", timestamp: at(49), message: { content: [{ type: "text", text: "Merged 9001." }, { type: "tool_use", id: "t1", name: "Bash", input: { command: `gh pr merge 9001 # "quoted" C:\\dir ${key}` } }] } }),
+    line({ parentUuid: "a1", type: "user", uuid: "u2", timestamp: at(48), message: { content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "merged 9001 ok" }] }] } }),
+  ];
+  writeFileSync(join(root, "F--A", "aaaaaaaa-0000.jsonl"), [
+    ...shared,
+    line({ type: "api-request-blob", message: { role: "user", content: "Merge 9001 in the harness's own copy" } }),
+    typed("u3", "Merge 9001 as a summary", 47, { isCompactSummary: true }),
+    line({ type: "custom-title", customTitle: "The old title" }),
+    line({ type: "custom-title", customTitle: "Merging" }),
+    '{"parentUuid":"x","type":"user","message":{"content":"Merge 9001 cut sh',
+  ].join("\n"));
+  writeFileSync(join(root, "F--B", "bbbbbbbb-0000.jsonl"), [...shared, typed("u9", "merge 9001 again", 5)].join("\n") + "\n");
+  const search = (...args: string[]) =>
+    spawnSync(process.execPath, ["scripts/chat-search.mjs", ...args], { encoding: "utf8", env: { ...process.env, CLAUDE_CONFIG_DIR: join(home, ".claude") } });
+
+  const all = search("MERGE", "9001");
+  assert.equal(all.status, 0, all.stderr);
+  assert.match(all.stdout, /^5 found in 2 chats$/m, "every kind, in any case, a forked copy counted once, the harness's own lines never");
+  assert.match(all.stdout, / you {5}\[aaaaaaaa Merging\]\n {4}Merge 9001 then tell فلان$/m, "his words without the reminder, the chat's newest title");
+  assert.ok(!all.stdout.includes(key) && all.stdout.includes("[masked]"), "a key is masked");
+  assert.match(search("merge 9001", "--only", "you").stdout, /^2 found/m);
+  assert.match(search("فلان").stdout, /^1 found/m, "Arabic is found");
+  assert.match(search('"quoted" C:\\dir', "--only=call").stdout, /^1 found/m, "quotes and backslashes are found though the file escapes them");
+  assert.match(search("--session", "bbbbbbbb").stdout, /Merge 9001 then tell[\s\S]*merge 9001 again\n2 found in 1 chats/, "a chat and no words lists what was typed there");
+  assert.match(search("merge 9001", "--max", "1").stdout, /merge 9001 again\nthe newest 1 of 3 found/);
+  assert.equal(search("needle").status, 1, "a reminder is not his words, and nothing found is exit 1");
+  assert.equal(search().status, 2);
+  assert.equal(search("x", "--only", "me").status, 2);
+  assert.equal(search("x", "--dayz", "3").status, 2);
+}
+
+async function linesWithTests(home: string): Promise<void> {
+  const { linesWith } = await import("../scripts/chat-search.mjs");
+  const file = join(home, "lines.jsonl");
+  const lines = Array.from({ length: 40 }, (_, i) => `${i} ${"é".repeat(i * 3)} ${i % 3 ? "other" : "NEEDLE needle"}`);
+  writeFileSync(file, lines.join("\n"));
+  const want = lines.filter((l) => l.includes("needle"));
+  for (const chunk of [7, 64, 1 << 20]) {
+    const got: string[] = [];
+    linesWith(file, /needle/gi, (l: string) => got.push(l), chunk);
+    assert.deepEqual(got, want, `each matching line once and whole, read ${chunk} bytes at a time`);
+  }
+}
+
+function noteLineTests(home: string): void {
+  const memory = join(home, "memory");
+  mkdirSync(memory);
+  const index = join(memory, "MEMORY.md");
+  const start = "# Memory Index\r\n\r\n- [Two](one.md)·[notes](two.md) - on one line\r\n\r\n## Inbox — new notes land here\r\n\r\n- [Older](older.md) - 1 Dec.\r\n";
+  writeFileSync(index, start);
+  for (const n of ["one", "older", "fresh"]) writeFileSync(join(memory, `${n}.md`), "x");
+  const note = (...args: string[]) =>
+    spawnSync(process.execPath, ["scripts/module-memory/note-line.mjs", ...args], { encoding: "utf8", env: { ...process.env, PHX_MEMORY_DIR: memory } });
+  const read = () => readFileSync(index, "utf8");
+
+  for (const [why, args] of [
+    ["a note that is not there", ["gone.md", "Gone"]],
+    ["a second line for one note", ["older.md", "Older again"]],
+    ["a line that carries other notes too", ["one.md", "One", "--replace"]],
+    ["a line that is too long", ["fresh.md", "Fresh", "x".repeat(200)]],
+    ["the index itself", ["MEMORY.md", "Index"]],
+  ] as Array<[string, string[]]>) {
+    assert.equal(note(...args).status, 1, `refused: ${why}`);
+    assert.equal(read(), start, `nothing written: ${why}`);
+  }
+  assert.equal(note("fresh.md").status, 2, "a title is needed");
+
+  const added = note(join(memory, "fresh.md"), "Fresh", "what to know", "--mark", "🔴");
+  assert.equal(added.status, 0, added.stderr);
+  const day = new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short" });
+  assert.equal(read(), start.replace("- [Older]", `- 🔴 [Fresh](fresh.md) - ${day}; what to know\r\n- [Older]`), "the newest first, the rest byte for byte");
+  assert.equal(note("fresh.md", "Fresher", "--replace").status, 0);
+  assert.equal(read(), start.replace("- [Older]", `- [Fresher](fresh.md) - ${day}\r\n- [Older]`));
+  assert.ok(!existsSync(`${index}.lock`), "the lock is let go");
+}
+
 export async function runRepeatGuardsTests(): Promise<void> {
   const home = mkdtempSync(join(tmpdir(), "repeat-guards-"));
   mkdirSync(join(home, ".claude", "relay", "state"), { recursive: true });
@@ -373,6 +497,10 @@ export async function runRepeatGuardsTests(): Promise<void> {
     await commandTests();
     nextFiveHookTests(home);
     await nextFiveRuleTests();
+    handScriptTests(home);
+    chatSearchTests(home);
+    await linesWithTests(home);
+    noteLineTests(home);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

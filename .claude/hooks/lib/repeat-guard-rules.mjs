@@ -55,6 +55,23 @@ export function bearingsCommand(command) {
   return /(?:^|[;&|\n]\s*)git\s+(?:status\b|branch\s+--show-current\b|worktree\s+list\b|log\s+-1\b|log\s+-n\s*1\b)/.test(codeOnly(command));
 }
 
+/** R7: a hand-written script that parses saved chats (`~/.claude/projects/…/<session>.jsonl`), as `scripts/chat-search.mjs` does. */
+export function handParsedChat(command) {
+  const cmd = String(command || '');
+  if (/chat-search\.mjs|repeat-audit[\\/]weekly\.mjs/.test(cmd)) return false;
+  return (
+    /JSON\.parse\(|json\.loads\(/.test(cmd) &&
+    /\.jsonl\b/.test(cmd) &&
+    /\.claude["'\s,]*[\\/]?["'\s,]*projects\b|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl/.test(cmd)
+  );
+}
+
+/** R8: a hand-written script that puts a line into the memory index's inbox, as `scripts/module-memory/note-line.mjs` does. */
+export function handWrittenInboxLine(command) {
+  const cmd = String(command || '');
+  return /MEMORY\.md/.test(cmd) && /## Inbox/.test(cmd) && /writeFileSync\(|\.write\(|write_text\(|\bsed\s+-i/.test(cmd);
+}
+
 /** R6 refuses a foreground wait of this many seconds or more. */
 export const WAIT_LIMIT_SECONDS = 30;
 

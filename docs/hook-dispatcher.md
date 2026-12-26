@@ -384,6 +384,16 @@ A merge now takes about two rounds of GitHub reads instead of nine one after ano
 `tests/merge-checks-guard.test.ts`: every call in its `gh` stub holds for 700 ms and records when it
 ran; at least three must overlap, and no question may be asked twice.
 
+### A read that failed is asked again (26 Dec 2026)
+
+One lost read refused the merge 73 times in a week, on 46 PRs that all merged later with the same command.
+`ghRead` now goes through `readWithRetry` (`.claude/hooks/lib/gh-retry.mjs`): up to three tries, 1 s and
+3 s apart, none starting or running past 25 s from the first read. 🔴 Never widen that window without counting
+the reads after it: the hook has 90 s, and one that runs out lets the merge through. An answer is never asked
+again, nor is a failure that is itself an answer (no access, not found, no quota), nor protection, which has
+its own fallback. Still fails closed. Pinned by `retryCases` and `retryWindowCases` in
+`tests/merge-checks-guard.test.ts`; the user-level `merge-checks-guard.mjs` carries the same retry.
+
 ## bash-guard C22 — a merge waits for its migration to be on production
 
 Added 2026-11-21 on the owner's "Build the guard".
