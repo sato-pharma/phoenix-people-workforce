@@ -338,7 +338,7 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
               <CrmSearchField id="customer-potential-find" label="Find" onChange={setTyped} placeholder="A customer, a rep or a pharmacy" value={typed} />
             </div>
             <div className="flex gap-2">
-              <CrmButton className="min-w-28 flex-1 sm:flex-none" type="submit" variant="primary">
+              <CrmButton className="min-w-28 flex-1 sm:flex-none" size="field" type="submit" variant="primary">
                 Find
               </CrmButton>
               {query.find ? (
@@ -347,6 +347,7 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
                     setTyped("");
                     onQuery({ find: "", page: 1 });
                   }}
+                  size="field"
                   variant="ghost"
                 >
                   Clear
