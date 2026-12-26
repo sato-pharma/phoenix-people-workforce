@@ -86,6 +86,7 @@ function theHours(): void {
   const clash = hoursFromReading({ half_of_day_written: true, days: [{ day: "sat", sittings: [{ start: "18:00", end: null }, { start: "18:30", end: null }] }] });
   assert.deepEqual(clash.timings, []);
   assert.match(clash.note ?? "", /do not fit together/);
+  assert.match(hoursFromReading({ half_of_day_written: false, days: [] }).note ?? "", /shows no hours beside this name/);
   assert.equal(hoursFromReading(null).note, HOURS_NOT_READ);
   assert.equal(storedSuggestionHours({ timings: "x" }), null, "a row this code cannot use is read again");
 }

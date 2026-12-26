@@ -109,8 +109,8 @@ function SuggestionCard({
   return (
     <div className="min-w-0 space-y-3 border-t-4 border-slate-200 px-4 py-4 first:border-t-0">
       <div className="min-w-0 space-y-1">
-        <p className="break-words text-base font-black text-slate-950" dir="auto">
-          {row.name}
+        <p className="break-words text-base font-black text-slate-950">
+          <bdi>{row.name}</bdi>
         </p>
         <p className="break-words text-xs font-semibold text-slate-700">
           {row.repName} · {row.territory}
@@ -123,7 +123,7 @@ function SuggestionCard({
         {row.whole ? <CrmPill tone="info">Whole name on the timetable</CrmPill> : <CrmPill tone="warn">Part of the name on the timetable</CrmPill>}
         {row.sharedWith.map((other) => (
           <CrmPill key={other} tone="warn">
-            Could also be {other}
+            Could also be <bdi>{other}</bdi>
           </CrmPill>
         ))}
       </div>
@@ -145,7 +145,7 @@ function SuggestionCard({
               { label: "Building", value: row.buildingName },
               { label: "Brick", value: row.brickName ?? "Not named" },
               { label: "Photo taken", value: row.photoTakenText ?? "Not recorded" },
-              { label: "Visits", value: visitsText(row) },
+              { label: "Visits", value: visitsText(row), wide: true },
             ]}
           />
         </div>
@@ -193,8 +193,8 @@ function TakenOff({ onUndone, row }: { onUndone: (row: TimetableSuggestionRow) =
   };
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 border-l-4 border-slate-300 bg-white px-3 py-2">
-      <p className="min-w-0 break-words text-sm font-semibold text-slate-700" dir="auto">
-        {row.name} is off the list for {row.buildingName}.
+      <p className="min-w-0 break-words text-sm font-semibold text-slate-700">
+        <bdi>{row.name}</bdi> is off the list for <bdi>{row.buildingName}</bdi>.
       </p>
       <CrmButton busy={busy} disabled={busy} onClick={() => void undo()} size="sm" variant="secondary">
         Undo
@@ -247,7 +247,7 @@ export function TimetableSuggestionBoardView({ filters, onLeft }: { filters: Val
         </span>
       </AdminCallout>
 
-      {validated.size > 0 ? <CrmNote tone="good">Validated just now: {[...validated.values()].join(", ")}.</CrmNote> : null}
+      {validated.size > 0 ? <CrmNote tone="good">Validated just now: <bdi>{[...validated.values()].join("، ")}</bdi>.</CrmNote> : null}
       {[...takenOff.values()].map((row) => (
         <TakenOff key={row.key} onUndone={onUndone} row={row} />
       ))}

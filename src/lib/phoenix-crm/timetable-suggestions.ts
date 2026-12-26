@@ -135,6 +135,7 @@ export type SuggestionHours = {
 };
 
 export const HOURS_NOT_READ = "The hours could not be read from the photo. Read them yourself and add them.";
+const HOURS_NOT_FOUND = "The photo shows no hours beside this name. Add them yourself.";
 const HOURS_DO_NOT_FIT = "The hours read from the photo do not fit together. Check them on the photo and add them.";
 const HOURS_NO_MARK = "The timetable does not say morning or evening. Check the hours.";
 
@@ -148,6 +149,7 @@ export const SUGGESTION_DAY_KEYS: readonly string[] = DAY_KEYS;
 export function hoursFromReading(answer: unknown): SuggestionHours {
   const body = answer !== null && typeof answer === "object" ? (answer as Record<string, unknown>) : {};
   const record = (value: unknown) => (value !== null && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const answered = Array.isArray(body.days);
   const sittings = (Array.isArray(body.days) ? body.days : []).flatMap((entry) => {
     const day = record(entry);
     return (Array.isArray(day.sittings) ? day.sittings : []).map((sitting) => ({ ...record(sitting), day: day.day }) as Record<string, unknown>);
@@ -172,7 +174,7 @@ export function hoursFromReading(answer: unknown): SuggestionHours {
   const notes: string[] = [];
   if (daysWithoutHour.length > 0) {
     notes.push(`The timetable gives ${daysWithoutHour.map((day) => PHOENIX_CRM_WEEKDAY_NAMES[day]).join(", ")} with no hour. Add the hour.`);
-  } else if (timings.length === 0) notes.push(parsed ? HOURS_DO_NOT_FIT : HOURS_NOT_READ);
+  } else if (timings.length === 0) notes.push(parsed ? HOURS_DO_NOT_FIT : answered ? HOURS_NOT_FOUND : HOURS_NOT_READ);
   if (timings.length > 0 && body.half_of_day_written === false) notes.push(HOURS_NO_MARK);
   return { timings, daysWithoutHour, note: notes.length > 0 ? notes.join(" ") : null };
 }
