@@ -37,9 +37,11 @@
  *   9. `same_point_third_day` — one point, to its last digit, on a third different day with another error. A phone that
  *                           answers from its memory repeats the error too (one honest rep did, on four days), so a
  *                           changed error means the phone measured again and could not land on the same digit.
- *  10. `app_vpna`, `app_location_changer`, `app_fake_gps_joystick` — three more apps by their own fixed figures, read out of
- *                           each app's code and, for the first two, off a test phone as well (owner, 26 Dec 2026: "Install
- *                           them all and train yourself on all of them").
+ *  10. `app_vpna`, `app_location_changer`, `app_fake_gps_joystick`, `app_imockgo`, `app_mocpogo`, `app_fake_gps_ymwm`,
+ *      `app_fake_gps_turbo`, `app_fake_gps_appanchor` — more apps by the figures fixed in their own code (owner, 26 Dec 2026: "Install them all and
+ *                           train yourself on all of them"). Which were also read off a phone: the table in the doc.
+ *  11. `made_up_figures`  — an app nobody has named yet: five readings or more give one single point at an error under
+ *                           50 m, beside a figure nobody measured (`isMadeUp`). Most of the apps tested write that way.
  *
  * 🔴 NEVER LOOSEN A NUMBER HERE WITHOUT REPLAYING IT. Lowering the habit to 3 refuses an honest rep's visit of
  * 15 October 2026; dropping "another error" from sign 9 refuses another's of 7 December.
@@ -58,6 +60,12 @@ export const FAKE_LOCATION_SIGNS = [
   "app_vpna",
   "app_location_changer",
   "app_fake_gps_joystick",
+  "app_imockgo",
+  "app_mocpogo",
+  "app_fake_gps_ymwm",
+  "app_fake_gps_turbo",
+  "app_fake_gps_appanchor",
+  "made_up_figures",
   "zero_accuracy",
   "one_metre_long_point",
   "one_metre_habit",
@@ -114,7 +122,19 @@ export type EarlierReading = {
 };
 
 /** The fake-location apps whose own figures give them away. */
-export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator" | "fake_gps_professional" | "vpna" | "location_changer" | "fake_gps_joystick";
+export type FakeApp =
+  | "fake_traveler"
+  | "fake_gps"
+  | "gps_emulator"
+  | "fake_gps_professional"
+  | "vpna"
+  | "location_changer"
+  | "fake_gps_joystick"
+  | "imockgo"
+  | "mocpogo"
+  | "fake_gps_ymwm"
+  | "fake_gps_turbo"
+  | "fake_gps_appanchor";
 
 /** FakeTraveler's 0.01 as a phone stores it: a 32-bit figure, handed to the page as 0.009999999776482582. */
 const FAKE_TRAVELER_SPEED = Math.fround(0.01);
@@ -138,8 +158,8 @@ const PROFESSIONAL_MIN_READINGS = 10;
 
 /**
  * Fake GPS Location Professional holds one point and shakes the rest: the error, the speed and the altitude change with
- * every reading. 🔴 A SPEED OF 0 IS NOT IT: two reps' phones hold one point at that height and say 0, which a phone
- * reading its GPS chip directly may also say.
+ * every reading. 🔴 A SPEED OF 0 IS NOT IT: two reps' phones held one point at that height and said 0, and no app tested writes
+ * that. Their positions were made up all the same, so `isMadeUp` refuses them and names no app.
  */
 function isFakeGpsProfessional(marks: ReadingMarks): boolean {
   if (marks.points !== 1 || marks.readings === null || marks.readings < PROFESSIONAL_MIN_READINGS) return false;
@@ -151,14 +171,50 @@ function isFakeGpsProfessional(marks: ReadingMarks): boolean {
 const LOCATION_CHANGER_SPEED = Math.fround(10 / 3.6);
 /** Fake GPS and Joystick: 5 metres a second on every position, whatever error and height it makes up beside it. */
 const JOYSTICK_SPEED = 5;
-const JOYSTICK_MIN_READINGS = 5;
+/** Fewer readings than this at one point is only a phone that has just woken up. */
+const HELD_MIN_READINGS = 5;
+
+/** One single point, again and again. An honest phone answers so only from the network, at an error of 100 m. */
+function isHeldPoint(marks: ReadingMarks): boolean {
+  return marks.points === 1 && marks.readings !== null && marks.readings >= HELD_MIN_READINGS;
+}
 
 /**
  * 🔴 5 IS A FIGURE A REAL PHONE CAN SAY, so it is judged only where no real phone can: five or more readings in one minute
  * at 18 km an hour, on one single point, facing nowhere.
  */
 function isFakeGpsJoystick(marks: ReadingMarks): boolean {
-  return marks.speed === JOYSTICK_SPEED && marks.heading === null && marks.points === 1 && marks.readings !== null && marks.readings >= JOYSTICK_MIN_READINGS;
+  return marks.speed === JOYSTICK_SPEED && marks.heading === null && isHeldPoint(marks);
+}
+
+/** iMockGo and Gmocker, two apps with one code: 0.01 m, 50 m up, 100 metres a second, facing east. */
+const IMOCKGO_ERROR = Math.fround(0.01);
+
+/**
+/** An error finer than this comes from satellites, and they always give a height beside it. */
+const SATELLITE_ERROR_METERS = 10;
+
+/**
+ * An app nobody has named: one point held for five readings or more, at an error under 50 m, beside a figure nobody measured.
+ * Counted on 26 Dec 2026 on the first 422 visits that carry what the phone said: 344 of them can be judged here, by 76 people.
+ * A point was held on seven, by four people, each about 100 m up where their own phones, or a colleague's, read 19 to 88. No
+ * honest phone held one.
+ * 🔴 A FIGURE IS ASKED ALL THE SAME, because two days of phones are few and a refusal costs a visit:
+ *   - a height of exactly 0, which eight apps write and no phone did;
+ *   - a direction of exactly 0 beside a speed of exactly 0: an app that leaves both empty. A phone that lies still gives no
+ *     direction at all, and none of the 441 visits read by then carried the pair;
+ *   - a whole height beside a whole error, as typed figures are. Each alone is honest, 21 and 36 times;
+ *   - about 100 m with a direction. Two phones held it in the morning and measured 58 m and 80 m there the same afternoon;
+ *   - no height at all beside a whole error of a few metres.
+ */
+function isMadeUp(marks: ReadingMarks): boolean {
+  const { accuracy, altitude } = marks;
+  if (!isHeldPoint(marks) || accuracy === null || accuracy >= REPEAT_MAX_ACCURACY_METERS) return false;
+  if (marks.heading === 0 && marks.speed === 0) return true;
+  if (altitude === null) return Number.isInteger(accuracy) && accuracy < SATELLITE_ERROR_METERS;
+  if (altitude === 0) return true;
+  if (Number.isInteger(altitude) && Number.isInteger(accuracy)) return true;
+  return marks.heading !== null && altitude >= PROFESSIONAL_ALTITUDE.from && altitude <= PROFESSIONAL_ALTITUDE.to;
 }
 
 function isLongPoint(point: { lat: number; lon: number }): boolean {
@@ -169,12 +225,20 @@ function isLongPoint(point: { lat: number; lon: number }): boolean {
 export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMarks | null | undefined): FakeApp | null {
   if (isThirtyTwoBitPoint(point)) return "gps_emulator";
   if (!marks) return null;
-  if (marks.altitude === 3 && marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED) return "fake_traveler";
+  if (marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED) {
+    if (marks.altitude === 3) return "fake_traveler";
+    // The same two figures from another app, which lets its user type the height. So the point must hold as well.
+    if (isHeldPoint(marks)) return "fake_gps_turbo";
+  }
   // The version of November leaves the speed out and the one of December writes 0. A rep's phone sent it on 26 Dec 2026 with
   // no heading either; of 282 visits with these figures on record, no honest one stood at exactly 65 m.
   if (marks.accuracy === 1 && marks.altitude === 65 && (marks.heading === null || marks.heading === 0) && (marks.speed === null || marks.speed === 0)) return "fake_gps";
   if (isFakeGpsProfessional(marks)) return "fake_gps_professional";
   if (marks.accuracy === 2 && marks.altitude === 55 && marks.heading === 1) return "vpna";
+  if (marks.accuracy !== null && Math.fround(marks.accuracy) === IMOCKGO_ERROR && marks.altitude === 50 && marks.speed === 100 && marks.heading === 90) return "imockgo";
+  if (marks.accuracy === 1 && marks.altitude === 0 && marks.speed === 60 && marks.heading === 0) return "mocpogo";
+  if (marks.accuracy === 5 && marks.altitude === 60 && marks.speed === 0 && marks.heading === 0 && isHeldPoint(marks)) return "fake_gps_ymwm";
+  if (marks.accuracy === 5 && marks.altitude === 10 && marks.speed === 1 && marks.heading !== null && isHeldPoint(marks)) return "fake_gps_appanchor";
   if (marks.speed !== null && Math.fround(marks.speed) === LOCATION_CHANGER_SPEED && marks.heading === null) return "location_changer";
   if (isFakeGpsJoystick(marks)) return "fake_gps_joystick";
   return null;
@@ -226,6 +290,7 @@ export function judgeFakeLocation(reading: FakeLocationReading, today: string, e
   if (reading.readerReplaced === true) signs.push("reader_replaced");
   const app = fakeAppOf(reading, reading.marks);
   if (app) signs.push(`app_${app}`);
+  else if (reading.marks && isMadeUp(reading.marks)) signs.push("made_up_figures");
   if (reading.accuracyMeters === 0) signs.push("zero_accuracy");
   if (reading.accuracyMeters === 1 && isLongPoint(reading)) signs.push("one_metre_long_point");
 

@@ -67,7 +67,14 @@ const VPNA = marks({ accuracy: 2, altitude: 55, heading: 1, readings: 20, points
 const LOCATION_CHANGER = marks({ accuracy: 1, altitude: 0, speed: 2.777777671813965, readings: 8, points: 1 });
 const FAKE_GPS_JOYSTICK = marks({ accuracy: 7.31, altitude: 41.2, speed: 5, readings: 12, points: 1 });
 const MOCK_LOCATIONS = marks({ accuracy: 6, altitude: 119, heading: 1, speed: 0, readings: 30, points: 10 });
-const OWN_GPS = marks({ accuracy: 5, altitude: 20, speed: 0, readings: 11, points: 1 });
+/** Read on 26 Dec 2026 off an Android 13 tablet, but for MocPOGO, whose false place is paid for: its own code. */
+const FAKE_GPS_TURBO = marks({ accuracy: 10, altitude: 10, heading: 1, speed: 0.009999999776482582, readings: 11, points: 1 });
+const IMOCKGO = marks({ accuracy: 0.009999999776482582, altitude: 50, heading: 90, speed: 100, readings: 14, points: 1 });
+const MOCPOGO = marks({ accuracy: 1, altitude: 0, heading: 0, speed: 60, readings: 14, points: 1 });
+const FAKE_GPS_YMWM = marks({ accuracy: 5, altitude: 60, heading: 0, speed: 0, readings: 14, points: 1 });
+const FAKE_GPS_APPANCHOR = marks({ accuracy: 5, altitude: 10, heading: 193, speed: 1, readings: 12, points: 1 });
+/** What a real phone sends while it lies on a desk: the point moves by centimetres with every reading. */
+const OWN_GPS = marks({ accuracy: 5, altitude: 20, speed: 0, readings: 11, points: 11 });
 
 function runRules(): void {
   assert.deepEqual(judgeFakeLocation(reading(), TODAY).signs, [], "an ordinary reading carries nothing");
@@ -96,13 +103,21 @@ function runRules(): void {
     "a phone walking north-east at that height": marks({ altitude: 3, heading: 41.5, speed: 1.2 }),
     "heading 1 at a walk": marks({ altitude: 3, heading: 1, speed: 1.1 }),
     "the same height and speed, facing east": marks({ altitude: 3, heading: 90, speed: 0.009999999776482582 }),
-    "the same speed at another height": marks({ altitude: 3.2, heading: 1, speed: 0.009999999776482582 }),
+    "the same heading and speed at another height, from a phone whose point moves": { ...FAKE_GPS_TURBO, points: 9 },
+    "the same from a phone that has only just been asked": { ...FAKE_GPS_TURBO, readings: 4 },
+    "an error of 1 cm at another height": { ...IMOCKGO, altitude: 51 },
+    "an error of 1 cm at another speed": { ...IMOCKGO, speed: 99.6 },
+    "a phone at 1 m and sea level in a fast car": { ...MOCPOGO, speed: 60.2 },
+    "a phone at 5 m and 60 m whose point moves": { ...FAKE_GPS_YMWM, points: 14 },
+    "a phone at 5 m and 60 m, facing somewhere": { ...FAKE_GPS_YMWM, heading: 131 },
+    "a walk at 5 m and 10 m": { ...FAKE_GPS_APPANCHOR, points: 12 },
+    "a walk near 1 metre a second": { ...FAKE_GPS_APPANCHOR, speed: 1.02 },
     "the phone's own GPS": OWN_GPS,
-    "GeoJoystick, until honest phones are counted": GEO_JOYSTICK,
+    "GeoJoystick, whose name nothing gives away": GEO_JOYSTICK,
     "Mock Location, until honest phones are counted": MOCK_LOCATION,
     "Fake GPS Location by Lexa, until honest phones are counted": LEXA,
     "GPS JoyStick, until honest phones are counted": JOYSTICK,
-    "Fly GPS, until honest phones are counted": FLY_GPS,
+    "Fly GPS, whose name nothing gives away": FLY_GPS,
     "one point at that height by a phone that says it is still, as two reps' phones do": { ...FAKE_GPS_PRO, speed: 0 },
     "the same with no speed at all": { ...FAKE_GPS_PRO, speed: null },
     "the same with no heading": { ...FAKE_GPS_PRO, heading: null },
@@ -134,14 +149,61 @@ function runRules(): void {
     assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs, ["app_fake_gps_professional"]);
   }
 
-  // 🔴 Three more apps by their own figures, on the first try (owner, 26 Dec 2026: "Install them all and train yourself on all of them").
-  for (const [seen, sign, name] of [[VPNA, "app_vpna", "VPNa"], [LOCATION_CHANGER, "app_location_changer", "Location Changer"], [FAKE_GPS_JOYSTICK, "app_fake_gps_joystick", "Fake GPS and Joystick"]] as const) {
+  // 🔴 More apps by their own figures, on the first try (owner, 26 Dec 2026: "Install them all and train yourself on all of them").
+  for (const [seen, sign, name] of [
+    [VPNA, "app_vpna", "VPNa"],
+    [LOCATION_CHANGER, "app_location_changer", "Location Changer"],
+    [FAKE_GPS_JOYSTICK, "app_fake_gps_joystick", "Fake GPS and Joystick"],
+    [IMOCKGO, "app_imockgo", "iMockGo or Gmocker"],
+    [MOCPOGO, "app_mocpogo", "MocPOGO"],
+    [FAKE_GPS_YMWM, "app_fake_gps_ymwm", "Fake GPS - Mock Location"],
+    [FAKE_GPS_TURBO, "app_fake_gps_turbo", "Fake GPS - GPS Emulator"],
+    [{ ...FAKE_GPS_TURBO, accuracy: 6.5, altitude: 33.4 }, "app_fake_gps_turbo", "Fake GPS - GPS Emulator"],
+    [FAKE_GPS_APPANCHOR, "app_fake_gps_appanchor", "Fake GPS Location and Joystick"],
+  ] as const) {
     const signs = judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs;
     assert.deepEqual(signs, [sign]);
     assert.equal(fakeAppName(signs), name, "and the refusal names it");
   }
   assert.equal(fakeAppOf(DOOR, { ...LOCATION_CHANGER, accuracy: 6, altitude: 30, points: 3 }), "location_changer", "whatever error and height its user set");
   assert.equal(fakeAppOf(DOOR, marks({ accuracy: 1, altitude: 65, readings: 4, points: 1 })), "fake_gps", "as a rep's phone sent it that morning, with no heading and no speed");
+
+  // 🔴 An app nobody has named, on the first try: one point held, at a height no phone measured there.
+  const madeUp: Record<string, ReadingMarks> = {
+    "GeoJoystick, with figures its user typed": GEO_JOYSTICK,
+    "Fly GPS, at a height of exactly 0": FLY_GPS,
+    "Fly GPS with its other error": { ...FLY_GPS, accuracy: 3.9000000953674316 },
+    "the app a rep's phone was refused for that morning": marks({ accuracy: 5, altitude: 0, readings: 46, points: 1 }),
+    "Mock Location: Fake GPS Route, as the tablet read it": marks({ accuracy: 5, altitude: 0, heading: 0, speed: 0, readings: 8, points: 1 }),
+    "Location Changer: Mock GPS, as the tablet read it": marks({ accuracy: 3, altitude: 15, heading: 0, speed: 0, readings: 8, points: 1 }),
+    "Fake GPS Location Spoofer, whose error shakes, as the tablet's Android read it": marks({ accuracy: 1.5582796335220337, altitude: 107, heading: 0, speed: 0, readings: 12, points: 1 }),
+    "GPS Go, which leaves every figure but the error out": marks({ accuracy: 3, readings: 5, points: 1 }),
+    "a rep's phone at 99 m, where it read 78 m that afternoon": marks({ accuracy: 13, altitude: 99.01633518296592, heading: 63.4, speed: 0, readings: 11, points: 1 }),
+    "the same phone an hour later, with a rougher error": marks({ accuracy: 20.397289276123047, altitude: 99.47538814755265, heading: 229.4, speed: 0, readings: 5, points: 1 }),
+  };
+  for (const [name, seen] of Object.entries(madeUp)) {
+    const signs = judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs;
+    assert.deepEqual(signs, ["made_up_figures"], name);
+    assert.equal(fakeAppName(signs), null, "and no app is named on a guess");
+  }
+  for (const [name, honest] of Object.entries({
+    "a phone lying still, whose point moves": OWN_GPS,
+    "a phone with no satellites: the network's own answer, always one point": marks({ accuracy: 100, altitude: 81, readings: 12, points: 1 }),
+    "the same at the edge of what is judged": marks({ accuracy: 50, altitude: 0, readings: 12, points: 1 }),
+    "a phone that has only just been asked": marks({ accuracy: 5, altitude: 0, readings: 4, points: 1 }),
+    "one held point with a height that was measured": marks({ accuracy: 5, altitude: 27.4, speed: 0, readings: 30, points: 1 }),
+    "one held point, still, that remembers where it was heading": marks({ accuracy: 5, altitude: 27.4, heading: 41, speed: 0, readings: 30, points: 1 }),
+    "a phone facing north and still, whose point moves": marks({ accuracy: 5, altitude: 27.4, heading: 0, speed: 0, readings: 30, points: 28 }),
+    "one held point at a round height with a measured error": marks({ accuracy: 6.55, altitude: 24, speed: 0, readings: 30, points: 1 }),
+    "one held point at 100 m that says no direction": marks({ accuracy: 12.4, altitude: 100.2, speed: 0, readings: 14, points: 1 }),
+    "sea level in Alexandria, whose point moves": marks({ accuracy: 4, altitude: 0, readings: 20, points: 18 }),
+    "a phone indoors that gave no height, with the network's error": marks({ accuracy: 20, readings: 30, points: 1 }),
+    "a phone that gave no height, with a measured error": marks({ accuracy: 4.7, readings: 30, points: 1 }),
+    "a phone that gave no error": marks({ accuracy: null, altitude: 0, readings: 30, points: 1 }),
+    "a page that counted nothing": marks({ accuracy: 5, altitude: 0, readings: null, points: null }),
+  })) {
+    assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: 6.4, marks: honest }), TODAY).signs, [], `never refused: ${name}`);
+  }
 
   // 🔴 Exactly 1 m on a long coordinate, on the first reading. Each half alone is honest.
   const longPoint = { lat: 28.0940569571789, lon: 30.7535061612725 };

@@ -19,6 +19,12 @@ export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   app_vpna: "The app is VPNa: the error, altitude and heading are the exact figures it puts on every position it makes up.",
   app_location_changer: "The app is Location Changer: it puts a speed of exactly 10 kilometres an hour, with no direction, on every position it makes up.",
   app_fake_gps_joystick: "The app is Fake GPS and Joystick: it says the phone moves at exactly 5 metres a second while every reading gives one single point. A real phone that moves gives a new point each time.",
+  app_imockgo: "The app is iMockGo or Gmocker, two apps built on one code: it puts an error of 1 centimetre, a height of 50 metres and a speed of 360 kilometres an hour on every position it makes up.",
+  app_mocpogo: "The app is MocPOGO: the error, height, heading and speed are the exact figures it puts on every position it makes up.",
+  app_fake_gps_ymwm: "The app is Fake GPS - Mock Location: the error, height, heading and speed are the exact figures it puts on every position it makes up.",
+  app_fake_gps_turbo: "The app is Fake GPS - GPS Emulator: the heading and speed are the exact figures it puts on every position it makes up, while every reading gives one single point.",
+  app_fake_gps_appanchor: "The app is Fake GPS Location and Joystick: it says the phone moves at exactly 1 metre a second while every reading gives one single point, with the error and height it puts on every position it makes up.",
+  made_up_figures: "Every reading gave one single point, beside a height, speed or direction that no phone measures: figures an app fills in or leaves empty. A real phone moves a little with every reading, even on a desk. Which app it is cannot be told.",
   zero_accuracy: "The phone claimed an error of exactly 0 metres. A real phone never does; a fake-location app does.",
   one_metre_long_point: "The phone claimed an error of exactly 1 metre on a position with more than eight decimals. An app writes the two together; no real phone that writes positions this long has ever claimed less than 1.5 metres.",
   one_metre_habit: "The phone claims an error of exactly 1 metre again and again, at different customers. A real phone's error changes every time.",
@@ -35,6 +41,11 @@ const APP_NAMES: Partial<Record<FakeLocationSign, string>> = {
   app_vpna: "VPNa",
   app_location_changer: "Location Changer",
   app_fake_gps_joystick: "Fake GPS and Joystick",
+  app_imockgo: "iMockGo or Gmocker",
+  app_mocpogo: "MocPOGO",
+  app_fake_gps_ymwm: "Fake GPS - Mock Location",
+  app_fake_gps_turbo: "Fake GPS - GPS Emulator",
+  app_fake_gps_appanchor: "Fake GPS Location and Joystick",
 };
 
 /** The app behind these signs, or null when they prove an app and not which. Never a guess. */

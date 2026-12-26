@@ -109,9 +109,9 @@ visit was sent). "First try" is what one reading alone says; "later" is what the
 | Fake GPS by ByteRev 5.8.2, 5.9.1, 5.10.1 | exactly 1 m | exactly 65 | exactly 0 | none, or 0 | the same | refused | refused |
 | the same with its error set to 0 | exactly 0 m | exactly 65 | exactly 0 | 0 | the same | refused | refused |
 | GPS Emulator 3.01 | exactly 1 m | 0 | 0 | 0.0278 | the same, 32-bit | refused | refused |
-| Fly GPS 7.2.7 | 1 or 3.9 m | 0 | 0 or none | none | the same | saved | refused if it repeats |
+| Fly GPS 7.2.7 | 1 or 3.9 m | 0 | 0 or none | none | the same | refused since 26 December | refused |
 | Fake GPS Location Professional 1.93 | 4.35 to 7.35 m | 99 to 102 | changes | 0.01 to 0.93 | the same | refused | refused |
-| GeoJoystick 0.1.5 | 3 m | typed | 0 | 0 | the same | saved | refused if it repeats |
+| GeoJoystick 0.1.5 | 3 m | typed | 0 | 0 | the same | refused since 26 December | refused |
 | Mock Location 0.2.3 | 3.9 m | typed | none | 0 | the same | saved | refused if it repeats |
 | Fake GPS Location by Lexa 2.0.7, 2.1.2 | 1.2 to 6 m | 42 to 47 | none | 0.002 to 0.03 | moves | saved | saved |
 | GPS JoyStick 5.3.4 | 2 to 5 m | about 62 | none | 0 | moves | saved | saved |
@@ -162,8 +162,8 @@ work, places, place photos and refused tries together, each judged on the histor
 Together they refuse 57 positions that no older sign did, and every one belongs to somebody whose visits were already ruled
 out or who had been shown to him that day. The honest cases that sit beside each line, and set it:
 
-- **A held point is not enough.** Two reps' phones hold one point at about 100 m and say a speed of exactly 0. A phone reading
-  its GPS chip directly may say the same, so speed 0 is not refused. One of the two is refused by the third sign anyway.
+- **A held point is not enough for this app's name.** Two reps' phones held one point at about 100 m and said a speed of exactly 0,
+  which it never writes. They are refused since the evening of 26 December, unnamed (next section).
 - **Exactly 1 m, or long coordinates, are each honest alone.** Of 11,800 visits with long coordinates by 48 people, no
   honest one claims less than 1.5 m.
 - **A point from the phone's memory comes back with its error.** One honest rep's point stands on four days, always at 8.6 m.
@@ -174,9 +174,101 @@ A comment in the rule used to say that lowering `repeated_points` to two would r
 not honest: the same two hospitals' points had come back on six days and on three. `same_point_third_day` refuses it.
 
 What none of them sees: an app that moves its point a little on purpose, and one phone's 436 visits since 17 October whose
-point holds still but whose errors look ordinary. Those are evidence for a person to read, not a refusal.
+point holds still but whose errors look ordinary. Those are evidence for a person to read (the patterns), not a refusal.
 
 To replay a new idea: `~/.claude/scripts/false-location-audit/signs-replayed.ts`, run from the checkout that holds it.
+
+## The apps of his list, and the sign that needs no name
+
+Owner, 26 December 2026, with a file of 31 fake-location apps: *"Install them all and train yourself on all of them."* Four had
+been run on the virtual phone the night before (the table above). Twenty-one more were installed from Google Play on a real Android
+13 tablet, in a space of their own that was deleted afterwards, and their code was read. Fourteen of them were made to fake a
+position there; the other seven open only for a buyer or an advertisement, or share a code already seen.
+"Chrome" is what the probe page received; "Android" is what the tablet's own location service held; "code" is read from the app.
+
+| App (Google Play id) | Error | Height | Direction | Speed | The point | Read from | First try |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Fake GPS Location Spoofer (com.incorporateapps.fakegps.fre) | 1.2 to 1.7 m | 107 | 0 | 0 | the same | Android; Chrome received nothing | refused |
+| Location Changer (com.locationchanger) | 1 m | 0 | none | 2.7778 | the same | Chrome | refused, named |
+| VPNa (com.xdoapp.virtualphonenavigation) | 2 m | 55 | 1 | none | the same | code | refused, named |
+| Gmocker (location.changer.fake.gps.spoof.emulator) | 0.01 m | 50 | 90 | 100 | the same | code | refused, named |
+| GPS Emulator, inside called iMockGo (com.fake.gps.location.changer.spoof.imockgo) | 0.01 m | 50 | 90 | 100 | the same | Chrome | refused, named |
+| Fake GPS - GPS Emulator (com.fake.gps.location.turbo.share) | typed, 10 m | typed, 10 | 1 | 0.01 | the same | Chrome | refused, named |
+| Fake GPS Location and Joystick (com.appanchor.fakegps) | 5 m | 10 | one figure | 1 | the same | Chrome | refused, named |
+| Fake GPS - Mock Location (com.ymwm.simulation.location) | 5 m | 60 | 0 | 0 | the same | Android | refused, named |
+| MocPOGO (com.luckydog.mocpogoapp) | 1 m | 0 | 0 | 60 | the same | code: its false place is paid for | refused, named |
+| Fake GPS & Joystick (com.electro_tex.fakegps) | varies | varies | none | 5 | the same | code | refused, named |
+| Fake GPS Location & Joystick (fake.gps.location) | 5 m | 35 | 0 | 0 | the same | Android | refused |
+| Fake GPS Mock Location Changer (com.xmap.bluemap) | 1 m | 0 | the last one | 0 | the same | Chrome | refused |
+| Fake GPS: Location Changer (com.exien.fakegps) | 1 m | 0 | 0 | 0 | the same | Chrome | refused |
+| Mock Location: Fake GPS Route (com.nan.elsewhere) | 5 m | 0 | 0 | 0 | the same | Chrome | refused |
+| Location Changer: Mock GPS (com.aistudio.locationchanger.vxplqd) | 3 m | 15 | 0 | 0 | the same | Chrome | refused |
+| GPS Emulator (dev.gpsemulator.app) | 8 m | 0 | 0 | 0 | the same | Android | refused |
+| GPS Go (com.thanhtung.gps.go) | 3 m | none | none | none | the same | Chrome | refused |
+| Alter GPS (com.mcsedition.altergps) | 4 m | 30 | set | set | the same | code | refused |
+| Fake GPS & Joystick by neocode (com.neocode.fakegps) | 1 m | typed, 150 | 0 | 0 | the same | code: an advertisement that never ended | refused |
+| Location Joystick (com.locationjoystick.app) | 2.2 to 4.1 m | 70 to 74 | none | 0 or 0.002 | moves | Chrome | saved |
+| GPS Spoofer (com.gpspoofer.app) | varies | varies | varies | varies | moves | code: opens only for a buyer | saved |
+
+Not run: Fake GPS Go Location Spoofer, Fake GPS Joystick & Routes Go, Fake GPS Pro and Fake GPS GO are paid; GPSMock is not sold in
+Egypt; Fake GPS Joystick and Route is offered to older Androids only. Never install a cracked copy of a paid one: it cannot be
+trusted on a phone with accounts, and it writes what the bought one writes.
+
+**What an app cannot copy is a phone lying still.** Over some fifteen readings the tablet itself, not touched, gave a new point every
+time, an error that shrank and no direction. An app gives one point, and beside it figures it fills in or leaves empty. So
+`made_up_figures` names no app. It asks for five readings or more in a minute at one single point, an error under 50 m, and one of:
+
+- a height of exactly 0;
+- a direction of exactly 0 beside a speed of exactly 0;
+- a whole height beside a whole error;
+- a height of 97 to 104 m with a direction;
+- no height at all beside a whole error under 10 m, which only satellites give, and they always give a height.
+
+Counted on the first 422 visits that carry what the phone said, by 79 people: 344 can be judged, and a point was held on seven,
+by four people. All seven stood about 100 m up, where the same people's phones, or a colleague's, read 19 to 88 m the same day. Not one
+honest phone held its point at an error under 50 m. One did at 100 m: that is the network's rough answer, and why the line is 50.
+
+🔴 **Two reps' held points were first read as honest**, because a phone that reads its GPS chip directly might say a speed of 0 beside
+them. On the afternoon of 26 December the same two phones gave points that move, 58 m and 76 to 82 m up, at the places where they
+had said 100 m that morning. No app tested writes that pair, so the sign refuses it and names nobody's app.
+
+Replayed that evening on every position on record since 15 September, 62,020 from 111 people: the new signs refuse four that no older
+one did, three of one of those two people's visits and one of the other's. Nobody else's.
+
+An app that moves its point a little on purpose is still saved on the first try: Location Joystick, GPS Spoofer, Fake GPS Location by
+Lexa, GPS JoyStick and Mock Locations. For those there are the patterns, below.
+
+To read a new app: `~/.claude/scripts/false-location-audit/real-tablet`.
+
+## The patterns
+
+Owner, 26 December 2026: *"enhance detecting"*. A sign reads one position. An app that moves its point a little on purpose, or a
+computer driving the phone, writes no figure a sign could catch, but several saves of the same person still give it away. After
+every visit, every start of work and every blocked try, one database function (`phoenix_crm_find_location_patterns`) looks at that
+person's last 14 days for four patterns:
+
+| Pattern | What it says | Named between 1 October and 26 December 2026 |
+| --- | --- | --- |
+| `home_line` | two saves more than 1 km apart, within three days, both arriving from the home internet line this person signs in from at night. One line is in one building | only people whose positions were already proven false |
+| `held_point` | one point to its last digit at two different customers within 100 minutes, with another claimed error, three times in 14 days | three people; everybody else at most once |
+| `two_number_styles` | one phone that writes ordinary positions and also ones with more than eight decimals and a whole-number error | people already ruled on |
+| `one_phone_two_people` | a rep's visits saved from the phone another rep uses for their own | the pairs already shown to him |
+
+All four together name ten people since 1 October, nobody the audits had not already found.
+
+- **They refuse nothing.** A borrowed phone, or a phone of a rare kind, can explain one. HR alone is told, once for each pattern and
+  person, by Telegram, in Phoenix and on the phone, and reads them on Suspicious under "Several visits read together". No manager's
+  copy has them and the person never learns they exist.
+- **The address a save arrives from is recorded since 26 December** (`network_address` on a visit's provenance, a start of work and a
+  blocked try), read by the server from the request. Before that day only the few saves that share a sign-in could be placed on a line.
+- 🔴 **A visit kept without signal sends itself later, often from home.** In 30 days 157 visits by 56 people arrived more than two
+  minutes late. Read by their arrival they would all look like a home line, so `home_line` leaves them out.
+- **A blocked try says it too.** When it arrives from the person's own home line, the notice to HR says so
+  (`phoenix_crm_is_home_line`). Checked on 29 people: right for all 29 on their own line, and for none on another person's.
+- They run after the reply and swallow every failure, so they can never cost anybody a visit.
+
+Code: `src/lib/phoenix-crm/server/location-patterns.ts`; the page: `src/components/admin/location-patterns-view.tsx`; database:
+`20261226143145` and `20261226144639`.
 
 ## The visits from before Phoenix refused them
 

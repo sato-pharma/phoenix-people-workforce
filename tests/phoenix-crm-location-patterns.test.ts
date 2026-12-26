@@ -128,8 +128,9 @@ async function runPage(): Promise<void> {
     assert.deepEqual(rows.map((row) => row.title), [PATTERN_TITLE.held_point, PATTERN_TITLE.home_line, PATTERN_TITLE.two_number_styles, PATTERN_TITLE.one_phone_two_people], "the latest first");
     assert.equal(rows[0]!.person, "Test Rep");
     assert.match(rows[0]!.territory, /North 1/);
-    assert.match(rows[0]!.examples[0]!, /^26 Dec 2026, 01:55 PM: Doctor One, 32 minutes after Doctor Two\. The same point, with an error of 5 m and then 5\.5 m\. https/);
-    assert.match(rows[1]!.examples[0]!, /Doctor One\. https\S+ Then 26 Dec 2026, 10:00 AM: “I started working”, 33\.2 km away\. https/);
+    // Each customer's name keeps its own direction (U+2068 … U+2069): without it "12.4 km" jumped to the other side of an Arabic one.
+    assert.match(rows[0]!.examples[0]!, /^26 Dec 2026, 01:55 PM: \u2068Doctor One\u2069, 32 minutes after \u2068Doctor Two\u2069\. The same point, with an error of 5 m and then 5\.5 m\. https/);
+    assert.match(rows[1]!.examples[0]!, /\u2068Doctor One\u2069\. https\S+ Then 26 Dec 2026, 10:00 AM: “I started working”, 33\.2 km away\. https/);
     assert.equal(splitMapLinks(rows[1]!.examples[0]!).filter((part) => part.isMap).length, 2, "both ends open on a map");
     assert.deepEqual([rows[2]!.examples, rows[3]!.examples], [[], []]);
     assert.match(rows[3]!.said, /the phone Test Colleague uses/);

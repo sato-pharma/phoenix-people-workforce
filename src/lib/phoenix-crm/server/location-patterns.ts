@@ -220,7 +220,12 @@ export async function loadLocationPatterns(viewer: PhoenixCrmViewer): Promise<Lo
     customerIds.length > 0 ? supabase.from("phoenix_crm_customers").select("id, name").in("id", customerIds) : Promise.resolve({ data: [] }),
   ]);
   const customerNames = new Map(((customers.data ?? []) as Row[]).map((row) => [String(row.id), String(row.name ?? "")]));
-  const customerOf = (id: unknown, kind: unknown) => (kind === "day_start" ? STARTED_WORKING : customerNames.get(String(id)) || "a customer whose name was not read");
+  // An Arabic name inside an English sentence keeps its own direction, or the distance after it jumps to its other side.
+  const customerOf = (id: unknown, kind: unknown) => {
+    if (kind === "day_start") return STARTED_WORKING;
+    const name = customerNames.get(String(id));
+    return name ? `\u2068${name}\u2069` : "a customer whose name was not read";
+  };
   return found.map(({ id, entry }) => {
     const territory = ownTerritories(viewer.org, entry.repHrId)[0];
     return {
