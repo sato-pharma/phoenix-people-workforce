@@ -78,7 +78,10 @@ export function sanitizeEmailTemplateHtml(value: string) {
     allowedTags: [
       "a", "b", "blockquote", "br", "em", "hr", "i", "img", "li", "ol", "p", "s", "span",
       "strong", "table", "tbody", "td", "th", "thead", "tr", "u", "ul",
+      // Where a long code or address in a details table may wrap on a phone. It carries no attribute.
+      "wbr",
     ],
+    selfClosing: [...sanitizeHtml.defaults.selfClosing, "wbr"],
     disallowedTagsMode: "discard",
     enforceHtmlBoundary: true,
     transformTags: {
