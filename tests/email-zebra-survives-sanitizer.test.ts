@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { escapeWithJointBreaks } from "@/emails/joint-breaks.ts";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety.ts";
 
 /**
@@ -145,4 +146,79 @@ export function runEmailZebraSurvivesSanitizerTests() {
   assert.ok(headed.includes("background-color:rgba(100,116,139,0.18)"), "the header band's fill must survive");
   assert.ok(headed.includes('bgcolor="#e2e8f0"'), "the header band must keep its bgcolor for Outlook");
   assert.ok(headed.includes("text-align:right"), "a numeric column must keep its right alignment");
+
+  runEmailFitsAPhoneTests(layout);
+}
+
+/**
+ * An email never runs off the side of a phone (owner, 2026-12-26).
+ *
+ * Measured in the Browser pane on six real layouts: at 360 px wide every one was 34 to 396 px wider
+ * than the screen, because a label could not wrap and a long address, request ID or price could not
+ * either. The layout cannot be imported here, so its phone rules are read; the rest is behavioural.
+ */
+function runEmailFitsAPhoneTests(layout: string) {
+  const plain = (value: string) => value;
+  const address = "sample.person.abdelrahman@satopharma.com";
+  const broken = escapeWithJointBreaks(address, plain);
+  assert.equal(
+    broken,
+    "sample.<wbr />person.<wbr />abdelrahman@<wbr />satopharma.<wbr />com",
+    "a long address may wrap after a dot or the @, and nowhere inside a name",
+  );
+  assert.equal(broken.replaceAll("<wbr />", ""), address, "the break marks add no character to the address");
+  assert.equal(
+    escapeWithJointBreaks("Medical Representative, Anti-Infective Line", plain),
+    "Medical Representative, Anti-Infective Line",
+    "ordinary words carry no break mark",
+  );
+  assert.equal(
+    escapeWithJointBreaks("محافظة قنا، مركز نجع حمادى", plain),
+    "محافظة قنا، مركز نجع حمادى",
+    "Arabic words are left whole",
+  );
+  assert.equal(
+    escapeWithJointBreaks("https://example.com/a?x=1&y=<b>", (piece) => piece.replace(/&/g, "&amp;").replace(/</g, "&lt;")),
+    "https:/<wbr />/<wbr />example.<wbr />com/<wbr />a?<wbr />x=<wbr />1&amp;<wbr />y=<wbr />&lt;b>",
+    "each piece is escaped after the split, so a break never lands inside an escaped character",
+  );
+  assert.equal(escapeWithJointBreaks(null, plain), "", "an empty value stays empty");
+  assert.equal(
+    sanitizeEmailTemplateHtml(`<td>${broken}</td>`),
+    `<td>${broken}</td>`,
+    "the break marks must come through the sanitizer whole, or a template email runs off the phone again",
+  );
+
+  assert.ok(
+    /@media screen and \(min-width: 780px\) \{\s*\.phoenix-text wbr \{ display: none !important; \}/.test(layout),
+    "on a computer the breaks are off — with them on, an address that fitted one line wrapped into two",
+  );
+
+  const phoneStart = layout.indexOf("@media screen and (max-width: 640px)");
+  assert.ok(phoneStart > 0, "the layout must keep its phone rules");
+  const phone = layout.slice(phoneStart, layout.indexOf("</style>", phoneStart));
+  const phoneRule = (selector: string) => {
+    const at = phone.indexOf(`${selector} {`);
+    assert.ok(at >= 0, `the phone rules must cover ${selector}`);
+    return phone.slice(at, phone.indexOf("}", at));
+  };
+  for (const selector of [
+    ".phoenix-metadata-cell",
+    ".phoenix-text tr[bgcolor] td[bgcolor]:nth-child(2):last-child",
+    ".phoenix-text tr[bgcolor] td[bgcolor]:first-child:nth-last-child(2)",
+    ".phoenix-hero-cell td",
+  ]) {
+    assert.ok(
+      phoneRule(selector).includes("display: block !important"),
+      `${selector} must stack on a phone — side by side it was wider than the screen`,
+    );
+  }
+  assert.ok(
+    phoneRule(".phoenix-metadata-cell").includes("white-space: normal !important"),
+    "a label must be allowed to wrap on a phone — its inline style forbids it",
+  );
+  assert.ok(
+    /class="phoenix-shell"[^>]*style="width:100%;max-width:680px;/.test(layout),
+    "the email's frame must shrink with a small window, never hold a fixed 680px",
+  );
 }
