@@ -102,6 +102,7 @@ import {
   SECRET_SCAN_TIMEOUT_MS,
   withKnownSubstitutions,
 } from './lib/secret-scan.mjs';
+import { GH_READ_TIMEOUT_MS, ghFailure, readWithRetry } from './lib/gh-retry.mjs';
 import { declaredRequiredChecks, REPO as PHOENIX_REPO } from '../../scripts/required-check-names.mjs';
 
 function deny(reason) {
@@ -2198,10 +2199,10 @@ try {
   // maxBuffer length exceeded", and C22 refused a merge whose migration WAS on production (23 Nov
   // 2026). Every read here holds this much; the hand script's reader names the same figure.
   const GH_READ_MAX_BYTES = 64 * 1024 * 1024;
-  const ghFresh = (args) =>
+  const ghFresh = (args, timeout = GH_READ_TIMEOUT_MS) =>
     new Promise((resolve, reject) => {
-      const options = { cwd: ghCwd, encoding: 'utf8', timeout: 20000, windowsHide: true, maxBuffer: GH_READ_MAX_BYTES };
-      const done = (err, out) => (err ? reject(err) : resolve(String(out)));
+      const options = { cwd: ghCwd, encoding: 'utf8', timeout, windowsHide: true, maxBuffer: GH_READ_MAX_BYTES };
+      const done = (err, out, stderr) => (err ? reject(new Error(ghFailure(err, stderr))) : resolve(String(out)));
       // On Windows a PATH lookup without a shell resolves .exe but NOT .cmd, and gh ships both, so it
       // goes through cmd.exe. `exec` of the joined line is what `execFile(…, { shell: true })` ran —
       // the same unescaped concatenation — without node's DEP0190 warning on the hook's stderr. Every
@@ -2210,11 +2211,18 @@ try {
         process.platform === 'win32' ? exec(['gh', ...args].join(' '), options, done) : execFile('gh', args, options, done);
       child.stdin?.end();
     });
+  // A read that FAILED is asked again, inside a window that keeps the whole hook under its own limit
+  // (lib/gh-retry.mjs). Only for C21 and C22, which refuse a merge they cannot read. C10's and C13's reads
+  // let it through, and protection has a fallback of its own: each of those is asked once.
+  const RETRY = { retry: true };
+  const ghStartedAt = Date.now();
   const ghReads = new Map();
-  const ghRead = (args) => {
+  const ghRead = (args, { retry = false } = {}) => {
     const key = JSON.stringify(args);
     if (!ghReads.has(key)) {
-      const read = ghFresh(args);
+      const read = retry
+        ? readWithRetry((timeout) => ghFresh(args, timeout), { startedAt: ghStartedAt, label: `gh ${args.join(' ')}` })
+        : ghFresh(args);
       read.catch(() => {}); // a prefetched read nobody awaits must not end the hook as an unhandled rejection
       ghReads.set(key, read);
     }
@@ -2287,18 +2295,18 @@ try {
     const { prNumber, namedRepo } = merge;
     const phoenixNamed = namedRepo === PHOENIX_REPO.toLowerCase();
     if (!redMergeStoodDown) {
-      if (namedRepo === null) ghRead(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+      if (namedRepo === null) ghRead(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], RETRY);
       else {
         const repoArg = phoenixNamed ? PHOENIX_REPO : namedRepo;
         if (SAFE_REPO.test(repoArg)) {
-          ghRead(['pr', 'view', ...(prNumber ? [prNumber] : []), '--json', 'headRefOid,baseRefName', '--repo', repoArg]);
+          ghRead(['pr', 'view', ...(prNumber ? [prNumber] : []), '--json', 'headRefOid,baseRefName', '--repo', repoArg], RETRY);
           protectionRead(repoArg);
         }
       }
     }
     // C22's file list, for a numbered Phoenix merge it is about to judge.
     if (prNumber && (namedRepo === null || phoenixNamed) && !migrationMergeStoodDown) {
-      ghRead(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}/files?per_page=100`, '--paginate', '--jq', '.[]']);
+      ghRead(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}/files?per_page=100`, '--paginate', '--jq', '.[]'], RETRY);
     }
     const minFiles = Number(process.env.PHX_MERGE_MIN_FILES ?? 4);
     if (
@@ -2323,7 +2331,7 @@ try {
     // Not `async`: the in-process contract (tests/hook-dispatch.test.ts) refuses a module-level call to
     // a local async function that is not awaited on the spot, and C21 starts its reads before it awaits
     // them. Every one of them is awaited before the verdict below.
-    const gh = (args) => ghRead(args).then((out) => out.trim());
+    const gh = (args) => ghRead(args, RETRY).then((out) => out.trim());
     const standDown = String(input?.tool_name ?? '').toLowerCase().includes('powershell')
       ? '$env:PHX_RED_MERGE_OK=1; <the same command>'
       : 'PHX_RED_MERGE_OK=1 <the same command>';
@@ -2424,7 +2432,7 @@ try {
   if (merge && !migrationMergeStoodDown) {
     let prNumber = merge.prNumber;
     const namedRepo = merge.namedRepo;
-    const gh = (args) => ghRead(args).then((out) => out.trim());
+    const gh = (args) => ghRead(args, RETRY).then((out) => out.trim());
     const standDown = String(input?.tool_name ?? '').toLowerCase().includes('powershell')
       ? '$env:PHX_MIGRATION_MERGE_OK=1; <the same command>'
       : 'PHX_MIGRATION_MERGE_OK=1 <the same command>';

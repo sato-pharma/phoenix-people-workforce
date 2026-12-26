@@ -27,6 +27,8 @@ From the repo root; inside a worktree use `node scripts/…`, never pnpm (AGENTS
 | Where am I: folder, branch, status, `origin/main`, upstream, worktrees — one call | `node scripts/orient.mjs` (`--no-fetch` skips the fetch) |
 | After a merge: shipped, then no new error — one background command | `node scripts/after-merge.mjs <pr>` |
 | A production table's real columns, no database call | `node scripts/columns.mjs <table> [table …]` (`--like <word>` lists tables) |
+| Search the saved chats, his words, answers, commands and results (`--session <id>` alone lists what he typed there) | `node scripts/chat-search.mjs "<words>" [--days 7] [--only you]` |
+| Put a new memory note's line in the `MEMORY.md` inbox | `node scripts/module-memory/note-line.mjs <note>.md "<title>" ["<what to know>"]` |
 | Run a `.ts` file (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` |
 
 🔴 **The PR's own CI is the verdict** — `ci.yml` runs `validate` and `checks` (the two required names) on GitHub-hosted

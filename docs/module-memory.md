@@ -408,7 +408,7 @@ first one's note-reading instruction now heads each notes file):
    contradicts it. It is live for every session the moment the PR merges.
 2. **A ruling the owner gives in chat** goes in the same way, inside that session's PR.
 3. **Work with no PR.** The note is written on the laptop as before, with its pointer under
-   `## Inbox` in `MEMORY.md`, so every local session sees it at once. The fold
+   `## Inbox` in `MEMORY.md` (`node scripts/module-memory/note-line.mjs <note>.md "<title>"` adds it), so every local session sees it at once. The fold
    (`node scripts/module-memory/fold.mjs --apply`) files each unfiled note under a module — by the
    modules its own session touched (`originSessionId` + the hook's record), else by its own words —
    refreshes the repo mirror, rebuilds, and opens ONE PR. After that PR merges, the next fold removes

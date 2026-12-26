@@ -88,6 +88,24 @@ repeats. The owner's word: "Fix the top 2".
 | 13 | Python crashing on Arabic output (`UnicodeEncodeError: 'charmap' codec`) | 68 crashes in 27 sessions, 72 of 78 in Phoenix; `PYTHONIOENCODING=utf-8` typed by hand 354 times in 28 sessions | `.claude/settings.json` `env` sets `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`, so a new Phoenix session prints Arabic without the prefix. `PYTHONIOENCODING` is also a Windows user variable now, which reaches every folder once Claude restarts. |
 | - | "pdftoppm is not installed" when reading a PDF's pages | 20 in 16 sessions | Already fixed, nothing changed: poppler was installed through scoop on 16 Dec at 05:16 Cairo, and every real failure came before that. The 19 Dec hits were the audit's own text quoting the message. A page read of a PDF works. |
 
+## The weekly audit of 26 December
+
+The owner's word: "Fix the top 3". 291 transcripts, 19-26 Dec, each call counted once: a forked chat carries
+a copy of the old one, so `weekly.mjs`'s own totals read about a third too high.
+
+| # | Repeat | Measured | Fix |
+| --- | --- | --- | --- |
+| 14 | A script written from scratch to read saved chats | 643 in 140 sessions; the app's own chat search was used 36 times | `node scripts/chat-search.mjs "<words>"` prints who said or ran it, the Cairo time and the chat, a forked copy once, keys masked. `--session <id>` with no words lists what the owner typed there. `repeat-guard` R7 refuses the hand-written script once a session and names the command; the same script sent again passes. |
+| 15 | A merge refused because one GitHub read failed | 73 refusals (C21 56, C22 17) in 37 sessions on 46 PRs; the same merge was sent again every time | `lib/gh-retry.mjs`: a read that FAILED is asked up to three times, inside 25 s from the first read, because a hook that runs past its 90 s lets the merge through. An answer is never asked again, so red, running and missing checks refuse as before, and so does a read that never answers. The refusal now carries gh's own error, which "Command failed: gh pr view …" had hidden. |
+| 16 | A script written by hand to put a note's line in the `MEMORY.md` inbox | 96 in 58 sessions | `node scripts/module-memory/note-line.mjs <note>.md "<title>" ["<what to know>"]`: today's Cairo date, newest first, one line per note, 200 characters at most, a lock because several sessions write the file. `repeat-guard` R8 refuses the hand-written one once a session. |
+
+R7 and R8 refuse once rather than point, because the two pointers did not hold: the long TypeScript line was
+typed 965 times that week after R4, and `git status --short` ran 3,164 times against 34 runs of `orient.mjs`.
+
+One search over a week of every chat reads more than 10 GB. The first version decoded each line and took
+5 min 17 s; scanning whole blocks and decoding only the lines that hold the words took 1 min 17 s on the same
+full laptop.
+
 ## Stand-downs
 
 - `PHX_POLL_OK=1 <command>`: R1 and R2, when the owner asks to look now.
@@ -95,6 +113,7 @@ repeats. The owner's word: "Fix the top 2".
 - `-- live` anywhere in the query: `schema-answer`, both the column answer and the pre-flight.
 - `PHX_MIRROR_OK=1` in the command: the mirror check C12 puts in a commit-and-push, the same stand-down as C20.
 - `PHX_WAIT_OK=1 <command>`: R6.
+- R7 and R8 need none: each is said once a session, and the same command sent again passes.
 - The staging gate has no stand-down. It lifts by itself after 6 hours, or at once when a call works.
 
 ## Not changed
