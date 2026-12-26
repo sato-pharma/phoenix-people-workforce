@@ -17140,6 +17140,7 @@ CREATE FUNCTION public.phoenix_crm_report_manager_visits(p_hr_ids text[], p_from
     where v.visit_date between p_from and p_to
       and v.kind in ('double', 'chain')
       and (p_include_test or not v.is_test)
+      and not v.left_out_of_kpis
     union all
     select pe.hr_id, 'senior'::text, v.visit_date, v.seat_id, v.rep_hr_id, v.kind, v.list_type
     from people pe
@@ -17147,6 +17148,7 @@ CREATE FUNCTION public.phoenix_crm_report_manager_visits(p_hr_ids text[], p_from
     join public.phoenix_crm_customers c on c.id = v.customer_id and c.validated_at is not null
     where v.visit_date between p_from and p_to
       and (p_include_test or not v.is_test)
+      and not v.left_out_of_kpis
     union all
     -- The product manager, in his own column. Both kinds he can be on: 'product_manager' (the rep
     -- ticked one person under "Double visit" and it was him) and 'chain' (he was the second person on
@@ -17158,6 +17160,7 @@ CREATE FUNCTION public.phoenix_crm_report_manager_visits(p_hr_ids text[], p_from
     join public.phoenix_crm_customers c on c.id = v.customer_id and c.validated_at is not null
     where v.visit_date between p_from and p_to
       and (p_include_test or not v.is_test)
+      and not v.left_out_of_kpis
     union all
     -- Everyone else who went (2026-11-19). phoenix_crm_visit_companions holds the fixed places too, so a
     -- person already in one of them is skipped — the arms above count him once, in his own place. Past
@@ -17174,6 +17177,7 @@ CREATE FUNCTION public.phoenix_crm_report_manager_visits(p_hr_ids text[], p_from
     join public.phoenix_crm_customers c on c.id = v.customer_id and c.validated_at is not null
     where v.visit_date between p_from and p_to
       and (p_include_test or not v.is_test)
+      and not v.left_out_of_kpis
       and vc.hr_id is distinct from upper(btrim(v.manager_hr_id))
       and vc.hr_id is distinct from upper(btrim(v.senior_hr_id))
       and vc.hr_id is distinct from upper(btrim(v.product_manager_hr_id))
@@ -17310,6 +17314,8 @@ CREATE FUNCTION public.phoenix_crm_report_plan_vs_actual(p_seat_ids text[], p_fr
     where v.seat_id = any (p_seat_ids)
       and v.visit_date between p_from and p_to
       and (p_include_test or not v.is_test)
+      -- A visit the owner ruled out keeps no plan (26 Dec 2026): the planned day reads as not visited.
+      and not exists (select 1 from public.phoenix_crm_visits_left_out lo where lo.visit_id = v.id)
   ),
   joined as (
     select
@@ -17387,6 +17393,7 @@ CREATE FUNCTION public.phoenix_crm_report_visits_by_day(p_seat_ids text[], p_fro
     where v.seat_id = any (p_seat_ids)
       and v.visit_date between p_from and p_to
       and (p_include_test or not v.is_test)
+      and not v.left_out_of_kpis
     group by v.seat_id, v.rep_hr_id, (case when v.rep_hr_id is null then v.manager_hr_id end), v.visit_date, v.list_type
   ),
   waiting as (
