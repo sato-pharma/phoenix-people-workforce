@@ -38,7 +38,13 @@ import {
 import { parseWeeklyWorkbookBuffer } from "@/lib/sales/weekly/parser";
 import { narrowBatchesToCycleMonths } from "@/lib/sales/weekly/batch-scope";
 import { cycleMonthOf } from "@/lib/sales/weekly/cycle-month";
-import { bumpWeeklyRowsGeneration, getOrLoadWeeklyRows, weeklyRowCacheKey } from "@/lib/sales/weekly/row-cache";
+import {
+  bumpWeeklyRowsGeneration,
+  getOrLoadWeeklyRows,
+  getOrReadWeeklyUploads,
+  readWeeklyUploadStamps,
+  weeklyRowCacheKey,
+} from "@/lib/sales/weekly/row-cache";
 import { inWeeklyWalkOrder, planWeeklyRowReads } from "@/lib/sales/weekly/row-read-plan";
 import { shareDerivedWeeklyRows, weeklyPriceFingerprint } from "@/lib/sales/weekly/derived-rows";
 import { vanishedCells, vanishedDepotSalesInView } from "@/lib/sales/weekly/vanished-depot-sales";
@@ -1184,6 +1190,14 @@ export async function loadWeeklyDashboard(filters: {
   const liveReferenceLoad = loadSalesReferenceData({ includeCustomerBricks: false });
   liveReferenceLoad.catch(() => {});
 
+  // Which sheets have changed since this server last read them (row-cache.ts). Asked here, before the batch list
+  // and before any row, because rows are kept beside the stamp that was asked for BEFORE them.
+  const stampsAsked = readWeeklyUploadStamps(async () => {
+    const answer = await supabase.rpc("phx_weekly_sales_upload_stamps");
+    if (answer.error) throw answer.error;
+    return answer.data;
+  });
+
   // Validated batches — ordered newest-first, ALL of them, paged. With no week named the dashboard
   // defaults to every week this list holds, so a fixed window here (it was the newest 200) would drop
   // the oldest weeks out of the totals and the week picker with nothing on screen to say so.
@@ -1419,7 +1433,6 @@ export async function loadWeeklyDashboard(filters: {
   ).map((b) => String(b.id));
   if (batchIdsForRows.length === 0) return empty();
   const validIds = new Set(batchIdsForRows);
-  const allRows: FactRow[] = [];
   const pageSize = 1000;
 
   const fetchStart = Date.now();
@@ -1461,15 +1474,18 @@ export async function loadWeeklyDashboard(filters: {
   // 3,000 rows, and inWeeklyWalkOrder puts the rows back in the one-by-one walk's own order, so
   // `allRows` holds the identical rows in the identical order, which is what de-cumulation and every
   // figure below read. Serial in development, by asyncPool's own clamp.
-  // CACHED SINCE 2026-10-04 (row-cache.ts): the same rows for the same batches are served from memory
-  // for up to 60 s, until any weekly write bumps the generation. Only the RAW rows are kept — the live
-  // re-pricing and de-cumulation below still run on every call, on copies.
-  const loadRawRows = async (): Promise<{ rows: FactRow[]; ids: number[]; pages: number }> => {
+  // CACHED SINCE 2026-10-04, KEPT UNTIL THEY CHANGE SINCE 2026-12-26 (row-cache.ts): a sheet is read again only
+  // when its stamp has moved. Only the RAW rows are kept there; re-pricing and de-cumulation follow the price
+  // list, below.
+  const readUploads = async (
+    uploadIds: readonly string[],
+    distributorCodes: readonly string[] | null,
+  ): Promise<{ rows: FactRow[]; ids: number[]; pages: number }> => {
     const fetchedRows: FactRow[] = [];
     const fetchedIds: number[] = [];
     let fetchedPages = 0;
     const rowsByBatch = new Map(batches.map((batch) => [String(batch.id), batch.total_rows]));
-    const lanes = planWeeklyRowReads(batchIdsForRows, (batchId) => rowsByBatch.get(batchId));
+    const lanes = planWeeklyRowReads(uploadIds, (batchId) => rowsByBatch.get(batchId));
     const chunkResults = await asyncPool(WEEKLY_ROW_LANE_CONCURRENCY, lanes, async (batchIdBatch) => {
       const chunkRows: FactRow[] = [];
       const chunkIds: number[] = [];
@@ -1483,8 +1499,7 @@ export async function loadWeeklyDashboard(filters: {
           .limit(pageSize)
           .in("batch_id", batchIdBatch);
         if (cursor !== null) q = q.gt("id", cursor);
-        if (distributorCodesForQuery && distributorCodesForQuery.length > 0)
-          q = q.in("distributor_code", distributorCodesForQuery);
+        if (distributorCodes && distributorCodes.length > 0) q = q.in("distributor_code", distributorCodes);
         const page = await q;
         if (page.error) throw weeklyDatabaseFailure("load_failed", "Could not load the weekly sales rows. Try again in a minute.", page.error);
         const rows = page.data ?? [];
@@ -1523,22 +1538,35 @@ export async function loadWeeklyDashboard(filters: {
       for (const id of chunk.ids) fetchedIds.push(id);
       fetchedPages += chunk.pages;
     }
-    return { ...inWeeklyWalkOrder(fetchedRows, fetchedIds, batchIdsForRows), pages: fetchedPages };
+    return { ...inWeeklyWalkOrder(fetchedRows, fetchedIds, uploadIds), pages: fetchedPages };
   };
-  const rawRows = await getOrLoadWeeklyRows(
-    weeklyRowCacheKey({ batches, batchIds: batchIdsForRows, distributorCodes: distributorCodesForQuery }),
-    loadRawRows,
-    Date.now,
-    batchIdsForRows,
-  );
-  for (const row of rawRows.rows) allRows.push(row);
-  const totalPagesFetched = rawRows.pages;
+  const rowsKey = weeklyRowCacheKey({ batches, batchIds: batchIdsForRows, distributorCodes: distributorCodesForQuery });
+  const stamps = await stampsAsked;
+  const heldRows = stamps
+    ? await getOrReadWeeklyUploads<FactRow>({
+        key: rowsKey,
+        batchIds: batchIdsForRows,
+        distributorCodes: distributorCodesForQuery,
+        stamps,
+        read: (uploadIds) => readUploads(uploadIds, null),
+      })
+    : null;
+  // No stamps, or a distributor picked before its sheets were ever read: the exact read, kept for 60 s.
+  const rawRows =
+    heldRows ??
+    (await getOrLoadWeeklyRows(
+      rowsKey,
+      () => readUploads(batchIdsForRows, distributorCodesForQuery),
+      Date.now,
+      batchIdsForRows,
+    ));
   console.info(JSON.stringify({
     event: "weekly_sales_rows_fetch",
-    totalRows: allRows.length,
-    totalPages: totalPagesFetched,
+    totalRows: rawRows.count,
+    totalPages: rawRows.pages,
     pagination: "keyset",
     cache: rawRows.cache,
+    kept: heldRows ? "until changed" : "60 s",
     fetchMs: Date.now() - fetchStart,
     batchCount: batchIdsForRows.length,
   }));
@@ -1582,6 +1610,7 @@ export async function loadWeeklyDashboard(filters: {
   // server for 3.1 s (12 Nov 2026). The pauses let the server answer everyone else between the steps.
   const derived = await shareDerivedWeeklyRows<FactRow>(rawRows.source, priceFingerprint, async () => {
     await yieldToEventLoop();
+    const allRows = rawRows.rows;
     if (priceMap.size > 0) {
       for (const row of allRows) {
         row.salesValue = liveSalesValue(

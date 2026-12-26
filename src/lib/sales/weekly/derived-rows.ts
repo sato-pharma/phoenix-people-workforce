@@ -12,7 +12,7 @@
  *
  * What keeps it correct:
  *   • It is keyed on the cached load ITSELF (the array row-cache.ts stores), so a write, a new batch,
- *     the 60 s lifetime or an eviction — anything that gives the rows cache a new entry — gives this a
+ *     a sheet whose stamp moved or an eviction — anything that gives the rows cache a new entry — gives this a
  *     new key. Held in a WeakMap: when the rows cache lets go of an entry, this lets go too.
  *   • It is checked against a fingerprint of exactly what re-pricing reads (each product's code and
  *     factory price, and every dated price), so a price edit re-derives at once, as before.
@@ -28,7 +28,10 @@ export type DerivedWeeklyRows<Row> = { realRows: Row[]; depotGaps: DepotWeekGap[
 
 type Remembered = { fingerprint: string; pending: Promise<DerivedWeeklyRows<object>> };
 
-const remembered = new WeakMap<object, Remembered>();
+// One for the whole server, beside the rows it is worked out from: row-cache.ts says why a plain variable is not.
+const REMEMBERED_KEY = Symbol.for("phoenix.weeklyDerivedRows");
+const holder = globalThis as unknown as Record<symbol, WeakMap<object, Remembered> | undefined>;
+const remembered = (holder[REMEMBERED_KEY] ??= new WeakMap<object, Remembered>());
 
 /** What re-pricing reads from the Product Master, as one string. Small: a few hundred products. */
 export function weeklyPriceFingerprint(
