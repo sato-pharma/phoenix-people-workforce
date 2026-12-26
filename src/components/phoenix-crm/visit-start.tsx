@@ -47,6 +47,7 @@ import { DAY_ACTIVITY_NOTE_MAX, PHOENIX_CRM_DAY_ACTIVITIES, type PhoenixCrmDayAc
 import type { OffPlanAllowance } from "@/lib/phoenix-crm/offplan-cap-rules";
 import { plannedStartEmptyNote } from "@/lib/phoenix-crm/today-rules";
 import type { DayActivityRow, VisitFormView } from "@/lib/phoenix-crm/view-types";
+import { COMPUTER_VISIT_REFUSED, COMPUTER_VISIT_TITLE } from "@/lib/phoenix-crm/visit-device-rules";
 import { cn } from "@/lib/utils";
 
 /** What a day was, when it was not only calls. Null clears the day back to a field day. */
@@ -254,6 +255,7 @@ export function VisitStart({
   onUnplanned,
   pharmacyCount,
   planToday,
+  phoneOnly = false,
   plannedCount,
   seatId,
   test,
@@ -281,6 +283,8 @@ export function VisitStart({
    * while the form is still loading. It is what lets the empty note say WHY (owner, 2026-10-01).
    */
   planToday: VisitFormView["planToday"] | null;
+  /** On a computer: no visit is logged from it, so the screen says so and keeps the day's tiles (visit-device-rules.ts). */
+  phoneOnly?: boolean;
   /** How many customers today's sent plan holds; null while the form is still loading. */
   plannedCount: number | null;
   seatId: string;
@@ -304,6 +308,13 @@ export function VisitStart({
         />
       ) : (
         <>
+          {phoneOnly ? (
+            <CrmBlock>
+              <CrmNote title={COMPUTER_VISIT_TITLE} tone="info">
+                {COMPUTER_VISIT_REFUSED}
+              </CrmNote>
+            </CrmBlock>
+          ) : null}
           {/* Two groups, in the order he reaches for them: a visit (almost every tap), then the day's
               record. Planned spans the phone's width — the target he hits most is the biggest one. */}
           {visitsOpen ? (
@@ -334,7 +345,7 @@ export function VisitStart({
               </div>
             </CrmBlock>
           ) : null}
-          <CrmBlock className={visitsOpen ? "border-t border-slate-100" : undefined} title={visitsOpen ? "Or record the day as" : "Record today as"}>
+          <CrmBlock className={visitsOpen || phoneOnly ? "border-t border-slate-100" : undefined} title={visitsOpen ? "Or record the day as" : "Record today as"}>
             <div className="phx-tiles-5 [--tile-min:9rem] gap-2">
               {PHOENIX_CRM_DAY_ACTIVITIES.map((entry) => (
                 <StartTarget

@@ -37,6 +37,8 @@ import {
   useHeldVisits,
 } from "@/components/phoenix-crm/visit-outbox-client";
 import { VisitOutboxNote } from "@/components/phoenix-crm/visit-outbox-note";
+import { hasTouchScreen, useOnComputer } from "@/components/phoenix-crm/use-on-computer";
+import { COMPUTER_VISIT_REFUSED, COMPUTER_VISIT_TITLE } from "@/lib/phoenix-crm/visit-device-rules";
 import { CaptureLocation, type CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { ManagerCustomerForm } from "@/components/phoenix-crm/manager-customer-form";
 import { ManagerSingleVisitDayAsk } from "@/components/phoenix-crm/manager-single-visit-day-ask";
@@ -206,6 +208,8 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
   /** The logged visit whose write-up box is open — one at a time, as one Log form is. */
   const [writingUp, setWritingUp] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
+  // 🔴 NO VISIT IS LOGGED FROM A COMPUTER (owner, 26 Dec 2026): the day, the write-ups and the asks stay, the Log buttons go.
+  const phoneOnly = useOnComputer() && !test;
   const view = today.data;
   // 🔴 NO VISIT HE LOGS IS LOST TO A DROPPED SIGNAL (owner, 24 Nov 2026: "never any visit to be lost from either a
   // rep or from the manager"). What this phone holds of his own single visits, and the one he chose to log again.
@@ -242,7 +246,14 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
       {!view && !today.error ? <CrmLoading label="Loading today's single visits" /> : null}
       {view ? (
         <>
-          {logging ? (
+          {phoneOnly ? (
+            <CrmBlock>
+              <CrmNote title={COMPUTER_VISIT_TITLE} tone="info">
+                {COMPUTER_VISIT_REFUSED}
+              </CrmNote>
+            </CrmBlock>
+          ) : null}
+          {logging && !phoneOnly ? (
             <div className="min-w-0 scroll-mt-24" ref={formRef}>
               <CrmBlock>
                 <LogForm
@@ -299,7 +310,7 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
                   <CrmCard
                     accent={customer.logged ? "border-l-emerald-500" : "border-l-orange-400"}
                     actions={
-                      !customer.logged && !logging && !waitingIds.has(customer.customerId ?? customer.managerCustomerId) ? (
+                      !phoneOnly && !customer.logged && !logging && !waitingIds.has(customer.customerId ?? customer.managerCustomerId) ? (
                         <CrmButton onClick={() => setLogging(loggingOf(customer))} size="sm" variant="primary">
                           Log
                         </CrmButton>
@@ -349,80 +360,82 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
             )}
           </CrmBlock>
 
-          <CrmBlock className="border-t border-slate-100" title="Not planned">
-            {/* A district manager's limit, counted as the log counts it — shown BEFORE he finds a customer,
-                so a full week is not learned from a refusal after the form (owner, 2026-10-19). */}
-            {view.singleVisitLimit ? (
-              <p className="mb-3 break-words text-xs font-semibold leading-5 text-slate-500">
-                {dmSingleVisitLimitLine(view.singleVisitLimit.used, view.singleVisitLimit.approvedDays)}
-              </p>
-            ) : null}
-            {view.unplanned.length > 0 ? (
-              <div className="mb-3 grid min-w-0 gap-2">
-                {view.unplanned.map((customer) => (
-                  <CrmCard
-                    accent="border-l-slate-300"
-                    key={customer.customerId ?? customer.managerCustomerId ?? customer.name}
-                    meta={customer.speciality ?? undefined}
-                    status={
-                      <>
-                        {customer.vacant ? <CrmPill tone="warn">Vacant area</CrmPill> : null}
-                        <CrmPill tone="good">Logged · not planned</CrmPill>
-                      </>
-                    }
-                    title={
-                      <span className="break-words" dir="auto">
-                        {customer.name}
-                      </span>
-                    }
-                  >
-                    {customer.place ? <VisitPlace place={customer.place} /> : null}
-                    <VisitCompanions companions={customer.companions} />
-                    <VisitWriteUp
-                      customer={customer}
-                      key={`${customer.visitId}|${customer.detailEditedAt ?? ""}`}
-                      onCancel={() => setWritingUp(null)}
-                      onOpen={() => setWritingUp(customer.visitId)}
-                      onSaved={(next) => {
-                        today.replace(next);
-                        setWritingUp(null);
-                      }}
-                      open={writingUp === customer.visitId}
-                      test={test}
-                    />
-                  </CrmCard>
-                ))}
-              </div>
-            ) : null}
-            {finding ? (
-              <FindCustomer
-                areas={view.areas}
-                onCancel={() => setFinding(false)}
-                onPick={(picked) => {
-                  setFinding(false);
-                  setLogging(picked);
-                }}
-                ownList={view.ownList}
-                test={test}
-              />
-            ) : logging ? null : view.singleVisitLimit?.unplannedFitsNow === false ? (
-              // Where the button would be, in words — a button that silently vanished read as a missing
-              // button (owner, 2026-10-20: "no button to add the single unplanned visit").
-              <CrmNote tone="warn">
-                Log an unplanned customer is closed for now: your week already holds its two half-days of single visits without approval. Ask
-                your managers for another day below; once they approve it, you can log on that day. A planned single visit can still be logged.
-              </CrmNote>
-            ) : (
-              <CrmButton onClick={() => setFinding(true)} size="sm">
-                Log an unplanned customer
-              </CrmButton>
-            )}
-            {view.singleVisitLimit ? (
-              <div className="mt-3 min-w-0">
-                <ManagerSingleVisitDayAsk test={test} />
-              </div>
-            ) : null}
-          </CrmBlock>
+          {phoneOnly && view.unplanned.length === 0 && !view.singleVisitLimit ? null : (
+            <CrmBlock className="border-t border-slate-100" title="Not planned">
+              {/* A district manager's limit, counted as the log counts it — shown BEFORE he finds a customer,
+                  so a full week is not learned from a refusal after the form (owner, 2026-10-19). */}
+              {view.singleVisitLimit ? (
+                <p className="mb-3 break-words text-xs font-semibold leading-5 text-slate-500">
+                  {dmSingleVisitLimitLine(view.singleVisitLimit.used, view.singleVisitLimit.approvedDays)}
+                </p>
+              ) : null}
+              {view.unplanned.length > 0 ? (
+                <div className="mb-3 grid min-w-0 gap-2">
+                  {view.unplanned.map((customer) => (
+                    <CrmCard
+                      accent="border-l-slate-300"
+                      key={customer.customerId ?? customer.managerCustomerId ?? customer.name}
+                      meta={customer.speciality ?? undefined}
+                      status={
+                        <>
+                          {customer.vacant ? <CrmPill tone="warn">Vacant area</CrmPill> : null}
+                          <CrmPill tone="good">Logged · not planned</CrmPill>
+                        </>
+                      }
+                      title={
+                        <span className="break-words" dir="auto">
+                          {customer.name}
+                        </span>
+                      }
+                    >
+                      {customer.place ? <VisitPlace place={customer.place} /> : null}
+                      <VisitCompanions companions={customer.companions} />
+                      <VisitWriteUp
+                        customer={customer}
+                        key={`${customer.visitId}|${customer.detailEditedAt ?? ""}`}
+                        onCancel={() => setWritingUp(null)}
+                        onOpen={() => setWritingUp(customer.visitId)}
+                        onSaved={(next) => {
+                          today.replace(next);
+                          setWritingUp(null);
+                        }}
+                        open={writingUp === customer.visitId}
+                        test={test}
+                      />
+                    </CrmCard>
+                  ))}
+                </div>
+              ) : null}
+              {finding && !phoneOnly ? (
+                <FindCustomer
+                  areas={view.areas}
+                  onCancel={() => setFinding(false)}
+                  onPick={(picked) => {
+                    setFinding(false);
+                    setLogging(picked);
+                  }}
+                  ownList={view.ownList}
+                  test={test}
+                />
+              ) : logging || phoneOnly ? null : view.singleVisitLimit?.unplannedFitsNow === false ? (
+                // Where the button would be, in words — a button that silently vanished read as a missing
+                // button (owner, 2026-10-20: "no button to add the single unplanned visit").
+                <CrmNote tone="warn">
+                  Log an unplanned customer is closed for now: your week already holds its two half-days of single visits without approval. Ask
+                  your managers for another day below; once they approve it, you can log on that day. A planned single visit can still be logged.
+                </CrmNote>
+              ) : (
+                <CrmButton onClick={() => setFinding(true)} size="sm">
+                  Log an unplanned customer
+                </CrmButton>
+              )}
+              {view.singleVisitLimit ? (
+                <div className="mt-3 min-w-0">
+                  <ManagerSingleVisitDayAsk test={test} />
+                </div>
+              ) : null}
+            </CrmBlock>
+          )}
         </>
       ) : null}
     </CrmPanel>
@@ -902,6 +915,7 @@ function LogForm({
       areaSeatId: areaSeatId || null,
       brickId: brickId || null,
       ...(pin ? { pin: { lat: pin.lat, lon: pin.lon, accuracyMeters: pin.accuracyMeters } } : {}),
+      touchScreen: hasTouchScreen(),
       test,
     };
     // 🔴 THE PRESS IS KEPT ON THIS PHONE BEFORE THE REQUEST GOES (owner, 24 Nov 2026: "never any visit to be lost from
