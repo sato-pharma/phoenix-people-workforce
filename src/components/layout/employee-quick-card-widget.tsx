@@ -46,7 +46,7 @@ export function EmployeeQuickCardWidget({ isAdminMode }: { isAdminMode: boolean 
       <button
         aria-expanded={open}
         aria-label="Employee card"
-        className={cn("hidden sm:inline-flex", deskToolButtonClassName(isAdminMode, open))}
+        className={cn("hidden @min-[40rem]/strip:inline-flex", deskToolButtonClassName(isAdminMode, open))}
         data-desk-tool-trigger="employee-card"
         onClick={() => {
           if (open) close();
