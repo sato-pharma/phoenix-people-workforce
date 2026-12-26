@@ -6,7 +6,7 @@ CRM opens with the finger or the face*. By choice: it asks **every 3 hours**, an
 him, by name**. Then: *"to avoid adding the fingerprint of himself and his friend, only one fingerprint is approved"*.
 
 **It ships switched off** (`phoenix_crm_settings.lock_mode = 'off'`). Switching it on is his own word, a second time after the
-release: *"I ask you before each goes live"*.
+release: *"I ask you before each goes live"*. Since the same evening he can do it himself, on Settings.
 
 ## What it proves, and what it does not
 
@@ -95,7 +95,17 @@ the lock is on or off: `.claude/rules/phoenix-crm-visits.md`.
 
 ## Switching it on
 
-`.env.local` is production, and the script is dry unless `--apply` is given. The running server follows within 30 seconds.
+**His own switch: Phoenix CRM, Settings, "Fingerprint or face", at the top** (owner, 26 December 2026: *"A switch only you see in
+Phoenix CRM Settings: off, chosen reps or everyone"*). The Super Admin's alone, on the screen and in the server
+(`server/crm-lock-switch.ts`, `assertSettingsWriter`).
+
+- A choice alone changes nothing. The line under it says how many will be asked, and the button is his word.
+- "Chosen reps" lists everybody who holds a territory, by name, to tick. It is refused while it would ask nobody.
+- It shows what the database holds that moment, never the 30-second copy the rest of the module reads.
+- "Off" and "Everyone" keep his ticks, and no choice touches the people he let in: that stays on Suspicious.
+- It tells nobody. It starts within 30 seconds, the next time each of them opens Phoenix CRM.
+
+**From the code, on his word:** `.env.local` is production, and the script is dry unless `--apply` is given. The running server follows within 30 seconds.
 
 ```bash
 node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts
@@ -114,4 +124,4 @@ opened it yet. `off` opens it to everybody again at once and forgets nothing.
 - My Map, the rank, the KPIs, marketing requests, leave and the rest of Phoenix open as they always did.
 - Managers.
 
-Pinned by `tests/phoenix-crm-lock.test.ts`, with the kept visit in `tests/phoenix-crm-visit-outbox.test.ts`.
+Pinned by `tests/phoenix-crm-lock.test.ts`, the switch by `tests/phoenix-crm-lock-switch.test.ts`, with the kept visit in `tests/phoenix-crm-visit-outbox.test.ts`.

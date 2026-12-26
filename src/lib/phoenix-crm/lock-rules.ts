@@ -64,6 +64,25 @@ export function crmLockCovers(settings: CrmLockSettings, person: CrmLockPerson):
   return settings.mode === "everyone" || lists(settings.named, person.hrId);
 }
 
+// ── The switch on Settings ──
+
+/** One person who holds a territory, as the switch lists them: named, never coded. */
+export type CrmLockRep = { hrId: string; name: string; territory: string; /** Ticked for "chosen reps". */ named: boolean; /** He let them in without a fingerprint. */ letIn: boolean };
+export type CrmLockSwitchView = { mode: CrmLockMode; reps: CrmLockRep[] };
+
+/** Who would be asked under these settings, by the very rule the app asks them by. */
+export function crmLockAsks<T extends { hrId: string }>(settings: CrmLockSettings, reps: readonly T[]): T[] {
+  return reps.filter((rep) => crmLockCovers(settings, { hrId: rep.hrId, holdsTerritory: true, asThemselves: true }));
+}
+
+/** Why a change to the switch cannot be saved, or null. "Chosen reps" that asks nobody would read as on and be off. */
+export function crmLockSwitchProblem(next: CrmLockSettings, reps: readonly { hrId: string }[]): string | null {
+  if (next.mode !== "named") return null;
+  if (next.named.length === 0) return "Tick at least one rep.";
+  if (next.named.some((hrId) => !lists(reps.map((rep) => rep.hrId), hrId))) return "Somebody you ticked holds no territory any more. Reload the page and tick again.";
+  return crmLockAsks(next, reps).length > 0 ? null : "Everybody you ticked is let in without a fingerprint. Tick one more rep.";
+}
+
 export type LockKey = { deviceBound: boolean; createdAt: string };
 export type LockPhone = { status: "own" | "not_own" | "waiting"; decidedAt: string | null };
 
