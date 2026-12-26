@@ -230,7 +230,8 @@ export function runPhoenixCrmImportedHistoryTests() {
     // The fourth (2026-11-04) reads the other visits of a customer's days for the day order: one customer's history
     // keeps the copied visits, which are exactly that history.
     // The fifth is no read: readSeatRange names the table to add the visits archive's filter (owner, 2026-11-07).
-    "src/lib/phoenix-crm/server/visit-report.ts": 5,
+    // The sixth (2026-12-26) asks which listed visits the owner left out of the KPIs, whatever system each came from.
+    "src/lib/phoenix-crm/server/visit-report.ts": 6,
     "src/lib/phoenix-crm/server/visits.ts": 2,
     "src/lib/phoenix-crm/server/week-progress.ts": 1,
     // "Visits I did not log on Phoenix" (owner, 2026-12-05) greys out a customer already logged that day: a copied
