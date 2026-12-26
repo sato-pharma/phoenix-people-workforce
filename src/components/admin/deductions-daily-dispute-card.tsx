@@ -57,7 +57,7 @@ export function DailyDisputeCard({
     let cancelled = false;
     fetch(`/api/dispute-center/cases/daily/${encodeURIComponent(listed.ref)}`, { cache: "no-store" })
       .then(async (response) => {
-        const payload = (await response.json().catch(() => ({}))) as { case?: DisputeCase; success?: boolean };
+        const payload = (await response.json().catch(() => ({}))) as { case?: DisputeCase; error?: unknown; message?: unknown };
         if (!response.ok || !payload.case) throw new Error(replyMessage(payload, "The full record could not be loaded."));
         return payload.case;
       })
