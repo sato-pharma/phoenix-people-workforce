@@ -7,7 +7,7 @@ import { isoCBOR } from "@simplewebauthn/server/helpers";
 import type { AccessContext } from "../src/lib/auth/permissions.ts";
 import { phoenixCrmChannels } from "../src/lib/notifications/phoenix-crm-channel-guard.ts";
 import { clearTelegramGovernanceCache } from "../src/lib/notifications/telegram-governance.ts";
-import { CRM_LOCKED_CODE, CRM_LOCK_OFF, CRM_LOCK_PAGES_MS, CRM_LOCK_SAVES_MS, crmLockCovers, crmLockPhonesAllowed, crmPagesOpenUntil, lockAskIsOpen, lockStep, readCrmLockSettings, type LockKey, type LockPhone } from "../src/lib/phoenix-crm/lock-rules.ts";
+import { CRM_LOCKED_CODE, CRM_LOCK_OFF, CRM_LOCK_PAGES_MS, CRM_LOCK_SAVES_MS, crmLockCovers, crmLockPhonesAllowed, crmPagesOpenUntil, iphoneSavingSteps, lockAskIsOpen, lockStep, readCrmLockSettings, type LockKey, type LockPhone } from "../src/lib/phoenix-crm/lock-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { resolvePhoenixCrmViewer, territoryForFocusPush, territoryForRepWrite, territoryForValidation, territoryForVisit, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { createSessionToken } from "../src/lib/auth/session-token.ts";
@@ -103,6 +103,15 @@ function runRules(): void {
   assert.deepEqual(two({ keys: [third, there], phone: phone("own", iso(0)) }), { step: "setup", replaces: third }, "until he says yes to it: the one used longest ago makes room");
   assert.equal(two({ keys: [third, { ...there, createdAt: iso(HOUR) }], phone: phone("own", iso(0)) }).step, "open", "🔴 an old yes takes no key made after it");
   assert.deepEqual(two({ allowed: 1, keys: [copied, there], phone: phone("own") }), { step: "open", keys: [there] }, "🔴 the second phone taken back: only the one used last still opens");
+
+  // An iPhone with no app to keep the key opens its Settings and tells the page nothing, so the page names every switch.
+  assert.equal(iphoneSavingSteps(ANDROID), null);
+  const now18 = iphoneSavingSteps(IPHONE)!.join("\n");
+  for (const part of ["AutoFill & Passwords", "App Store", "iCloud, then Passwords, and turn on Sync this iPhone", "choose Passwords"]) assert.ok(now18.includes(part), part);
+  assert.ok(now18.indexOf("AutoFill") < now18.indexOf("Sync this iPhone"), "🔴 the app first: with none in the list the iCloud switch alone changes nothing");
+  const before18 = iphoneSavingSteps("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/149.0 Mobile/15E148 Safari/604.1")!.join("\n");
+  assert.ok(before18.includes("Password Options") && !before18.includes("App Store"), "🔴 there is no Passwords app to install before iOS 18");
+  assert.deepEqual(iphoneSavingSteps("Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) Mobile/15E148"), iphoneSavingSteps(IPHONE));
 
   assert.equal(lockAskIsOpen({ lockAskedAt: null, decidedAt: null }), false);
   assert.equal(lockAskIsOpen({ lockAskedAt: iso(0), decidedAt: null }), true);
@@ -516,7 +525,8 @@ function runWiring(): void {
   // A phone that never opens says why in its own words, and an iPhone that could not save the key is told what to turn on.
   const lock = code("src/components/phoenix-crm/crm-lock.tsx");
   assert.equal((lock.match(/\{ said: said\.current \}/g) ?? []).length, 2);
-  assert.match(lock, /making\.current && \/iPhone\|iPad\/\.test\(navigator\.userAgent\) \? NOT_SAVED_ON_IPHONE : NOT_READ/);
+  assert.match(lock, /const steps = making\.current \? iphoneSavingSteps\(navigator\.userAgent\) : null;\s*setProblem\(steps \? \{ steps, text: NOT_SAVED_ON_IPHONE \} : \{ text: NOT_READ \}\);/, "🔴 the steps are for saving the key, never for answering with it");
+  assert.match(lock, /problem\.steps\.map\(\(step\) => \(\s*<li key=\{step\}>\{step\}<\/li>/);
   assert.match(route, /event: "phoenix_crm_lock_no_answer", hrId: viewer\.hrId, said: body\.said\.slice\(0, 300\)/);
   // The person reads about a phone, never about a check.
   const words = [...code("src/components/phoenix-crm/crm-lock.tsx").matchAll(/(?:title|text): "([^"]+)"/g)].map((found) => found[1]!);

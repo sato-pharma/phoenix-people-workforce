@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { crmPostWithin, isRetryableFailure, messageOf } from "@/components/phoenix-crm/api";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
 import { deviceInstallId } from "@/lib/phoenix-crm/device-install";
-import type { CrmLockAnswer } from "@/lib/phoenix-crm/lock-rules";
+import { iphoneSavingSteps, type CrmLockAnswer } from "@/lib/phoenix-crm/lock-rules";
 
 const LOCK_PATH = "/api/phoenix-crm/lock";
 type Stage = "ready" | "waiting_for_hr" | "no_number" | "refused";
@@ -25,8 +25,8 @@ const ask = (action: "start" | "finish" | "ask", more: Record<string, unknown> =
 
 /** The sensor was dismissed, timed out, or this phone does not hold the key. The browser tells the three apart for nobody. */
 const NOT_READ = "It did not open. Press the button and try once more.";
-/** An iPhone saves a key only while its passwords are kept in iCloud, and it tells the page nothing when they are not. */
-const NOT_SAVED_ON_IPHONE = "It was not saved. On this iPhone open Settings, press your name, then iCloud, then Passwords, and turn on Sync this iPhone. Then come back here and press the button again.";
+/** Over the steps an iPhone may need first (`iphoneSavingSteps`). */
+const NOT_SAVED_ON_IPHONE = "It was not saved. Press the button once more. If the iPhone opens Settings instead of asking for your finger or face, do this once:";
 const sensorSaidNo = (error: unknown): boolean => ["NotAllowedError", "AbortError", "InvalidStateError", "SecurityError", "UnknownError", "NotSupportedError"].includes((error as { name?: string } | null)?.name ?? "");
 
 const WORDS: Record<Stage, { title: string; text: string }> = {
@@ -52,7 +52,7 @@ const WORDS: Record<Stage, { title: string; text: string }> = {
 export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onOpened: (openedAt: number) => void }) {
   const [stage, setStage] = useState<Stage>("ready");
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ text: string; steps?: string[] } | null>(null);
   const [failedOnce, setFailedOnce] = useState(false);
   const [sensor, setSensor] = useState<boolean | null>(null);
   /** Making the key, or answering with it; and what the sensor said the last time, which goes to the server's log with the next press. */
@@ -83,9 +83,10 @@ export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onO
     } catch (error) {
       if (onNoSignal && isRetryableFailure(error)) return onNoSignal();
       setFailedOnce(true);
-      if (!sensorSaidNo(error)) return setProblem(messageOf(error));
+      if (!sensorSaidNo(error)) return setProblem({ text: messageOf(error) });
       said.current = `${making.current ? "making" : "answering"}: ${(error as Error).name}: ${(error as Error).message}`.slice(0, 300);
-      setProblem(making.current && /iPhone|iPad/.test(navigator.userAgent) ? NOT_SAVED_ON_IPHONE : NOT_READ);
+      const steps = making.current ? iphoneSavingSteps(navigator.userAgent) : null;
+      setProblem(steps ? { steps, text: NOT_SAVED_ON_IPHONE } : { text: NOT_READ });
     } finally {
       setBusy(false);
     }
@@ -112,9 +113,16 @@ export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onO
         {noSensor ? "This browser cannot use the phone's fingerprint or face. Turn on the phone's screen lock, then open Phoenix in Chrome, or in Safari on an iPhone." : text}
       </p>
       {problem ? (
-        <p className="border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm font-semibold leading-6 text-rose-800" role="alert">
-          {problem}
-        </p>
+        <div className="border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm font-semibold leading-6 text-rose-800" role="alert">
+          <p className={problem.steps ? "text-left" : undefined}>{problem.text}</p>
+          {problem.steps ? (
+            <ol className="mt-2 grid list-decimal gap-2 pl-5 text-left">
+              {problem.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          ) : null}
+        </div>
       ) : null}
       {stage === "refused" ? null : (
         <CrmButton busy={busy} className="w-full" onClick={() => void open()} variant="primary">
