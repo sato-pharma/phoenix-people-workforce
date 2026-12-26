@@ -79,7 +79,7 @@ function Details({ entry }: { entry: SuspiciousVisit }) {
       ) : null}
       {entry.photoPath ? <CrmPhotoThumb alt={`Photo sent with it: ${entry.person}, ${entry.customer}`} caption={`${entry.person} · ${entry.customer} · ${entry.at}`} className="h-20 w-20" lazy path={entry.photoPath} /> : null}
       <Screens entry={entry} />
-      <TryLocationsMap map={entry.map} savedPlace={entry.savedPlace} tryPoint={entry.tryPoint} />
+      <TryLocationsMap map={entry.map} savedPlace={entry.savedPlace} startOfWork={entry.subject === "Start of work"} tryPoint={entry.tryPoint} />
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function SuspiciousVisitsView({ rows }: { rows: readonly SuspiciousVisit[
   const people = new Set(rows.map((row) => `${row.person}|${row.territory}`)).size;
   return (
     <AdminTableShell
-      description={rows.length === 0 ? "No blocked visit to show." : `${rows.length} blocked, by ${people} ${people === 1 ? "person" : "people"}. Newest first. None of them was saved as a visit.`}
+      description={rows.length === 0 ? "No blocked visit to show." : `${rows.length} blocked, by ${people} ${people === 1 ? "person" : "people"}. Newest first. None of them was saved.`}
       title="Blocked for a fake location"
     >
       {rows.length === 0 ? null : (
@@ -109,7 +109,7 @@ export function SuspiciousVisitsView({ rows }: { rows: readonly SuspiciousVisit[
           belongsTo="suspicious"
           cols={[
             { label: "Who", percent: 18 },
-            { label: "Visit", percent: 24 },
+            { label: "What", percent: 24 },
             { label: "Every detail", percent: 58 },
           ]}
           pageSize={10}

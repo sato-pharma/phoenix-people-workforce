@@ -7,6 +7,10 @@
  * 🔴 THE COUNT IS THE PERSON'S AND IT NEVER STARTS AGAIN: every refused try since the day the message began to warn,
  * whatever the customer, the day or the app. A refusal from before that day has no number and is never counted, because
  * the person was never warned (`fake_attempt` is null on it).
+ *
+ * 🔴 A STEP UP FOLLOWS A WARNING HE COULD READ. A try pressed before the last number was given to him keeps that number:
+ * the visits a phone kept without signal all arrive in one minute, and two tabs can send together. So two rows may carry
+ * one number, and no unique index belongs on it.
  */
 
 import { logError } from "@/lib/observability/log";
@@ -63,17 +67,23 @@ export type FakeLocationAttempt = {
   refusalId: string | null;
 };
 
-/** Which try this press is. Never throws. */
-export async function readFakeLocationAttempt(senderHrId: string, press: { lat: number; lon: number; deviceCapturedAt: string | null }): Promise<FakeLocationAttempt> {
+/** Which try this press is. `pressedAt` is on the server's clock: now, less the time the phone kept it. Never throws. */
+export async function readFakeLocationAttempt(
+  senderHrId: string,
+  press: { lat: number; lon: number; deviceCapturedAt: string | null },
+  pressedAt: Date = new Date(),
+): Promise<FakeLocationAttempt> {
   try {
     const { data, error } = await getSupabaseAdmin()
       .from("phoenix_crm_refused_readings")
-      .select("id, fake_attempt, device_captured_at, lat, lon")
+      .select("id, fake_attempt, device_captured_at, lat, lon, refused_at")
       .eq("rep_hr_id", senderHrId.toUpperCase())
       .eq("reason", "fake_location")
       .eq("is_test", false)
       .not("fake_attempt", "is", null)
       .order("fake_attempt", { ascending: false })
+      // The first row of a number is the moment he was given it.
+      .order("refused_at", { ascending: true })
       .limit(50);
     if (error) throw new Error(error.message);
     const tries = (data ?? []) as Row[];
@@ -87,7 +97,9 @@ export async function readFakeLocationAttempt(senderHrId: string, press: { lat: 
         })
       : undefined;
     if (same) return { number: Number(same.fake_attempt), repeat: true, refusalId: String(same.id) };
-    return { number: Number(tries[0]?.fake_attempt ?? 0) + 1, repeat: false, refusalId: null };
+    const last = Number(tries[0]?.fake_attempt ?? 0);
+    const pressedBeforeIt = last > 0 && Date.parse(String(tries[0]?.refused_at)) > pressedAt.getTime();
+    return { number: pressedBeforeIt ? last : last + 1, repeat: false, refusalId: null };
   } catch (error) {
     logError("Phoenix CRM fake-location attempts not counted; HR alone is told", { error, labels: { event: "phoenix_crm_fake_location_attempt_unread" } });
     return { number: null, repeat: false, refusalId: null };

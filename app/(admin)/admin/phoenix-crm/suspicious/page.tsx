@@ -27,7 +27,7 @@ export default async function PhoenixCrmSuspiciousPage() {
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Visits and validations Phoenix blocked because the phone sent a fake location. A first attempt goes to HR alone, a second to the direct manager too, a third to the National Sales Manager too."
+        description="Visits, validations and starts of work Phoenix blocked because the phone sent a fake location. A first attempt goes to HR alone, a second to the direct manager too, a third to the National Sales Manager too."
         eyebrow="CRM"
         icon={<ShieldAlert className="h-3.5 w-3.5" />}
         title="Suspicious"

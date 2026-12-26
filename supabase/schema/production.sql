@@ -76126,7 +76126,7 @@ END),
     CONSTRAINT phoenix_crm_refused_readings_reason_check CHECK ((reason = ANY (ARRAY['no_fix'::text, 'rough'::text, 'off_listing'::text, 'blocked'::text, 'timetable_unreadable'::text, 'timetable_missing'::text, 'signboard_unreadable'::text, 'signboard_no_plate'::text, 'far_from_place'::text, 'impossible_travel'::text, 'readings_apart'::text, 'fake_location'::text]))),
     CONSTRAINT phoenix_crm_refused_readings_shared_place_check CHECK (((reason = ANY (ARRAY['timetable_unreadable'::text, 'timetable_missing'::text])) OR ((reason = 'far_from_place'::text) AND (subject_kind = 'place'::text)) OR (shared_place_id IS NULL))),
     CONSTRAINT phoenix_crm_refused_readings_signboard_key_check CHECK (((reason = ANY (ARRAY['signboard_unreadable'::text, 'signboard_no_plate'::text])) OR (signboard_key IS NULL))),
-    CONSTRAINT phoenix_crm_refused_readings_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['visit'::text, 'place'::text])))
+    CONSTRAINT phoenix_crm_refused_readings_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['visit'::text, 'place'::text, 'day_start'::text])))
 );
 
 ALTER TABLE public.phoenix_crm_refused_readings OWNER TO postgres;

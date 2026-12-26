@@ -2,7 +2,7 @@
  * Phoenix CRM — refusing a capture whose position no phone can measure, saying so openly, and telling the people above.
  *
  * Owner, 25 Dec 2026: *"REFUSE IT AND SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*. The signs and
- * their numbers are pure and live in `@/lib/phoenix-crm/fake-location-rules`; this file reads the history two of
+ * their numbers are pure and live in `@/lib/phoenix-crm/fake-location-rules`; this file reads the history three of
  * them need, files the refusal and sends the notices.
  *
  * THREE RULES GOVERN IT.
@@ -47,6 +47,7 @@ import { distanceMeters } from "@/lib/phoenix-crm/geo";
 import { personKey, territoryName, territoryReviewer, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
 import { parseReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 import { numberOrNull } from "@/lib/phoenix-crm/server/db";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
@@ -64,7 +65,7 @@ const SAME_POINT_BAND = 1e-9;
 const HISTORY_LIMIT = 1_500;
 
 export type FakeLocationCapture = {
-  subjectKind: "visit" | "place";
+  subjectKind: RefusedSubject;
   /** The body the phone sent, for the figure it claimed BEFORE rounding: 0.04 m is not 0. */
   raw: Row;
   fix: { lat: number; lon: number; deviceMocked: boolean | null; readerReplaced?: boolean | null };
@@ -85,6 +86,8 @@ export type FakeLocationCapture = {
   customerName?: string | null;
   photoPath?: string | null;
   deviceCapturedAt?: string | null;
+  /** How long the phone kept it for want of signal (parseQueuedSeconds). Null or absent when it was sent at once. */
+  queuedSeconds?: number | null;
   /** What was being saved, for the notice. All optional: a validation has none of it. */
   visit?: { kind: string; companionHrIds: readonly (string | null)[]; products: readonly string[]; comment: string | null };
 };
@@ -216,7 +219,11 @@ export async function refuseFakeLocation(capture: FakeLocationCapture, read?: Fa
   if (signs.length === 0) return;
   const [userAgent, attempt, audience] = await Promise.all([
     requestUserAgent(),
-    readFakeLocationAttempt(capture.senderHrId, { lat: reading.lat, lon: reading.lon, deviceCapturedAt: capture.deviceCapturedAt ?? null }),
+    readFakeLocationAttempt(
+      capture.senderHrId,
+      { lat: reading.lat, lon: reading.lon, deviceCapturedAt: capture.deviceCapturedAt ?? null },
+      new Date(now.getTime() - (capture.queuedSeconds ?? 0) * 1000),
+    ),
     loadFakeLocationAudience(capture.org, capture.seat, capture.senderHrId),
   ]);
   let refusalId = attempt.refusalId;
@@ -374,8 +381,9 @@ async function tellThePeopleAbove(refusal: Refusal): Promise<void> {
     const forHr = fakeLocationNotice(facts, "hr");
     const forManagers = fakeLocationNotice(facts, "manager");
     if (refusalId) await keepDetails(refusalId, forHr.rows);
-    // A customer with no row yet is told apart by the name typed for him, else by the moment of the capture.
-    const about = `${capture.subjectKind}:${capture.customerId ?? capture.customerName?.trim() ?? capture.deviceCapturedAt ?? "new"}`;
+    // A customer with no row yet is told apart by the name typed for him, else by the moment of the capture. A start of
+    // work has no customer, and is one a day.
+    const about = `${capture.subjectKind}:${capture.customerId ?? capture.customerName?.trim() ?? (capture.subjectKind === "day_start" ? null : capture.deviceCapturedAt) ?? "new"}`;
     // The moment of the tap is in it: two different presses can carry one number, when they land together or the first was not filed.
     const thisPress = `${attempt === null ? "uncounted" : `attempt-${attempt}`}:${capture.deviceCapturedAt ?? refusalId ?? about}`;
     const forAManager = attempt !== null && attempt <= NATIONAL_MANAGER_ATTEMPT ? thisPress : `${about}:${today}`;

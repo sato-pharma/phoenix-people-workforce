@@ -57,7 +57,7 @@ export function SeasonProvider({ children, endsAt, season }: { children: ReactNo
       {worn ? <ChristmasCardHost /> : null}
       {/* Keyed by the page: a phone's snow falls for a while and rests, and comes again with the next page. */}
       {worn ? (
-        <div aria-hidden="true" className="phx-snow" data-no-print="" key={pathname}>
+        <div aria-hidden="true" className="phx-snow" data-no-print="" data-not-in-pictures="" key={pathname}>
           {Array.from({ length: FLAKES }, (_, index) => (
             <i key={index} style={flakeStyle(index + 1)} />
           ))}

@@ -1985,6 +1985,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         customerId: visit.customerId,
         photoPath: visit.photoPath,
         deviceCapturedAt: visit.deviceCapturedAt,
+        queuedSeconds,
         visit: { kind: visit.kind, companionHrIds: [...new Set(others)], products: visit.products, comment: visit.comment },
       },
       fakeSigns,

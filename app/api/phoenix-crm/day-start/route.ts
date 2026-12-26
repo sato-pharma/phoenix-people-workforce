@@ -38,14 +38,8 @@ export async function POST(request: Request) {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "phoenix_crm", "create");
     const viewer = await resolvePhoenixCrmViewer(access);
-    const body = (await request.json()) as { seatId?: unknown; test?: unknown; lat?: unknown; lon?: unknown; accuracyMeters?: unknown };
-    const result = await startDay(viewer, {
-      accuracyMeters: body?.accuracyMeters,
-      lat: body?.lat,
-      lon: body?.lon,
-      seatId: body?.seatId,
-      test: body?.test,
-    });
+    const body = (await request.json()) as Record<string, unknown> | null;
+    const result = await startDay(viewer, body ?? {});
     return NextResponse.json({ ...result, success: true });
   } catch (error) {
     return phoenixCrmFailure(error, "That did not save. Try again.");

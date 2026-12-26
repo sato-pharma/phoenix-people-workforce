@@ -32,7 +32,7 @@ import { type FarTry } from "@/lib/phoenix-crm/far-visit-safeguards";
 import { type GeoPoint } from "@/lib/phoenix-crm/geo";
 import { NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS, NEW_CUSTOMER_REFUSAL_RADIUS_METERS, refusalsAtSamePlace } from "@/lib/phoenix-crm/google-place-rules";
 import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
-import { type BlockedPermission } from "@/lib/phoenix-crm/refused-readings-rules";
+import { type BlockedPermission, type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 import { type ScheduleRetakeReason } from "@/lib/phoenix-crm/schedule-rules";
 import { type SeatingReading } from "@/lib/phoenix-crm/shared-place-rules";
 import { type SignboardRetakeReason } from "@/lib/phoenix-crm/signboard-rules";
@@ -231,7 +231,7 @@ export async function recordFarVisitRefusal(input: FarVisitRefusalInput): Promis
 }
 
 export type FakeLocationRefusalInput = {
-  subjectKind: "visit" | "place";
+  subjectKind: RefusedSubject;
   signs: readonly FakeLocationSign[];
   seatId: string;
   /** Whose phone sent it. */

@@ -19,7 +19,7 @@ import { CircleCheck, Sunrise } from "lucide-react";
 import { crmPost, messageOf } from "@/components/phoenix-crm/api";
 import { cairoClock } from "@/components/phoenix-crm/format";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
-import { useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
+import { silentFixPayload, useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
 import { CrmBlock, CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
 import {
   DAY_START_BUTTON_LABEL,
@@ -74,6 +74,7 @@ export function DayStartBlock({
 
   async function start() {
     if (saving) return;
+    const pressedAt = Date.now();
     setSaving(true);
     setProblem(null);
     const fix = await readFix();
@@ -83,7 +84,7 @@ export function DayStartBlock({
       return;
     }
     try {
-      await crmPost("/api/phoenix-crm/day-start", { accuracyMeters: fix.accuracyMeters, lat: fix.lat, lon: fix.lon, seatId, test }, "dayStart");
+      await crmPost("/api/phoenix-crm/day-start", { ...silentFixPayload(fix, pressedAt), seatId, test }, "dayStart");
       onStarted();
     } catch (error) {
       setProblem(messageOf(error));

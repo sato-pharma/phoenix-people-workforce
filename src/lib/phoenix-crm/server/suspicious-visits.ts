@@ -1,5 +1,6 @@
 /**
- * Phoenix CRM — the report named "Suspicious": every visit or place blocked for a fake location, with all its details.
+ * Phoenix CRM — the report named "Suspicious": every visit, place or start of work blocked for a fake location, with all its
+ * details.
  *
  * Owner, 26 Dec 2026: a report for HR, the district manager and the National Sales Manager, and the visit is on it with
  * every detail.
@@ -17,9 +18,9 @@
 import type { CaseMap } from "@/lib/crm-integrity/integrity-case-map";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { notFoundError } from "@/lib/http/api-errors";
-import { HR_ONLY_DETAILS } from "@/lib/phoenix-crm/fake-location-notice";
+import { HR_ONLY_DETAILS, STARTED_WORKING } from "@/lib/phoenix-crm/fake-location-notice";
 import { parseFakeLocationSigns } from "@/lib/phoenix-crm/fake-location-rules";
-import { savedPlaceForTry, tryPointOf, type TryPoint } from "@/lib/phoenix-crm/refused-readings-rules";
+import { parseRefusedSubject, savedPlaceForTry, tryPointOf, type RefusedSubject, type TryPoint } from "@/lib/phoenix-crm/refused-readings-rules";
 import { heldManagerSeats, personKey, territoryName } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { attemptInWords, FAKE_LOCATION_SIGN_TEXT, fakeAppName } from "@/lib/phoenix-crm/server/fake-location-words";
@@ -33,7 +34,7 @@ type Row = Record<string, unknown>;
 
 export type SuspiciousVisit = {
   id: string;
-  subject: "Visit" | "Validation";
+  subject: "Visit" | "Validation" | "Start of work";
   person: string;
   territory: string;
   /** "Third attempt", or null on a try that could not be counted. */
@@ -57,8 +58,10 @@ export type SuspiciousVisit = {
   map: CaseMap | null;
 };
 
+const SUBJECTS: Record<RefusedSubject, SuspiciousVisit["subject"]> = { visit: "Visit", place: "Validation", day_start: "Start of work" };
+
 /** The parts of the notice the report already says in a column of its own. */
-const SAID_ELSEWHERE = new Set(["Who", "Attempt", "App", "Customer", "When", "Why it was refused", "Told"]);
+const SAID_ELSEWHERE = new Set(["Who", "Attempt", "App", "Customer", "Button pressed", "When", "Why it was refused", "Told"]);
 
 /** HR (the Super Admin), and whoever holds a manager seat above a territory. One predicate for the page, the menu and the loader. */
 export function canReadSuspiciousVisits(viewer: PhoenixCrmViewer): boolean {
@@ -111,13 +114,13 @@ export async function loadSuspiciousVisits(viewer: PhoenixCrmViewer): Promise<Su
     const savedPlace = place ? { lat: place.lat, lon: place.lon, address: place.address } : null;
     return {
       id: String(row.id),
-      subject: row.subject_kind === "place" ? "Validation" : "Visit",
+      subject: SUBJECTS[parseRefusedSubject(row.subject_kind)],
       person: nameOf(names, String(row.rep_hr_id ?? "")) || "Name not found",
       territory: seat ? territoryName(seat) : "",
       attempt: attempt === null ? null : attemptInWords(attempt),
       attemptNumber: attempt,
       // The name as it stood when it was blocked: a customer dropped since then is still the one he tried to log.
-      customer: saidIn(row.fake_details, "Customer") ?? (customerId ? "Name not read" : "A new customer"),
+      customer: row.subject_kind === "day_start" ? STARTED_WORKING : saidIn(row.fake_details, "Customer") ?? (customerId ? "Name not read" : "A new customer"),
       at: cairoDateTime12h(String(row.refused_at)),
       app: fakeAppName(signs) ?? "Not known",
       why: signs.map((sign) => FAKE_LOCATION_SIGN_TEXT[sign]).join(" "),

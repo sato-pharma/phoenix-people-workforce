@@ -3,16 +3,17 @@
  * gave. Pure: no I/O, no clock, no browser.
  *
  * WHY. On 25 and 26 Dec 2026 the owner had the fake-location apps tried on a phone, one by one, and what each hands
- * Chrome was read. Three of them write figures no receiver gives (`fakeAppOf`, in fake-location-rules.ts), and are
+ * Chrome was read. Four of them write figures no receiver gives (`fakeAppOf`, in fake-location-rules.ts), and are
  * refused on the first try:
  *
  *   FakeTraveler 2.3.2           altitude exactly 3, heading exactly 1, speed exactly 0.01, whatever the place
  *   Fake GPS 5.8.2, 5.9.1, 5.10  error exactly 1, altitude exactly 65, heading exactly 0, speed 0 or none
  *   GPS Emulator 3.01            BOTH coordinates are 32-bit figures; a browser's own are 64-bit
+ *   Fake GPS Location Professional 1.93   one single point over many readings, about 100 m up, while it says it moves
  *
  * 🔴 THE REST ARE NOT A SIGN. They give what a phone lying on a desk may also say, and nobody has measured that yet:
- * GeoJoystick, Mock Location, Fake GPS Location (Lexa), GPS JoyStick, Fly GPS, Fake GPS Location Professional and
- * Mock Locations (docs/phoenix-crm-fake-location.md holds the table). Their figures are stored beside every visit
+ * GeoJoystick, Mock Location, Fake GPS Location (Lexa), GPS JoyStick, Fly GPS and Mock Locations
+ * (docs/phoenix-crm-fake-location.md holds the table). Their figures are stored beside every visit
  * (`phoenix_crm_visit_capture_provenance.reading_marks`) so that honest phones can be counted first, and the next
  * sign written on the count. Never on a guess.
  *

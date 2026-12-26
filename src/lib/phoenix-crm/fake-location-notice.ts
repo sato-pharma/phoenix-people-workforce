@@ -10,9 +10,10 @@
 
 import { browserNameFromUserAgent } from "@/lib/phoenix-crm/browser-name";
 import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 
 export type FakeLocationFacts = {
-  subjectKind: "visit" | "place";
+  subjectKind: RefusedSubject;
   person: string;
   territory: string;
   manager: string | null;
@@ -49,6 +50,9 @@ export type FakeLocationNotice = { title: string; summary: string; message: stri
 export const HR_ONLY_DETAILS: ReadonlySet<string> = new Set(["Visit type", "Said to be with"]);
 
 const VISIT_KINDS: Record<string, string> = { single: "Single", double: "Double", chain: "Chain", product_manager: "With a product manager" };
+
+/** What a refused start of work is called where a visit names its customer: the button, in the words it is known by. */
+export const STARTED_WORKING = "“I started working”";
 
 export function metresInWords(metres: number): string {
   return metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(1)} km`;
@@ -100,7 +104,8 @@ export function phoneInWords(userAgent: string | null): string | null {
 }
 
 export function fakeLocationNotice(facts: FakeLocationFacts, reader: "hr" | "manager"): FakeLocationNotice {
-  const what = facts.subjectKind === "place" ? "validation" : "visit";
+  const start = facts.subjectKind === "day_start";
+  const what = start ? "start of work" : facts.subjectKind === "place" ? "validation" : "visit";
   const customer = facts.customer ?? "a new customer";
   const rows: FakeLocationNotice["rows"] = [{ label: "Who", value: `${facts.person}, ${facts.territory}` }];
   const add = (label: string, value: string | null) => {
@@ -110,7 +115,8 @@ export function fakeLocationNotice(facts: FakeLocationFacts, reader: "hr" | "man
   add("Attempt", facts.attempt);
   add("App", facts.app ?? "Not known");
   add("District manager", facts.manager);
-  add("Customer", facts.customerList ? `${customer} (${facts.customerList})` : customer);
+  if (start) add("Button pressed", STARTED_WORKING);
+  else add("Customer", facts.customerList ? `${customer} (${facts.customerList})` : customer);
   add("When", `${facts.at}, Cairo`);
   add("Visit type", facts.visitKind ? (VISIT_KINDS[facts.visitKind] ?? facts.visitKind) : null);
   add("Said to be with", facts.companions.join(", ") || null);
@@ -133,7 +139,7 @@ export function fakeLocationNotice(facts: FakeLocationFacts, reader: "hr" | "man
   const app = facts.app ? ` made by the app ${facts.app}` : "";
   const summary = `Phoenix blocked a ${what} because the phone sent a fake location${app}. The ${what} was not saved, and ${facts.person} was told why and who was told.`;
   return {
-    title: `Suspicious: ${facts.person}, ${customer}${facts.attempt ? ` (${facts.attempt.toLowerCase()})` : ""}`,
+    title: `Suspicious: ${facts.person}, ${start ? STARTED_WORKING : customer}${facts.attempt ? ` (${facts.attempt.toLowerCase()})` : ""}`,
     summary,
     message: [summary, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n"),
     rows,

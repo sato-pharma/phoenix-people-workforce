@@ -4,6 +4,7 @@ import {
   REFUSAL_DRAW_TIMEOUT_MS,
   SCREEN_MAX_ELEMENTS,
   pictureFilter,
+  pictureStyles,
   withCaptureLock,
 } from "@/lib/error-monitor/screen-capture";
 import { ERROR_SCREENSHOT_MAX_BYTES } from "@/lib/error-monitor/screenshot-intake";
@@ -144,6 +145,7 @@ async function rasteriseViewport(): Promise<Blob | null> {
     // Only what is on screen. A long page's full height is not what the employee was looking at,
     // and it multiplies the bytes for the part nobody was reading.
     height: Math.max(1, window.innerHeight || target.clientHeight),
+    includeStyleProperties: pictureStyles(),
     pixelRatio: Math.min(1, MAX_CAPTURE_WIDTH / width),
     // The picture starts at the scroll position, so it is the viewport the filter above kept — without
     // this a scrolled page drew its top, whose nodes the filter had just dropped. A margin, not a

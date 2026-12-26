@@ -21,7 +21,7 @@
  * built for.
  */
 
-import { type BlockedPermission, type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
+import { type BlockedPermission, type CaptureSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 
 const ENDPOINT = "/api/phoenix-crm/refused-readings";
 
@@ -39,7 +39,7 @@ function seatFromPath(pathname: string): string | null {
 
 export function reportBlockedPermission(input: {
   permission: BlockedPermission;
-  subjectKind: RefusedSubject;
+  subjectKind: CaptureSubject;
   /** Passed by a screen that already holds one; otherwise it is read off the path. */
   seatId?: string | null;
   test?: boolean;

@@ -15,15 +15,22 @@
  * reading would record a start nobody can place, which is the half of his instruction that would go
  * missing silently. The rep is told why in his own terms (`NO_FIX_FOR_A_DAY_START`) — his location is
  * switched off — and nothing about any check.
+ *
+ * 🔴 AND A FAKE ONE IS REFUSED, exactly as on a visit (owner, 26 Dec 2026: *"refuse a fake location on 'I started
+ * working' too and also send telegram to me and show him the app name he uses"*). Nothing is written and no manager is
+ * told he started; he reads which app it is, and the try takes its place in the one count (server/fake-location.ts).
  */
 
 import { validationError } from "@/lib/http/api-errors";
 import { NO_FIX_FOR_A_DAY_START, type DayStartView } from "@/lib/phoenix-crm/day-start-rules";
+import { parseCapturedFix } from "@/lib/phoenix-crm/entry-rules";
 import { isPlanDaySent } from "@/lib/phoenix-crm/plan-rules";
 import { readTestFlag, territoryForRepWrite, territoryForView, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { refuseFakeLocation } from "@/lib/phoenix-crm/server/fake-location";
 import { loadPlanDayFacts, PLAN_DAY_COLUMNS, PLAN_STATUSES_WITH_SENT_DAYS } from "@/lib/phoenix-crm/server/plan-day-status";
 import { notifyPhoenixCrm } from "@/lib/phoenix-crm/server/notifications";
+import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 
@@ -153,18 +160,29 @@ export type StartDayResult = {
  * Idempotent: the RPC's unique index means a second press returns the first row untouched, and the
  * managers are told once. A rep who presses twice has not started twice.
  */
-export async function startDay(
-  viewer: PhoenixCrmViewer,
-  raw: { seatId: unknown; test: unknown; lat?: unknown; lon?: unknown; accuracyMeters?: unknown },
-): Promise<StartDayResult> {
+export async function startDay(viewer: PhoenixCrmViewer, raw: Record<string, unknown>): Promise<StartDayResult> {
   const { seat, isTest } = territoryForRepWrite(viewer, raw.seatId, readTestFlag(raw.test));
 
-  const lat = typeof raw.lat === "number" && Number.isFinite(raw.lat) ? raw.lat : null;
-  const lon = typeof raw.lon === "number" && Number.isFinite(raw.lon) ? raw.lon : null;
-  if (lat === null || lon === null) throw validationError(NO_FIX_FOR_A_DAY_START);
-  const accuracy = typeof raw.accuracyMeters === "number" && Number.isFinite(raw.accuracyMeters) ? raw.accuracyMeters : null;
+  const fix = parseCapturedFix(raw, NO_FIX_FOR_A_DAY_START);
+  if (!fix.ok) throw validationError(fix.error);
+  const { lat, lon, accuracyMeters: accuracy } = fix.value;
 
-  const plannedAmMinute = await plannedAmMinuteFor(seat.seatId, isTest, viewer.visitDay);
+  const [plannedAmMinute] = await Promise.all([
+    plannedAmMinuteFor(seat.seatId, isTest, viewer.visitDay),
+    entryChecksWaived(viewer)
+      ? null
+      : refuseFakeLocation({
+          subjectKind: "day_start",
+          raw,
+          fix: fix.value,
+          isTest,
+          org: viewer.org,
+          seat,
+          senderHrId: viewer.hrId,
+          customerId: null,
+          deviceCapturedAt: fix.value.deviceCapturedAt,
+        }),
+  ]);
 
   const result = (await callPhoenixCrm("phoenix_crm_start_day", {
     p: {
