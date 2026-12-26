@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { resubmittedLeaveTellsHr, sickLeaveTurnForViewer } from "../src/lib/vacation/approval-flow.ts";
+import { evidenceReviewNotice } from "../src/lib/vacation/evidence-review-notice.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -86,6 +87,19 @@ export function runSickLeaveReachesHrApprovalsTests() {
     detail.indexOf("getSickLeaveTurnsForViewer(") < detail.indexOf("readOnlyReasonForStatus("),
     "the sick-leave turn is decided before the read-only branch",
   );
+
+  // ── Accepting the note says so, and says the leave is not approved (owner, 26 Dec 2026) ──
+  const accepted = evidenceReviewNotice({ evidenceType: "sick", nextStep: "acknowledge", status: "accepted" });
+  assert.equal(accepted?.tone, "accepted");
+  assert.match(accepted?.text ?? "", /^Sick note accepted\. The leave is not approved yet: press “Acknowledge as HR”/, "accepting the note is confirmed, with the press that is left");
+  assert.equal(evidenceReviewNotice({ evidenceType: "sick", nextStep: null, status: "accepted" })?.text, "Sick note accepted.", "once HR has decided, no press is asked for");
+  assert.match(evidenceReviewNotice({ evidenceType: "compensatory", nextStep: "after_managers", status: "accepted" })?.text ?? "", /^Event document accepted\..*when the managers have approved/);
+  assert.match(evidenceReviewNotice({ evidenceType: "sick", nextStep: "acknowledge", status: "rejected" })?.text ?? "", /^Sick note rejected\. The leave itself is still open/);
+  assert.equal(evidenceReviewNotice({ evidenceType: "sick", nextStep: "acknowledge", status: "pending" }), null, "nothing pressed, nothing said");
+  const evidencePanel = stripComments(readFileSync(new URL("../src/components/approvals-hub/vacation-evidence-review.tsx", import.meta.url), "utf8"));
+  assert.match(evidencePanel, /evidenceReviewNotice\(\{ evidenceType, nextStep, status \}\)/, "the panel draws the notice from the status it just saved");
+  assert.match(evidencePanel, /\{notice\.text\}/, "the notice is on the page");
+  assert.match(detail, /readOnlyReasonForStatus\(record\.status, viewerApproved\)/, "an approver who has approved is never told it is not his turn yet");
 
   // ── A returned leave that comes back (26 Dec 2026, VAC-1046) ─────────────────
   const steps = (hr: string) => [

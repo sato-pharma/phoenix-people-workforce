@@ -717,11 +717,13 @@ export type VacationApprovalDetail = {
   canAdminManage: boolean;
 };
 
-function readOnlyReasonForStatus(status: VacationRequestStatus): string {
+function readOnlyReasonForStatus(status: VacationRequestStatus, viewerApproved = false): string {
   if (status === "approved") return "This request is already approved — read-only.";
   if (status === "rejected") return "This request was rejected — read-only.";
   if (status === "returned") return "Returned to the employee — waiting for them to resubmit.";
   if (status === "cancelled") return "This request was closed because the employee left — read-only.";
+  // Sick leave: the managers and HR decide side by side, so the one who approved first still finds it open.
+  if (viewerApproved) return "Your approval is recorded. The leave is still waiting for another approver.";
   return "Not yet your turn — waiting for an earlier approver.";
 }
 
@@ -834,11 +836,14 @@ export async function getVacationApprovalDetail(access: AccessContext, id: strin
     };
   }
   const own = isViewer(record.employeeHrId, hrId);
+  const steps = await fetchVacationStepsDirect(id);
+  // fetchVacationStepsDirect carries each approver's HR ID in approverName.
+  const viewerApproved = steps.some((step) => step.status === "approved" && isViewer(step.approverName, hrId));
   return {
     notFound: false,
     record,
     typeLabel: vacationTypeLabel(record.vacationType),
-    steps: await fetchVacationStepsDirect(id),
+    steps,
     actions: NO_ACTIONS,
     actionReasons: {},
     adminOverride: null,
@@ -846,7 +851,7 @@ export async function getVacationApprovalDetail(access: AccessContext, id: strin
     stageLabel: record.stageLabel ?? null,
     slaAgeDays: record.slaStatus?.businessDaysPending ?? 0,
     readOnly: true,
-    readOnlyReason: own ? "This is your own request — you cannot approve it." : readOnlyReasonForStatus(record.status),
+    readOnlyReason: own ? "This is your own request — you cannot approve it." : readOnlyReasonForStatus(record.status, viewerApproved),
     // Decided/terminal/out-of-turn case: only HR/Super Admin retains attachment access here — the
     // turn-based widening only applies while it's genuinely the viewer's active turn (branch above).
     canReviewAttachments: isAllVacationVisibility(access),
