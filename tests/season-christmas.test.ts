@@ -158,6 +158,24 @@ function ticksAreGreen() {
   assert.match(read("src/styles/season-christmas.css"), /--xm-fir: #17573d;[\s\S]*fill='%2317573d'/, "it is the buttons' own green");
 }
 
+/**
+ * The season's orange is red, so letters written dark for orange go dark on red: "Go to the sign" did, under the mouse
+ * (26 Dec 2026). A hover that fills with orange says its letters in a colour that holds on both, or does not fill.
+ */
+function noDarkLettersOnAnOrangeHover() {
+  let screens = 0;
+  for (const folder of ["src/components", "app"]) {
+    for (const file of readdirSync(folder, { encoding: "utf8", recursive: true })) {
+      if (!file.endsWith(".tsx")) continue;
+      screens += 1;
+      for (const [classes] of readFileSync(`${folder}/${file}`, "utf8").matchAll(/"[^"\n]*hover:bg-orange-[4-7]00[^"\n]*"/g)) {
+        assert.doesNotMatch(classes, /hover:text-(slate-(8|9)\d\d?|black)(?![\w-])/, `${folder}/${file}: dark letters on the orange, which is red until 10 January`);
+      }
+    }
+  }
+  assert.ok(screens > 1000, `the screens were really read (${screens})`);
+}
+
 export function runSeasonChristmasTests() {
   endsByItself();
   outsidersSeePhoenixPlain();
@@ -165,6 +183,7 @@ export function runSeasonChristmasTests() {
   wholeColoursOnly();
   picturesAreThere();
   staysReadable();
+  noDarkLettersOnAnOrangeHover();
   ticksAreGreen();
   snowIsLight();
 }
