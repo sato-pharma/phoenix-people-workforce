@@ -681,3 +681,25 @@ table, `attendance_digest_dispute_messages`, the append-only `dispute_case_event
 `dispute_assist_entries`, `dispute_refunds` (one live recommendation per case),
 `automated_payroll_draft_rows.other_additions`, reversing entries in
 `attendance_annual_balance_charges`, and `phx_attendance_revise_digest_dispute`.
+
+## Released daily deductions on the deductions screens (26 December 2026)
+
+Owner, 26 December 2026, about a regional manager's released daily deductions: *"He disputed. Why I can't find
+this dispute? … Although I went to deduction disputes … I also didn't find it."* Three disputes had been open since
+the day before. They were in the Dispute Center, and the bell and the phone notice had linked there, but the two
+pages where he looked could not show them. A dispute on a released daily deduction keeps its own table
+(`daily_deductions_disputes`); the Deduction Disputes page, its sidebar number and the Needs You board read the
+month deductions' comment threads alone, and Daily Deductions read no dispute at all.
+
+Now:
+
+- **Deduction Disputes** lists every daily dispute that is not accepted as a card in the same inbox, newest word
+  first, counted in the same tiles. The record, the conversation and the decision are the Dispute Center's own
+  parts on its own routes (`src/components/admin/deductions-daily-dispute-card.tsx`), so a decision made here is
+  the decision made there. An accepted one is listed under Accepted, as before.
+- **The number** (sidebar and Needs You) adds `countDailyDisputesAwaitingReviewer`: open with the employee's word
+  last, asked to be reopened, or stopped half-way.
+- **Daily Deductions** marks the disputed line and links to the case (`loadReleasedLineDisputes`), on the table
+  and on the phone card.
+
+A read that fails is said on the screen, and fails the number; it is never shown as "no dispute".

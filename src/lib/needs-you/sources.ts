@@ -1437,8 +1437,8 @@ const hireHandoffGaps: NeedsYouAdapter = {
  * behind the Deduction Disputes rail badge, so the board and the badge cannot disagree. A read failure
  * THROWS (amber, never a zero) — unlike the badge route, which settles a failure at 0.
  *
- * NO `cost`: one read of the comment history (10 rows on 14 Nov 2026) and one read of the active
- * lines it names — far inside the 8-second budget, so it belongs in the light lane.
+ * NO `cost`: one read of the comment history (10 rows on 14 Nov 2026), one read of the active lines it
+ * names, and three small reads of the daily disputes beside them — far inside the 8-second budget, so it belongs in the light lane.
  */
 const deductionDisputes: NeedsYouAdapter = {
   id: "deduction-disputes",
@@ -1455,7 +1455,7 @@ const deductionDisputes: NeedsYouAdapter = {
       overdue: false,
       lane: "yours",
       kind: "approval",
-      note: "An employee questioned a deduction on the payslip and nobody has answered yet. Reply on the Disputes tab.",
+      note: "An employee questioned a deduction, on the payslip or released during the month, and nobody has answered yet. Answer it on the Disputes tab.",
     });
   },
 };

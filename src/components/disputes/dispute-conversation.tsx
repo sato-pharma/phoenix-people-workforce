@@ -60,9 +60,12 @@ function Line({ employeeName, message }: { employeeName: string; message: Disput
 }
 
 export function DisputeConversation({
+  closedNote = "This case is decided. Ask for it to be looked at again to reopen the conversation.",
   dispute,
   onSent,
 }: {
+  /** What stands in the reply box's place when this reader cannot write. */
+  closedNote?: string;
   dispute: DisputeCase;
   onSent: () => void | Promise<void>;
 }) {
@@ -169,7 +172,7 @@ export function DisputeConversation({
         </div>
       ) : (
         <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
-          This case is decided. Ask for it to be looked at again to reopen the conversation.
+          {closedNote}
         </p>
       )}
     </section>

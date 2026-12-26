@@ -13,8 +13,10 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { DailyDisputeCard } from "@/components/admin/deductions-daily-dispute-card";
 import { PicturePicker, PictureStrip } from "@/components/deductions/dispute-pictures";
 import { DisputeDecisionPanel } from "@/components/disputes/dispute-decision-panel";
+import { dailyDisputeInInbox, disputeWaitsOnReviewer } from "@/lib/dispute-center/state.ts";
 import type { AcceptedDeductionDispute, DisputeCase } from "@/lib/dispute-center/types.ts";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
 import { deductionsCategoryLabel } from "@/lib/deductions/calculations.ts";
@@ -68,11 +70,25 @@ import { LoadingLine } from "@/components/ui/loading-line";
  * accepted, month-end and released daily: the employee, the day, the deduction, what they said, what
  * it was worth and when it was accepted. It is READ ONLY — the case itself opens in the Dispute
  * Center, where a decision is made and reopened. A table when the tab is wide, cards when it is not.
+ *
+ * RELEASED DAILY DEDUCTIONS (owner, 2026-12-26: "Why I can't find this dispute?"). A dispute on a daily
+ * deduction released during the month keeps its own table, and until that day it was listed here only
+ * once accepted; three open ones waited in the Dispute Center alone. They are cards in this same inbox
+ * now, counted in the same tiles, answered and decided through the Dispute Center's own routes.
  */
 
 type ReplyNotice = { tone: "success" | "error"; text: string };
 type Filter = "waiting" | "answered" | "all" | "accepted";
-type DisputesPayload = { accepted?: AcceptedDeductionDispute[] | null; threads: AdminDeductionCommentThread[] };
+type DisputesPayload = {
+  accepted?: AcceptedDeductionDispute[] | null;
+  /** Every dispute on a released daily deduction; null when that read failed. */
+  daily?: DisputeCase[] | null;
+  threads: AdminDeductionCommentThread[];
+};
+/** One card of the inbox: a month deduction's thread, or a released daily deduction's case. */
+type InboxItem =
+  | { at: string; daily: DisputeCase; thread: null }
+  | { at: string; daily: null; thread: AdminDeductionCommentThread };
 
 const REPLY_LIMIT = 2000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -688,6 +704,8 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   const [threads, setThreads] = useState<AdminDeductionCommentThread[] | null>(null);
   // null: the accepted list could not be read. It arrives with the threads, in the same answer.
   const [accepted, setAccepted] = useState<AcceptedDeductionDispute[] | null>(null);
+  // null: the daily disputes could not be read, which the screen says in words.
+  const [daily, setDaily] = useState<DisputeCase[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
   const [query, setQuery] = useState("");
@@ -711,6 +729,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
       .then((payload) => {
         if (cancelled) return;
         setAccepted(payload.accepted ?? null);
+        setDaily(payload.daily ?? null);
         setThreads(payload.threads ?? []);
       })
       .catch((caught: unknown) => {
@@ -742,6 +761,19 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
     }
   }
 
+  // A daily card was answered or decided: it stays on screen until a view button is pressed, and the
+  // counts and the Accepted view are read again behind it.
+  async function refreshAfterDailyChange(ref: string) {
+    setJustDecided((current) => ({ ...current, [ref]: true }));
+    try {
+      const payload = await fetchJson<DisputesPayload>("/api/admin/deductions/comments");
+      setAccepted(payload.accepted ?? null);
+      if (payload.daily) setDaily(payload.daily);
+    } catch {
+      // The change itself saved and the card said so; a failed re-read leaves the list as it was.
+    }
+  }
+
   // Once the threads are in and the deep-linked one is on screen, bring it into view.
   useEffect(() => {
     if (!highlightCandidateId || !threads) return;
@@ -751,14 +783,24 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   const counts = useMemo(() => {
     const list = threads ?? [];
     const waiting = list.filter(isWaiting);
+    const dailyList = (daily ?? []).filter(dailyDisputeInInbox);
+    const dailyWaiting = dailyList.filter((dispute) => disputeWaitsOnReviewer(dispute.state));
+    const all = list.length + dailyList.length;
+    const waitingCount = waiting.length + dailyWaiting.length;
     return {
-      all: list.length,
-      answered: list.length - waiting.length,
-      contested: waiting.reduce((sum, thread) => sum + (thread.line?.appliedAmount ?? 0), 0),
-      longestWait: waiting.reduce((max, thread) => Math.max(max, wholeDaysSince(thread.latestCommentAt)), 0),
-      waiting: waiting.length,
+      all,
+      answered: all - waitingCount,
+      contested:
+        waiting.reduce((sum, thread) => sum + (thread.line?.appliedAmount ?? 0), 0) +
+        dailyWaiting.reduce((sum, dispute) => sum + (dispute.dailyLine?.amount ?? 0), 0),
+      longestWait: Math.max(
+        0,
+        ...waiting.map((thread) => wholeDaysSince(thread.latestCommentAt)),
+        ...dailyWaiting.map((dispute) => wholeDaysSince(dispute.lastActivityAt)),
+      ),
+      waiting: waitingCount,
     };
-  }, [threads]);
+  }, [threads, daily]);
 
   // The default view is the work: what is waiting — and only that, so a dispute he has answered or
   // decided is not the first thing he meets again (owner, 2026-12-09). The answered ones are one press
@@ -766,11 +808,11 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   // answered in the meantime.
   const activeFilter: Filter = filter ?? (highlightCandidateId ? "all" : "waiting");
 
-  const visible = useMemo(() => {
+  const visible = useMemo<InboxItem[]>(() => {
+    // The Accepted view is its own list; none of the inbox cards belong under it.
+    if (activeFilter === "accepted") return [];
     const needle = query.trim().toLowerCase();
-    return (threads ?? []).filter((thread) => {
-      // The Accepted view is its own list; none of the inbox cards belong under it.
-      if (activeFilter === "accepted") return false;
+    const shownThreads = (threads ?? []).filter((thread) => {
       if (!justDecided[thread.candidateId]) {
         if (activeFilter === "waiting" && !isWaiting(thread)) return false;
         if (activeFilter === "answered" && isWaiting(thread)) return false;
@@ -778,7 +820,20 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
       if (!needle) return true;
       return String(thread.line?.employeeName ?? "").toLowerCase().includes(needle);
     });
-  }, [threads, activeFilter, query, justDecided]);
+    const shownDaily = (daily ?? []).filter((dispute) => {
+      if (!justDecided[dispute.ref]) {
+        if (!dailyDisputeInInbox(dispute)) return false;
+        if (activeFilter === "waiting" && !disputeWaitsOnReviewer(dispute.state)) return false;
+        if (activeFilter === "answered" && disputeWaitsOnReviewer(dispute.state)) return false;
+      }
+      return !needle || dispute.employeeName.toLowerCase().includes(needle);
+    });
+    // One list, the newest word first, whichever kind of deduction it is about.
+    return [
+      ...shownDaily.map((dispute): InboxItem => ({ at: dispute.lastActivityAt, daily: dispute, thread: null })),
+      ...shownThreads.map((thread): InboxItem => ({ at: thread.latestCommentAt, daily: null, thread })),
+    ].sort((left, right) => (Date.parse(right.at) || 0) - (Date.parse(left.at) || 0));
+  }, [threads, daily, activeFilter, query, justDecided]);
 
   const visibleAccepted = useMemo(() => {
     if (accepted === null) return null;
@@ -872,12 +927,12 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
       <MessageSquare aria-hidden className="mx-auto h-8 w-8 text-slate-300" />
       <p className="mt-3 text-sm font-black text-slate-900">No disputes</p>
       <p className="mx-auto mt-1 max-w-md text-sm font-semibold text-slate-500">
-        When an employee comments on a deduction that is on their payslip, their message appears here with the
-        full reason behind the deduction{canReply ? " and you can reply." : "."}
+        When an employee disputes a deduction, on their payslip or released during the month, it appears here with
+        the full reason behind the deduction{canReply ? " and you can reply." : "."}
       </p>
     </div>
   );
-  if (threads.length === 0 && accepted !== null && accepted.length === 0) return emptyInbox;
+  if (threads.length === 0 && daily !== null && daily.length === 0 && accepted !== null && accepted.length === 0) return emptyInbox;
 
   // A count that could not be read is left off the button, never printed as 0.
   const filterButtons: Array<{ key: Filter; label: string; count: number | null }> = [
@@ -952,9 +1007,16 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
         </label>
       </div>
 
+      {daily === null ? (
+        <div className="flex items-center gap-2 border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">
+          <XCircle aria-hidden className="h-4 w-4 shrink-0" />
+          The disputes on released daily deductions could not be loaded, so they are missing here. Reload the page to read them again.
+        </div>
+      ) : null}
+
       {activeFilter === "accepted" ? (
         <AcceptedDisputes query={query.trim()} rows={visibleAccepted} />
-      ) : threads.length === 0 ? (
+      ) : counts.all === 0 && visible.length === 0 ? (
         emptyInbox
       ) : visible.length === 0 ? (
         <div className="border border-slate-200 bg-white px-4 py-8 text-center">
@@ -969,7 +1031,19 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
         </div>
       ) : null}
 
-      {visible.map((thread) => {
+      {visible.map((item) => {
+        if (item.daily) {
+          const dispute = item.daily;
+          return (
+            <DailyDisputeCard
+              canReply={canReply}
+              key={`daily:${dispute.ref}`}
+              listed={dispute}
+              onChanged={() => refreshAfterDailyChange(dispute.ref)}
+            />
+          );
+        }
+        const thread = item.thread;
         const line = thread.line;
         const isHighlighted = Boolean(highlightCandidateId && thread.candidateId === highlightCandidateId);
         const waiting = isWaiting(thread);
