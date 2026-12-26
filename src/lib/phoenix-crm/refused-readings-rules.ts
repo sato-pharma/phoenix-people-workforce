@@ -107,6 +107,8 @@ export type RefusedReason =
   | "fake_location";
 /** What was being saved. `day_start` is "I started working", refused for a fake location only (owner, 26 Dec 2026). */
 export type RefusedSubject = "visit" | "place" | "day_start";
+/** The two captures a blocked browser permission can end. */
+export type CaptureSubject = Exclude<RefusedSubject, "day_start">;
 
 export function parseRefusedSubject(value: unknown): RefusedSubject {
   return value === "place" || value === "day_start" ? value : "visit";
@@ -161,7 +163,7 @@ export function parseBlockedPermission(value: unknown): BlockedPermission | null
 
 /** What the browser posts when a permission it needed was blocked. */
 export type BlockedPermissionReport = {
-  subjectKind: RefusedSubject;
+  subjectKind: CaptureSubject;
   permission: BlockedPermission;
   /** The territory's seat, when the screen names one in its path. Null is correct, never missing. */
   seatId: string | null;
@@ -180,7 +182,7 @@ export function parseBlockedPermissionReport(raw: unknown): BlockedPermissionRep
   const body = raw as Record<string, unknown>;
   const permission = parseBlockedPermission(body.permission);
   if (permission === null) return null;
-  const subjectKind: RefusedSubject | null =
+  const subjectKind: CaptureSubject | null =
     body.subjectKind === "place" ? "place" : body.subjectKind === "visit" ? "visit" : null;
   if (subjectKind === null) return null;
   const seat = typeof body.seatId === "string" ? body.seatId.trim() : "";
