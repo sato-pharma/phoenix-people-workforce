@@ -29,6 +29,10 @@ Offers, joining forms, shared reports, printed pages and the public pages never 
 
 A component that must know asks `useSeason()`. Do not read the clock anywhere else.
 
+The green of a ticked box or a radio is written inside `@layer components`, the layer `app/globals.css` draws its orange in.
+An `!important` in a layer beats one outside every layer, so written outside, the green lost and every tick stayed orange
+(found on Notification Settings, 26 December 2026).
+
 ## The colours, and why buttons are green
 
 Orange words and lines are crimson, orange edges are gold, menus and table heads are fir green, the admin bar is crimson. An
