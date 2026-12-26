@@ -81,6 +81,8 @@ Phoenix logo … premium polish, .jpg and .pdf export" (26 Dec 2026).
 - **The thought:** his tree is full of gold balls, and one gold frame hangs among them. The person's photo is in it.
 - **Where it opens:** the tree in the admin top bar, "My Christmas card" in both account menus, and one line on the portal's home
   until this browser has saved the card. All of them ask `useSeason()` or `seasonNow`, so they go on 10 January with the rest.
+  A page that draws that line calls `void christmasCardSaved()` first of all: asked later, Next refuses the cookie of a person
+  who has already left, and files it as an error.
 - **It is only ever your own.** `GET /api/christmas-card?format=jpg|pdf` draws the card of the person signed in; nothing in the
   address names anybody. It writes nothing, and after the season it answers 410.
 - **What is on it:** the photo in the hat and the jumper; a photo put up after Christmas has no such copy, so it is shown as it

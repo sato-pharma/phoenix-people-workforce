@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+import { cookies } from "next/headers";
 
 import { CARD_LAYOUT_SCRIPT, CARD_OPENING, CARD_WIDTH, christmasCardHtml } from "../src/lib/christmas-card/card.ts";
-import { christmasCardSavedCookie } from "../src/lib/christmas-card/door.ts";
+import { CHRISTMAS_CARD_COOKIE, christmasCardSavedCookie } from "../src/lib/christmas-card/door.ts";
+import { christmasCardSaved } from "../src/lib/christmas-card/saved.ts";
 import { hatFocus } from "../src/lib/christmas-card/service.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -85,6 +89,35 @@ function theCookieNamesNobody() {
   assert.match(christmasCardSavedCookie(true), /; secure$/);
 }
 
+/**
+ * Next's own request, as it stands while a page is drawn and after the person has gone. On 26 Dec 2026 the offer asked for its
+ * cookie after the page's reads, somebody had left by then, and Next's refusal was filed as an error on the portal's home.
+ */
+async function whoeverHasLeftIsAskedNothing() {
+  const require = createRequire(import.meta.url);
+  const { workAsyncStorage } = require("next/dist/server/app-render/work-async-storage.external.js");
+  const { workUnitAsyncStorage } = require("next/dist/server/app-render/work-unit-async-storage.external.js");
+  const { RequestCookies } = require("next/dist/server/web/spec-extension/cookies.js");
+  const during = <T>(phase: "after" | "render", cookie: string, ask: () => T): T =>
+    workAsyncStorage.run({ route: "/employee-portals" }, () =>
+      workUnitAsyncStorage.run({ cookies: new RequestCookies(new Headers({ cookie })), phase, type: "request" }, ask),
+    );
+
+  assert.equal(await during("render", "", christmasCardSaved), false, "nothing saved: the line is offered");
+  assert.equal(await during("render", `${CHRISTMAS_CARD_COOKIE}=saved`, christmasCardSaved), true, "saved: it is not");
+  assert.throws(() => during("after", "", () => cookies()), /inside `after\(\)`/, "Next still refuses a cookie to a page nobody waits for");
+  assert.equal(await during("after", "", christmasCardSaved), true, "and whoever has left is offered nothing, without an error");
+
+  // Asked before the page waits for anything, so the answer is the person's own and never the one above.
+  const drawn = ["app/employee-portals/page.tsx", "app/employee-portals/training-manager/page.tsx"];
+  for (const page of drawn) {
+    const body = code(page).split(/export default async function \w+\([^\n]*\{\n/)[1] ?? "";
+    const asked = body.indexOf("void christmasCardSaved();");
+    assert.ok(asked !== -1 && asked < body.indexOf("await "), `${page} asks before its first wait`);
+  }
+  assert.doesNotMatch(code("src/components/christmas-card/christmas-card-offer.tsx"), /next\/headers/, "the offer never reads the request itself");
+}
+
 export async function runChristmasCardTests() {
   itCarriesEverything();
   itSaysOnlyWhoTheyAre();
@@ -93,4 +126,5 @@ export async function runChristmasCardTests() {
   aLongNameIsDrawnWhole();
   itIsOnlyEverYourOwn();
   theCookieNamesNobody();
+  await whoeverHasLeftIsAskedNothing();
 }

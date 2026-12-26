@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { MrAreaNoticeBanner } from "@/components/employee-portal/mr-area-notice-banner";
 import { PortalCommandCenter } from "@/components/employee-portal/portal-command-center";
 import { EmployeePortalEmptyState } from "@/components/employee-portal/enterprise-shell";
+import { christmasCardSaved } from "@/lib/christmas-card/saved";
 import { portalFrameReady, startAfter } from "@/lib/employee-portal/frame-first";
 import { getPortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
 import { loadRepTodayPlan } from "@/lib/phoenix-crm/server/rep-landing";
@@ -46,6 +47,8 @@ function one(value: string | string[] | undefined): string | undefined {
 }
 
 export default async function EmployeePortalsHomePage({ searchParams }: PageProps) {
+  // Before anything is waited for: a person who leaves early takes the request, and its cookies, with him.
+  void christmasCardSaved();
   const access = await resolveAuthenticatedPageAccess();
   const mode = resolveNavigationMode(access);
 

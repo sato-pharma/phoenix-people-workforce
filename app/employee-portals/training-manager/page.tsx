@@ -16,6 +16,7 @@ import { EmployeePortalEmptyState } from "@/components/employee-portal/enterpris
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { hasDepartedEmployment } from "@/lib/auth/session-lifecycle";
+import { christmasCardSaved } from "@/lib/christmas-card/saved";
 import { getCoachingReports } from "@/lib/coaching/service";
 import {
   buildCoachingQualityRadar,
@@ -33,6 +34,7 @@ import { logPortalFailure } from "@/lib/observability/portal-logging";
 export const dynamic = "force-dynamic";
 
 export default async function TrainingManagerOverviewPage() {
+  void christmasCardSaved();
   const access = await resolveAccessContextFromPage();
 
   if (!access.loginId && !access.hrId) {
