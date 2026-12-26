@@ -170,7 +170,7 @@ export async function runMedicalRepExpensesTests() {
       .attachments.length,
     2,
   );
-  assert.equal(medicalRepPhotoProblem([{ contentType: "image/jpeg" }, { contentType: "image/png" }]), null);
+  assert.equal(medicalRepPhotoProblem([{ contentType: "image/jpeg" }, { contentType: "image/png" }], { noTicket: false }), null);
 
   // The form's Submit reads the SAME rule, so it cannot send a claim the server refuses.
   const form = readFileSync(
@@ -179,7 +179,8 @@ export async function runMedicalRepExpensesTests() {
   );
   assert.ok(form.includes("medicalRepPhotoProblem("), "the form must judge photos with the server's own rule");
   assert.ok(form.includes("!photoProblem &&"), "Submit must stay locked until the photos are enough");
-  assert.ok(!form.includes("Attachment (optional)"), "the upload is no longer optional");
+  assert.match(form, /medicalRepPhotoProblem\([\s\S]{0,120}\{ noTicket \},?\s*\)/, "the form tells the rule which choice the rep made");
+  assert.match(form, /noTicket \? "Photos \(optional\)" : `Photos \(at least/, "the upload is optional with No ticket only");
 
   assert.throws(
     () =>
