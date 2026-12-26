@@ -58,6 +58,7 @@ const ADOPTERS: ReadonlyArray<{ file: string; what: string }> = [
   { file: "src/lib/crm/master.ts", what: "lines, for the master table's Line filter" },
   { file: "src/lib/customer-360/server/sources.ts", what: "lines, for the reps behind a hub's visits" },
   { file: "src/lib/customer-360/service.ts", what: "areas, lines and employees, for the page's name maps" },
+  { file: "src/lib/early-birds/service.ts", what: "the same area names, asked for beside the winners the home card prints" },
   { file: "src/lib/early-birds/winner-identity.ts", what: "areas, for the Hall of Fame winner's current area when the row stored none" },
   { file: "src/lib/employees/vacancy-display.ts", what: "areas, for the numeric id behind an organogram seat's area code on Line Vacancies" },
   { file: "src/lib/employees/seat-transfer.ts", what: "lines, for the line name on another line's vacant seat in Transfer Seat" },
