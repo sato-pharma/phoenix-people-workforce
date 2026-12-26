@@ -225,18 +225,19 @@ async function uncountedVisitTests() {
   await withPostgrestStandIn(
     {
       tables: {
-        // `moved` is countable on a seat this run did not read; `held` is in no figure at all.
-        phoenix_crm_countable_visits: [{ id: "moved" }, { id: "read" }],
-        phoenix_crm_visits: [visit("held"), visit("moved"), visit("read"), visit("typed", { capture_source: "admin" })],
+        // `moved` is countable on a seat this run did not read; `held` is in no figure at all; `ruled` is one the owner
+        // ruled out of the Ranks (26 Dec 2026), which counts nowhere either, so its flag must not vanish with it.
+        phoenix_crm_countable_visits: [{ id: "moved", left_out_of_ranks: false }, { id: "read", left_out_of_ranks: false }, { id: "ruled", left_out_of_ranks: true }],
+        phoenix_crm_visits: [visit("held"), visit("moved"), visit("read"), visit("ruled", { visit_date: "2026-11-03" }), visit("typed", { capture_source: "admin" })],
       },
     },
     async () => {
-      const flags = new Map<string, string[]>(["held", "moved", "read", "typed"].map((id) => [id, ["coordinate_replay"]]));
+      const flags = new Map<string, string[]>(["held", "moved", "read", "ruled", "typed"].map((id) => [id, ["coordinate_replay"]]));
       const cases = await readUncountedFlaggedSaves(flags, new Set(["read"]));
       assert.deepEqual(
         cases,
-        [{ day: "2026-11-02", flags: ["coordinate_replay"], kind: "visit", repKey: "ai0029" }],
-        "only the visit no figure counts; one that counts on another seat is not called uncounted",
+        [{ day: "2026-11-02", flags: ["coordinate_replay"], kind: "visit", repKey: "ai0029" }, { day: "2026-11-03", flags: ["coordinate_replay"], kind: "visit", repKey: "ai0029" }],
+        "only the visits no figure counts; one that counts on another seat is not called uncounted",
       );
     },
   );

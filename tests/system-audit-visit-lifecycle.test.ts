@@ -52,6 +52,8 @@ type World = {
   calendarExtra?: Record<string, number>;
   /** Extra visits the KPIs board counts, by `${hrKey}|${YYYY-MM}`. */
   kpiExtra?: Record<string, number>;
+  /** Visits the owner ruled out of the KPIs (phoenix_crm_visits_left_out): served by every door, counted by no board. */
+  leftOut?: string[];
   failCalendar?: boolean;
   /** The dated seat history cannot be read (a shared read: every rep-day of the run is judged without it). */
   failSeatHistory?: boolean;
@@ -160,7 +162,7 @@ function groupTouches(fixtures: readonly Fixture[]): RepDayTouch[] {
 function portsFor(world: World): VisitLifecyclePorts {
   const personOf = (hrId: string | null) => world.people.find((entry) => entry.hrKey === canonicalHrIdKey(hrId)) ?? null;
   const keyOf = (saved: SavedVisit) => `${canonicalHrIdKey(saved.repHrId)}|${saved.visitDate}`;
-  const doorRow = (saved: SavedVisit) => predictDoorRow(saved, personOf(saved.repHrId));
+  const doorRow = (saved: SavedVisit) => ({ ...predictDoorRow(saved, personOf(saved.repHrId)), ...(world.leftOut?.includes(saved.id) ? { counts_in_kpi: false } : {}) });
   return {
     async readTouchedRepDays({ after, until }) {
       return groupTouches(
@@ -551,6 +553,17 @@ export async function runSystemAuditVisitLifecycleTests() {
     const { result, occurrences } = await run(world);
     assert.deepEqual(occurrences.map((row) => row.signatureKey), [], "old rows the board does not count are no call-rate shortfall");
     assert.equal(result.excludedCounts.kpi_vendor_row_not_counted, 3, "each uncounted old row is counted under kpi_vendor_row_not_counted");
+  }
+
+  // ── A visit the owner ruled out of the KPIs reaches every door and no KPI figure (26 Dec 2026) ──
+  {
+    const ruled = fixture({}, { inKpi: false });
+    const world: World = { people: [REP], windows: [SEAT_A], excluded: [], fixtures: [fixture(), ruled], leftOut: [ruled.visit.id] };
+    const { result, occurrences } = await run(world);
+    assert.deepEqual(occurrences.map((row) => row.signatureKey), [], "his own ruling is no call-rate shortfall");
+    assert.equal(result.excludedCounts.kpi_visit_left_out, 1);
+    const forgotten = await run({ ...world, leftOut: [] });
+    assert.ok(forgotten.occurrences.length > 0, "while the same visit missing from the board with no ruling is still a finding");
   }
 
   // ── R8: the calendar counts a visit twice ──

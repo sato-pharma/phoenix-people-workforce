@@ -91,8 +91,20 @@ export const SAVED_PLACE_LABEL = "Customer's saved place";
 /** Small enough for a phone card, wide enough to show two points kilometres apart. */
 const TRY_MAP_SIZE = { width: 256, height: 256, padding: 32 };
 
+/** One try beside the customer's saved place, as the small map both boards draw. Null when the try has no position. */
+export function tryMapOf(tryPoint: TryPoint | null, savedPlace: { lat: number; lon: number } | null): CaseMap | null {
+  if (!tryPoint) return null;
+  return buildCaseMap(
+    [
+      { label: TRY_POINT_LABEL, lat: tryPoint.lat, lon: tryPoint.lon, accuracyMeters: tryPoint.accuracyMeters },
+      ...(savedPlace ? [{ label: SAVED_PLACE_LABEL, lat: savedPlace.lat, lon: savedPlace.lon, accuracyMeters: null }] : []),
+    ],
+    TRY_MAP_SIZE,
+  );
+}
+
 /** A stored pointer is shown only if it is the shape of a real slot — anything else is a row with no photo. */
-function storedPhotoPath(value: unknown): string | null {
+export function storedPhotoPath(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0) return null;
   const owner = photoPathTerritory(value);
   // `is_test` rows never reach this board, so a `test/` path here is not one of ours.
@@ -199,7 +211,7 @@ async function loadLaterSaves(attempts: readonly RefusedAttempt[]): Promise<Late
  * measured to, retired since or not. Non-fatal, like the saves: a failed chunk leaves those tries with
  * their position and no comparison, never a board that will not open.
  */
-async function loadSavedPlaces(customerIds: readonly string[]): Promise<SavedPlacePoint[]> {
+export async function loadSavedPlaces(customerIds: readonly string[]): Promise<SavedPlacePoint[]> {
   if (customerIds.length === 0) return [];
   const supabase = getSupabaseAdmin();
   const pages = await mapWithConcurrency(chunkStarts(customerIds.length), CHUNK_READS_AT_ONCE, async (index) =>
@@ -344,15 +356,7 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
         savedPlaces,
       );
       const savedPlace = place ? { lat: place.lat, lon: place.lon, address: place.address } : null;
-      const map = tryPoint
-        ? buildCaseMap(
-            [
-              { label: TRY_POINT_LABEL, lat: tryPoint.lat, lon: tryPoint.lon, accuracyMeters: tryPoint.accuracyMeters },
-              ...(savedPlace ? [{ label: SAVED_PLACE_LABEL, lat: savedPlace.lat, lon: savedPlace.lon, accuracyMeters: null }] : []),
-            ],
-            TRY_MAP_SIZE,
-          )
-        : null;
+      const map = tryMapOf(tryPoint, savedPlace);
       return {
         ...attempt,
         repName: nameOf(people, attempt.repHrId) || attempt.repHrId,

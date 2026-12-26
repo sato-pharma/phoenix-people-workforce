@@ -1,5 +1,6 @@
 /**
- * Phoenix CRM — a position no phone can measure is refused, and the Super Admin is told. Pure: no I/O.
+ * Phoenix CRM — a position no phone can measure is refused. Pure: no I/O. What the person then reads and who is told are
+ * in `server/fake-location-words.ts` and `server/fake-location-attempts.ts`.
  *
  * Owner, 25 Dec 2026, asked what should happen to a visit caught with a fake location: *"REFUSE IT AND SENT ME A
  * NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*. That ends, for the signs below and for nothing else, the
@@ -185,16 +186,6 @@ export function judgeFakeLocation(reading: FakeLocationReading, today: string, e
 
   return { fake: signs.length > 0, signs };
 }
-
-/**
- * What the person reads. About his own phone and his own work, true, and with a way out for a phone that is
- * merely unwell. 🔴 It never says why (Golden Rule #1): naming the sign teaches the one person caught what to
- * change next. The Super Admin reads the reason; nobody else does.
- */
-export const LOCATION_NOT_USABLE_FOR_A_VISIT =
-  "The location your phone sent could not be used, so this visit is not saved. Close the other apps on your phone, turn location off and on again, then tap Log visit again.";
-export const LOCATION_NOT_USABLE_AT_THE_PLACE =
-  "The location your phone sent could not be used, so this is not saved. Close the other apps on your phone, turn location off and on again, then press Capture location again.";
 
 export function parseFakeLocationSigns(value: unknown): FakeLocationSign[] {
   const sent: unknown[] = Array.isArray(value) ? value : [];

@@ -128,7 +128,12 @@ export function CrmNote({
   return (
     <div className={cn("rounded-none border px-3.5 py-3 text-sm leading-6", NOTE_TONES[tone], className)} role={tone === "bad" ? "alert" : undefined}>
       {title ? <p className="font-black">{title}</p> : null}
-      {children ? <div className={cn("break-words font-medium", title ? "mt-0.5" : undefined)}>{children}</div> : null}
+      {/* A sentence the server wrote may hold an English line above an Arabic one: each line takes its own direction. */}
+      {children ? (
+        <div className={cn("break-words font-medium", title ? "mt-0.5" : undefined, typeof children === "string" ? "whitespace-pre-line [unicode-bidi:plaintext]" : undefined)}>
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }

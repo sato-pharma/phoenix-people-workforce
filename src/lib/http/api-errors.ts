@@ -14,6 +14,16 @@ export class ApiError extends Error {
   }
 }
 
+/** A refusal kept on record. Its id goes out in a header, so the picture of the screen can be filed with it. */
+export class RecordedRefusalError extends ApiError {
+  readonly refusalId: string;
+
+  constructor(message: string, refusalId: string) {
+    super(400, "invalid_request", message);
+    this.refusalId = refusalId;
+  }
+}
+
 export function validationError(message: string, code = "invalid_request") {
   return new ApiError(400, code, message);
 }

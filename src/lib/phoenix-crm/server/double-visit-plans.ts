@@ -244,6 +244,8 @@ async function loadDoneKeys(
           .in("seat_id", part)
           .eq("is_test", isTest)
           .eq("customer_validated", true)
+          // Ruled out by the owner: it counts for nobody, the manager named on it included (26 Dec 2026).
+          .eq("left_out_of_kpis", false)
           .gte("visit_date", weekStart)
           .lte("visit_date", weekEnd)
           .in(column, managers),

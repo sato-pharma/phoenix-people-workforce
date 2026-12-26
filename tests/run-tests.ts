@@ -14433,7 +14433,7 @@ await runTest("country and currency names in both languages, and the changed wor
 await runTest("Prospection: the open map sorted to what our lines visit, one area at a time, with nobody who is on any of our reps' lists, behind My map's gate", runProspectionTests);
 await runTest("the fair share of customers: only a border brick crosses, no area breaks apart, a vacant area is left out, no customer is lost, and nothing is written", runTerritoryFairShareTests);
 await runTest("My map draws its pins as one layer, and a town's AM, PM and pharmacy counts never cover each other", runMyMapPointLayerTests);
-await runTest("Phoenix CRM: a fake location is refused before anything is saved, the person reads nothing about why, the Super Admin alone is told everything, and no honest reading is refused", runPhoenixCrmFakeLocationTests);
+await runTest("Phoenix CRM: a fake location is refused before anything is saved, the person reads which app and what the next try does, each try goes one step higher, and no honest reading is refused", runPhoenixCrmFakeLocationTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

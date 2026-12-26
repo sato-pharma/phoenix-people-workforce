@@ -237,6 +237,10 @@ caller or a picture past its 90 days writes nothing. Pinned by `tests/system-aud
 **An error screen and the `app_error_fold` row for the same crash may both appear** — one is the
 picture, the other the error the browser reported; that is expected.
 
+**A picture of a blocked fake location is kept** (owner, 26 Dec 2026). It is filed with its refusal
+(`user_error_screens.refused_reading_id`), taken at every try, shown on the Suspicious report for HR, and left out of the
+removal below; its file is under `refusals/`, where the 91-day backstop does not look.
+
 **Kept 90 days.** The nightly sweep — not a cron of its own — removes at most 1,000 pictures a night older
 than 90 days, never one past the detector's watermark (so each is in the ledger before it goes): the
 file through the Storage API first, its row after; a file that will not go keeps its row for the next

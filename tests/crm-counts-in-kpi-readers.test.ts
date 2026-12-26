@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { applyVisitFilter, type VisitFilterableQuery } from "../src/lib/crm/reads.ts";
+import { visitDaysByCustomer } from "../src/lib/phoenix-crm/server/reports.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * 🔴 TWO KINDS OF READER, ONE DOOR (owner, 7 Nov 2026; risk review the same day).
@@ -93,7 +95,42 @@ const WORKED_DAY_READERS = [
   "src/lib/field-absence/server/evidence.ts",
 ];
 
-export function runCrmCountsInKpiReadersTests(): void {
+/**
+ * The visits the owner ruled out (26 Dec 2026: "Leave them out", about visits logged with a fake location before Phoenix
+ * refused them). The list takes a visit out of the KPIs and out of nothing else, and it shipped empty.
+ */
+async function leftOutListTests(): Promise<void> {
+  const row = (id: string, day: string, over: Record<string, unknown> = {}) => ({ id, customer_id: "c-1", customer_validated: true, is_test: false, left_out_of_kpis: false, seat_id: "SEAT-R", visit_date: day, ...over });
+  await withPostgrestStandIn(
+    { tables: { phoenix_crm_countable_visits_with_history: [row("a", "2026-12-02"), row("b", "2026-12-09", { left_out_of_kpis: true }), row("c", "2026-12-16")] } },
+    async () => {
+      const month = { monthEnd: "2026-12-31", monthStart: "2026-12-01" } as Parameters<typeof visitDaysByCustomer>[2];
+      const { days } = await visitDaysByCustomer("SEAT-R", false, month);
+      assert.deepEqual(days.get("c-1"), ["2026-12-02", "2026-12-16"], "a visit he ruled out is in no frequency");
+    },
+  );
+
+  const sql = readFileSync(new URL("../supabase/migrations/20261226034244_visits_left_out_of_the_kpis.sql", import.meta.url), "utf8").replace(/^--.*$/gm, "");
+  assert.doesNotMatch(sql, /insert into/i, "🔴 the list ships empty: a visit goes on it only on his word");
+  assert.equal((sql.match(/and not v\.left_out_of_kpis/g) ?? []).length, 2, "the coverage and the brick coverage skip it");
+  assert.match(sql, /\(NOT p\.left_out_of_kpis\) AS counts_in_kpi/, "and so does every read of the door that counts");
+  assert.doesNotMatch(sql, /where[^;]*left_out_of_kpis[^;]*;\s*revoke all on table public\.phoenix_crm_countable_visits/i, "🔴 no row leaves the countable views: pay, deductions and attendance read them");
+  // Its flags still cost Field Accuracy in the Ranks: a visit left out must never clean the record behind it.
+  const ranks = read("src/lib/rep-ranks/server/compute.ts");
+  assert.equal(ranks.split('.eq("left_out_of_ranks", false)').length - 1, 3, "the visits, the saves, and the question whether a flagged save counts anywhere");
+  // Every report that measures a person asks the list, the managers named on the visit included ("Count for nobody").
+  const reports = readFileSync(new URL("../supabase/migrations/20261226043000_ruled_out_visits_count_for_nobody.sql", import.meta.url), "utf8");
+  assert.equal((reports.match(/and not v\.left_out_of_kpis/g) ?? []).length, 5, "the visits by day, and a manager's visits in each of his four places");
+  assert.match(reports, /not exists \(select 1 from public\.phoenix_crm_visits_left_out lo where lo\.visit_id = v\.id\)/, "a planned day whose visit was ruled out is not a day kept");
+  for (const path of ["src/lib/crm/weekly-sheet.ts", "src/lib/phoenix-crm/server/double-visit-plans.ts", "src/lib/phoenix-crm/server/manager-plan-report.ts"]) {
+    assert.ok(read(path).includes('.eq("left_out_of_kpis", false)'), `🔴 ${path} counts only what the KPIs count`);
+  }
+  assert.match(read("src/lib/phoenix-crm/server/exceptions.ts"), /if \(row\.left_out_of_kpis === true\) \{\s*if \(String\(row\.visit_date\) === lastDay\) tally\.lastDay \+= 1;/, "in no rate on the exceptions board, while the day stays a day with a visit");
+  for (const path of WORKED_DAY_READERS) assert.doesNotMatch(read(path), /left_out_of/, `${path}: a worked day stays a worked day`);
+}
+
+export async function runCrmCountsInKpiReadersTests(): Promise<void> {
+  await leftOutListTests();
   // ── The filter itself ──
   const kpiCalls: Call[] = [];
   applyVisitFilter(recordingQuery(kpiCalls), { dateFrom: "2026-10-01", dateTo: "2026-10-31", kpiOnly: true }, "");

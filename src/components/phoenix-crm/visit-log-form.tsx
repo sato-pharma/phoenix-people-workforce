@@ -1628,7 +1628,9 @@ export function VisitLogForm({
               {problem ? (
                 <p className="flex min-w-0 items-start gap-2 text-sm font-black text-rose-700">
                   <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span className="min-w-0 break-words">{browserNamed(problem)}</span>
+                  <span className="min-w-0 flex-1 whitespace-pre-line break-words [unicode-bidi:plaintext]">
+                    {browserNamed(problem)}
+                  </span>
                 </p>
               ) : check.ok ? (
                 <p className="flex min-w-0 items-start gap-2">

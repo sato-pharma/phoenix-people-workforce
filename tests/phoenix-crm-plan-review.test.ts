@@ -1036,10 +1036,11 @@ function runStillPlannedTests(): void {
     // later definer that quietly dropped any of it fails here. That is the point of reading the last.
     // 20261016161248 took the place in turn on 2026-10-16, carrying 20261006121846's body forward
     // VERBATIM plus one rule: a recorded visit counts only once the Administrator has approved it.
+    // 20261226043000 took it on 2026-12-26, the live body plus one rule: a visit the owner ruled out keeps no plan.
     const definers = definersOf("phoenix_crm_report_plan_vs_actual");
     assert.equal(
       definers[definers.length - 1],
-      "20261016161248_phoenix_crm_recorded_visit_waits_for_the_administrator.sql",
+      "20261226043000_ruled_out_visits_count_for_nobody.sql",
       "the fix is the LAST definer, so it is the body the database runs",
     );
     const report = functionSql(sqlOf(`supabase/migrations/${definers[definers.length - 1]}`), "phoenix_crm_report_plan_vs_actual");
@@ -1071,6 +1072,9 @@ function runStillPlannedTests(): void {
       "and his days up to the drop still count — read as the CAIRO day, never `status_changed_at::date`",
     );
     assert.match(planned, /c\.validated_at is not null/, "the validation filter is untouched");
+
+    assert.match(report, /and coalesce\(j\.recording_status, 'approved'\) = 'approved'/, "a recorded visit still waits for the Administrator");
+    assert.match(report, /and not exists \(select 1 from public\.phoenix_crm_visits_left_out lo where lo\.visit_id = v\.id\)/, "🔴 and a visit the owner ruled out keeps no plan");
 
     // The rest of the function is the live text: nothing about the aggregates or the join moved.
     assert.match(report, /full join visited vd/, "the full join stands");

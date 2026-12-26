@@ -263,12 +263,16 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     assert.deepEqual(
       namers.sort(),
       [
+        // The picture of a blocked person's screen (owner, 26 Dec 2026): one read, that the refusal is their own.
+        "src/lib/error-monitor/user-error-screens.ts",
         // Timetables that keep failing (owner, 14 Nov 2026, "List + declare"): the two timetable refusals
         // only, listed by building, read for the Super Admin and the SFE Manager
         // only (`canDecideValidationReviews`), on Place checks.
         "src/lib/phoenix-crm/server/failing-timetables.ts",
+        // Which try with a fake location this is (owner, 26 Dec 2026): counted at the door, from the person's own rows.
+        "src/lib/phoenix-crm/server/fake-location-attempts.ts",
         // A fake location refused (owner, 25 Dec 2026): the person's own earlier refusals, read at the door to judge
-        // the next position, and for the Super Admin's alert. Nothing of it reaches the person or a manager.
+        // the next position, and for the notices. The person reads only the refusal's own words.
         "src/lib/phoenix-crm/server/fake-location.ts",
         // The Far-visit week (owner, 28 Nov 2026): every far refusal as a rejected day, read for the far-visit count's
         // readers only (`canReadFarVisitWeekReport` = `readsPlaceVsActual`), never a rep.
@@ -278,6 +282,9 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
         "src/lib/phoenix-crm/server/places-to-recheck.ts",
         "src/lib/phoenix-crm/server/refused-readings-board.ts",
         "src/lib/phoenix-crm/server/refused-readings.ts",
+        // The Suspicious report (owner, 26 Dec 2026): the blocked fake locations, for HR, and for each manager only the
+        // tries that were sent to them (`canReadSuspiciousVisits`), never a rep.
+        "src/lib/phoenix-crm/server/suspicious-visits.ts",
         // List Validation (owner, 26 Nov 2026): the place refusals per AM and PM customer, counted as "tried and
         // blocked" days, read for the Super Admin and the SFE Manager only (`canReadValidationProgress`), and
         // never shown to a rep.
@@ -290,7 +297,13 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     for (const file of walk("src")) {
       if (/refused-readings-board/.test(stripComments(read(file))) && !file.endsWith("server/refused-readings-board.ts")) importers.push(file);
     }
-    assert.deepEqual(importers, [], "no file in src imports the board — only its own admin page does");
+    assert.deepEqual(
+      importers,
+      // The Suspicious report draws its map and photo with the board's own three helpers (owner, 26 Dec 2026). Its page
+      // is HR's and the managers', never a rep's.
+      ["src/lib/phoenix-crm/server/suspicious-visits.ts"],
+      "no other file in src imports the board — only its own admin page does",
+    );
   }
 
   // ── 7 · The page: gate one, the audience, and the shape ─────────────────────────────────────────

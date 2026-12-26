@@ -491,7 +491,7 @@ export type VisitReportRow = {
   ownVisit?: boolean;
   /**
    * Why this visit is in no KPI (`kpiHoldBackOf`): its customer is not validated, its off-plan approval is still
-   * waiting, or it was refused. Absent or null when it counts. The row is listed either way; the dashboard's
+   * waiting, it was refused, or the owner left it out of the KPIs. Absent or null when it counts. The row is listed either way; the dashboard's
    * figures are built from the counting rows only and its "Visits" tile names the rest (re-audit, 2026-10-22).
    */
   kpiHoldBack?: KpiHoldBack | null;

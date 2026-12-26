@@ -723,7 +723,7 @@ const NOT_THIS_MODULE: ReadonlyArray<readonly [RegExp, string]> = [
   // a blind reader in tests/phoenix-crm-blind-half.test.ts. They are named one at a time on purpose —
   // anything else under the retired path still fails, so a real pilot link cannot ride in behind them.
   [
-    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|potential-sales|list-template|visits-archive)\b)\b/,
+    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|potential-sales|list-template|visits-archive|suspicious)\b)\b/,
     "the pilot's pages",
   ],
 ];

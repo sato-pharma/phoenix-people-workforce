@@ -155,6 +155,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     request_answered: LIST_REQUEST,
     request_returned: LIST_REQUEST,
     restore_request_waiting: LIST_REQUEST,
+    suspicious_visit: UNTIL_OPENED,
     team_not_started: UNTIL_OPENED,
     unplanned_visit_waiting: LEAVES,
     validation_not_confirmed: LEAVES,

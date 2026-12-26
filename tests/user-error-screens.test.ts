@@ -28,6 +28,7 @@ import {
   SCREEN_IMAGE_MAX_BYTES,
   USER_ERROR_SCREENS_BUCKET,
   parseScreenReport,
+  KEPT_SCREENS_FOLDER,
   screenStoragePath,
 } from "../src/lib/error-monitor/screen-intake.ts";
 import { ERROR_SCREENSHOT_BUCKET } from "../src/lib/error-monitor/screenshot-intake.ts";
@@ -45,6 +46,7 @@ import { occurrenceScreenIds } from "../src/lib/system-audit/occurrence-detail.t
 import { createStaticPersonDirectory } from "../src/lib/system-audit/person-directory.ts";
 import type { FindingBatch, FindingSink } from "../src/lib/system-audit/types.ts";
 import { SYSTEM_AUDIT_FAMILIES } from "../src/lib/system-audit/types.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 import { stripComments } from "./system-audit-routes-access.test.ts";
 
 /**
@@ -800,6 +802,40 @@ async function noOrphanTests() {
   assert.equal(uploadLines[0]?.severity, "WARNING", "a failed clean-up after a failed upload is a warning: the file may never have landed");
 }
 
+/** A blocked fake location: its picture is taken every time, filed with that refusal, and kept (owner, 26 Dec 2026). */
+async function refusalPictureTests() {
+  const refusalId = "0d2f6a1e-93c5-4b57-8a44-5d0c2b7e9f10";
+  const send = (id: unknown) => parseScreenReport({ kind: "refused_request", status: 400, method: "POST", apiPath: "/api/phoenix-crm/visits", image: JPEG, refusalId: id });
+  const report = send(refusalId);
+  assert.ok(report.ok && report.report.refusalId === refusalId);
+  const junk = send("../../x");
+  assert.ok(junk.ok && junk.report.refusalId === null, "an id that is not one is dropped, and the picture is still kept");
+
+  const owner = screenOwnerFor({ hrId: "mr-0412", loginId: "mr-0412", role: "Medical Representative", testPersona: null } as unknown as AccessContext);
+  const store = async (who: ReturnType<typeof screenOwnerFor>) => {
+    const standIn: StandIn = {
+      tables: { phoenix_crm_refused_readings: [{ id: refusalId, rep_hr_id: "MR-0412" }], user_error_screens: [] },
+      storage: () => ({ status: 200, body: { Key: "x" } }),
+    };
+    await withPostgrestStandIn(standIn, async () => {
+      if (report.ok) await storeUserErrorScreen({ owner: who, report: report.report, release: null });
+    });
+    return standIn.tables.user_error_screens![0]!;
+  };
+  const own = await store(owner);
+  assert.equal(own.refused_reading_id, refusalId);
+  assert.ok(String(own.storage_path).startsWith(`${KEPT_SCREENS_FOLDER}/`), "🔴 outside the day folders, or the 91-day backstop takes its file whatever the row says");
+  assert.doesNotMatch(KEPT_SCREENS_FOLDER, /^\d{4}-\d{2}-\d{2}$/);
+  const other = await store({ ...owner, hrId: "MR-0999" });
+  assert.equal(other.refused_reading_id ?? null, null, "🔴 nobody can file a picture against somebody else's refusal");
+  assert.match(String(other.storage_path), /^\d{4}-\d{2}-\d{2}\//);
+
+  // The page: a second try inside two minutes is the one that matters, so the throttle does not apply to it.
+  const source = stripComments(readFileSync("src/lib/error-monitor/screen-capture.ts", "utf8"));
+  assert.match(source, /if \(!input\.refusalId\) \{\s*const key = screenThrottleKey\([^\n]*\n\s*const decision = decideScreenThrottle\(/);
+  assert.match(source, /refusalId: response\.headers\.get\(REFUSAL_ID_HEADER\)/);
+}
+
 export async function runUserErrorScreensTests() {
   rulesTests();
   await wrapperTests();
@@ -809,4 +845,5 @@ export async function runUserErrorScreensTests() {
   screensRouteTests();
   await captureLockTests();
   await noOrphanTests();
+  await refusalPictureTests();
 }

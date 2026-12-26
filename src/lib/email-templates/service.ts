@@ -866,8 +866,8 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
   fake_location_refused: {
     bodyHtml: "<p>{{summary}}</p>{{detailsTable}}",
     bodyText: "{{summary}}\n\n{{detailsTable}}",
-    closingText: "Every refusal is kept on Refused readings. Nobody else was told.",
-    description: "Tells the Super Admin alone that Phoenix CRM refused a visit or a validation because the phone sent a fake location, with every detail of it (owner, 25 December 2026).",
+    closingText: "Every attempt is kept on the Suspicious report.",
+    description: "Tells the Super Admin that Phoenix CRM blocked a visit or a validation because the phone sent a fake location, with every detail of it. Managers are told in-app, on Telegram and on the phone, never by email.",
     greeting: "Dear {{honorific}}{{recipientName}},",
     isActive: true,
     previewText: "",

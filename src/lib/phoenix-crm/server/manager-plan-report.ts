@@ -170,6 +170,8 @@ async function loadWithRepDone(
           .select("id, seat_id, customer_id, visit_date, kind, manager_hr_id, senior_hr_id, product_manager_hr_id")
           .in("seat_id", part)
           .eq("is_test", isTest)
+          // Ruled out by the owner: it counts for nobody, the manager named on it included (26 Dec 2026).
+          .eq("left_out_of_kpis", false)
           .gte("visit_date", weekStart)
           .lte("visit_date", weekEnd)
           .in(column, ids),

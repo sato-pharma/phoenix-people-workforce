@@ -1268,6 +1268,7 @@ export async function countValidatedVisitsBySeat(
           .in("seat_id", batch)
           .eq("is_test", reportIncludesTest(viewer, undefined))
           .eq("customer_validated", true)
+          .eq("left_out_of_kpis", false)
           .gte("visit_date", month.monthStart)
           .lte("visit_date", month.monthEnd),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
@@ -1408,6 +1409,8 @@ export async function visitDaysByCustomer(
         .select("id, customer_id, visit_date, customer_validated" + (options.details ? `, ${VISIT_DETAIL_COLUMNS}` : ""))
         .eq("seat_id", seatId)
         .eq("is_test", includeTest)
+        // A visit the owner ruled out of the KPIs (phoenix_crm_visits_left_out, 26 Dec 2026).
+        .eq("left_out_of_kpis", false)
         // NOT filtered here any more: a visit to a customer nobody has validated still counts in
         // nothing, but the row is read so the report can say how many are waiting rather than
         // showing a frequency of 0 with no reason for it (owner's pick, 2026-10-02).

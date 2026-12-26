@@ -27,7 +27,8 @@
  * (`noAnswerHappenedInSight` — a locked phone kills its requests, and the failure surfaced on a page
  * that was working again), anything sent or answered while either picture is being drawn (the
  * shared capture lock — html-to-image downloads the page's images again through this wrapper), and
- * anything beyond the per-tab throttle — the same screen once in 2 minutes, 12 a tab an hour.
+ * anything beyond the per-tab throttle — the same screen once in 2 minutes, 12 a tab an hour (a refusal kept on
+ * record, REFUSAL_ID_HEADER, is outside the throttle).
  *
  * NOTHING WHILE THE SERVER CANNOT STORE ONE. An upload answered 5xx, 429 or not at all pauses every
  * tab of the browser — nothing drawn, nothing sent — for 5 minutes, doubling to an hour while it
@@ -42,6 +43,7 @@ import {
   EMPTY_SCREEN_THROTTLE,
   EMPTY_UPLOAD_PAUSE,
   MAX_REFUSAL_BODY_BYTES,
+  REFUSAL_ID_HEADER,
   classifyScreenKind,
   createPictureFilter,
   decideScreenThrottle,
@@ -86,6 +88,8 @@ type CaptureInput = {
   method: string | null;
   apiPath: string | null;
   message: string | null;
+  /** The refusal's own record, when the server kept one: its picture is outside the throttle and filed with it. */
+  refusalId?: string | null;
 };
 
 let throttle: ScreenThrottleState = EMPTY_SCREEN_THROTTLE;
@@ -320,10 +324,12 @@ async function captureAndSend(input: CaptureInput): Promise<void> {
   if (document.getElementsByTagName("*").length > SCREEN_MAX_ELEMENTS) return;
 
   const pagePath = pathWithoutQuery(window.location.pathname);
-  const key = screenThrottleKey({ kind: input.kind, apiPath: input.apiPath, pagePath, status: input.status });
-  const decision = decideScreenThrottle(throttle, key, Date.now());
-  throttle = decision.state;
-  if (!decision.allowed) return;
+  if (!input.refusalId) {
+    const key = screenThrottleKey({ kind: input.kind, apiPath: input.apiPath, pagePath, status: input.status });
+    const decision = decideScreenThrottle(throttle, key, Date.now());
+    throttle = decision.state;
+    if (!decision.allowed) return;
+  }
 
   refusalInFlight = true;
   try {
@@ -352,6 +358,7 @@ async function captureAndSend(input: CaptureInput): Promise<void> {
         message: input.message,
         method: input.method,
         pagePath,
+        refusalId: input.refusalId ?? null,
         status: input.status,
         width: picture.width,
       }),
@@ -395,7 +402,7 @@ async function onAnswer(request: { path: string; method: string }, response: Res
   } catch {
     // The caller consumed the body first, or it was not readable: the picture still says it.
   }
-  later({ kind, status: response.status, method: request.method, apiPath: request.path, message });
+  later({ kind, status: response.status, method: request.method, apiPath: request.path, message, refusalId: response.headers.get(REFUSAL_ID_HEADER) });
 }
 
 function onFailure(request: { path: string; method: string }, error: unknown, sight: SendSight): void {
