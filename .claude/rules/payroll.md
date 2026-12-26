@@ -78,4 +78,4 @@ The Automated Payroll wizard's rules — Part 1 and Part 2, the held record and 
 - 🔴 **A LEAVER'S FINGERPRINT ID GOES OFF ONLY AFTER HIS LAST PAYROLL IS PUBLISHED** (6 Dec 2026). `getFingerprintAttendanceReport` counts a leaver in a month only while his fingerprint ID is on (`isAttendanceTracked`), and `collectFingerprintCandidates` builds that month's fingerprint deductions from it, so switching the ID off while his last payroll window is unpublished drops his days from that run. A resignation never switches it off and the punch upload never touches it. Recipe: `docs/owner-operations-recipes.md`, "Switch off a leaver's fingerprint ID".
 <!-- module-memory:rules:end -->
 
-**Memory notes (43):** `.claude/module-notes/payroll.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (48):** `.claude/module-notes/payroll.md` — open it before acting on anything this module's notes may cover.
