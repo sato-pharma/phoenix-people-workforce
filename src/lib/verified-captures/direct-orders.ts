@@ -34,10 +34,10 @@ export async function listVerifiedDirectOrderCaptures(
 ): Promise<VerifiedDirectOrderCaptureRow[]> {
   assertVerifiedCapturesAccess(access);
 
-  // Super Admin (this page's only viewer) sees every lane. Ask with no status filter and keep the
-  // two decided-real statuses ourselves, so a future third status cannot silently slip onto the tab.
-  // The gallery never shows how far a capture is from the rep's area, so that is not worked out.
-  const validations = await listDirectOrderPharmacyValidations(access, { areaDistance: false });
+  // Both of this page's readers, the Super Admin and the SFE Manager, see every lane. Ask with no
+  // status filter and keep the two decided-real statuses ourselves, so a future third status cannot
+  // silently slip onto the tab.
+  const validations = await listDirectOrderPharmacyValidations(access, { gallery: true });
   const verified = validations.filter((row) => VERIFIED_STATUSES.includes(row.status));
   if (verified.length === 0) return [];
 
