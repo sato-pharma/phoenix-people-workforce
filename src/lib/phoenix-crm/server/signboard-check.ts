@@ -25,6 +25,7 @@ import {
   signboardReadsCustomerName,
   signboardUnjudged as unjudged,
   signNamesCustomerOnSign,
+  signboardWaitsOnANote,
   stampBandFraction,
   type PhoenixCrmSign,
   type PhoenixCrmSignboardCheck,
@@ -182,6 +183,13 @@ const INSTRUCTIONS =
   "trade it belongs to — \"medical\" for a practice, clinic, hospital, laboratory, radiology or " +
   "pharmacy sign, \"other\" for any other trade (a clothes shop, a grocer, a mobile-phone dealer), " +
   "\"unknown\" when you cannot tell.\n\n" +
+  "For each sign, say in handwritten_note whether it is A NOTE SOMEBODY WROTE BY HAND ON A PIECE OF PAPER: " +
+  "everyday pen or marker handwriting on a sheet, a slip, a card, a notepad leaf or the back of a leaflet, " +
+  "whether a hand holds it up, it is laid or stuck over something, or it is taped to a door. It stays true " +
+  "when the paper carries a printed brand or logo. It is false for everything made to be a sign: anything " +
+  "printed, engraved, painted or cut; a signwriter's calligraphy, on paper too; writing painted or drawn on a " +
+  "board, a plate or a wall; a printed notice, poster, form or prescription with some words filled in by pen, " +
+  "when its heading is printed. When you cannot tell, answer false.\n\n" +
   "\"partial\" and \"unreadable\" are expected answers and are useful ones: a sign you half-read is " +
   "reported as half-read, never as a clear sign carrying only the part you managed. A faded or " +
   "distant board still gets its own entry, with whatever text you have and its legibility.\n\n" +
@@ -232,13 +240,14 @@ const SIGN_SCHEMA = {
   additionalProperties: false,
   properties: {
     box: BOX_SCHEMA,
+    handwritten_note: { type: "boolean" as const },
     kind: { enum: ["medical", "other", "unknown"] as const, type: "string" as const },
     legibility: { enum: ["clear", "partial", "unreadable"] as const, type: "string" as const },
     person_names: { items: { type: "string" as const }, type: ["array", "null"] as const },
     place_names: { items: { type: "string" as const }, type: ["array", "null"] as const },
     text: { type: ["string", "null"] as const },
   },
-  required: ["text", "person_names", "place_names", "box", "legibility", "kind"],
+  required: ["text", "person_names", "place_names", "box", "legibility", "kind", "handwritten_note"],
   type: "object" as const,
 };
 
@@ -330,6 +339,7 @@ function signsFrom(value: unknown): PhoenixCrmSign[] {
       personNames: names(raw.person_names),
       placeNames: names(raw.place_names),
       text: text(raw.text),
+      ...(raw.handwritten_note === true ? { handwrittenNote: true } : {}),
     };
     if (sign.text === null && sign.personNames.length === 0 && sign.placeNames.length === 0 && !sign.box) continue;
     signs.push(sign);
@@ -901,6 +911,8 @@ async function blindRead(input: {
     strongRead,
   };
   if (!input.secondLook || judged.verdict === "match") return remember(judged);
+  // A note written by hand is settled by the whole frame: a crop of it loses the paper and the hand around it.
+  if (signboardWaitsOnANote(judged)) return remember(judged);
 
   const chosen = chooseSignToReadAgain(wide.signs, input.listType);
   // Under two seconds left is not a read, it is a timeout with a model call attached to it.
@@ -919,6 +931,7 @@ async function blindRead(input: {
   // had nothing left to see, and a photograph the wide look had correctly left `unjudged` came back
   // as a flag. The crop REPLACES the sign it was taken from, and the other signs keep their own
   // legibility in the verdict.
+  if (chosen.handwrittenNote) for (const sign of close.signs) sign.handwrittenNote = true;
   const evidence = [...close.signs, ...wide.signs.filter((sign) => sign !== chosen)].slice(0, 8);
   const closer = judgeSignboards({
     croppedFraction: cropped.croppedFraction,
@@ -1071,7 +1084,9 @@ export async function rereadHeldPlaceSignboard(input: {
     secondLook: true,
     turnUpright: true,
   });
-  if (blind.verdict === "match") return blind;
+  // With a note written by hand in the frame, the guided look is never asked: it would be told the name, sent to
+  // the note, and answer from a crop that no longer shows it is one.
+  if (blind.verdict === "match" || blind.signs.some((sign) => sign.handwrittenNote)) return blind;
   const spotted = await spotCheck({ cropped, customerName: input.customerName, listType: input.listType, remaining });
   return spotted ?? blind;
 }

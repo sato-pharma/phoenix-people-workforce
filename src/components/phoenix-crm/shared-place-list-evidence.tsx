@@ -42,6 +42,7 @@ const SIGNBOARD_TEXT: Record<string, string> = {
  */
 const SIGNBOARD_UNJUDGED_TEXT: Record<string, string> = {
   name_unusable: "Nothing on a sign to compare",
+  sign_handwritten: "The name is on a handwritten note",
   not_comparable: "The sign is in another script from the name",
   unconfirmed: "Two readings of the sign disagreed",
   // 🔴 Never "yet": a building's sign is read at its capture, and no night pass reads it again.

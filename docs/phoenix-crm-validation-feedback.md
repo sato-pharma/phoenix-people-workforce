@@ -840,7 +840,18 @@ back wording for the SFE Manager"*.
 - The verdict is `unjudged`, not `no_schedule`, so customers already validated in a building stay validated when its board is replaced by a handwritten one.
 - A board read before this day was never asked the question. It is read once more before it answers for another customer; if that read gets no answer, the old reading stands.
 - Measured before release on real photos: 32 of 32 rep-written pages and every clinic's own handwritten timetable were caught; 3 of 116 other photos were called handwritten when they are not (a whiteboard, a corrected printed table and a filled-in form).
-- Not covered: a slip held up at a clinic's own door (a sign photo), and a photo whose reading was lost, which still saves as it always did.
+- Not covered: a photo whose reading was lost, which still saves as it always did. A slip held up at a clinic's own door is the next section.
+
+### Slips held up at a door (2026-12-27)
+
+- Three customers stood validated on a slip with their name on it, held or stuck up at a door. One was held under another practice's plate. The owner: **"Make slips wait too"**.
+- The sign reader now marks each sign that is a note written by hand on a piece of paper (`handwritten_note`). When only such a note names the customer, the place is saved and held for him at once (`sign_handwritten`). Place checks says "The name is on a handwritten note" and recommends nothing.
+- A real plate in the same photo that names the customer still validates. So do a signwriter's calligraphy on paper, a painted board, and a printed poster or prescription filled in by pen.
+- A note the clinic taped to its own door waits too when it is in everyday handwriting: a photo cannot say whose hand it is.
+- The system never reads such a photo again and never approves it. It also lends nothing to another customer photographed at the same door.
+- A photo the reader says shows no plate at all still asks the rep for a photo of the plate first, and is held on the third try.
+- Measured before release: of 145 real sign photos, 3 were held, all three of them handwritten notes. Four slips read 40 times by the door's two readers validated nobody.
+- Customers already validated keep their validation.
 
 ### Amendment, 2026-11-19 — the SFE Manager recommends, the Super Admin decides
 

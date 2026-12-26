@@ -119,6 +119,10 @@ function signAdvice(sign: SignEvidence, subject: "customer" | "building"): Place
       // a customer's own place only, and 65 buildings had said "read again tonight" for up to a month.
       if (subject === "building") return look("sign_unreadable", "The sign on this building could not be read. Look at the photo yourself.", sign.signText);
       return look("sign_read_again", "The sign could not be read on the first try, and it is read again tonight. Look at the photo yourself.", sign.signText);
+    // 🔴 A NOTE WRITTEN BY HAND NAMES HIM AND WAITS FOR YOU (owner, 27 Dec 2026): a rep can write any name on a
+    // slip and hold it at any door, and a few clinics do put up a note of their own. Only the photo tells them apart.
+    case "sign_handwritten":
+      return look("sign_handwritten", `The name of ${who} is in this photo only on a note written by hand. Look at the photo: the clinic's own note, or one written for the photo?`, sign.signText);
     case "not_comparable":
       return look("sign_other_script", `The sign is written in another script from ${who}'s name, so the system cannot compare them. Compare it with the photo yourself.`, sign.signText);
     case "unconfirmed":

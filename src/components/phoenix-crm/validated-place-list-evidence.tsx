@@ -36,6 +36,7 @@ const SIGNBOARD_TEXT: Record<NonNullable<ValidatedPlaceRow["signboard"]>["verdic
  */
 const SIGNBOARD_UNJUDGED_TEXT: Record<string, string> = {
   name_unusable: "Nothing on a signboard to compare",
+  sign_handwritten: "The name is on a handwritten note",
   unconfirmed: "Two readings of the sign disagreed",
   unreadable: "The signboard could not be read yet",
   unreadable_final: "The signboard could not be read",
