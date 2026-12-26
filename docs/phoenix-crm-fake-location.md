@@ -41,6 +41,10 @@ screen is taken and saved in the admin account.
    were sent to them, without it (`/employee-portals/suspicious`). It has no button and decides nothing.
    Whether the person said a manager was with him, and who, is HR's alone too: a manager's notice and report leave out
    both rows (owner, 26 December 2026).
+   🔴 A manager's copy begins on 26 December 2026. Owner, that day: *"don't show any historical for district managers. Show it to
+   me … starting from today, any usage will appear to them, but before today, only appear to me"*. Asked about the first
+   attempt, he kept his three steps: a manager reads from the second. The visits saved before Phoenix refused them, and ruled
+   out by him, stand below on his page alone, person by person (`server/suspicious-history.ts`).
 
 A refusal from before 26 December has no number and is never counted, because the person had not been warned. Production held
 none on that day.
@@ -183,3 +187,6 @@ visits-by-day count. Asked about the double visits that name a manager, he chose
 figure loses them too. The visit itself stays where it is: attendance,
 deductions, trip evidence and pay read what they read before. The table was created empty. His word that night: the visits go on it
 once the change is live, and out of Phoenix Ranks too. Deleting a row puts the visit back. Rule: `.claude/rules/crm-kpis.md`.
+
+Later that day he said it again for the 73 found by the audit (AI-0029 57, B-139 10, B-136 4, B-108 2): the same point back on
+another day, one point that never moved at about 100 m, or an error of exactly 1 m in a long number. The list then held 1,173.

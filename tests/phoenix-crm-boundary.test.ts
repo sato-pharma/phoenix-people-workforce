@@ -1563,6 +1563,18 @@ function runMigrationTests() {
     }
   }
 
+  // The visits the owner ruled out of the KPIs (26 Dec 2026): the list was created with the KPI doors, in a migration that
+  // is not this module's, so it is held here to the same lock. The Suspicious page's history reads it, for him alone.
+  const leftOut = readFileSync("supabase/migrations/20261226034244_visits_left_out_of_the_kpis.sql", "utf8");
+  for (const statement of [
+    "create table if not exists public.phoenix_crm_visits_left_out (",
+    "alter table public.phoenix_crm_visits_left_out enable row level security;",
+    "revoke all on table public.phoenix_crm_visits_left_out from public, anon, authenticated;",
+  ]) {
+    assert.ok(leftOut.includes(statement), `the list of ruled-out visits is locked to the service role — missing: ${statement}`);
+  }
+  allTables.push("phoenix_crm_visits_left_out");
+
   // The photo bucket: private, JPEG only, 2 MB; a re-run makes it private again.
   assert.match(
     sql,
