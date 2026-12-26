@@ -5,7 +5,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 13948 | `028f1b8e5fd1af65` |
+| `CLAUDE.md` | 14459 | `766e5e373b1164c3` |
 | `docs/standing-rules-account.md` | 31685 | `557b7d211e76032f` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
@@ -101,8 +101,6 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/external-drive-backup/mem-look.ps1` | 1215 | `683a2df6b8d5bfec` |
 | `scripts/external-drive-backup/mem-now.ps1` | 2631 | `7925da4c9cc09fae` |
 | `scripts/external-drive-backup/mk-watch3.mjs` | 739 | `11752deb8532345d` |
-| `scripts/external-drive-backup/move-26-dec/clean.mjs` | 5367 | `95fa5746b84a70c6` |
-| `scripts/external-drive-backup/move-26-dec/move.mjs` | 6319 | `d8b702b9b10d4dea` |
 | `scripts/external-drive-backup/prio.ps1` | 900 | `1baea51e625925c7` |
 | `scripts/external-drive-backup/rebuild.mjs` | 3142 | `67ef6b6c3e8dc019` |
 | `scripts/external-drive-backup/rec-alive.ps1` | 457 | `9bbde4c47e521d80` |
@@ -176,12 +174,17 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
 | `scripts/false-location-audit/shared-accounts/at-home.mjs` | 2068 | `821984f28010d666` |
 | `scripts/false-location-audit/shared-accounts/beside.mjs` | 2001 | `293b7fa6f02937cb` |
+| `scripts/false-location-audit/shared-accounts/days.mjs` | 1662 | `146f0541255a9e55` |
 | `scripts/false-location-audit/shared-accounts/family.mjs` | 1832 | `6ef2b4c6a02260d4` |
+| `scripts/false-location-audit/shared-accounts/handset.mjs` | 3142 | `d2692caf8b6fe93b` |
 | `scripts/false-location-audit/shared-accounts/minor.mjs` | 1970 | `ebe98cf7f06630c4` |
 | `scripts/false-location-audit/shared-accounts/one-pair.mjs` | 2939 | `0b741c2af5dda7dd` |
+| `scripts/false-location-audit/shared-accounts/other-dev.mjs` | 1805 | `4502789746adf46e` |
 | `scripts/false-location-audit/shared-accounts/pair-sheet.mjs` | 4310 | `f26bd0073cc5fa43` |
 | `scripts/false-location-audit/shared-accounts/pairs.mjs` | 4804 | `45db4afa2991746a` |
 | `scripts/false-location-audit/shared-accounts/paths.mjs` | 848 | `08a3fb4c22335190` |
+| `scripts/false-location-audit/shared-accounts/shape.mjs` | 2447 | `e0e0f6592a9b445b` |
+| `scripts/false-location-audit/shared-accounts/trip.mjs` | 2673 | `ac9edb4a82b21b83` |
 | `scripts/false-location-audit/shared-accounts/two-lines.mjs` | 3638 | `5b3c681eea6b7c74` |
 | `scripts/false-location-audit/shared-accounts/two-places.mjs` | 3059 | `64ee92e96da85848` |
 | `scripts/false-location-audit/shared-accounts/web-log.mjs` | 2215 | `ca693a9ff19b8305` |
@@ -423,6 +426,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/tests/archive/test-sweep-reuse.mjs` | 6854 | `37e12dc70f3529a4` |
 | `scripts/tests/archive/test-verify.mjs` | 5585 | `e16c151eb7ce39c1` |
 | `scripts/tests/archive/window-racer.mjs` | 1897 | `30f7bb33449b0110` |
+| `scripts/usb-find.mjs` | 4055 | `de414a4e45ea5845` |
+| `scripts/usb-template-samples.mjs` | 10293 | `7d63d5fcd43266c1` |
 | `scripts/validation-audit/an.mjs` | 3094 | `4c0b835321df659c` |
 | `scripts/validation-audit/board-fill-compare.mjs` | 1561 | `899a63a610f2ed0e` |
 | `scripts/validation-audit/board-strip.mjs` | 1898 | `96d146f6bcbb5335` |

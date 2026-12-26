@@ -126,6 +126,10 @@ confirm paths with `git worktree list` — another session can switch branches u
 - **Keep `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=true`** (`settings.json` `env` AND a Windows user variable); never
   blame usage for an empty box (memory note `the-turn-box-took-the-ghost-text`).
 
+- 🥇 **HIS OLD FILES AND TEMPLATES ARE ON THE USB DRIVE, WHICH IS UNPLUGGED** (26 Dec 2026, his word) — a file or template he needs is not here? BEFORE making it
+  again, downloading it or calling it lost: `node ~/.claude/scripts/usb-find.mjs <words>` (Arabic and English; works unplugged). Found = tell him “وصّل الـUSB” and name the file;
+  he plugs it in. A sample of every template: `F:\Template Samples`. Drive in = `--refresh` first. Note `laptop-files-moved-to-the-usb-drive-2026-12-26`.
+
 ## Compact Instructions
 
 The summary format (four headings, WITHDRAWN lines) reaches every compaction from a PreCompact hook since 19 Dec 2026:
