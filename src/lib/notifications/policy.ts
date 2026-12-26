@@ -280,6 +280,9 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // The same refusal, to the managers above (owner, 26 Dec 2026): the direct manager from the second try, the National
   // Sales Manager from the third. Never by email.
   "phoenix_crm.suspicious_visit": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  // Several saves of one person say together that a position is false (owner, 26 Dec 2026: "enhance detecting"): to the
+  // Super Admin alone, once a pattern, never by email.
+  "phoenix_crm.location_pattern": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
   // The FIRST visit a rep ever submits on Phoenix CRM (owner, 2026-10-03): his district manager, his
   // national sales manager and the SFE Manager, by email — with the owner on the BCC, which
   // `sendPhoenixEmail` adds to every email the system sends. One per rep, ever; nothing to decide.

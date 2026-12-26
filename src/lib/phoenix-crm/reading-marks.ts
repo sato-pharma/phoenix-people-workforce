@@ -11,9 +11,12 @@
  *   GPS Emulator 3.01            BOTH coordinates are 32-bit figures; a browser's own are 64-bit
  *   Fake GPS Location Professional 1.93   one single point over many readings, about 100 m up, while it says it moves
  *
- * 🔴 THE REST ARE NOT A SIGN. They give what a phone lying on a desk may also say, and nobody has measured that yet:
- * GeoJoystick, Mock Location, Fake GPS Location (Lexa), GPS JoyStick, Fly GPS and Mock Locations
- * (docs/phoenix-crm-fake-location.md holds the table). Their figures are stored beside every visit
+ * Since the evening of 26 Dec 2026 more are, some twenty in all: by name where an app's own code fixes its figures, and by one
+ * sign that names none, a point that never moves beside figures nobody measured (`isMadeUp`). The table of apps is in
+ * docs/phoenix-crm-fake-location.md, "The apps of his list".
+ *
+ * 🔴 THE REST ARE NOT A SIGN. Fake GPS Location (Lexa), GPS JoyStick, Location Joystick and Mock Locations move their point a
+ * little, as a phone does. Their figures are stored beside every visit
  * (`phoenix_crm_visit_capture_provenance.reading_marks`) so that honest phones can be counted first, and the next
  * sign written on the count. Never on a guess.
  *

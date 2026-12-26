@@ -139,6 +139,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     far_visit_stuck: UNTIL_OPENED,
     focus_list_waiting: LEAVES,
     grade_request_waiting: LIST_REQUEST,
+    location_pattern: UNTIL_OPENED,
     manager_list_removal_waiting: LEAVES,
     manager_plan_conflict_waiting: UNTIL_OPENED,
     manager_plan_edit_reopened: UNTIL_OPENED,

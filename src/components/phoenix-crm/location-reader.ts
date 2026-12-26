@@ -9,6 +9,7 @@
  * or allowed to throw: a rep's save must never be lost because this had a bad day (Golden Rule #1).
  */
 
+import { deviceInstallId } from "@/lib/phoenix-crm/device-install";
 import { probeLocationReader, type LocationReaderAnswer } from "@/lib/phoenix-crm/location-reader-probe";
 import { KEPT_RAW_READINGS, marksForPoint, rawReadingOf, type RawReading, type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 
@@ -33,8 +34,15 @@ export function noteReading(position: unknown): void {
   }
 }
 
-/** The two keys every capture body carries, under the names `parseCapturedFix` reads. */
-export function locationReaderPayload(): LocationReaderAnswer {
+/**
+ * What every capture body carries beside its coordinates: the answer under the names `parseCapturedFix` reads, and which
+ * browser install sent it (device-install.ts), which until 26 Dec 2026 only the visit form said.
+ */
+export function locationReaderPayload(): LocationReaderAnswer & { deviceInstallId: string | null } {
+  return { ...readerAnswer(), deviceInstallId: deviceInstallId() };
+}
+
+function readerAnswer(): LocationReaderAnswer {
   try {
     if (typeof window === "undefined") return { readerReplaced: null, readerFindings: [] };
     const scope = window as unknown as Record<string, unknown>;

@@ -25,8 +25,9 @@
  *     a patched build could of course lie about either. That is why neither refuses anything and why
  *     neither is ever the only evidence: the fix's own coordinates, its accuracy and the server's
  *     receipt are all on the visit already.
- *   · `app_revision` and `user_agent` are read on the SERVER, from the running build and from the
- *     request's own headers, so a patched client cannot report them falsely at all.
+ *   · `app_revision`, `user_agent` and `network_address` are read on the SERVER, from the running build and from the
+ *     request's own headers, so a patched client cannot report them falsely at all. The address is what lets two visits
+ *     far apart be seen to come from one home line (server/location-patterns.ts).
  *
  * 🔴 NOT A DEVICE SCAN. No package list, no APK inspection, no handset serial — the owner forbids a
  * package or APK scan by name. An install id is a random value a browser keeps in its own storage and
@@ -37,6 +38,7 @@ import { headers } from "next/headers";
 
 import { getDeployRevision } from "@/lib/observability/deploy-identity";
 import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { clientAddress } from "@/lib/security/client-address";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export type CaptureProvenanceInput = {
@@ -90,6 +92,15 @@ export async function requestUserAgent(): Promise<string | null> {
   }
 }
 
+/** The internet address the request came from, as the edge saw it, or null. Never throws, for the same reason. */
+export async function requestAddress(): Promise<string | null> {
+  try {
+    return clientAddress({ headers: await headers() });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Files one visit's capture provenance. Answers nothing, and swallows everything it can produce.
  *
@@ -113,6 +124,7 @@ export async function recordCaptureProvenance(input: CaptureProvenanceInput): Pr
           device_install_id: input.deviceInstallId,
           app_revision: getDeployRevision(),
           user_agent: await requestUserAgent(),
+          network_address: await requestAddress(),
           reading_marks: input.readingMarks,
           is_test: input.isTest,
         },

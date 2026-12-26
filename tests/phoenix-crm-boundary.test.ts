@@ -1319,6 +1319,15 @@ const LATER_MIGRATIONS = [
   // The days on a clinic's own sign are fixed (owner, 25 Dec 2026): one new column on phoenix_crm_places, one NEW
   // function, phoenix_crm_set_sign_timings, and one trigger on that table. It replaces nothing.
   "supabase/migrations/20261225185401_phoenix_crm_sign_days_are_fixed.sql",
+  // What several saves of one person say together (owner, 26 Dec 2026: "enhance detecting"): one NEW table,
+  // phoenix_crm_location_patterns, one nullable column on three tables, and one NEW read-only function,
+  // phoenix_crm_find_location_patterns. The second file is that function's last replacer and adds one more read-only
+  // one, phoenix_crm_is_home_line. Neither writes a row or replaces anything save_visit depends on.
+  "supabase/migrations/20261226143145_phoenix_crm_location_patterns.sql",
+  "supabase/migrations/20261226144639_phoenix_crm_location_patterns_held_saves.sql",
+  // The length of a phone's own number (owner, 26 Dec 2026): three NEW read-only functions, three more names in that table's
+  // CHECK, and the last replacer of phoenix_crm_find_location_patterns. It writes no row and touches nothing save_visit reads.
+  "supabase/migrations/20261226184317_phoenix_crm_long_points.sql",
 ];
 
 /**

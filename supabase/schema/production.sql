@@ -12454,7 +12454,9 @@ with v as materialized (
     c.network_address as ip,
     -- Kept on the phone without signal, or read a while before the press: it arrives from wherever the phone is by then.
     coalesce(c.queued_seconds, 0) > 120 or coalesce(c.fix_age_seconds, 0) > 120 as read_earlier,
-    greatest(length(split_part(x.lat::text, '.', 2)), length(split_part(x.lon::text, '.', 2))) > 8 as long_number
+    greatest(length(split_part(x.lat::text, '.', 2)), length(split_part(x.lon::text, '.', 2))) > 8 as long_number,
+    public.phoenix_crm_is_long_point(x.lat, x.lon) or public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision) as finer, c.reading_marks as marks,
+    exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id) as left_out
   from public.phoenix_crm_visits x
   left join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
   where not x.is_test
@@ -12535,6 +12537,23 @@ styles as (
   where v.phone is not null and v.a < 100 and v.ua !~* '(iphone|ipad|macintosh|hmscore|huawei)'
   group by 1, 2
 ),
+-- ── long_points ──────────────────────────────────────────────────────────────────────────────────────────────────
+-- What the door cannot refuse: a phone with no ordinary save of its own to be compared with. When many people's phones write
+-- so at once, a browser or Google changed something, and it is nobody's news.
+long_points as (
+  select v.p, count(*) as n, count(distinct v.d) as days, min(v.t) as first_at, max(v.t) as last_at, count(distinct v.phone) as phones
+  from v
+  where v.finer and v.a < 1000 and not v.left_out and public.phoenix_crm_is_android_chrome(v.ua)
+  group by v.p having count(*) >= 3
+),
+-- ── still_readings ───────────────────────────────────────────────────────────────────────────────────────────────
+-- Ten readings or more in one press, and every one the same point. The lowest of 379 honest presses gave three.
+still_readings as (
+  select v.p, count(*) as n, count(distinct v.d) as days, min(v.t) as first_at, max(v.t) as last_at, max((v.marks->>'readings')::numeric) as readings
+  from v
+  where v.a < 50 and not v.left_out and (v.marks->>'points')::numeric = 1 and (v.marks->>'readings')::numeric >= 10
+  group by v.p having count(*) >= 2
+),
 -- ── one_phone_two_people ──────────────────────────────────────────────────────────────────────────────────────────
 -- A rep's own visits only: a manager may log his own visit on the phone of the rep he is out with.
 shared_phone as materialized (
@@ -12570,6 +12589,12 @@ union all
 select s.p, 'two_number_styles', '', sum(s.long_ones)::integer, max(s.long_days)::integer, min(s.first_long), max(s.last_long),
   jsonb_build_object('ordinary', sum(s.short_ones), 'whole_errors', sum(s.whole_ones))
 from styles s where s.long_ones >= 5 and s.short_ones >= 1 and s.whole_ones >= 0.7 * s.long_ones group by s.p
+union all
+select l.p, 'long_points', '', l.n::integer, l.days::integer, l.first_at, l.last_at, jsonb_build_object('phones', l.phones)
+from long_points l where (select f.other_people from public.phoenix_crm_long_point_facts(null, l.p, p_to) f) < 8
+union all
+select r.p, 'still_readings', '', r.n::integer, r.days::integer, r.first_at, r.last_at, jsonb_build_object('readings', r.readings)
+from still_readings r
 union all
 select r.p, 'one_phone_two_people', r.owner, sum(r.n)::integer, sum(r.days)::integer, min(r.first_at), max(r.last_at),
   jsonb_build_object('phones', count(*))
@@ -13575,6 +13600,32 @@ $$;
 ALTER FUNCTION public.phoenix_crm_ireports360_conversion_page(p_after uuid, p_limit integer) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_is_android_chrome(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_is_android_chrome(p_user_agent text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(p_user_agent ~ '(Android|X11; Linux)' and p_user_agent ~ 'Chrome/' and p_user_agent !~* '(HMSCore|Huawei|Harmony)', false)
+$$;
+
+ALTER FUNCTION public.phoenix_crm_is_android_chrome(p_user_agent text) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_is_fine_error(double precision); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(abs(p_error - round(p_error::numeric, 3)::double precision) > p_error * 1.2e-7, false)
+$$;
+
+ALTER FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_is_home_line(text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -13606,6 +13657,19 @@ ALTER FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_a
 --
 
 COMMENT ON FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone) IS 'Whether an internet address is the home line this person signs in from at night, shared with at most one more. Reads only.';
+
+--
+-- Name: phoenix_crm_is_long_point(double precision, double precision); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_is_long_point(p_lat double precision, p_lon double precision) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(greatest(abs(p_lat - round(p_lat::numeric, 7)::double precision), abs(p_lon - round(p_lon::numeric, 7)::double precision)) > 1e-10, false)
+$$;
+
+ALTER FUNCTION public.phoenix_crm_is_long_point(p_lat double precision, p_lon double precision) OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_is_super_admin(text); Type: FUNCTION; Schema: public; Owner: postgres
@@ -13948,6 +14012,51 @@ end;
 $$;
 
 ALTER FUNCTION public.phoenix_crm_load_list_customers(p jsonb) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_long_point_facts(text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_long_point_facts(p_install text, p_hr_id text, p_at timestamp with time zone DEFAULT now()) RETURNS TABLE(ordinary_saves integer, other_people integer)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+with other_saves as (
+  select upper(x.entered_by_hr_id) as p
+  from public.phoenix_crm_visits x
+  join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
+  where x.visit_date >= ((p_at - interval '3 days') at time zone 'Africa/Cairo')::date
+    and x.captured_at >= p_at - interval '3 days' and x.captured_at < p_at
+    and not x.is_test and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null
+    and x.accuracy_meters < 1000
+    and (public.phoenix_crm_is_long_point(x.lat, x.lon) or public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision))
+    and public.phoenix_crm_is_android_chrome(c.user_agent)
+    and not exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id)
+  union
+  -- Refused for this and for nothing else. One an app's own figures gave away says nothing about anybody's phone.
+  select upper(r.rep_hr_id)
+  from public.phoenix_crm_refused_readings r
+  where r.reason = 'fake_location' and not r.is_test and r.fake_signs = array['long_android_point']
+    and r.refused_at >= p_at - interval '3 days' and r.refused_at < p_at
+)
+select
+  (select count(*)::integer
+   from public.phoenix_crm_visit_capture_provenance c
+   join public.phoenix_crm_visits x on x.id = c.visit_id
+   where c.device_install_id = p_install and not c.is_test and x.lat is not null and x.accuracy_meters < 1000
+     and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null
+     and public.phoenix_crm_is_android_chrome(c.user_agent) and not public.phoenix_crm_is_long_point(x.lat, x.lon)
+     and not public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision)),
+  (select count(*)::integer from other_saves o where o.p <> upper(p_hr_id))
+$$;
+
+ALTER FUNCTION public.phoenix_crm_long_point_facts(p_install text, p_hr_id text, p_at timestamp with time zone) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_long_point_facts(p_install text, p_hr_id text, p_at timestamp with time zone); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_long_point_facts(p_install text, p_hr_id text, p_at timestamp with time zone) IS 'How many ordinary positions this phone has saved, and how many other people sent one written more finely than Android does, from Chrome on Android, in the last three days. Reads only.';
 
 --
 -- Name: phoenix_crm_manager_plan_transition(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -75318,7 +75427,7 @@ CREATE TABLE public.phoenix_crm_location_patterns (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT phoenix_crm_location_patterns_other_check CHECK (((pattern = 'one_phone_two_people'::text) = (other_hr_id <> ''::text))),
-    CONSTRAINT phoenix_crm_location_patterns_pattern_check CHECK ((pattern = ANY (ARRAY['home_line'::text, 'held_point'::text, 'two_number_styles'::text, 'one_phone_two_people'::text])))
+    CONSTRAINT phoenix_crm_location_patterns_pattern_check CHECK ((pattern = ANY (ARRAY['home_line'::text, 'held_point'::text, 'two_number_styles'::text, 'one_phone_two_people'::text, 'long_points'::text, 'still_readings'::text])))
 );
 
 ALTER TABLE public.phoenix_crm_location_patterns OWNER TO postgres;
@@ -114973,11 +115082,32 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_ireports360_conversion_page(p_after uu
 GRANT ALL ON FUNCTION public.phoenix_crm_ireports360_conversion_page(p_after uuid, p_limit integer) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_is_android_chrome(p_user_agent text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_is_android_chrome(p_user_agent text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_is_android_chrome(p_user_agent text) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_is_fine_error(p_error double precision); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_is_long_point(p_lat double precision, p_lon double precision); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_is_long_point(p_lat double precision, p_lon double precision) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_is_long_point(p_lat double precision, p_lon double precision) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_is_super_admin(p_hr_id text); Type: ACL; Schema: public; Owner: postgres
@@ -115006,6 +115136,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_list_requests_with_rep_guard() TO servi
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_load_list_customers(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_load_list_customers(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_long_point_facts(p_install text, p_hr_id text, p_at timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_long_point_facts(p_install text, p_hr_id text, p_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_long_point_facts(p_install text, p_hr_id text, p_at timestamp with time zone) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_manager_plan_transition(p jsonb); Type: ACL; Schema: public; Owner: postgres
