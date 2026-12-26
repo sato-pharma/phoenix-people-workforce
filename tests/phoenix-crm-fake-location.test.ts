@@ -192,7 +192,7 @@ async function runRefusal(): Promise<void> {
     senderHrId: REP,
     isTest: false,
     customerId: "c-1",
-    visit: { kind: "single", companionHrIds: [], products: ["Product A"], comment: "A word" },
+    visit: { kind: "double", companionHrIds: ["DM-0007"], products: ["Product A"], comment: "A word" },
   });
 
   const honest = world();
@@ -279,6 +279,8 @@ async function runRefusal(): Promise<void> {
   assert.match(second.said, /دي تاني محاولة/);
   const third = await press(10, "c-3");
   assert.deepEqual(third.to, ["SA-0001", "DM-0007", "NS-0003"], "🔴 the third to the National Sales Manager as well");
+  const told2 = second.events.map((event) => [String(event.employee_hr_id), /Said to be with/.test(JSON.stringify(event))]);
+  assert.deepEqual(told2, [["SA-0001", true], ["DM-0007", false]], "🔴 and only HR's copy says who he said was with him");
   assert.match(third.said, /دي المحاولة رقم 3[^]*مدير المبيعات القومي[^]*Suspicious/);
   for (const body of [...second.mail, ...third.mail]) assert.doesNotMatch(body, /dm-0007@|ns-0003@|mr-0412@|sf-0001@/i, "🔴 and never by email to anybody but HR");
   assert.deepEqual(told.tables.phoenix_crm_refused_readings!.map((row) => [row.fake_attempt, row.fake_told_hr_ids]), [[1, []], [2, ["DM-0007"]], [3, ["DM-0007", "NS-0003"]]]);
@@ -296,6 +298,9 @@ async function runRefusal(): Promise<void> {
     const manager = await loadSuspiciousVisits(as("DM-0007"));
     assert.deepEqual(manager.map((row) => row.attemptNumber), [3, 2], "🔴 a manager never reads the first try, as the rep was told");
     assert.ok(manager.every((row) => row.screens === null), "🔴 and never the picture, which is in the admin account alone");
+    const saysWhoWasWithHim = (rows: typeof hr) => rows.map((row) => row.details.some((detail) => ["Visit type", "Said to be with"].includes(detail.label)));
+    assert.deepEqual([saysWhoWasWithHim(hr), saysWhoWasWithHim(manager)], [[true, true, true], [false, false]], "🔴 nor who he said was with him, which only HR reads");
+    assert.ok(manager[0]!.details.some((detail) => detail.label === "Products"), "while every other detail is there");
     assert.deepEqual((await loadSuspiciousVisits(as("NS-0003"))).map((row) => row.attemptNumber), [3]);
     await assert.rejects(() => loadSuspiciousVisits(as(REP)), /Not found/, "a rep has no such page");
   });
@@ -353,6 +358,7 @@ function runWords(): void {
   // 🔴 It promises only what happens: a rep with no manager above is never told that one will read it.
   assert.doesNotMatch(said({ direct: false, national: false, attempt: 3 }), /مدير|Suspicious/);
   assert.doesNotMatch(said({ national: false, attempt: 3 }), /القومي/);
+  assert.doesNotMatch(said({ attempt: null }), /مدير|Suspicious|مرة تانية/, "🔴 and a try that could not be counted promises nothing about the next one");
   assert.match(said({ signs: ["zero_accuracy"] }), /^Fake location app\n/, "an app the signs do not name is not given one");
   assert.match(said({ signs: ["reader_replaced"] }), /^Browser add-on that changes the location\n/);
   assert.match(said({ subjectKind: "place" }), /المكان ده اتمنع ومتسجلش/);
@@ -390,13 +396,17 @@ function runNotice(): void {
     companions: [], products: ["Product A"], comment: "A word", at: "25 Dec 2026, 1:00 PM", ...DOOR, accuracyMeters: 3.9000000953674316, marks: FAKE_TRAVELER, metresFromPlace: 0,
     phone: "Android phone, Chrome 143", lastOrdinary: { at: "25 Dec 2026, 12:00 PM", minutesBefore: 60, metresAway: 43_700, lat: 30.1, lon: 31.1 }, attempt: "Second attempt", app: "FakeTraveler", toldManagers: ["Test Manager"], reasons: [FAKE_LOCATION_SIGN_TEXT.app_fake_traveler],
   };
-  const notice = fakeLocationNotice(facts);
+  const notice = fakeLocationNotice(facts, "hr");
   for (const said of ["Test Rep", "Doctor One (PM)", "Test Manager", "1:00 PM", "FakeTraveler", "43.7 km away", "Second attempt", "Claimed error 3.9 m", "Android phone, Chrome 143", "Product A", "A word", "https://www.google.com/maps?q=30.4656269,30.9314259"]) {
     assert.ok(notice.message.includes(said), `all details means this one too: ${said}`);
   }
+  // 🔴 Who he said was with him is HR's alone (owner, 26 Dec 2026).
+  const double = { ...facts, visitKind: "double", companions: ["Test Manager"] };
+  assert.ok(["Visit type: Double", "Said to be with: Test Manager"].every((line) => fakeLocationNotice(double, "hr").message.includes(line)));
+  assert.doesNotMatch(fakeLocationNotice(double, "manager").message, /Visit type|Double|Said to be with/, "a manager's notice never says a manager was on the visit");
   assert.equal(marksInWords(FAKE_TRAVELER), "Altitude 3 m, heading 1°, speed 0.01 m/s. 12 readings in a minute, all the same point.");
   assert.equal(marksInWords(null), null, "an older page says nothing, and nothing is printed");
-  const bare = fakeLocationNotice({ ...facts, manager: null, lastOrdinary: null, attempt: null, app: null, marks: null, phone: null, comment: null });
+  const bare = fakeLocationNotice({ ...facts, manager: null, lastOrdinary: null, attempt: null, app: null, marks: null, phone: null, comment: null }, "hr");
   assert.doesNotMatch(bare.message, /null|undefined|NaN/, "a fact that could not be read is left out");
   assert.equal(parseRefusedReason("fake_location"), "fake_location");
   assert.match(refusalSentence({ subjectKind: "visit", reason: "fake_location", accuracyMeters: 0, photoAccuracyMeters: null, maxAccuracyMeters: null, blockedPermission: null, fakeReasons: [FAKE_LOCATION_SIGN_TEXT.zero_accuracy] }), /fake location.*exactly 0 metres/);

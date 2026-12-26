@@ -63,14 +63,13 @@ const SAID_OF = {
 export function fakeLocationRefusalText(input: {
   subjectKind: "visit" | "place";
   signs: readonly FakeLocationSign[];
-  /** Which try this is. Null when the count could not be read: he is then told what the first try is told. */
+  /** Which try this is. Null when the count could not be read: he is told it went to HR, and nothing about a next try. */
   attempt: number | null;
   direct: boolean;
   /** A National Sales Manager who is not already the direct manager. */
   national: boolean;
 }): string {
   const said = SAID_OF[input.subjectKind];
-  const attempt = input.attempt ?? 1;
   const app = fakeAppName(input.signs);
   const addOn = !app && input.signs.includes("reader_replaced");
   const title = app ? `Fake location app: ${app}` : addOn ? "Browser add-on that changes the location" : "Fake location app";
@@ -81,14 +80,14 @@ export function fakeLocationRefusalText(input: {
   const report = latin("Suspicious");
 
   let told: string;
-  if (!input.direct) {
+  if (!input.direct || input.attempt === null) {
     told = `${said.went} ${hr}.`;
-  } else if (attempt === 1) {
+  } else if (input.attempt === 1) {
     told = `${said.went} ${hr} بس. لو حاولت مرة تانية، ${said.goes} ${manager}.`;
-  } else if (attempt === 2) {
+  } else if (input.attempt === 2) {
     told = `دي تاني محاولة. ${said.went} ${manager}. لو حاولت مرة تالتة، ${input.national ? `${said.goes} كمان لمدير المبيعات القومي، و` : ""}${said.willBeRecorded} ${report} ${said.all}.`;
   } else {
-    told = `دي المحاولة رقم ${attempt}. ${said.went} ${manager}${input.national ? " ومدير المبيعات القومي" : ""}، ${said.recorded} ${report} ${said.all}.`;
+    told = `دي المحاولة رقم ${input.attempt}. ${said.went} ${manager}${input.national ? " ومدير المبيعات القومي" : ""}، ${said.recorded} ${report} ${said.all}.`;
   }
   return [title, `${said.blocked}، ${why}.`, told, `اقفل ${addOn ? "الإضافة دي" : "التطبيق ده"} ${said.again}`].join("\n");
 }

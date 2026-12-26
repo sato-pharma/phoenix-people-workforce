@@ -104,11 +104,12 @@ export function buildVisitReportDashboard(input: {
   // report disagreed with every KPI screen. Every row is still LISTED, and the panels below still describe every
   // visit recorded; the tiles are worked out from the counting rows, and "Visits" names what is held back.
   const counting = rows.filter((row) => !row.kpiHoldBack);
-  const heldBack = (reason: "approval" | "validation" | "refused") => rows.filter((row) => row.kpiHoldBack === reason).length;
+  const heldBack = (reason: "approval" | "validation" | "refused" | "left_out") => rows.filter((row) => row.kpiHoldBack === reason).length;
   const heldCounts: Array<[number, string]> = [
     [heldBack("approval"), "waiting for approval"],
     [heldBack("validation"), "waiting for customer validation"],
     [heldBack("refused"), "refused"],
+    [heldBack("left_out"), "left out of the KPIs"],
   ];
   const held = heldCounts.filter(([count]) => count > 0).map(([count, words]) => `${count} ${words}`);
   const countingDays = held.length === 0 ? days : visitReportDays(counting);

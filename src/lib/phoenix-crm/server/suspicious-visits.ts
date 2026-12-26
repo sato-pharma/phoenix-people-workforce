@@ -8,7 +8,8 @@
  * goes to HR alone, the second to the direct manager too, the third to the National Sales Manager too. HR reads them all.
  * It is asked of the database, never filtered out of a page. The SFE Manager is not one of the three he named.
  *
- * 🔴 The picture of his screen is HR's alone (his word: "saved in the admin account"). A manager's copy never reads it.
+ * 🔴 The picture of his screen is HR's alone (his word: "saved in the admin account"), and so is who he said was with him
+ * (`HR_ONLY_DETAILS`). A manager's copy never reads either.
  *
  * Nothing here acts: no button, no decision, no write.
  */
@@ -16,6 +17,7 @@
 import type { CaseMap } from "@/lib/crm-integrity/integrity-case-map";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { notFoundError } from "@/lib/http/api-errors";
+import { HR_ONLY_DETAILS } from "@/lib/phoenix-crm/fake-location-notice";
 import { parseFakeLocationSigns } from "@/lib/phoenix-crm/fake-location-rules";
 import { savedPlaceForTry, tryPointOf, type TryPoint } from "@/lib/phoenix-crm/refused-readings-rules";
 import { heldManagerSeats, personKey, territoryName } from "@/lib/phoenix-crm/scope";
@@ -63,11 +65,11 @@ export function canReadSuspiciousVisits(viewer: PhoenixCrmViewer): boolean {
   return viewer.isSuperAdmin || heldManagerSeats(viewer.org, viewer.hrId).length > 0;
 }
 
-function detailsOf(value: unknown): SuspiciousVisit["details"] {
+function detailsOf(value: unknown, forHr: boolean): SuspiciousVisit["details"] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((entry): entry is { label: string; value: string } => typeof entry?.label === "string" && typeof entry?.value === "string")
-    .filter((entry) => !SAID_ELSEWHERE.has(entry.label))
+    .filter((entry) => !SAID_ELSEWHERE.has(entry.label) && (forHr || !HR_ONLY_DETAILS.has(entry.label)))
     .map((entry) => ({ label: entry.label, value: entry.value }));
 }
 
@@ -115,12 +117,12 @@ export async function loadSuspiciousVisits(viewer: PhoenixCrmViewer): Promise<Su
       attempt: attempt === null ? null : attemptInWords(attempt),
       attemptNumber: attempt,
       // The name as it stood when it was blocked: a customer dropped since then is still the one he tried to log.
-      customer: saidIn(row.fake_details, "Customer") ?? "A new customer",
+      customer: saidIn(row.fake_details, "Customer") ?? (customerId ? "Name not read" : "A new customer"),
       at: cairoDateTime12h(String(row.refused_at)),
       app: fakeAppName(signs) ?? "Not known",
       why: signs.map((sign) => FAKE_LOCATION_SIGN_TEXT[sign]).join(" "),
       told: ["HR", ...toldOf(row).map((hrId) => nameOf(names, hrId)).filter((name) => name !== "")],
-      details: detailsOf(row.fake_details),
+      details: detailsOf(row.fake_details, viewer.isSuperAdmin),
       photoPath: storedPhotoPath(row.photo_path),
       screens: screens ? (screens.get(String(row.id)) ?? []).map((screen) => ({ id: screen.id, at: cairoDateTime12h(screen.at) })) : null,
       tryPoint,

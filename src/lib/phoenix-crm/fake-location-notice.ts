@@ -42,6 +42,12 @@ export type FakeLocationFacts = {
 
 export type FakeLocationNotice = { title: string; summary: string; message: string; rows: Array<{ label: string; value: string }> };
 
+/**
+ * 🔴 WHO THE PERSON SAID WAS WITH HIM IS HR'S ALONE (owner, 26 Dec 2026: only the Super Admin sees whether the rep said a
+ * manager was with him). A manager's notice and a manager's copy of the Suspicious report never carry these two rows.
+ */
+export const HR_ONLY_DETAILS: ReadonlySet<string> = new Set(["Visit type", "Said to be with"]);
+
 const VISIT_KINDS: Record<string, string> = { single: "Single", double: "Double", chain: "Chain", product_manager: "With a product manager" };
 
 export function metresInWords(metres: number): string {
@@ -82,11 +88,12 @@ export function phoneInWords(userAgent: string | null): string | null {
   return `${device}, ${browser}${version ? ` ${version}` : ""}`;
 }
 
-export function fakeLocationNotice(facts: FakeLocationFacts): FakeLocationNotice {
+export function fakeLocationNotice(facts: FakeLocationFacts, reader: "hr" | "manager"): FakeLocationNotice {
   const what = facts.subjectKind === "place" ? "validation" : "visit";
   const customer = facts.customer ?? "a new customer";
   const rows: FakeLocationNotice["rows"] = [{ label: "Who", value: `${facts.person}, ${facts.territory}` }];
   const add = (label: string, value: string | null) => {
+    if (reader === "manager" && HR_ONLY_DETAILS.has(label)) return;
     if (value) rows.push({ label, value });
   };
   add("Attempt", facts.attempt);

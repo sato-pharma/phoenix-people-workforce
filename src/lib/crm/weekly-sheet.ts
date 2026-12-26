@@ -126,6 +126,8 @@ async function readVisits(seatIds: string[], worlds: boolean[], from: string, to
           .from("phoenix_crm_countable_visits_with_history")
           .select("id, seat_id, visit_date, list_type, customer_id, pharmacy_name, customer_validated, comment")
           .in("is_test", worlds)
+          // A visit the owner ruled out of the KPIs (phoenix_crm_visits_left_out, 26 Dec 2026).
+          .eq("left_out_of_kpis", false)
           .gte("visit_date", from)
           .lte("visit_date", to)
           .in("seat_id", part),

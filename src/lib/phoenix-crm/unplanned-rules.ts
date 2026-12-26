@@ -309,8 +309,12 @@ export function visitCountsAsVisit(input: Parameters<typeof visitCountsInKpi>[0]
   return visitCountsInKpi({ ...input, customerValidated: true });
 }
 
-/** Why a visit is outside every KPI figure: still waiting on somebody, or refused for good. */
-export type KpiHoldBack = "validation" | "approval" | "refused";
+/**
+ * Why a visit is outside every KPI figure: still waiting on somebody, refused for good, or left out by the owner
+ * (`phoenix_crm_visits_left_out`, 26 Dec 2026). The last is no part of `visitCountsInKpi`: the reader that lists the
+ * visit asks the list itself, so a rep's own day never learns of it.
+ */
+export type KpiHoldBack = "validation" | "approval" | "refused" | "left_out";
 
 /**
  * The reason `visitCountsInKpi` answered false, or null when the visit counts. Asked in the

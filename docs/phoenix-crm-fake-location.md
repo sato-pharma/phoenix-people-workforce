@@ -35,6 +35,8 @@ screen is taken and saved in the admin account.
    rest of the phone, nor which apps are open.
 6. **Suspicious** shows it all: HR every try with the picture (`/admin/phoenix-crm/suspicious`), a manager only the tries that
    were sent to them, without it (`/employee-portals/suspicious`). It has no button and decides nothing.
+   Whether the person said a manager was with him, and who, is HR's alone too: a manager's notice and report leave out
+   both rows (owner, 26 December 2026).
 
 A refusal from before 26 December has no number and is never counted, because the person had not been warned. Production held
 none on that day.
@@ -102,6 +104,8 @@ The page now also sends altitude, heading, speed and how many different points t
 
 Owner, 26 December 2026: *"Leave them out"* of the KPIs. `phoenix_crm_visits_left_out` holds the visits he ruled out, one row
 each, with the reason and who ruled it. A visit on it is in no call rate, coverage, frequency or any other figure that asks
-`counts_in_kpi`, and out of Phoenix Ranks only when its row says so. The visit itself stays where it is: attendance,
-deductions, trip evidence and pay read what they read before. The table was created empty; rows go in on his word, and deleting
-a row puts the visit back. Rule: `.claude/rules/crm-kpis.md`.
+`counts_in_kpi`, and out of Phoenix Ranks only when its row says so. It keeps no plan, stands in no Weekly Sheet and in no
+visits-by-day count. Asked about the double visits that name a manager, he chose **"Count for nobody"**: the manager's own
+figure loses them too. The visit itself stays where it is: attendance,
+deductions, trip evidence and pay read what they read before. The table was created empty. His word that night: the visits go on it
+once the change is live, and out of Phoenix Ranks too. Deleting a row puts the visit back. Rule: `.claude/rules/crm-kpis.md`.
