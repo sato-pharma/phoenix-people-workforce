@@ -162,9 +162,9 @@ export function runPhoenixCrmTimetableScannerTests() {
   assert.ok(scanner.includes("countTimetableRefusals("), "with this rep's refused photos of this building today");
   const filed = scanner.indexOf("await recordTimetableRefusal(");
   // The rep's OWN photograph is filed, then refused; a board on file is refused unfiled (it spends no try).
-  const thrown = scanner.lastIndexOf("throw validationError(action.message, SCHEDULE_RETAKE_CODE)");
+  const thrown = scanner.lastIndexOf("throw validationError(refusedPhoto === null ? action.message : extraPageRefusal(refusedPhoto + 1, action.message), SCHEDULE_RETAKE_CODE)");
   assert.ok(filed > -1 && thrown > filed, "🔴 the refusal is FILED before the save is refused — or the third try could never be reached");
-  const unfiled = scanner.indexOf("if (seatedPhoto.reused) throw validationError(action.message, SCHEDULE_RETAKE_CODE)");
+  const unfiled = scanner.indexOf("if (!tookPhoto) throw validationError(action.message, SCHEDULE_RETAKE_CODE)");
   assert.ok(unfiled > -1 && unfiled < filed, "a board on file is refused before anything is filed, and only a board on file");
   assert.equal(list.includes("scheduleHoldsForReview("), false, "the old silent gate is gone from the door");
   for (const fn of ["export async function validateCustomer(", "export async function addPlace("]) {

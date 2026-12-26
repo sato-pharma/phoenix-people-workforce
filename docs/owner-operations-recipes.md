@@ -1031,6 +1031,17 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - First done 12 Dec 2026 for PD-0026 (Pedia, Behira 1, `SEAT-PED-REP-AB4`): السيد علي سحابه, Internal
   Medicine, Rahmaniya, customer `84ec593c-ecb2-4df9-9079-512806fb0734`, on her 15:00 photo of his prescription.
 
+### Validate a doctor with his own paper, in a building already approved ("validate him for <rep> and put this photo")
+
+- **When:** the clinic is inside a building approved on the rep's list, and the photo is the doctor's prescription. No live
+  reading is needed: the building's own point is his place. Compare the paper's address and phone with the building's sign.
+- **Run, in order** (dry run, then `--apply`): `load-crm-list` with his `hours` (a rejected place leaves him with none; his
+  last retired place holds them); the photo onto the building's timetable through `uploadPhotoBytesForSlot` and
+  `appendVenueTimetablePhotos` as `B-10` (one-off script, five photos in all); `seat-in-building`; `confirm-seated`.
+- **Safe for the others there:** a customer whose place review is approved keeps his approval when the board is settled.
+- **Proof:** the customer `active` with `validated_at`, his place in the building, his review `approved` by `B-10`.
+- First done 26 Dec 2026 for AI-0022 (`SEAT-AIF-REP-CA2`), customer `a46c8fef-2fa3-4510-91c6-e8f84adaf381`.
+
 ### Approve a doctor's held full name ("approve the full name <name> on <rep>'s list")
 
 - **Run:** `owner-ops.ts approve-crm-full-name --customer <customer id>`. Dry run first, then the same line with

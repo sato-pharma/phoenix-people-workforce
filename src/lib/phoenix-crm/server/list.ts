@@ -2369,15 +2369,29 @@ async function scanSeatedTimetable(input: {
   const firstNew = append ? 1 + seatedPhoto.extraPaths.length : 1;
   const pages = newPaths.map((path, index) => ({ path, board: boards?.[firstNew + index] ?? null }));
   if (!boards || !subject) return { check: null, hold: null, heldBecause: null, pages, append };
+  const wholeTimetable = judgeTimetableBoards(boards, subject.name);
+  // 🔴 A PHOTO HE ADDS TO THE BOARD ON FILE IS HIS OWN PHOTOGRAPH, SO IT SPENDS A TRY (26 Dec 2026). It was
+  // refused without one, so the third try never came: a rep at a clinic with no timetable photographed the
+  // same paper seven times in six minutes and was refused seven times, with nothing recorded anywhere.
+  const addsPhotos = append && newPaths.length > 0;
+  const tookPhoto = !seatedPhoto.reused || addsPhotos;
   // A photo the rep just took, beside the first, that the reader is SURE shows no timetable is refused,
-  // naming which photo, before anything is written and with no try spent — the "Photograph the
-  // timetable" door's own rule. A reused board's own pages were judged when they were taken.
-  for (let index = firstNew; index < boards.length; index += 1) {
+  // naming which photo, before anything is written. Beside a FRESH first photo, or where another photo
+  // already names the customer, no try is spent: he leaves that photo out and saves. A reused board's own
+  // pages were judged when they were taken.
+  let refusedPhoto: number | null = null;
+  for (let index = firstNew; index < boards.length && refusedPhoto === null; index += 1) {
     const board = boards[index];
     const refusal = board.kind === "read" ? venueTimetableRefusal(board) : null;
-    if (refusal) throw validationError(extraPageRefusal(index + 1, refusal), SCHEDULE_RETAKE_CODE);
+    if (!refusal) continue;
+    if (!addsPhotos || wholeTimetable.verdict === "match") throw validationError(extraPageRefusal(index + 1, refusal), SCHEDULE_RETAKE_CODE);
+    refusedPhoto = index;
   }
-  const reading = judgeTimetableBoards(boards, subject.name);
+  // The refused photo is judged on its own: a clear board on file beside it must not answer for it.
+  const reading =
+    refusedPhoto === null
+      ? wholeTimetable
+      : { ...judgeTimetableBoards([boards[refusedPhoto]], subject.name), page: refusedPhoto + 1, pages: boards.length };
   const check = uploaded ? { ...reading, uploaded: true } : reading;
   // Counted only when the reading could ask for a retake — a match or a lost call never pays a read.
   const asksForAPhoto = check.verdict === "no_schedule" || (check.verdict === "unjudged" && check.reason === "unreadable");
@@ -2385,22 +2399,23 @@ async function scanSeatedTimetable(input: {
     ? await countTimetableRefusals({ sharedPlaceId: venue.sharedPlaceId, repHrId: input.repHrId, isTest: input.isTest })
     : 0;
   // The building's board on file is never one of his tries, and never his third (`boardOnFileDoorAction`).
-  const action = seatedPhoto.reused ? boardOnFileDoorAction(check, earlierTries) : scheduleDoorAction(check, earlierTries);
+  const action = tookPhoto ? scheduleDoorAction(check, earlierTries) : boardOnFileDoorAction(check, earlierTries);
   if (action.kind === "retake") {
     // Phoenix CRM validation audit, 14 Nov 2026: a board reused from file is still refused with the
     // retake code and words, so the camera opens — but it is not filed and spends no try. The rep did
     // not take that photograph; counting it cost him one of his three before he had taken any.
-    if (seatedPhoto.reused) throw validationError(action.message, SCHEDULE_RETAKE_CODE);
+    if (!tookPhoto) throw validationError(action.message, SCHEDULE_RETAKE_CODE);
     await recordTimetableRefusal({
       reason: action.reason,
       sharedPlaceId: venue.sharedPlaceId,
-      photoPath: seatedPhoto.path,
+      // The photograph he took, never the board on file: one photo filed twice is one try.
+      photoPath: addsPhotos ? newPaths[refusedPhoto === null ? 0 : refusedPhoto - firstNew] : seatedPhoto.path,
       seatId: input.seatId,
       repHrId: input.repHrId,
       customerId: subject?.customerId ?? null,
       isTest: input.isTest,
     });
-    throw validationError(action.message, SCHEDULE_RETAKE_CODE);
+    throw validationError(refusedPhoto === null ? action.message : extraPageRefusal(refusedPhoto + 1, action.message), SCHEDULE_RETAKE_CODE);
   }
   if (action.kind === "hold") {
     const held = { ...check, tries: action.tries };
