@@ -65,6 +65,7 @@ function PhotoLightbox({
   onClose,
   onTurn,
   src,
+  straightenable,
   turns,
 }: {
   alt: string;
@@ -73,6 +74,7 @@ function PhotoLightbox({
   /** Present only on a turnable photo: the turn is the THUMBNAIL's, so it follows the photo in and out. */
   onTurn?: (direction: "left" | "right") => void;
   src: string;
+  straightenable?: boolean;
   turns: QuarterTurns;
 }) {
   const dialogRef = useDialogA11y<HTMLDivElement>({ onClose, open: true });
@@ -91,6 +93,45 @@ function PhotoLightbox({
     setScale(1);
     setOffset(NO_OFFSET);
   }, []);
+
+  // The straightened copy lives and dies with this overlay; the photo on file is only ever read.
+  const [paper, setPaper] = useState<{ copy: string | null; state: "failed" | "none" | "off" | "shown" | "working" }>({ copy: null, state: "off" });
+  const paperCopy = useRef<string | null>(null);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      if (paperCopy.current) URL.revokeObjectURL(paperCopy.current);
+      paperCopy.current = null;
+    };
+  }, []);
+
+  async function togglePaper() {
+    if (paper.state === "working") return;
+    reset();
+    if (paper.state === "shown") {
+      setPaper({ copy: paper.copy, state: "off" });
+      return;
+    }
+    if (paper.copy) {
+      setPaper({ copy: paper.copy, state: "shown" });
+      return;
+    }
+    setPaper({ copy: null, state: "working" });
+    try {
+      const { straightenPhoto } = await import("@/components/ui/straighten-photo");
+      const copy = await straightenPhoto(src);
+      if (closed.current) {
+        if (copy) URL.revokeObjectURL(copy);
+        return;
+      }
+      paperCopy.current = copy;
+      setPaper({ copy, state: copy ? "shown" : "none" });
+    } catch {
+      if (!closed.current) setPaper({ copy: null, state: "failed" });
+    }
+  }
 
   /**
    * Zoom about a fixed point on screen — the pointer under a wheel, the midpoint of a pinch.
@@ -314,7 +355,7 @@ function PhotoLightbox({
           )}
           draggable={false}
           onDoubleClick={handleDoubleClick}
-          src={src}
+          src={paper.state === "shown" && paper.copy ? paper.copy : src}
           style={{
             ...turnedFitLimits(turns),
             // The turn comes LAST, so a pan still moves the photo the way the finger moves.
@@ -325,6 +366,27 @@ function PhotoLightbox({
         />
       </div>
 
+      {straightenable ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-white/10 px-3 py-2 sm:px-5" data-straighten={paper.state}>
+          <button
+            className="inline-flex min-h-10 items-center border border-white/40 px-3 text-sm font-black text-white transition hover:border-orange-400 hover:text-orange-300 disabled:opacity-50"
+            disabled={paper.state === "working"}
+            onClick={() => void togglePaper()}
+            type="button"
+          >
+            {paper.state === "shown" ? "Show the photo as taken" : paper.state === "working" ? "Straightening…" : "Straighten the paper"}
+          </button>
+          <span aria-live="polite" className="min-w-0 break-words text-sm font-semibold text-white/80">
+            {paper.state === "shown"
+              ? "A straightened copy. The photo on file is not changed."
+              : paper.state === "none"
+                ? "The edges of the paper could not be found, so the photo is shown as taken."
+                : paper.state === "failed"
+                  ? "The photo could not be straightened. It is shown as taken."
+                  : null}
+          </span>
+        </div>
+      ) : null}
       <p className="shrink-0 border-t border-white/10 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-center text-phx-xs font-semibold text-white/50 sm:px-5 sm:pb-2">
         Pinch or scroll to zoom · drag to move · double-tap to fit
       </p>
@@ -349,6 +411,7 @@ export function ZoomablePhoto({
   onLoad,
   rotatable,
   src,
+  straightenable,
 }: {
   alt: string;
   /** For decorative thumbnails (an avatar beside a name that already reads it out). */
@@ -377,6 +440,12 @@ export function ZoomablePhoto({
    */
   rotatable?: boolean;
   src: string;
+  /**
+   * Offer "Straighten the paper" in the full-screen view: a tilted ticket or receipt is flattened on a
+   * COPY, in the browser, on the press (straighten-photo.ts). For photos OF a paper, and only where an
+   * approver reads them; it never appears where an employee takes or sends a photo. Off by default.
+   */
+  straightenable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // The turn belongs to the thumbnail, so a photo turned on the card opens turned and comes back turned.
@@ -460,6 +529,7 @@ export function ZoomablePhoto({
             onClose={() => setOpen(false)}
             onTurn={rotatable ? turn : undefined}
             src={src}
+            straightenable={straightenable}
             turns={rotatable ? turns : 0}
           />,
           document.body,

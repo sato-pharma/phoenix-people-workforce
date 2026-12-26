@@ -164,6 +164,13 @@ type PayrollTemplateRow = {
   otherDeductions: number;
   overtime: number;
   paymentMode: string;
+  /**
+   * True for a row read back from a SAVED month. Its figures are the ones that were paid, so the sheet
+   * writes them as figures: the formulas below know only the proration of a hire or leaving date, and
+   * a saved row also carries typed deductions and a base already prorated by the run. Excel recalculates
+   * on opening, so with formulas 85 cells of the November 2026 file opened as another amount.
+   */
+  savedFigures?: boolean;
   secondPart: number;
   socialInsurance: number;
   totalAdditions: number;
@@ -986,7 +993,7 @@ function rowValues(
   rowNumber = dataStartRow + index - 1,
   options: { formulas?: boolean } = {},
 ) {
-  if (options.formulas) {
+  if (options.formulas && !row.savedFigures) {
     const baseSalary = cellRef(rowNumber, col("Base Salary"));
     const netSalary = cellRef(rowNumber, col("Net Salary"));
     const expenses = cellRef(rowNumber, col("Expenses"));
@@ -1674,6 +1681,7 @@ async function buildReadyRows(
           otherDeductions: record.otherDeductions ?? 0,
           overtime: record.overtime ?? 0,
           paymentMode: payrollPaymentModeLabel((record.paymentMode as "one_part" | "two_parts") || "two_parts"),
+          savedFigures: true,
           secondPart: record.secondPart ?? 0,
           socialInsurance: record.socialInsurance ?? 0,
           totalAdditions: record.totalAdditions ?? 0,

@@ -3392,6 +3392,9 @@ import { runOutstationExpenseApprovalsQueueTests } from "./outstation-expense-ap
 import { runOutstationExpenseApprovalsCollapsibleRowsTests } from "./outstation-expense-approvals-collapsible-rows.test.ts";
 import { runOutstationExpenseReviewModelTests } from "./outstation-expense-review-model.test.ts";
 import { runOutstationCrmTripEvidenceTests } from "./outstation-crm-trip-evidence.test.ts";
+import { runOutstationTripDayRoadsTests } from "./outstation-trip-day-roads.test.ts";
+import { runPayrollWorkbookRecheckTests } from "./payroll-workbook-recheck.test.ts";
+import { runStraightenPaperTests } from "./straighten-paper.test.ts";
 import { runOutstationTripDayRouteLineTests } from "./outstation-trip-day-route-line.test.ts";
 import { runOutstationTripDayMeetingsTests } from "./outstation-trip-day-meetings.test.ts";
 import { runMcpSourceTests } from "./mcp-source.test.ts";
@@ -14080,6 +14083,18 @@ await runTest(
 await runTest(
   "the Expense Approvals day maps draw the route, not loose dots: the trip's stored road route from home on its first and last day with a home pin, and each day's check-ins, photos and stops joined in the order they happened on Cairo's clock",
   runOutstationTripDayRouteLineTests,
+);
+await runTest(
+  "each trip day's map draws the road through its own points in the order they happened, from one free call a day, for the approver alone, and no amount, check or decision can read it",
+  runOutstationTripDayRoadsTests,
+);
+await runTest(
+  "a saved month's payroll Excel holds the figures that were paid, never formulas that open as other figures, and every formula of the live sheet recalculates to the figure beside it",
+  runPayrollWorkbookRecheckTests,
+);
+await runTest(
+  "Straighten the paper flattens a tilted ticket the right way up on a copy, refuses a photo with no clear paper, and is offered to the approver only",
+  runStraightenPaperTests,
 );
 await runTest(
   "a recorded meeting makes its trip day worked, never \"no field activity\", and never a visit: the live read, the stamp, the morning re-read, the freshness warning, the review screen and the idle-day offer all read it through the one rule",

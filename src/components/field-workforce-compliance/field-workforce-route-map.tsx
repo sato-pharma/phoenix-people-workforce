@@ -157,6 +157,7 @@ const NO_MARKERS: RouteMarker[] = [];
 export function FieldWorkforceRouteMap({
   checkins,
   copy = CHECKIN_COPY,
+  dayRoad = null,
   destination = null,
   frame = "card",
   markers = NO_MARKERS,
@@ -165,6 +166,12 @@ export function FieldWorkforceRouteMap({
 }: {
   checkins: RouteCheckin[];
   copy?: RouteMapCopy;
+  /**
+   * The road through this day's own points (encoded polyline), in the day line's own slate, so it is
+   * never read as the orange route the claim was priced on. It arrives after the map and takes the
+   * straight line's place on the map already drawn; absent, the straight line stays.
+   */
+  dayRoad?: string | null;
   destination?: RouteDestination | null;
   /**
    * "card" is the report card this map was built as: a heading, the description and the numbered
@@ -183,6 +190,12 @@ export function FieldWorkforceRouteMap({
   const mapRef = useRef<HTMLDivElement | null>(null);
   const markersRef = useRef<GoogleMarkerHandle[]>([]);
   const polylinesRef = useRef<GooglePolylineHandle[]>([]);
+  /** The map as last drawn, with its day line, for the road that arrives after it. */
+  const [drawn, setDrawn] = useState<{
+    dayLine: GooglePolylineHandle | null;
+    map: InstanceType<GoogleMapsApi["Map"]>;
+    Polyline: GoogleMapsApi["Polyline"];
+  } | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googleMaps, setGoogleMaps] = useState<GoogleMapsApi | null>(null);
@@ -319,16 +332,19 @@ export function FieldWorkforceRouteMap({
           }));
         }
 
+        let dayLine: GooglePolylineHandle | null = null;
         if (PolylineCtor && linePath.length > 1) {
-          polylinesRef.current.push(new PolylineCtor({
+          dayLine = new PolylineCtor({
             map,
             path: linePath,
             strokeColor: isRealRoute ? "#f97316" : itinerary ? "#334155" : "#94a3b8",
             strokeOpacity: isRealRoute ? 0.9 : itinerary ? 0.85 : 0.5,
             strokeWeight: isRealRoute ? 4 : 3,
             zIndex: 2,
-          }));
+          });
+          polylinesRef.current.push(dayLine);
         }
+        setDrawn({ Polyline: PolylineCtor, dayLine, map });
 
         const bounds = LatLngBoundsCtor ? new LatLngBoundsCtor() : null;
         linePath.forEach((point) => bounds?.extend(point));
@@ -347,6 +363,14 @@ export function FieldWorkforceRouteMap({
       cancelled = true;
     };
   }, [destination, googleMaps, markers, pinCount, points, ready, route, tripRoute]);
+
+  useEffect(() => {
+    const road = drawn && dayRoad ? decodePolyline(dayRoad) : [];
+    if (!drawn || road.length < 2) return;
+    drawn.dayLine?.setMap?.(null);
+    const line = new drawn.Polyline({ map: drawn.map, path: road, strokeColor: "#334155", strokeOpacity: 0.85, strokeWeight: 4, zIndex: 2 });
+    return () => line.setMap?.(null);
+  }, [dayRoad, drawn]);
 
   if (frame === "bare") {
     // The box alone. Square, like everything on the admin shell; the words around it are the
