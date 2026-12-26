@@ -23,4 +23,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **A THRESHOLD A SCRIPT ENFORCES IS ONE EXPORTED CONSTANT, AND ITS TEST RUNS THE SCRIPT'S OWN PATH UNDER IT — NEVER A SECOND LITERAL** (19 Nov 2026). On 17 Nov the lockfile fell to 985 packages and the change lowered `tests/vuln-scan.test.ts`'s floor to 900 but left `scripts/vuln-scan.mjs`'s `main` at 1000, so main's second-opinion scan refused on every run, green because its step is `continue-on-error`. `COVERAGE_FLOOR` is now the one value; `scanLockfile` is what `main` runs, and the test runs it over the real lockfile with a no-network query, so the PR that moves either goes red.
 <!-- module-memory:rules:end -->
 
-**Memory notes (43):** `.claude/module-notes/engineering-tests.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (46):** `.claude/module-notes/engineering-tests.md` — open it before acting on anything this module's notes may cover.

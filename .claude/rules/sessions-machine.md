@@ -16,4 +16,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 _No module rules yet. Add one here, in the PR that teaches it._
 <!-- module-memory:rules:end -->
 
-**Memory notes (43):** `.claude/module-notes/sessions-machine.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (50):** `.claude/module-notes/sessions-machine.md` — open it before acting on anything this module's notes may cover.
