@@ -144,12 +144,17 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/real-tablet/tl.sh` | 3683 | `717e0488a28d56c5` |
 | `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
 | `scripts/false-location-audit/shared-accounts/at-home.mjs` | 2068 | `821984f28010d666` |
+| `scripts/false-location-audit/shared-accounts/beside.mjs` | 2001 | `293b7fa6f02937cb` |
+| `scripts/false-location-audit/shared-accounts/family.mjs` | 1832 | `6ef2b4c6a02260d4` |
+| `scripts/false-location-audit/shared-accounts/minor.mjs` | 1970 | `ebe98cf7f06630c4` |
 | `scripts/false-location-audit/shared-accounts/one-pair.mjs` | 2939 | `0b741c2af5dda7dd` |
 | `scripts/false-location-audit/shared-accounts/pair-sheet.mjs` | 4310 | `f26bd0073cc5fa43` |
 | `scripts/false-location-audit/shared-accounts/pairs.mjs` | 4804 | `45db4afa2991746a` |
+| `scripts/false-location-audit/shared-accounts/paths.mjs` | 848 | `08a3fb4c22335190` |
 | `scripts/false-location-audit/shared-accounts/two-lines.mjs` | 3638 | `5b3c681eea6b7c74` |
 | `scripts/false-location-audit/shared-accounts/two-places.mjs` | 3059 | `64ee92e96da85848` |
 | `scripts/false-location-audit/shared-accounts/web-log.mjs` | 2215 | `ca693a9ff19b8305` |
+| `scripts/false-location-audit/shared-accounts/when2.mjs` | 1635 | `feaf475f1c6e3831` |
 | `scripts/false-location-audit/startcheck.mjs` | 2203 | `723ffa0643f4b588` |
 | `scripts/false-location-audit/virtual-phone/avd-setup.sh` | 211 | `ee9b7e572548e828` |
 | `scripts/false-location-audit/virtual-phone/cert.py` | 1114 | `bd843d8e0c100512` |
