@@ -85,6 +85,8 @@ export type FakeLocationCapture = {
   customerName?: string | null;
   photoPath?: string | null;
   deviceCapturedAt?: string | null;
+  /** How long the phone kept it for want of signal (parseQueuedSeconds). Null or absent when it was sent at once. */
+  queuedSeconds?: number | null;
   /** What was being saved, for the notice. All optional: a validation has none of it. */
   visit?: { kind: string; companionHrIds: readonly (string | null)[]; products: readonly string[]; comment: string | null };
 };
@@ -216,7 +218,11 @@ export async function refuseFakeLocation(capture: FakeLocationCapture, read?: Fa
   if (signs.length === 0) return;
   const [userAgent, attempt, audience] = await Promise.all([
     requestUserAgent(),
-    readFakeLocationAttempt(capture.senderHrId, { lat: reading.lat, lon: reading.lon, deviceCapturedAt: capture.deviceCapturedAt ?? null }),
+    readFakeLocationAttempt(
+      capture.senderHrId,
+      { lat: reading.lat, lon: reading.lon, deviceCapturedAt: capture.deviceCapturedAt ?? null },
+      new Date(now.getTime() - (capture.queuedSeconds ?? 0) * 1000),
+    ),
     loadFakeLocationAudience(capture.org, capture.seat, capture.senderHrId),
   ]);
   let refusalId = attempt.refusalId;

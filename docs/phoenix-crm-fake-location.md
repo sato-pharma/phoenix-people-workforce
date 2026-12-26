@@ -15,7 +15,9 @@ screen is taken and saved in the admin account.
 
 1. Before anything is saved, the position is judged (`judgeFakeLocation`, `src/lib/phoenix-crm/fake-location-rules.ts`).
 2. A fake one is refused, and the tries are counted (`server/fake-location-attempts.ts`): the person's own, whatever the
-   customer, the day or the app, and never started again. A press the phone sends twice is one try.
+   customer, the day or the app, and never started again. A press the phone sends twice is one try. A step up follows a
+   warning he could read: a visit pressed before the last refusal and kept without signal keeps that refusal's number, so
+   three kept visits arriving together are three first tries, each told to HR, and the next one after them is the second.
 3. The person reads the app's name in English, then in Arabic that the visit was blocked, who it went to, and what the next
    try does (`fakeLocationRefusalText`). It promises only what happens: with no manager in the seat above, or a team that has
    not started, no manager is named.

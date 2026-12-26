@@ -247,14 +247,14 @@ async function runRefusal(): Promise<void> {
   told.outbound = (seen) => (seen.target.includes("telegram") ? { status: 200, body: { ok: true, result: { message_id: 1 } } } : { status: 200, body: { id: "sent" } });
   // "production", because anywhere else every email is turned to the testing address. The stand-in lets nothing out.
   const env = { APP_ENV: "production", EMAIL_NOTIFICATIONS_ENABLED: "true", NOTIFICATION_EMAIL_FROM: "Phoenix <phoenix@satopharma.com>", RESEND_API_KEY: "re_stand_in", TELEGRAM_BOT_TOKEN: "1:stand-in", NEXT_PUBLIC_APP_URL: "https://phoenix-hr.satopharma.com" };
-  const press = async (minute: number, customerId = "c-1") => {
+  const press = async (minute: number, customerId = "c-1", queuedSeconds: number | null = null) => {
     const at = new Date(now.getTime() + minute * 60_000);
     let said = "";
     const calls = await withPostgrestStandIn(
       told,
       async () => {
         await assert.rejects(
-          () => refuseFakeLocation({ ...capture({ accuracyMeters: 3, readingMarks: FAKE_TRAVELER }), customerId, deviceCapturedAt: at.toISOString() }, undefined, at),
+          () => refuseFakeLocation({ ...capture({ accuracyMeters: 3, readingMarks: FAKE_TRAVELER }), customerId, deviceCapturedAt: at.toISOString(), queuedSeconds }, undefined, at),
           (error: unknown) => Boolean((said = String((error as Error).message))),
         );
       },
@@ -280,6 +280,16 @@ async function runRefusal(): Promise<void> {
   assert.equal(told.tables.phoenix_crm_refused_readings!.length, 1, "a press sent again is not a second try");
   assert.deepEqual(resent.to, []);
   assert.equal(resent.said, first.said);
+
+  // 🔴 Two more visits the phone kept without signal arrive seconds later, both pressed before he read that message.
+  const kept = structuredClone(told.tables.phoenix_crm_refused_readings);
+  for (const [seconds, customerId] of [[5, "c-4"], [10, "c-5"]] as const) {
+    const late = await press(seconds / 60, customerId, 1_200);
+    assert.deepEqual(late.to, ["SA-0001"], "🔴 HR is told of each, and no manager before he has read one warning");
+    assert.equal(late.said, first.said);
+  }
+  assert.deepEqual(told.tables.phoenix_crm_refused_readings!.map((row) => row.fake_attempt), [1, 1, 1]);
+  told.tables.phoenix_crm_refused_readings = kept!;
 
   const second = await press(5, "c-2");
   assert.deepEqual(second.to, ["SA-0001", "DM-0007"], "🔴 the second goes to HR and the direct manager");
@@ -415,6 +425,11 @@ async function runCount(): Promise<void> {
     standIn.tables.phoenix_crm_refused_readings = [row({ fake_attempt: 2, id: "r-2" })];
     assert.deepEqual(await readFakeLocationAttempt(REP, press), { number: 3, repeat: false, refusalId: null }, "it never starts again, however long ago");
     assert.deepEqual(await readFakeLocationAttempt(REP, { ...press, deviceCapturedAt: "2026-12-01T10:00:00.000Z" }), { number: 2, repeat: true, refusalId: "r-2" });
+    // Number 2 was given at 10:05, and a kept visit took it again at 10:06.
+    standIn.tables.phoenix_crm_refused_readings = [row({ fake_attempt: 2, id: "r-3", refused_at: "2026-12-26T10:06:00.000Z" }), row({ fake_attempt: 2, id: "r-2", refused_at: "2026-12-26T10:05:00.000Z" }), row({ refused_at: "2026-12-26T09:00:00.000Z" })];
+    const at = async (time: string) => (await readFakeLocationAttempt(REP, press, new Date(`2026-12-26T${time}.000Z`))).number;
+    assert.equal(await at("10:04:59"), 2, "🔴 pressed before he was given number 2, so it is not his third");
+    assert.equal(await at("10:05:30"), 3, "pressed after it, so it is: the kept visit that took the number later does not hold it back");
   });
   await withPostgrestStandIn({ ...world(), failReads: { phoenix_crm_refused_readings: { status: 500, body: { message: "down" } } } }, async () => {
     assert.equal((await readFakeLocationAttempt(REP, press)).number, null, "unread is not a number, so no manager is told");
@@ -447,6 +462,7 @@ function runDoors(): void {
   const visits = stripComments(readFileSync("src/lib/phoenix-crm/server/visits.ts", "utf8"));
   assert.match(visits, /checksWaived \? Promise\.resolve\(\[\]\) : readFakeLocationSigns\(/, "a test account is never asked (owner, 13 Dec 2026)");
   assert.ok(visits.indexOf("await refuseFakeLocation(") < visits.indexOf('callPhoenixCrm<Row>("phoenix_crm_save_visit"'), "the refusal comes before the visit is written");
+  assert.match(visits, /await refuseFakeLocation\(\s*\{[^]*?\bqueuedSeconds,[^]*?\},\s*fakeSigns,/, "and it is told how long the phone kept the visit, or three kept visits climb three steps at once");
   const list = stripComments(readFileSync("src/lib/phoenix-crm/server/list.ts", "utf8"));
   assert.equal((list.match(/if \(!checksWaived\) \{\s*await refuseFakeLocation\(\{\s*subjectKind: "place",/g) ?? []).length, 2, "both doors that fix a customer's place ask it: a fake there would make every later visit read as right");
   const buildings = stripComments(readFileSync("src/lib/phoenix-crm/server/shared-places.ts", "utf8"));
