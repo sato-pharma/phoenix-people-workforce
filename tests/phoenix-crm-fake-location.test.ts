@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 import {
   FAKE_LOCATION_SIGNS,
   fakeAppOf,
+  isLongAndroidPoint,
   judgeFakeLocation,
+  LONG_POINT_ORDINARY_SAVES,
+  LONG_POINT_OTHER_PEOPLE,
   ONE_METRE_HABIT,
   parseFakeLocationSigns,
   REPEATED_POINTS,
@@ -26,7 +30,7 @@ import { REFUSAL_ID_HEADER } from "../src/lib/error-monitor/screen-capture-rules
 import { startDay } from "../src/lib/phoenix-crm/server/day-start.ts";
 import { fakeLocationSignsOf, photoReadingOf, readFakeLocationSigns, refuseFakeLocation } from "../src/lib/phoenix-crm/server/fake-location.ts";
 import { stripComments } from "./support/comment-strip.ts";
-import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
+import { rpcCalls, withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A fake location is refused, and the person is told so in Arabic with the app's name in English (owner, 26 Dec 2026).
@@ -62,6 +66,14 @@ const LEXA = marks({ accuracy: 3.9000000953674316, altitude: 42.60353469848633, 
 const JOYSTICK = marks({ accuracy: 3.208695650100708, altitude: 62.75031638145447, speed: 0, readings: 33, points: 33 });
 const FLY_GPS = marks({ accuracy: 1, altitude: 0, heading: 0, readings: 60, points: 1 });
 const FAKE_GPS_PRO = marks({ accuracy: 5.352762222290039, altitude: 99.24969834279342, heading: 299.9407958984375, speed: 0.03223934397101402, readings: 23, points: 1 });
+/** The version on Google Play that day, off the tablet's Chrome: one height kept to its last digit, a speed of 0, whole errors. */
+const FAKE_GPS_PRO_STILL = marks({ accuracy: 9, altitude: 99.40979780627035, heading: 170.804443359375, speed: 0, readings: 5, points: 1 });
+/** Fake GPS Go Lite, off the same Chrome: the other app that starts from 100 m, and it always faces the same way. */
+const FAKE_GPS_GO = marks({ accuracy: 2.647839069366455, altitude: 99.05181121826172, heading: 72.30000305175781, speed: 0.0020397501066327095, readings: 45, points: 1 });
+/** What a rep's phone sent that morning, first read as the Professional app's. */
+const LOCAEDIT = marks({ accuracy: 5.99, altitude: 101.7, heading: 1, speed: 0.91, readings: 225, points: 1 });
+/** Read off the tablet's Chrome on 26 Dec 2026, twelve readings: what B-145's phone had sent that morning, to the figure. */
+const FAKE_GPS_HOPE = marks({ accuracy: 5, altitude: 0, readings: 46, points: 1 });
 /** Read on 26 Dec 2026: VPNa's from its own code, Location Changer's off the test phone, Joystick's from its code. */
 const VPNA = marks({ accuracy: 2, altitude: 55, heading: 1, readings: 20, points: 1 });
 const LOCATION_CHANGER = marks({ accuracy: 1, altitude: 0, speed: 2.777777671813965, readings: 8, points: 1 });
@@ -98,6 +110,13 @@ function runRules(): void {
   assert.deepEqual(judgeFakeLocation(reading({ ...GPS_EMULATOR_POINT, accuracyMeters: 1, marks: GPS_EMULATOR }), TODAY).signs, ["app_gps_emulator", "one_metre_long_point"]);
   assert.equal(fakeAppOf(GPS_EMULATOR_POINT, null), "gps_emulator", "the point alone says it, so an older page is caught too");
   // A number both sizes hold exactly says nothing, and one 32-bit figure beside a receiver's own is chance.
+  // 🔴 A second app keeps its point that way: DS Fake GPS, off the tablet's Chrome. The error tells the two apart.
+  const dsPoint = { lat: 27.552907943725586, lon: 32.68941116333008 };
+  const ds = marks({ accuracy: 3, altitude: 135, speed: 0.042490582913160324, readings: 7, points: 1 });
+  assert.deepEqual(judgeFakeLocation(reading({ ...dsPoint, accuracyMeters: 3, marks: ds }), TODAY).signs, ["app_ds_fake_gps"]);
+  assert.equal(fakeAppName(["app_ds_fake_gps"]), "DS Fake GPS Location");
+  assert.deepEqual(judgeFakeLocation(reading({ ...dsPoint, accuracyMeters: 3, marks: { ...ds, altitude: 41 } }), TODAY).signs, ["made_up_figures"], "and at any other figures it is refused with no name");
+  assert.deepEqual(judgeFakeLocation(reading({ ...dsPoint, accuracyMeters: 4 }), TODAY).signs, ["made_up_figures"], "from an older page too");
   assert.equal(fakeAppOf({ lat: 30.5, lon: 31.25 }, null), null);
   assert.equal(fakeAppOf({ lat: GPS_EMULATOR_POINT.lat, lon: 28.1893731 }, null), null);
   assert.equal(fakeAppOf({ lat: 30.4656269, lon: GPS_EMULATOR_POINT.lon }, null), null);
@@ -106,8 +125,7 @@ function runRules(): void {
     "a phone walking north-east at that height": marks({ altitude: 3, heading: 41.5, speed: 1.2 }),
     "heading 1 at a walk": marks({ altitude: 3, heading: 1, speed: 1.1 }),
     "the same height and speed, facing east": marks({ altitude: 3, heading: 90, speed: 0.009999999776482582 }),
-    "the same heading and speed at another height, from a phone whose point moves": { ...FAKE_GPS_TURBO, points: 9 },
-    "the same from a phone that has only just been asked": { ...FAKE_GPS_TURBO, readings: 4 },
+    "the same heading and speed at a height its user typed, which many apps write": { ...FAKE_GPS_TURBO, altitude: 33.4 },
     "an error of 1 cm at another height": { ...IMOCKGO, altitude: 51 },
     "an error of 1 cm at another speed": { ...IMOCKGO, speed: 99.6 },
     "a phone at 1 m and sea level in a fast car": { ...MOCPOGO, speed: 60.2 },
@@ -115,6 +133,10 @@ function runRules(): void {
     "a phone at 5 m and 60 m, facing somewhere": { ...FAKE_GPS_YMWM, heading: 131 },
     "a walk at 5 m and 10 m": { ...FAKE_GPS_APPANCHOR, points: 12 },
     "a walk near 1 metre a second": { ...FAKE_GPS_APPANCHOR, speed: 1.02 },
+    "a phone at 5 m and sea level whose point moves": { ...FAKE_GPS_HOPE, points: 40 },
+    "a phone at 5 m and sea level that has only just been asked": { ...FAKE_GPS_HOPE, readings: 4 },
+    "a phone at 5 m and sea level that says it is still": { ...FAKE_GPS_HOPE, speed: 0 },
+    "a phone at 5 m and half a metre up": { ...FAKE_GPS_HOPE, altitude: 0.5 },
     "a phone at 107 m that says no direction": { ...FAKE_GPS_SPOOFER, heading: null },
     "a phone facing north and still at 107 m and a bit": { ...FAKE_GPS_SPOOFER, altitude: 107.4 },
     "a walk due north at 107 m": { ...FAKE_GPS_SPOOFER, speed: 1.1, points: 17 },
@@ -124,13 +146,17 @@ function runRules(): void {
     "Fake GPS Location by Lexa, until honest phones are counted": LEXA,
     "GPS JoyStick, until honest phones are counted": JOYSTICK,
     "Fly GPS, whose name nothing gives away": FLY_GPS,
-    "one point at that height by a phone that says it is still, as two reps' phones do": { ...FAKE_GPS_PRO, speed: 0 },
+    "one point at that height with a finer error than that app writes": { ...FAKE_GPS_PRO_STILL, accuracy: 3.9 },
+    "one point at that height with a rougher error than it writes": { ...FAKE_GPS_PRO_STILL, accuracy: 25.1 },
+    "a height of exactly 100 m, as somebody types it": { ...FAKE_GPS_PRO_STILL, altitude: 100 },
+    "a phone facing 72.3 degrees somewhere else": { ...FAKE_GPS_GO, altitude: 31.2 },
+    "a phone at that height facing nearly the same way": { ...FAKE_GPS_GO, heading: 72.31 },
     "the same with no speed at all": { ...FAKE_GPS_PRO, speed: null },
     "the same with no heading": { ...FAKE_GPS_PRO, heading: null },
     "a phone walking at that height, whose point moves": { ...FAKE_GPS_PRO, points: 14 },
-    "a phone that has only just woken up": { ...FAKE_GPS_PRO, readings: 9 },
+    "a phone that has only just woken up": { ...FAKE_GPS_PRO, readings: 4 },
     "one held point in Cairo, at 28 m": { ...FAKE_GPS_PRO, altitude: 28.6 },
-    "one held point on higher ground": { ...FAKE_GPS_PRO, altitude: 104.1 },
+    "one held point on higher ground": { ...FAKE_GPS_PRO, altitude: 103.1 },
     "Mock Locations, until honest phones are counted": MOCK_LOCATIONS,
     "a phone lying still at 65 m, with a real error": marks({ accuracy: 4.2, altitude: 65, heading: 0, speed: 0 }),
     "a phone at 1 m and another height": marks({ accuracy: 1, altitude: 64.8, heading: 0, speed: 0 }),
@@ -149,22 +175,30 @@ function runRules(): void {
     assert.equal(fakeAppOf(DOOR, near), null, `never refused on these marks alone: ${name}`);
   }
   assert.equal(fakeAppOf(DOOR, null), null);
-  // 🔴 Fake GPS Location Professional, on the first try (owner, 26 Dec 2026: "refuse these signs too"). The second is what a
-  // rep's phone sent that morning.
-  for (const seen of [FAKE_GPS_PRO, marks({ accuracy: 5.99, altitude: 101.7, heading: 1, speed: 0.91, readings: 225, points: 1 })]) {
+  // 🔴 Fake GPS Location Professional, on the first try (owner, 26 Dec 2026: "refuse these signs too"). The first four are what
+  // two reps' phones sent that day: for a day "no app writes a speed of 0 there" left them unnamed.
+  for (const seen of [
+    marks({ accuracy: 13, altitude: 99.01633518296592, heading: 63.4, speed: 0, readings: 11, points: 1 }),
+    marks({ accuracy: 5, altitude: 100.9197496469739, heading: 252.3477783203125, speed: 0, readings: 6, points: 1 }),
+    marks({ accuracy: 20.397289276123047, altitude: 99.47538814755265, heading: 229.4, speed: 0, readings: 5, points: 1 }),
+    marks({ accuracy: 12, altitude: 99.67456897559998, heading: 8.6915283203125, speed: 0, readings: 14, points: 1 }),
+    FAKE_GPS_PRO_STILL, { ...FAKE_GPS_PRO_STILL, accuracy: 4 }, { ...FAKE_GPS_PRO_STILL, accuracy: 25 }, FAKE_GPS_PRO, { ...LOCAEDIT, accuracy: 4.6 }, { ...LOCAEDIT, altitude: 99.4 }, { ...LOCAEDIT, heading: 12 }]) {
     assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs, ["app_fake_gps_professional"]);
   }
 
   // 🔴 More apps by their own figures, on the first try (owner, 26 Dec 2026: "Install them all and train yourself on all of them").
   for (const [seen, sign, name] of [
-    [VPNA, "app_vpna", "VPNa"],
+    [VPNA, "app_vpna", "AnyTo, VPNa, Dr.Fone or Fake GPS Joystick and Route"],
+    [FAKE_GPS_GO, "app_fake_gps_go", "Fake GPS Go"],
+    [FAKE_GPS_HOPE, "app_fake_gps_hope", "Fake GPS Location Spoofer, by Hope Factory"],
     [LOCATION_CHANGER, "app_location_changer", "Location Changer"],
     [FAKE_GPS_JOYSTICK, "app_fake_gps_joystick", "Fake GPS and Joystick"],
     [IMOCKGO, "app_imockgo", "iMockGo or Gmocker"],
-    [MOCPOGO, "app_mocpogo", "MocPOGO"],
+    [LOCAEDIT, "app_locaedit", "LocaEdit"],
+    [marks({ accuracy: 6.0425, altitude: 100.334, heading: 1.877, speed: 0.547, readings: 33, points: 1 }), "app_locaedit", "LocaEdit"],
+    [MOCPOGO, "app_mocpogo", "AnyGo, FonesGo or MocPOGO"],
     [FAKE_GPS_YMWM, "app_fake_gps_ymwm", "Fake GPS - Mock Location"],
     [FAKE_GPS_TURBO, "app_fake_gps_turbo", "Fake GPS - GPS Emulator"],
-    [{ ...FAKE_GPS_TURBO, accuracy: 6.5, altitude: 33.4 }, "app_fake_gps_turbo", "Fake GPS - GPS Emulator"],
     [FAKE_GPS_APPANCHOR, "app_fake_gps_appanchor", "Fake GPS Location and Joystick"],
     [FAKE_GPS_SPOOFER, "app_fake_gps_spoofer", "Fake GPS Location Spoofer"],
     [{ ...FAKE_GPS_SPOOFER, points: 17 }, "app_fake_gps_spoofer", "Fake GPS Location Spoofer"],
@@ -181,15 +215,16 @@ function runRules(): void {
     "GeoJoystick, with figures its user typed": GEO_JOYSTICK,
     "Fly GPS, at a height of exactly 0": FLY_GPS,
     "Fly GPS with its other error": { ...FLY_GPS, accuracy: 3.9000000953674316 },
-    "the app a rep's phone was refused for that morning": marks({ accuracy: 5, altitude: 0, readings: 46, points: 1 }),
     "Mock Location: Fake GPS Route, as the tablet read it": marks({ accuracy: 5, altitude: 0, heading: 0, speed: 0, readings: 8, points: 1 }),
     "Location Changer: Mock GPS, as the tablet read it": marks({ accuracy: 3, altitude: 15, heading: 0, speed: 0, readings: 8, points: 1 }),
     "Fake GPS Location Spoofer at a height its user typed": { ...FAKE_GPS_SPOOFER, altitude: 40 },
     "Fake GPS Location: Joystick by gsmartstudio, as the tablet's Chrome read it": FAKE_GPS_GSMART,
     "the same with an error of 5 m typed in": { ...FAKE_GPS_GSMART, accuracy: 5, readings: 9 },
+    "a copy of FakeTraveler's code at a height its user typed": { ...FAKE_GPS_TURBO, accuracy: 6.5, altitude: 33.4 },
+    "iAnyGo, another copy, while its joystick moves the point": marks({ accuracy: 3, altitude: 2, heading: 1, speed: 0.009999999776482582, readings: 9, points: 9 }),
     "GPS Go, which leaves every figure but the error out": marks({ accuracy: 3, readings: 5, points: 1 }),
-    "a rep's phone at 99 m, where it read 78 m that afternoon": marks({ accuracy: 13, altitude: 99.01633518296592, heading: 63.4, speed: 0, readings: 11, points: 1 }),
-    "the same phone an hour later, with a rougher error": marks({ accuracy: 20.397289276123047, altitude: 99.47538814755265, heading: 229.4, speed: 0, readings: 5, points: 1 }),
+    "the next app that starts from 100 m, with an error none of the named ones writes": marks({ accuracy: 3.3, altitude: 99.6, heading: 63.4, speed: 0, readings: 11, points: 1 }),
+    "the same at 103.8 m": marks({ accuracy: 13, altitude: 103.8, heading: 63.4, speed: 0, readings: 11, points: 1 }),
   };
   for (const [name, seen] of Object.entries(madeUp)) {
     const signs = judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs;
@@ -221,6 +256,8 @@ function runRules(): void {
   assert.deepEqual(judgeFakeLocation(reading({ lat: longPoint.lat, accuracyMeters: 1 }), TODAY).signs, ["one_metre_long_point"], "one long coordinate of the two is enough");
   for (const honest of [1.5, 0.96, 2, 6.4]) assert.deepEqual(judgeFakeLocation(reading({ ...longPoint, accuracyMeters: honest }), TODAY).signs, [], `an iPhone's or a Huawei's own long point, at ${honest} m`);
   assert.deepEqual(judgeFakeLocation(reading({ lat: 30.46562691, lon: 30.93142591, accuracyMeters: 1 }), TODAY).signs, [], "eight decimals is not a long one");
+  // 🔴 A phone's own seven decimals can arrive with a stray digit in the fifteenth place. Counted, that is a long number.
+  assert.deepEqual(judgeFakeLocation(reading({ lat: 30.044398300000003, accuracyMeters: 1 }), TODAY).signs, [], "and neither is a stray last digit");
 
   // Exactly 1 m on an ordinary coordinate: honest once, never a habit.
   const habit = Array.from({ length: ONE_METRE_HABIT }, (_, index) => earlier({ accuracyMeters: 1, lat: 30 + index / 100, customerId: `c-${index}`, day: `2026-12-${20 - index}` }));
@@ -263,6 +300,105 @@ function runRules(): void {
   assert.match(FAKE_LOCATION_SIGN_TEXT.app_gps_emulator, /GPS Emulator/, "the refusal names the app");
   assert.match(FAKE_LOCATION_SIGN_TEXT.app_fake_gps, /Fake GPS, by ByteRev/);
   for (const sign of FAKE_LOCATION_SIGNS) assert.ok(FAKE_LOCATION_SIGN_TEXT[sign].length > 20, `${sign} is said in words`);
+}
+
+/** What an app that shakes its point sent Chrome on the tablet: figures like a phone's, and a number no phone writes. */
+const SHAKEN = { lat: 28.087429849221664, lon: 30.76204912839721 };
+const SHAKEN_MARKS = marks({ accuracy: 3.208695650100708, altitude: 62.75031638145447, speed: 0, readings: 33, points: 33 });
+const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36";
+
+function runLongPoints(): void {
+  const long = (over: Partial<FakeLocationReading> = {}, agent: string | null = ANDROID_CHROME) => isLongAndroidPoint(reading({ ...SHAKEN, accuracyMeters: 3.2090001106262207, marks: SHAKEN_MARKS, ...over }), agent);
+  assert.equal(long(), true);
+  assert.equal(long({ lon: DOOR.lon }), true, "one long coordinate of the two is enough");
+  // 🔴 A place that was searched for has seven decimals like a phone's, and the error beside it does not: LocaEdit, as two reps'
+  // phones sent it, and Krgen's Fake GPS Pro, which shakes every figure like a real phone.
+  for (const made of [5.697088241577148, 5.0650506019592285, 5.808167457580566, 8.334351539611816]) assert.equal(long({ ...DOOR, accuracyMeters: made }), true, `an error of ${made}`);
+  // Read off honest phones that day, the last from one with no satellites.
+  for (const honest of [13.038000106811523, 4.25, 4.333000183105469, 13.66100025177002, 2.4159998893737793, 21.87700080871582, 999.9990234375, 8, 100]) {
+    assert.equal(long({ ...DOOR, accuracyMeters: honest }), false, `a phone's own error of ${honest}`);
+  }
+  assert.equal(long({}, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"), true, "a phone that asks for the desktop page");
+  for (const [name, over] of Object.entries<Partial<FakeLocationReading>>({
+    "a phone's own seven decimals": DOOR,
+    "seven decimals with a stray last digit, as fourteen honest visits carry": { lat: 30.044398300000003, lon: 31.235712500000002 },
+    "an approximate place, which is long and honest at 2,000 m": { accuracyMeters: 2_000 },
+    "the same at the edge": { accuracyMeters: 1_000 },
+    "a position that carries no error": { accuracyMeters: null },
+    "a position this page never read, as one out of a photo's own file": { marks: null },
+    "a phone app that read the satellites itself, and said so": { deviceMocked: false },
+  })) {
+    assert.equal(long(over), false, `never asked about: ${name}`);
+  }
+  for (const [name, agent] of Object.entries({
+    "an iPhone": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1",
+    "Chrome on an iPhone": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.0.0 Mobile/15E148 Safari/604.1",
+    "a Huawei": "Mozilla/5.0 (Linux; Android 12; HUAWEI ABC) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.5735.196 Mobile Safari/537.36",
+    "a Huawei by its services": "Mozilla/5.0 (Linux; Android 10; K; HMSCore 6.15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 HuaweiBrowser/16.0 Mobile Safari/537.36",
+    "Firefox on Android": "Mozilla/5.0 (Android 14; Mobile; rv:150.0) Gecko/150.0 Firefox/150.0",
+    "a computer": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  })) {
+    assert.equal(long({}, agent), false, `🔴 writes long numbers honestly: ${name}`);
+  }
+  assert.equal(long({}, null), false);
+  // By itself the length says nothing: only a phone that writes ordinary ones is judged by it.
+  const shaken = reading({ ...SHAKEN, accuracyMeters: 3.2, marks: SHAKEN_MARKS });
+  assert.deepEqual(judgeFakeLocation(shaken, TODAY).signs, []);
+  assert.deepEqual(judgeFakeLocation({ ...shaken, longForThisPhone: false }, TODAY).signs, []);
+  assert.deepEqual(judgeFakeLocation({ ...shaken, longForThisPhone: true }, TODAY).signs, ["long_android_point"]);
+  assert.equal(fakeAppName(["long_android_point"]), null, "and no app is named on a guess");
+}
+
+/** The whole door, inside a request that names its browser: which phone is asked about, and what stops the sign. */
+async function runLongPointsAtTheDoor(): Promise<void> {
+  const require = createRequire(import.meta.url);
+  const { workAsyncStorage } = require("next/dist/server/app-render/work-async-storage.external.js");
+  const { workUnitAsyncStorage } = require("next/dist/server/app-render/work-unit-async-storage.external.js");
+  const from = <T>(agent: string, ask: () => T): T =>
+    workAsyncStorage.run({ route: "/api/phoenix-crm/visits" }, () => workUnitAsyncStorage.run({ headers: new Headers({ "user-agent": agent }), phase: "action", type: "request" }, ask));
+  const now = new Date("2026-12-25T11:00:00.000Z");
+  const install = "075ea7f0-1111-4222-8333-444455556666";
+  const press = async (facts: unknown, over: { raw?: Record<string, unknown>; point?: { lat: number; lon: number }; agent?: string; isTest?: boolean } = {}) => {
+    const scene = world();
+    scene.rpc = { phoenix_crm_long_point_facts: () => facts };
+    let signs: string[] = [];
+    const calls = await withPostgrestStandIn(scene, async () => {
+      signs = await from(over.agent ?? ANDROID_CHROME, () =>
+        readFakeLocationSigns(
+          { raw: { accuracyMeters: 3.2, readingMarks: SHAKEN_MARKS, deviceInstallId: install, ...over.raw }, fix: { ...(over.point ?? SHAKEN), deviceMocked: null, readerReplaced: false }, senderHrId: REP.toLowerCase(), isTest: over.isTest ?? false },
+          now,
+        ),
+      );
+    });
+    return { signs, asked: rpcCalls(calls, "phoenix_crm_long_point_facts").map((call) => call.body) };
+  };
+  const answer = (ordinary: number, others: number) => [{ ordinary_saves: ordinary, other_people: others }];
+
+  const caught = await press(answer(84, 1));
+  assert.deepEqual(caught.signs, ["long_android_point"], "🔴 a phone that writes seven decimals and now writes fifteen is refused, however its point shakes");
+  assert.deepEqual((await press(answer(84, 1), { point: DOOR })).signs, ["long_android_point"], "🔴 and so is an ordinary place whose error is finer than Android writes one");
+  assert.deepEqual(caught.asked, [{ p_install: install, p_hr_id: REP, p_at: now.toISOString() }]);
+  assert.deepEqual((await press(answer(LONG_POINT_ORDINARY_SAVES, LONG_POINT_OTHER_PEOPLE - 1))).signs, ["long_android_point"]);
+  assert.deepEqual((await press(answer(LONG_POINT_ORDINARY_SAVES - 1, 0))).signs, [], "🔴 a phone with no ordinary saves of its own may be one without Google's services");
+  assert.deepEqual((await press(answer(84, LONG_POINT_OTHER_PEOPLE))).signs, [], "🔴 many phones at once is Google's doing, and nobody is refused for it");
+  assert.deepEqual((await press({ status: 500, body: { message: "down" } })).signs, [], "🔴 unread is no: a slow database refuses nobody");
+  assert.deepEqual((await press([])).signs, []);
+
+  for (const [name, over] of Object.entries<Parameters<typeof press>[1] & object>({
+    "an ordinary position": { point: DOOR, raw: { readingMarks: { ...SHAKEN_MARKS, accuracy: 3.2090001106262207 } } },
+    "an iPhone": { agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1" },
+    "a page that does not say which browser it is": { raw: { deviceInstallId: null } },
+    "a made-up install": { raw: { deviceInstallId: "1; drop" } },
+    "a test account": { isTest: true },
+  })) {
+    const honest = await press(answer(84, 0), over);
+    assert.deepEqual([honest.signs, honest.asked], [[], []], `and an honest save is not even asked about: ${name}`);
+  }
+  // Every screen that sends a position says which browser it came from, from the one place.
+  assert.match(stripComments(readFileSync("src/components/phoenix-crm/location-reader.ts", "utf8")), /return \{ \.\.\.readerAnswer\(\), deviceInstallId: deviceInstallId\(\) \};/);
+  for (const file of ["src/components/phoenix-crm/use-silent-fix.ts", "src/components/phoenix-crm/place-editor.tsx", "src/components/phoenix-crm/shared-place-screens.tsx"]) {
+    assert.match(stripComments(readFileSync(file, "utf8")), /\.\.\.locationReaderPayload\(\)/, `${file} sends which browser it is`);
+  }
 }
 
 function runMarks(): void {
@@ -334,7 +470,7 @@ async function runRefusal(): Promise<void> {
       () => refuseFakeLocation(capture({ accuracyMeters: 3, readingMarks: FAKE_TRAVELER }), undefined, now),
       (error: unknown) => {
         const said = String((error as Error).message);
-        assert.equal(said.split("\n")[0], "Fake location app: FakeTraveler", "the app's name comes first, in English");
+        assert.equal(said.split("\n")[0], "Fake location app: FakeTraveler or a copy of it", "the app's name comes first, in English");
         assert.match(said, /الزيارة دي اتمنعت ومتسجلتش/);
         assert.match(said, /لو حاولت مرة تانية/, "and he is warned what a second try does");
         // The id of the refusal goes out in a header, so the page's picture of this screen is filed with it.
@@ -441,7 +577,7 @@ async function runRefusal(): Promise<void> {
     tries.forEach((row, index) => (row.refused_at = new Date(Date.parse(String(pressed[index])) + 86_400_000).toISOString()));
     const hr = await loadSuspiciousVisits(as("SA-0001", true));
     assert.deepEqual(hr.map((row) => row.attemptNumber), [3, 2, 1], "newest first");
-    assert.deepEqual([hr[0]!.person, hr[0]!.app, hr[0]!.told], ["Test Rep", "FakeTraveler", ["HR", "Test Manager", "Test National"]]);
+    assert.deepEqual([hr[0]!.person, hr[0]!.app, hr[0]!.told], ["Test Rep", "FakeTraveler or a copy of it", ["HR", "Test Manager", "Test National"]]);
     assert.ok(hr[0]!.details.some((detail) => detail.label === "Products" || detail.value.includes("Product A")), "with what he was about to save");
     assert.deepEqual(hr.map((row) => row.screens?.length), [1, 0, 0], "the picture of his screen is on the try it belongs to");
     const manager = await loadSuspiciousVisits(as("DM-0007"));
@@ -509,7 +645,7 @@ async function runRefusal(): Promise<void> {
   told.tables.phoenix_crm_refused_readings = [];
   const fakeStart = { accuracyMeters: 3, readingMarks: FAKE_TRAVELER, deviceCapturedAt: "2026-12-26T06:00:00.000Z" };
   const started = await pressStart(fakeStart);
-  assert.match(started.said, /^Fake location app: FakeTraveler\nبداية الشغل دي اتمنعت[^]*لو حاولت مرة تانية/, "🔴 he reads which app it is, and what the next try does");
+  assert.match(started.said, /^Fake location app: FakeTraveler or a copy of it\nبداية الشغل دي اتمنعت[^]*لو حاولت مرة تانية/, "🔴 he reads which app it is, and what the next try does");
   assert.equal(started.saved, 0, "🔴 and nothing is saved, so his manager is never told he started");
   assert.deepEqual(started.events.map((event) => [event.employee_hr_id, event.event_type]), [["SA-0001", "fake_location_refused"]]);
   const telegram = started.calls.filter((call) => call.kind === "outbound" && call.target.includes("telegram")).map((call) => JSON.stringify(call.body)).join("\n");
@@ -520,7 +656,7 @@ async function runRefusal(): Promise<void> {
   assert.deepEqual(told.tables.phoenix_crm_refused_readings!.map((row) => [row.fake_attempt, row.fake_told_hr_ids]), [[1, []], [2, ["DM-0007"]]], "one count with his visits: the second try goes to the direct manager");
   await withPostgrestStandIn(told, async () => {
     const [latest] = await loadSuspiciousVisits(as("SA-0001", true));
-    assert.deepEqual([latest!.subject, latest!.customer, latest!.app], ["Start of work", "“I started working”", "FakeTraveler"], "and Suspicious says what it was");
+    assert.deepEqual([latest!.subject, latest!.customer, latest!.app], ["Start of work", "“I started working”", "FakeTraveler or a copy of it"], "and Suspicious says what it was");
   });
   assert.equal((await pressStart({ accuracyMeters: 6.4 })).saved, 1, "an honest press is saved as before");
   assert.equal((await pressStart(fakeStart, repViewer({ isTestPersona: true }))).saved, 1, "and a test account is never asked");
@@ -685,10 +821,12 @@ function runDoors(): void {
 
 export async function runPhoenixCrmFakeLocationTests(): Promise<void> {
   runRules();
+  runLongPoints();
   runMarks();
   runWords();
   runNotice();
   runDoors();
   await runCount();
+  await runLongPointsAtTheDoor();
   await runRefusal();
 }

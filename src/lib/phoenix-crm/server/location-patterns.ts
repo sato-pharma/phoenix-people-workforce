@@ -3,7 +3,7 @@
  *
  * Owner, 26 Dec 2026: *"enhance detecting"*. One position gives an app away only when the app writes something no phone
  * writes (fake-location-rules.ts). An app that moves its point a little, or a computer driving the phone, writes nothing of
- * the kind, and four things over several saves still see it. They are found by one database function,
+ * the kind, and seven things over several saves still see it. They are found by one database function,
  * `phoenix_crm_find_location_patterns`, asked for one person after each of their saves.
  *
  * 🔴 EVIDENCE, NEVER A REFUSAL. Each was measured on every visit since 1 October 2026 and names nobody honest there, yet a
@@ -34,7 +34,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 type Row = Record<string, unknown>;
 
 /** The table's own CHECK, in its order. */
-export const LOCATION_PATTERNS = ["home_line", "held_point", "two_number_styles", "one_phone_two_people"] as const;
+export const LOCATION_PATTERNS = ["home_line", "held_point", "two_number_styles", "one_phone_two_people", "long_points", "still_readings"] as const;
 export type LocationPattern = (typeof LOCATION_PATTERNS)[number];
 
 /** The function's own window. A pattern that stays away this long is news again when it returns. */
@@ -69,6 +69,8 @@ export const PATTERN_TITLE: Record<LocationPattern, string> = {
   held_point: "One exact point at different customers",
   two_number_styles: "One phone, two ways of writing a position",
   one_phone_two_people: "Visits saved from another person's phone",
+  long_points: "Positions longer than an Android phone writes",
+  still_readings: "A phone that gave one point, reading after reading",
 };
 
 /** What was seen and why it matters, in one or two sentences HR can read out. It speaks about the phone, never about the person. */
@@ -87,6 +89,12 @@ export function patternInWords(found: Pick<Found, "pattern" | "saves" | "detail"
     }
     case "one_phone_two_people":
       return `${times("visit was", "visits were")} saved from the phone ${other || "another person"} uses for their own. It can be a borrowed phone, so it is a question to ask first.`;
+    case "long_points":
+      return `${times("visit carries", "visits carry")} a position or an error with more decimals than Android writes, sent from Chrome on an Android phone. Android's own location service gives a place seven decimals and an error three, and an app that makes up a position writes more. A phone without Google's services can do it honestly, so ask to see the phone first.`;
+    case "still_readings": {
+      const readings = numberOrNull(found.detail.readings);
+      return `${times("visit was", "visits were")} saved from a phone that gave one single point${readings === null ? " in every reading" : ` in up to ${readings} readings`}, one after another. A real phone moves a little with every reading, even on a desk. Nothing else about these saves names an app, so it is a question to ask first.`;
+    }
   }
 }
 

@@ -35,6 +35,10 @@ const HOME: Row = {
 };
 const STYLES: Row = { rep_hr_id: REP, pattern: "two_number_styles", other_hr_id: "", saves: 54, days: 8, first_at: "2026-12-13T09:00:00.000Z", last_at: "2026-12-25T11:00:00.000Z", detail: { ordinary: 4, whole_errors: 54 } };
 const SHARED: Row = { rep_hr_id: REP, pattern: "one_phone_two_people", other_hr_id: OTHER, saves: 10, days: 3, first_at: "2026-12-18T09:00:00.000Z", last_at: "2026-12-24T11:00:00.000Z", detail: { phones: 1 } };
+const LONG: Row = { rep_hr_id: REP, pattern: "long_points", other_hr_id: "", saves: 3, days: 2, first_at: "2026-12-20T09:00:00.000Z", last_at: "2026-12-23T11:00:00.000Z", detail: { phones: 1 } };
+const STILL: Row = { rep_hr_id: REP, pattern: "still_readings", other_hr_id: "", saves: 2, days: 2, first_at: "2026-12-21T09:00:00.000Z", last_at: "2026-12-22T11:00:00.000Z", detail: { readings: 46 } };
+/** The last file that writes the finder: every rule about it is read here. */
+const FINDER = "supabase/migrations/20261226184317_phoenix_crm_long_points.sql";
 
 const ENV = { APP_ENV: "production", EMAIL_NOTIFICATIONS_ENABLED: "true", NOTIFICATION_EMAIL_FROM: "Phoenix <phoenix@satopharma.com>", RESEND_API_KEY: "re_stand_in", TELEGRAM_BOT_TOKEN: "1:stand-in", NEXT_PUBLIC_APP_URL: "https://phoenix-hr.satopharma.com" };
 
@@ -150,9 +154,12 @@ function runWords(): void {
   assert.match(said(HELD), /^4 times the phone/);
   assert.match(said(STYLES), /^54 visits carry .*, and 4 from the same phone carry an ordinary one\./);
   assert.match(said(SHARED), /borrowed phone/, "the honest explanation stands beside the count");
-  for (const row of [HOME, HELD, STYLES, SHARED]) assert.doesNotMatch(said(row, "Test Colleague"), /\b(lied|cheat|fraud|guilty|faked)\b/i, "it speaks about the phone, never about the person");
+  assert.match(said(LONG), /^3 visits carry .* more decimals than Android writes.*ask to see the phone first\.$/);
+  assert.match(said({ ...LONG, saves: 1 }), /^1 visit carries /);
+  assert.match(said(STILL), /^2 visits were saved from a phone that gave one single point in up to 46 readings/);
+  for (const row of [HOME, HELD, STYLES, SHARED, LONG, STILL]) assert.doesNotMatch(said(row, "Test Colleague"), /\b(lied|cheat|fraud|guilty|faked)\b/i, "it speaks about the phone, never about the person");
   for (const pattern of LOCATION_PATTERNS) {
-    const check = readFileSync("supabase/migrations/20261226143145_phoenix_crm_location_patterns.sql", "utf8");
+    const check = /pattern_check\s+check \(([^;]*)\);/.exec(readFileSync(FINDER, "utf8"))![1]!;
     assert.match(check, new RegExp(`'${pattern}'`), `the table takes ${pattern}`);
   }
 }
@@ -201,9 +208,12 @@ async function runSaves(): Promise<void> {
   assert.match(provenance, /network_address: await requestAddress\(\)/);
 
   // 🔴 A visit kept on the phone without signal arrives later, often from home, with a position taken at the clinic.
-  const finder = readFileSync("supabase/migrations/20261226144639_phoenix_crm_location_patterns_held_saves.sql", "utf8");
+  const finder = readFileSync(FINDER, "utf8");
   assert.match(finder, /coalesce\(c\.queued_seconds, 0\) > 120 or coalesce\(c\.fix_age_seconds, 0\) > 120 as read_earlier/);
   assert.match(finder, /'visit'::text as kind from v where v\.a < 100 and not v\.read_earlier/);
+  // A visit HR already left out of the figures is settled: it is never news a second time.
+  assert.equal((finder.match(/and not v\.left_out/g) ?? []).length, 2);
+  assert.equal((finder.match(/public\.phoenix_crm_is_fine_error\(\(c\.reading_marks->>'accuracy'\)::double precision\)/g) ?? []).length, 3, "a made-up error counts beside a made-up place in both counts at the door and in the pattern");
   assert.match(stripComments(readFileSync("src/lib/phoenix-crm/server/fake-location.ts", "utf8")), /networkAddress && \(capture\.queuedSeconds \?\? 0\) <= 120 \? isOwnHomeLine\(/);
 }
 
