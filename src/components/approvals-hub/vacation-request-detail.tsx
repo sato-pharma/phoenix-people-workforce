@@ -120,6 +120,13 @@ export function VacationRequestDetail({ detail, backHref, whoElseIsOff, earlierW
                       (review) => review.evidenceType === (r.vacationType === "compensatory" ? "compensatory" : "sick"),
                     ) ?? null
                   }
+                  nextStep={
+                    detail.readOnly || detail.viewerStepKind !== "hr"
+                      ? null
+                      : r.vacationType === "sick" || r.status === "pending_hr"
+                        ? "acknowledge"
+                        : "after_managers"
+                  }
                   requestId={r.id}
                 />
               ) : null}
