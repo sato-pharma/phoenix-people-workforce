@@ -130,6 +130,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/left-out-of-kpis/ranks-rebuild.mjs` | 390 | `29ec04c529d91a9c` |
 | `scripts/false-location-audit/list.mjs` | 1031 | `7fd685097a1c1720` |
 | `scripts/false-location-audit/logs.mjs` | 2051 | `816065e81f939133` |
+| `scripts/false-location-audit/one-rep-fakes.mjs` | 8501 | `67d7db5945f6c84e` |
 | `scripts/false-location-audit/random-days/sheet.mjs` | 16952 | `60ed86531fc81b55` |
 | `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
 | `scripts/false-location-audit/startcheck.mjs` | 2203 | `723ffa0643f4b588` |
@@ -179,9 +180,11 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/payroll-law-audit/more.mjs` | 2676 | `f4e97730d47a7f76` |
 | `scripts/payroll-law-audit/people.mjs` | 2011 | `a56f0a1955a02690` |
 | `scripts/payroll-law-audit/tax.mjs` | 3420 | `c8d5ab47fb5709ab` |
+| `scripts/pharmacy-pairs-2026-12-26/as-the-run-sees-them.mjs` | 1318 | `6e3f54fbff209e4b` |
 | `scripts/pharmacy-pairs-2026-12-26/compare.mjs` | 969 | `2fa8d9d0e510a702` |
 | `scripts/pharmacy-pairs-2026-12-26/contradictions.mjs` | 1916 | `0cd698d177064fb3` |
 | `scripts/pharmacy-pairs-2026-12-26/final.mjs` | 2500 | `43f996aaa9c67d5b` |
+| `scripts/pharmacy-pairs-2026-12-26/integrations-tried/auc.py` | 966 | `21e50a402a3d3afa` |
 | `scripts/pharmacy-pairs-2026-12-26/integrations-tried/guides.py` | 2728 | `b33847f91235a209` |
 | `scripts/pharmacy-pairs-2026-12-26/integrations-tried/judge.py` | 3955 | `b63176b504677e03` |
 | `scripts/pharmacy-pairs-2026-12-26/integrations-tried/meas.py` | 3166 | `95b76bfade5d9a97` |
@@ -213,6 +216,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/phx-live-sync.mjs` | 13020 | `4f3f50f7c2caf95a` |
 | `scripts/phx-live.ps1` | 13199 | `ccd2f526fde22fcd` |
 | `scripts/phx-memory-health.ps1` | 9252 | `42a06c3eb1d87266` |
+| `scripts/portal-frame-waits/card-times.mjs` | 4493 | `23ab1a1164085718` |
 | `scripts/portal-frame-waits/faithful-loader.mjs` | 2060 | `e77646a0d1130460` |
 | `scripts/portal-frame-waits/faithful.mjs` | 162 | `854844ee58ee9ffd` |
 | `scripts/portal-frame-waits/live-times.mjs` | 2516 | `7b2c2b0d4da95da7` |
