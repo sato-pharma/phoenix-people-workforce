@@ -123,7 +123,7 @@ export function runBadgeCertificateTests() {
 
   const props = { achievement: "Pharmacovigilance training completed", criteria: "Attended it.", dayLabel: "Completed", downloadHref: "/d", issued: "15 Dec 2026", pageUrl: "https://phoenix.test/badges/1", recipientName: "Test Person Longname", recordHref: "/r", signature: "aaaa", title: "PV training" };
   const sheet = drawSheet("BadgeCertificate", { ...props, day: "25 Feb 2026" });
-  for (const said of ["Test Person Longname", "PV training", "25 Feb 2026", "15 Dec 2026", "Genuine signature", 'href="/d"', 'href="/r"', "sato-pharma-logo-on-light.svg"]) assert.ok(sheet.includes(said), said);
+  for (const said of ["Test Person Longname", "PV training", "25 Feb 2026", "15 Dec 2026", "Verified by Sato Pharma", 'href="/d"', 'href="/r"', "sato-pharma-logo-on-light.svg"]) assert.ok(sheet.includes(said), said);
   assert.ok(sheet.includes(qrSvgPath(encodeQrText("https://phoenix.test/badges/1"), 0)), "the scan code opens this badge and no other");
   assert.ok(!/brand\/phoenix|truncate|line-clamp|rounded/i.test(sheet), "a page people outside open: Sato Pharma's own mark, square, and no word cut");
   assert.ok(!drawSheet("BadgeCertificate", { ...props, day: null }).includes(">Completed<"), "a badge that names no day shows no empty day");
@@ -132,7 +132,7 @@ export function runBadgeCertificateTests() {
   assert.notDeepEqual(badgeRosette("aaaa"), badgeRosette("aaab"), "another signature, another rosette");
   assert.ok(badgeRosette("aaab").flatMap((ring) => ring.path.match(/-?\d+\.\d/g) ?? []).every((at) => Math.abs(Number(at)) <= 100), "it never leaves its box");
   const refused = drawSheet("BadgeNotice", { body: "Withdrawn.", title: "This badge was withdrawn", tone: "refused" });
-  assert.ok(!/Genuine|Awarded to|<dl|<svg/.test(refused), "a refused badge never wears the certificate");
+  assert.ok(!/Verified by|Awarded to|<dl|<svg/.test(refused), "a refused badge never wears the certificate");
   const page = readFileSync("app/badges/[id]/page.tsx", "utf8");
   assert.ok(page.indexOf("verifyBadgeJwt(badge.jwt") < page.indexOf("<BadgeCertificate"), "the signature is checked before the certificate is drawn");
 }

@@ -140,7 +140,7 @@ export function BadgeCertificate(props: BadgeCertificateProps) {
       <dl className="mt-8 grid w-full grid-cols-2 items-end justify-items-center gap-x-5 gap-y-7 sm:grid-cols-[1fr_auto_1fr] sm:gap-x-10">
         <Fact {...left} />
         <div className="order-first col-span-2 flex flex-col items-center sm:order-none sm:col-span-1">
-          <dt className={`order-2 mt-2.5 ${LABEL}`}>Genuine signature</dt>
+          <dt className={`order-2 mt-2.5 ${LABEL}`}>Verified by {ISSUER_NAME}</dt>
           <dd>
             <BadgeSeal className="h-[148px] w-[148px]" seed={props.signature} />
           </dd>
