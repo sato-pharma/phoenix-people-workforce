@@ -2,8 +2,9 @@
  * The pharmacy register: a second look at the pairs the rules cannot settle (owner, 26 Dec 2026).
  *
  * On that day all 10,024 waiting pairs were read one by one. This checker learned from those readings: it takes the same
- * things a reader looks at and gives the chance the reading would end in "one pharmacy". It only sorts the pairs that
- * wait. 🔴 IT TIES NOTHING: the Super Admin's answer does.
+ * things a reader looks at and gives the chance the reading would end in "one pharmacy". It sorts the pairs that wait, and
+ * a night links those from `CHECKER_SAYS_ONE_FROM` (the Super Admin, the same day: "Yes, link them"). 🔴 Never a pair a
+ * person read and left open: both its wrong marks of 454 stood among those.
  *
  * Judged on bricks it had not learned from; the shares are beside `CHECKER_SAYS_ONE_FROM`. The trees are in
  * `pair-checker-model.json`, made by `scripts/pharmacy-register/train-pair-checker.py` (docs/pharmacy-register-witnesses.md).

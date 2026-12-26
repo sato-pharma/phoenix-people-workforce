@@ -4,6 +4,7 @@ import { DIRECTORIES, DIRECTORY_SOURCES, type DirectorySource, type DirectoryWit
 import type { CheckerSays, GoogleSays } from "@/lib/pharmacy-register/pair-checker";
 import {
   CHECKER_ORDER,
+  CHECKER_SIGNATURE,
   companyName,
   readRegisterSearch,
   type RegisterPharmacy,
@@ -15,6 +16,7 @@ import {
   type RegisterTerritories,
   type RegisterWitnessSource,
   type TerritoryChoice,
+  TIED_BY_CHECKER,
 } from "@/lib/pharmacy-register/register-view";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
@@ -89,7 +91,7 @@ export async function loadRegisterPharmacies(query: RegisterQuery, territories: 
   const ids = await pharmaciesByCode(search);
   let read = admin
     .from("pharmacy_register")
-    .select("id, sato_code, pharmacy_name, brick_id, brick_count, pharmacy_register_codes(company, code_key, customer_code, sheet_name, sheet_address, brick_id)", { count: "exact" })
+    .select("id, sato_code, pharmacy_name, brick_id, brick_count, pharmacy_register_codes(company, code_key, customer_code, sheet_name, sheet_address, brick_id, tied_by, likelihood)", { count: "exact" })
     .is("merged_into_pharmacy_id", null);
   // "الشماع 2" is a name with a number in it: what is no code is looked for as a name.
   if (ids.length > 0) read = read.in("id", ids);
@@ -118,6 +120,7 @@ export async function loadRegisterPharmacies(query: RegisterQuery, territories: 
           name: text(code.sheet_name) || null,
           address: text(code.sheet_address) || null,
           brick: place(code.brick_id).brick,
+          sureBy: code.tied_by === TIED_BY_CHECKER ? Number(code.likelihood) : null,
         }))
         .sort((left, right) => left.company.localeCompare(right.company) || left.customerCode.localeCompare(right.customerCode)),
     })),
@@ -213,17 +216,18 @@ export async function loadRegisterQuestions(query: RegisterQuery, territories: R
 /** The nine sources that speak about the waiting pairs, what each holds and when it was last read. */
 export async function loadWitnessSources(): Promise<RegisterWitnessSource[]> {
   const admin = getSupabaseAdmin();
-  const [marked, places, directories, locationCodes] = await Promise.all([
+  const [marked, linked, places, directories, locationCodes] = await Promise.all([
     admin.from("pharmacy_register_questions").select("id", { count: "exact", head: true }).is("answer", null).is("closed_at", null).not("checker_mark", "is", null),
+    admin.from("pharmacy_register_questions").select("id", { count: "exact", head: true }).eq("answered_by_hr_id", CHECKER_SIGNATURE),
     admin.from("pharmacy_register_address_places").select("asked_at", { count: "exact" }).order("asked_at", { ascending: false }).limit(1),
     admin.from("pharmacy_register_directories").select("source, entry_count, read_at, problem"),
     admin.from("pharmacy_register_location_codes").select("last_seen_at", { count: "exact" }).order("last_seen_at", { ascending: false }).limit(1),
   ]);
-  for (const read of [marked, places, directories, locationCodes]) if (read.error) throw toQueryError(read.error);
+  for (const read of [marked, linked, places, directories, locationCodes]) if (read.error) throw toQueryError(read.error);
   const counted = (count: number | null, what: string) => `${(count ?? 0).toLocaleString("en-US")} ${what}`;
   const lists = new Map(((directories.data ?? []) as Row[]).map((row) => [text(row.source) as DirectorySource, row]));
   return [
-    { title: "Phoenix's own checker", says: "How likely the two are one pharmacy, from their names, addresses and the shops around them.", holds: counted(marked.count, "pairs marked"), readAt: null, note: "Every night" },
+    { title: "Phoenix's own checker", says: "How likely the two are one pharmacy, from their names, addresses and the shops around them. It links a new pair it is at least 97% sure of.", holds: counted(marked.count, "pairs marked"), readAt: null, note: `Every night. ${counted(linked.count, "linked by itself")}` },
     { title: "Google place search", says: "Whether the two addresses are one place.", holds: counted(places.count, "addresses asked"), readAt: text((places.data?.[0] as Row | undefined)?.asked_at) || null, note: null },
     ...DIRECTORY_SOURCES.map((source) => {
       const row = lists.get(source);

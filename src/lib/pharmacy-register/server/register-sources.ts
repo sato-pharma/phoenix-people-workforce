@@ -10,6 +10,7 @@ import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
 import { NOTHING_RECORDED, type RecordedTies } from "@/lib/pharmacy-register/pharmacy-groups";
 import { ownLocationCodes } from "@/lib/pharmacy-register/location-code";
+import { CHECKER_SIGNATURE } from "@/lib/pharmacy-register/register-view";
 import { isAnotherShopNow, type StoredCode, type StoredPharmacy, type StoredRegister } from "@/lib/pharmacy-register/register-plan";
 import { buildSheetWorld, registerCodeKey, registerCompanyOf, shopKey, type MapPoint, type Pause, type RegisterCompany, type SheetRow, type SheetShop, type SheetWorld } from "@/lib/pharmacy-register/sheet-shops";
 import { sheetWords } from "@/lib/pharmacy-register/sheet-text";
@@ -75,7 +76,7 @@ export async function loadRegisterSources(pause: Pause): Promise<RegisterSources
     readSoficoRenumbering(),
     readTable("pharmacy_register", "id, pharmacy_name, brick_id", "id", (query) => query.is("merged_into_pharmacy_id", null)),
     readTable("pharmacy_register_codes", "id, pharmacy_id, company, code_key, sheet_name, sheet_address, brick_id"),
-    readTable("pharmacy_register_questions", "id, left_shop, right_shop, answer", "id", (query) => query.not("answer", "is", null)),
+    readTable("pharmacy_register_questions", "id, left_shop, right_shop, answer, answered_by_hr_id", "id", (query) => query.not("answer", "is", null)),
     fetchAllRows<Row>(() => getSupabaseAdmin().from("pharmacy_register_location_codes").select("company, code_key, location_code, last_seen_at").order("company").order("location_code"), "code_key"),
   ]);
 
@@ -212,8 +213,9 @@ function readKnown(input: KnownInput): RecordedTies {
     const side = (value: unknown) => at(shopKey(text((value as Row | null)?.company) as RegisterCompany, text((value as Row | null)?.codeKey)));
     const [left, right] = [side(row.left_shop), side(row.right_shop)];
     if (!left || !right) continue;
-    if (row.answer === "same") facts.push({ left, right, reason: "confirmed by a person" });
-    else apart.push([left, right]);
+    // What the checker linked stands by the register's own codes, never as a person's word.
+    if (row.answer === "different") apart.push([left, right]);
+    else if (row.answered_by_hr_id !== CHECKER_SIGNATURE) facts.push({ left, right, reason: "confirmed by a person" });
   }
   for (const { before, after } of input.renumbered) {
     const [left, right] = [at(keyOf("SF", before)), at(keyOf("SF", after))];

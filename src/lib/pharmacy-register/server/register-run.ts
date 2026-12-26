@@ -1,6 +1,6 @@
 /**
- * The pharmacy register: one run. Every distributor's list is read and compared, what is certain is saved, and what is
- * not is put to the Super Admin with what speaks about it.
+ * The pharmacy register: one run. Every distributor's list is read and compared, what is certain is saved, what the checker
+ * is surest of is linked, and the rest is put to the Super Admin with what speaks about it.
  *
  * Nothing is told to anybody and nothing outside the `pharmacy_register` tables is written.
  */
@@ -11,7 +11,7 @@ import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { logWarning } from "@/lib/observability/log";
 import { groupPharmacies } from "@/lib/pharmacy-register/pharmacy-groups";
 import { pairsToCheck, witnessesOf, wordsToAsk } from "@/lib/pharmacy-register/pair-witnesses";
-import { listsReadShort, planRegister, type RegisterPlan } from "@/lib/pharmacy-register/register-plan";
+import { listsReadShort, planRegister, surestPairs, type RegisterPlan } from "@/lib/pharmacy-register/register-plan";
 import { loadRegisterSources, type RegisterSources } from "@/lib/pharmacy-register/server/register-sources";
 import { askGoogleForAddresses, loadAddressPlaces, loadDirectoryEntries, refreshDirectories } from "@/lib/pharmacy-register/server/witness-sources";
 import { REGISTER_COMPANIES, type Pause } from "@/lib/pharmacy-register/sheet-shops";
@@ -26,6 +26,8 @@ const QUESTIONS_A_SAVE = 1000;
 const FEWEST_SHOPS = 60_000;
 /** Addresses asked of Google in one night: a minute and a half of asking. A night brings a few dozen new ones. */
 const ADDRESSES_A_NIGHT = 700;
+/** Pairs the checker may link in one night, so a list written wrongly cannot join hundreds of shops. The rest wait a night. */
+const LINKS_A_NIGHT = 100;
 
 export type RegisterRunResult = {
   dryRun: boolean;
@@ -34,6 +36,8 @@ export type RegisterRunResult = {
   codes: number;
   refreshed: number;
   asked: number;
+  /** Pairs the checker linked by itself. */
+  linked: number;
   closed: number;
   detail: string;
 };
@@ -96,7 +100,7 @@ export async function planRegisterRun({ addresses = 0 }: { addresses?: number } 
 }
 
 export async function saveRegisterPlan(plan: RegisterPlan): Promise<Omit<RegisterRunResult, "dryRun" | "shops" | "detail">> {
-  const done = { created: 0, codes: 0, refreshed: 0, asked: 0, closed: 0 };
+  const done = { created: 0, codes: 0, refreshed: 0, asked: 0, linked: 0, closed: 0 };
   const saved = (answer: Record<string, number>) => {
     done.created += answer.created ?? 0;
     done.codes += answer.codes ?? 0;
@@ -115,13 +119,15 @@ export async function saveRegisterPlan(plan: RegisterPlan): Promise<Omit<Registe
     done.asked += answer.asked ?? 0;
     done.closed += answer.closed ?? 0;
   }
+  const surest = surestPairs(plan);
+  if (surest.length > 0) done.linked = (await call("phx_pharmacy_register_link_surest", { p_pairs: surest, p_most: LINKS_A_NIGHT })).linked ?? 0;
   return done;
 }
 
 export async function runPharmacyRegister({ dryRun = false, addresses = ADDRESSES_A_NIGHT }: { dryRun?: boolean; addresses?: number } = {}): Promise<RegisterRunResult> {
   const { plan, shops, said } = await planRegisterRun({ addresses: dryRun ? 0 : addresses });
-  const counted = { created: plan.create.length, codes: [...plan.create, ...plan.add].reduce((sum, { codes }) => sum + codes.length, 0), refreshed: plan.refresh.length, asked: plan.questions.length, closed: 0 };
+  const counted = { created: plan.create.length, codes: [...plan.create, ...plan.add].reduce((sum, { codes }) => sum + codes.length, 0), refreshed: plan.refresh.length, asked: plan.questions.length, linked: Math.min(surestPairs(plan).length, LINKS_A_NIGHT), closed: 0 };
   const done = dryRun ? counted : await saveRegisterPlan(plan);
-  const detail = `${shops} pharmacies read · ${done.created} new Sato codes · ${done.codes} distributor codes linked or updated · ${done.asked} questions open · ${said}`;
+  const detail = `${shops} pharmacies read · ${done.created} new Sato codes · ${done.codes} distributor codes linked or updated · ${done.linked} pairs linked by the checker · ${done.asked - done.linked} questions open · ${said}`;
   return { dryRun, shops, ...done, detail };
 }

@@ -102,6 +102,7 @@ function ShopText({ shop, homeBrick }: { shop: RegisterShop; homeBrick: string }
         </p>
       ) : null}
       {shop.brick !== homeBrick ? <p className="font-bold text-amber-700">Filed under {shop.brick}</p> : null}
+      {shop.sureBy === null ? null : <p className="font-semibold text-slate-500">Linked by Phoenix, {Math.floor(shop.sureBy * 100)}% sure</p>}
     </div>
   );
 }

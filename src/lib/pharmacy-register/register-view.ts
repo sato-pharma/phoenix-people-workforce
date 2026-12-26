@@ -15,6 +15,10 @@ export type RegisterTab = (typeof REGISTER_TABS)[number];
 export const CHECKER_WORDS: Readonly<Record<CheckerSays, string>> = { one: "Looks like one pharmacy", unclear: "Not clear", not_proven: "Not proven" };
 export const CHECKER_ORDER: readonly CheckerSays[] = ["one", "unclear", "not_proven"];
 
+/** How `phx_pharmacy_register_link_surest` signs a pair it linked, and what it writes on a code it added. */
+export const CHECKER_SIGNATURE = "phoenix-checker";
+export const TIED_BY_CHECKER = "linked by the checker";
+
 export type RegisterQuery = { tab: RegisterTab; search: string; region: string; area: string; brick: string; twoBricks: boolean; says: CheckerSays | ""; page: number };
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value ?? "").trim();
@@ -69,7 +73,8 @@ export const companyName = (company: string) => REGISTER_COMPANIES[company as Re
 export type TerritoryChoice = { code: string; name: string; parent: string };
 export type RegisterTerritories = { regions: TerritoryChoice[]; areas: TerritoryChoice[]; bricks: TerritoryChoice[]; closedBricks: TerritoryChoice[] };
 
-export type RegisterShop = { company: string; codeKey: string; customerCode: string; name: string | null; address: string | null; brick: string };
+/** `sureBy` is the checker's mark, 0 to 1, on a code it linked by itself; null on every other. */
+export type RegisterShop = { company: string; codeKey: string; customerCode: string; name: string | null; address: string | null; brick: string; sureBy: number | null };
 export type RegisterPharmacy = { id: string; satoCode: string; name: string; brick: string; area: string; region: string; inTwoBricks: boolean; shops: RegisterShop[] };
 export type RegisterQuestionCard = {
   id: number;
