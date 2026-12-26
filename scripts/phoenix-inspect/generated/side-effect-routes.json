@@ -323,6 +323,7 @@
     {"pattern":"/api/support-bot/connect","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/territory-management/area-consolidation","file":null,"reasons":["registry:access-read"]},
     {"pattern":"/api/territory-management/area-consolidation/:areaId","file":null,"reasons":["registry:access-read"]},
+    {"pattern":"/api/territory-management/brick-borders","file":null,"reasons":["registry:access-read"]},
     {"pattern":"/api/territory-management/building-growth","file":null,"reasons":["registry:access-read"]},
     {"pattern":"/api/territory-management/fair-share","file":null,"reasons":["registry:access-read"]},
     {"pattern":"/api/territory-management/filters","file":null,"reasons":["registry:access-read"]},
