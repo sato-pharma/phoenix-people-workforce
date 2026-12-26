@@ -964,7 +964,8 @@ of these in a month, on tabs that had been open 13 seconds, 62 seconds and 1.9 h
 1. `carry-release-files.mjs` (`infra/release-files/`) writes a list of this release's own files into
    `.next/static`. It then reads the list of the release still answering at `https://$RAILWAY_PUBLIC_DOMAIN`
    and downloads the files this release does not have.
-2. `exec node server.js`, the same server command as before. It starts whatever step 1 did.
+2. `exec node --import ./serve-compressed-page-files.mjs server.js`, Next's own server with the smaller page files in
+   front of it (next section). It starts whatever step 1 did.
 
 It has to run first, because Next lists `.next/static` once as it starts and answers 404 for anything added later.
 The old release keeps serving until the new one is ready, so nobody waits for the copy.
@@ -995,6 +996,45 @@ and can miss the one in between. In each case the page reloads once, as before.
 **Proof.** `tests/carry-release-files.test.ts`, and on every pull request that touches the image,
 `.github/workflows/fallback-image.yml` starts a second container beside the first and reads back a file only the
 first one had.
+
+## Smaller page files
+
+Built 26 Dec 2026 on the owner's instruction *"Build smaller pages"*.
+
+**Why.** Next compresses a page's scripts and styles with gzip only, again for every request. Every browser in use
+also reads Brotli, which packs the same file smaller. Measured on the sign-in page's 20 files: 1,679 KB plain, 377 KB
+with gzip, 308 KB with Brotli, so 18% less. A phone on a weak signal gains most.
+
+**How it works.**
+
+1. While the image is built, `compress-page-files.mjs` (`infra/release-files/`) writes a Brotli copy of every script
+   and style into `.next/static-br`, with an `index.json` that names them. It has its own Dockerfile stage, so it runs
+   beside the runtime layers. It uses setting 10: setting 11 took three times the processor time for 301 KB.
+2. `serve-compressed-page-files.mjs` is loaded in front of Next's server by the start command's `--import`. It answers
+   a plain `GET` for a file in that index, from a browser that accepts `br`. Next answers everything else.
+
+**Any doubt goes to Next, with gzip as before:** no index, a file whose size changed, a copy that cannot be read, a
+range, a revalidation, and the files carried from the previous release. The copies are kept out of `.next/static`,
+because the next release carries everything in that folder.
+
+**The headers are Next's.** The site-wide ones are read from Next's own `routes-manifest.json`, so a security header
+changed in `next.config.ts` reaches these files too. A header rule with a condition (`has`, `missing`) that covers a
+page file leaves that file to Next.
+
+**Railway's edge** passes an answer that is already compressed through as it is
+([its documentation](https://docs.railway.com/networking/cdn)); checked on 26 Dec 2026 on another public site it hosts
+whose own server sends Brotli.
+
+**Reading it.** One line in the build log, `event` `page_files_compressed`, and one per start in `railway logs`,
+`event` `page_files_ready`, with `outcome` and `files`. `outcome` `off` carries the `reason`; pages still work, with
+gzip. To compare the live site with gzip, file by file:
+
+```bash
+node infra/release-files/check-served-page-files.mjs https://phoenix-hr.satopharma.com
+```
+
+**Proof.** `tests/compressed-page-files.test.ts`, and on every pull request that touches the image,
+`.github/workflows/fallback-image.yml` asks the real image for every page file both ways and compares them.
 
 ## The urgent route — "live in five minutes"
 
