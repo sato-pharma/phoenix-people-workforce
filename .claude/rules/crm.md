@@ -83,4 +83,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - The Visits Report and Younis rules moved to `.claude/rules/crm-field-reports.md` on 18 Dec 2026 (this module's pointer passed its margin).
 <!-- module-memory:rules:end -->
 
-**Memory notes (61):** `.claude/module-notes/crm.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (62):** `.claude/module-notes/crm.md` — open it before acting on anything this module's notes may cover.

@@ -78,4 +78,4 @@ The queue, stored-notice and delivery rules moved to `.claude/rules/notification
 - 🔒 **"ACTION REQUIRED" IS ON THE BELL ONLY WHEN THIS READER MUST ACT, AND ONLY UNTIL IT IS DONE** (owner, 25 Dec 2026: "Fix the bell label"). It used to be on every notice with a link, which is every notice. A type not in `src/lib/notifications/notice-asks.ts` is news. One event has several copies: only the copy of the one who decides asks, never the FYI, the employee's or the next manager's. Leave, marketing, direct orders and Phoenix CRM list requests are looked up by id (`notice-open-requests.ts`), so the label goes when the request is decided anywhere, Telegram included. Anything else asks until it is opened. 🔴 **A new type that waits for somebody goes in that file in the same PR**; `tests/notice-asks.test.ts` names one whose label says so and is missing.
 <!-- module-memory:rules:end -->
 
-**Memory notes (68):** `.claude/module-notes/notifications.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (73):** `.claude/module-notes/notifications.md` — open it before acting on anything this module's notes may cover.
