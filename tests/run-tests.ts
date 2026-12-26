@@ -1256,6 +1256,7 @@ import { runEmployeePayrollEligibilityTests } from "./employee-payroll-eligibili
 import { runEmployeeAccessProvisioningTests } from "./employee-access-provisioning.test.ts";
 import { runHrFunctionGovernanceTests } from "./hr-function-governance.test.ts";
 import { runHrRetentionRegisterTests } from "./hr-retention-register.test.ts";
+import { runWhenPeopleLeaveTests } from "./when-people-leave.test.ts";
 import { runMailboxOffboardingTests } from "./mailbox-offboarding.test.ts";
 import { runMailboxBulkRecordingTests } from "./mailbox-bulk-recording.test.ts";
 import { runMailboxOffboardingRobotTests } from "./mailbox-offboarding-robot.test.ts";
@@ -6275,6 +6276,10 @@ await runTest(
   + "grants do not cross, and the removed Clearance module left behind no grant, no fetch and no "
   + "tile, while its still-live database objects keep their revoked ACL)",
   runHrRetentionRegisterTests,
+);
+await runTest(
+  "When People Leave: a declined offer, a record never worked and a move to another line are not leavers, the lines and the managers each add up to the company, a joining month is too early until it has had the time, and only the Super Admin and the CEO read it (owner, 26 Dec 2026)",
+  runWhenPeopleLeaveTests,
 );
 await runTest(
   "mailbox offboarding (a password reset is NOT a revocation - Yahoo app passwords survive a "
