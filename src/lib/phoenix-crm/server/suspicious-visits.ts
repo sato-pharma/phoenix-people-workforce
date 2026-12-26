@@ -9,6 +9,10 @@
  * goes to HR alone, the second to the direct manager too, the third to the National Sales Manager too. HR reads them all.
  * It is asked of the database, never filtered out of a page. The SFE Manager is not one of the three he named.
  *
+ * 🔴 AND A MANAGER'S COPY BEGINS ON 26 DEC 2026 (`MANAGERS_READ_FROM`; owner, that day: "don't show any historical for district
+ * managers … starting from today any usage will appear to them, but before today only appear to me"). What stood before it
+ * is on his page alone (suspicious-history.ts).
+ *
  * 🔴 The picture of his screen is HR's alone (his word: "saved in the admin account"), and so is who he said was with him
  * (`HR_ONLY_DETAILS`). A manager's copy never reads either.
  *
@@ -58,6 +62,9 @@ export type SuspiciousVisit = {
   map: CaseMap | null;
 };
 
+/** The first moment, in Cairo, whose attempts a manager may read. Whatever is older is the Super Admin's alone. */
+export const MANAGERS_READ_FROM = "2026-12-26T00:00:00+02:00";
+
 const SUBJECTS: Record<RefusedSubject, SuspiciousVisit["subject"]> = { visit: "Visit", place: "Validation", day_start: "Start of work" };
 
 /** The parts of the notice the report already says in a column of its own. */
@@ -92,7 +99,7 @@ export async function loadSuspiciousVisits(viewer: PhoenixCrmViewer): Promise<Su
       .select("id, subject_kind, rep_hr_id, seat_id, customer_id, refused_at, lat, lon, accuracy_meters, photo_path, fake_signs, fake_attempt, fake_told_hr_ids, fake_details")
       .eq("reason", "fake_location")
       .eq("is_test", false);
-    return (viewer.isSuperAdmin ? query : query.contains("fake_told_hr_ids", [me ?? ""])).order("refused_at", { ascending: false });
+    return (viewer.isSuperAdmin ? query : query.contains("fake_told_hr_ids", [me ?? ""]).gte("refused_at", MANAGERS_READ_FROM)).order("refused_at", { ascending: false });
   }, "id");
   if (rows.length === 0) return [];
 

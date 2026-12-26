@@ -41,6 +41,10 @@ screen is taken and saved in the admin account.
    were sent to them, without it (`/employee-portals/suspicious`). It has no button and decides nothing.
    Whether the person said a manager was with him, and who, is HR's alone too: a manager's notice and report leave out
    both rows (owner, 26 December 2026).
+   🔴 A manager's copy begins on 26 December 2026. Owner, that day: *"don't show any historical for district managers. Show it to
+   me … starting from today, any usage will appear to them, but before today, only appear to me"*. Asked about the first
+   attempt, he kept his three steps: a manager reads from the second. The visits saved before Phoenix refused them, and ruled
+   out by him, stand below on his page alone, person by person (`server/suspicious-history.ts`).
 
 A refusal from before 26 December has no number and is never counted, because the person had not been warned. Production held
 none on that day.
