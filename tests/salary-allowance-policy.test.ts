@@ -7,6 +7,7 @@ import {
   standardExtraCostOfLiving,
 } from "../src/lib/payroll/allowance-policy.ts";
 import {
+  calculateBaseSalary,
   calculateGrossSalary,
   calculateNetSalary,
   calculatePayrollParts,
@@ -198,4 +199,61 @@ export function runSalaryAllowancePolicyTests() {
   assert.equal(shortFinalPayrollWithExpenses.firstPart, 2500);
   assert.equal(shortFinalPayrollWithExpenses.secondPart, 100);
   assert.equal(shortFinalPayrollWithExpenses.totalPayable, 2600);
+
+  // Five mistakes in the salary policy that no payroll test noticed when each was made on purpose
+  // (26 Dec 2026: 26 deliberate breaks, these five passed 18 payroll and incentive test files).
+  // The first two are how the payroll upload sheet hands in expenses: `previousExpenses` with no
+  // `secondPartAdditions` (app/api/payroll/template/route.ts).
+  const twoPartsWithPreviousExpenses = calculatePayrollParts({
+    baseSalary: 15000,
+    paymentMode: "two_parts",
+    previousExpenses: 1200,
+  });
+  assert.equal(twoPartsWithPreviousExpenses.totalPayable, 16200, "last month's expenses are paid on top of the salary");
+  assert.equal(twoPartsWithPreviousExpenses.previousExpenses, 1200);
+  assert.equal(twoPartsWithPreviousExpenses.firstPart, 10500, "the first part stays the basic salary");
+  assert.equal(twoPartsWithPreviousExpenses.secondPart, 5700, "and the expenses arrive with the second part");
+
+  const onePartWithPreviousExpenses = calculatePayrollParts({
+    baseSalary: 15000,
+    paymentMode: "one_part",
+    previousExpenses: 1200,
+  });
+  assert.equal(onePartWithPreviousExpenses.totalPayable, 16200);
+  assert.equal(onePartWithPreviousExpenses.firstPart, 15000, "a one-part salary is paid whole in the first part");
+  assert.equal(onePartWithPreviousExpenses.secondPart, 1200, "and only the expenses wait for the second part");
+
+  for (const paymentMode of ["one_part", "two_parts"]) {
+    const deductionsReachTheExpenses = calculatePayrollParts({
+      additions: 3000,
+      baseSalary: 1000,
+      deductions: 2500,
+      paymentMode,
+      secondPartAdditions: 3000,
+    });
+    assert.equal(deductionsReachTheExpenses.totalPayable, 1500);
+    assert.equal(deductionsReachTheExpenses.firstPart, 0, `${paymentMode}: the first part is never below zero`);
+    assert.equal(
+      deductionsReachTheExpenses.secondPart,
+      1500,
+      `${paymentMode}: the second part never pays more than the whole month is worth`,
+    );
+  }
+
+  assert.equal(
+    calculateBaseSalary({ grossSalary: 16000, socialInsurance: 1200, taxes: 800 }),
+    14000,
+    "a base worked out from the gross takes off the tax as well as the insurance",
+  );
+  assert.equal(
+    calculateGrossSalary({ baseSalary: 14000, employmentIncomeTax: 800, socialInsurance: 1200, taxes: 300 }),
+    16000,
+    "the employment income tax is the tax that counts when both are given",
+  );
+
+  const deductionsAboveTheMonth = calculatePayrollParts({ baseSalary: 1000, deductions: 1500, paymentMode: "two_parts" });
+  assert.equal(deductionsAboveTheMonth.totalPayable, 0, "a month never pays below zero");
+  assert.equal(deductionsAboveTheMonth.firstPart, 0);
+  assert.equal(deductionsAboveTheMonth.secondPart, 0);
+  assert.equal(calculatePayrollParts({ baseSalary: 12345.6 }).basicSalary, 8641.92, "money is kept to the piastre");
 }
