@@ -272,6 +272,9 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // DETAILS"): to the Super Admin alone, and the one notice of this module that emails
   // (PHOENIX_CRM_EMAIL_EVENT_TYPES).
   "phoenix_crm.fake_location_refused": { actionUrlRequired: true, channels: ["in_app", "email", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  // The same refusal, to the managers above (owner, 26 Dec 2026): the direct manager from the second try, the National
+  // Sales Manager from the third. Never by email.
+  "phoenix_crm.suspicious_visit": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
   // The FIRST visit a rep ever submits on Phoenix CRM (owner, 2026-10-03): his district manager, his
   // national sales manager and the SFE Manager, by email — with the owner on the BCC, which
   // `sendPhoenixEmail` adds to every email the system sends. One per rep, ever; nothing to decide.

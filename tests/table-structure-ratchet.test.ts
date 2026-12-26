@@ -45,7 +45,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
 const ROOTS = ["app", "src/components"];
 const TABLE_TAG = /<(?:table|PortalDesktopTable|CrmTable|RgTable|AdminTableShell)\b/;
 const RAW_TABLE = /<table\b/;
-const PHONE_LAYOUT = /PortalResponsiveDataList|CrmCardsOnPhone|<CrmCard\b|<StackLabel\b|\b(?:sm|md|lg|xl):hidden\b|\b(?:md|lg|xl):block\b|\b(?:md|lg|xl):(?:flex|grid)\b|@container|@(?:md|lg|xl):/;
+const PHONE_LAYOUT = /PortalResponsiveDataList|CrmCardsOnPhone|<CrmCard\b|<StackLabel\b|<PagedRows\b|\b(?:sm|md|lg|xl):hidden\b|\b(?:md|lg|xl):block\b|\b(?:md|lg|xl):(?:flex|grid)\b|@container|@(?:md|lg|xl):/;
 
 type Flags = { noColgroup: boolean; noPhoneLayout: boolean; minWidth: boolean; notFixed: boolean };
 
@@ -108,6 +108,7 @@ export function runTableStructureRatchetTests() {
   assert.equal(flagsOf('<div className="overflow-x-auto min-w-[700px]"><table className="table-fixed"><colgroup /></table></div>')?.minWidth, true, "a floor beside an overflow wrapper is seen");
   assert.equal(flagsOf('<table className="table-fixed"><colgroup /></table>')?.noPhoneLayout, true, "no phone layout is seen");
   assert.equal(flagsOf('<table className="table-fixed"><colgroup /><td><StackLabel>File</StackLabel></td></table>')?.noPhoneLayout, false, "rows that stack under their labels are a phone layout");
+  assert.equal(flagsOf('<AdminTableShell title="x"><PagedRows cols={c} rows={r} /></AdminTableShell>')?.noPhoneLayout, false, "PagedRows draws each row's card on a phone");
   assert.equal(flagsOf('<CrmTable columns={["60%", "40%"]}><tbody /></CrmTable>')?.noColgroup, false, "CrmTable draws its colgroup from its columns");
   assert.equal(flagsOf('<CrmTable columns={["60%", "40%"]} /><table className="w-full table-fixed"><tbody /></table>')?.noColgroup, true, "and vouches for no other table in the file");
   assert.equal(flagsOf("<div>no table here</div>"), null, "a file with no table is not a table file");

@@ -371,6 +371,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "phoenix_crm", eventType: "crm_daily_digest", label: "The morning Phoenix CRM digest", sentFrom: ["src/lib/phoenix-crm/server/daily-digest.ts"] },
   { module: "phoenix_crm", eventType: "approval_nudge", label: "Phoenix CRM items are waiting for your approval", sentFrom: ["src/lib/phoenix-crm/server/approval-nudge.ts"] },
   { module: "phoenix_crm", eventType: "fake_location_refused", label: "A visit was refused for a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
+  { module: "phoenix_crm", eventType: "suspicious_visit", label: "A rep tried again to log a visit with a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
   { module: "phoenix_crm", eventType: "far_visit_stuck", label: "A rep has been stuck at one spot", sentFrom: ["src/lib/phoenix-crm/server/far-visit-safeguards.ts"] },
   { module: "phoenix_crm", eventType: "crm_fraud_scan", label: "Visits the integrity scan flagged", sentFrom: ["src/lib/phoenix-crm/server/fraud-scan.ts"] },
 

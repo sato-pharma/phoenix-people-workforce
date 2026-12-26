@@ -4,15 +4,42 @@ Owner, 25 December 2026. Asked what a visit sent with a fake location should do,
 NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*. It replaces, for the signs below only, his ruling of 25 September
 2026 that a spoofed capture saves in silence.
 
+On 26 December he set out what follows a refusal, in his own words, mostly in Arabic. In English: when the rep tries to log
+with a fake-location app, the visit is first blocked and a message names the app he is using and tells him in Arabic that the
+visit is blocked and went to HR only, and that a second try will go to HR and his direct manager. The third goes to HR, the
+district manager and the National Sales Manager, on a report named Suspicious, with the visit and all its details. The same
+night he added that the app's name is in English and every sentence after it in Arabic, and that a screenshot of the person's
+screen is taken and saved in the admin account.
+
 ## What happens
 
 1. Before anything is saved, the position is judged (`judgeFakeLocation`, `src/lib/phoenix-crm/fake-location-rules.ts`).
-2. A fake one is refused. The person reads one sentence about the phone's location, never the reason.
-3. The refusal is kept in `phoenix_crm_refused_readings` (`fake_location`, with `fake_signs`, `user_agent` and
-   `reading_marks`). The Super Admin reads it on Refused readings. Nobody else is shown it.
-4. The Super Admin gets one notice per person, customer, kind of capture and day: in-app, by email, on Telegram and on the phone. It
-   says who, where, which customer, when, why, the position with a map link, the last normal position before it, the
-   phone, the products, the comment and how many times in 30 days.
+2. A fake one is refused, and the tries are counted (`server/fake-location-attempts.ts`): the person's own, whatever the
+   customer, the day or the app, and never started again. A press the phone sends twice is one try.
+3. The person reads the app's name in English, then in Arabic that the visit was blocked, who it went to, and what the next
+   try does (`fakeLocationRefusalText`). It promises only what happens: with no manager in the seat above, or a team that has
+   not started, no manager is named.
+
+   | Try | Told | How |
+   | --- | --- | --- |
+   | First | HR | in-app, email, Telegram, phone |
+   | Second | HR and the direct manager | the manager: in-app, Telegram, phone |
+   | Third and after | HR, the direct manager and the National Sales Manager | the same |
+
+   HR is the Super Admin. After the third, one message a customer a day; every try is still on the report.
+4. The refusal is kept in `phoenix_crm_refused_readings` (`fake_location`) with its number, who was told and every detail the
+   notice said: who, where, which customer, when, why, the position with a map link, the last normal position before it,
+   the phone, the products and the comment.
+5. The page photographs itself, as it already did for every refused request, and the picture is filed with that refusal. It
+   is taken at every try and is never removed. 🔴 It is a picture of Phoenix's own page: a browser cannot photograph the
+   rest of the phone, nor which apps are open.
+6. **Suspicious** shows it all: HR every try with the picture (`/admin/phoenix-crm/suspicious`), a manager only the tries that
+   were sent to them, without it (`/employee-portals/suspicious`). It has no button and decides nothing.
+   Whether the person said a manager was with him, and who, is HR's alone too: a manager's notice and report leave out
+   both rows (owner, 26 December 2026).
+
+A refusal from before 26 December has no number and is never counted, because the person had not been warned. Production held
+none on that day.
 
 It is asked on a visit and on the three doors that fix a place (a customer's, his second, a polyclinic's building): a
 fake place would make every later visit there read as right. On a place the photo's own reading is judged beside the
@@ -72,3 +99,13 @@ Three ideas were measured and left out:
 The page now also sends altitude, heading, speed and how many different points the phone gave
 (`src/lib/phoenix-crm/reading-marks.ts`), stored on every visit in `phoenix_crm_visit_capture_provenance.reading_marks`.
 **The next sign is counted there first**: compare the marks of honest phones with those of the apps, then write it.
+
+## The visits from before Phoenix refused them
+
+Owner, 26 December 2026: *"Leave them out"* of the KPIs. `phoenix_crm_visits_left_out` holds the visits he ruled out, one row
+each, with the reason and who ruled it. A visit on it is in no call rate, coverage, frequency or any other figure that asks
+`counts_in_kpi`, and out of Phoenix Ranks only when its row says so. It keeps no plan, stands in no Weekly Sheet and in no
+visits-by-day count. Asked about the double visits that name a manager, he chose **"Count for nobody"**: the manager's own
+figure loses them too. The visit itself stays where it is: attendance,
+deductions, trip evidence and pay read what they read before. The table was created empty. His word that night: the visits go on it
+once the change is live, and out of Phoenix Ranks too. Deleting a row puts the visit back. Rule: `.claude/rules/crm-kpis.md`.

@@ -2373,6 +2373,9 @@ const employeePortalNavigationSectionSeeds = [
       // Potential vs sales — each customer's prescriptions as a target in boxes against what his pharmacies bought (owner, 17 Dec 2026).
       // NO `roles:` list: `canReadPotentialSales` (the board's readers, and every rep for his own customers) is the boundary.
       { href: "/employee-portals/potential-sales", icon: TrendingUp, label: "Potential vs sales", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Suspicious — the visits blocked for a fake location that were sent to this manager (owner, 26 Dec 2026). NO `roles:`
+      // list: `canReadSuspiciousVisits` (whoever holds a manager seat, his own tries) is the boundary inside the page.
+      { href: "/employee-portals/suspicious", icon: ShieldAlert, label: "Suspicious", permissions: [{ resource: "phoenix_crm", action: "read" }] },
     ],
     label: "Leave Management",
   },
@@ -5140,6 +5143,17 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
+    // Suspicious (owner, 26 Dec 2026): every visit and validation blocked for a fake location, which try it was, the app,
+    // who was told, and every detail. HR's page is the Super Admin's alone (`viewer.isSuperAdmin` inside the page); a
+    // district or national manager reads the tries sent to them at /employee-portals/suspicious.
+    href: "/admin/phoenix-crm/suspicious",
+    icon: ShieldAlert,
+    label: "Suspicious",
+    description: "Every visit Phoenix blocked because the phone sent a fake location: the app, which attempt it was, who was told, and every detail with its map.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin"],
+  },
+  {
     // Each rep's AM and PM list — validated, not validated, and of those tried-and-blocked or never tried —
     // with the hiring date, and an Excel export read live on each press (owner, 2026-11-26). The same two
     // readers as Refused Readings, whose table the blocked tries come from; the enforcing gate is
@@ -5946,6 +5960,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/master-list",
           // A rep turned away on his location: housekeeping like the duplicates row, same band.
           "/admin/phoenix-crm/refused-readings",
+          // The refusals that are not housekeeping: a fake location, the Super Admin's page.
+          "/admin/phoenix-crm/suspicious",
           // Each rep's list, validated or still waiting: the same housekeeping band as the refused tries it counts.
           "/admin/phoenix-crm/validation-progress",
           // A far visit kept as a refused attempt (nobody approves one since 9 Dec 2026): the same stuck rep, the same band.

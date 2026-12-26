@@ -75,6 +75,7 @@ import {
   Waypoints,
   Globe2,
   BookUser,
+  ShieldAlert,
   TrendingUp,
   Repeat2,
   Radar,
@@ -408,6 +409,7 @@ function buildEmployeePortalSections({
   showFarVisitWeekTab = false,
   showCustomerPotentialTab = false,
   showPotentialSalesTab = false,
+  showSuspiciousTab = false,
   showDailyForecastTab = false,
   showDeductionsTab = true,
   showMyCoachingTab: _showMyCoachingTab = false,
@@ -543,6 +545,9 @@ function buildEmployeePortalSections({
         // Potential vs sales — each customer's prescriptions as a target in boxes against what his pharmacies bought (owner,
         // 17 Dec 2026). `canReadPotentialSales` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showPotentialSalesTab ? [{ href: "/employee-portals/potential-sales", label: "Potential vs sales", icon: TrendingUp }] : []),
+        // Suspicious — the visits Phoenix blocked for a fake location that were sent to this manager (owner, 26 Dec 2026).
+        // `canReadSuspiciousVisits` through `phoenixCrmSidebarEntries`; the page gates again. Never drawn for a rep.
+        ...(showSuspiciousTab ? [{ href: "/employee-portals/suspicious", label: "Suspicious", icon: ShieldAlert }] : []),
       ],
     },
     {

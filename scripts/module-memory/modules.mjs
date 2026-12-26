@@ -783,7 +783,7 @@ const HAND_MODULES = [
   {
     id: "phoenix-crm-refused-readings",
     title: "Phoenix CRM — the refusals a capture leaves behind",
-    scope: "Every capture Phoenix CRM did not keep: the three server refusals (no fix, too rough, off its Google listing), the browser's own report that it blocked location or the camera, and the one board the SFE and the Super Admin read them on. Since 10 Nov 2026 also the four far-visit safeguards: the impossible-location refusal, the stuck-rep alert, the far visit kept as a refused attempt (refused by default, nobody approves one since 9 Dec 2026), and the 500 m line of an account. Since 25 Dec 2026 also the refusal of a fake location, told to the Super Admin alone.",
+    scope: "Every capture Phoenix CRM did not keep: the three server refusals (no fix, too rough, off its Google listing), the browser's own report that it blocked location or the camera, and the one board the SFE and the Super Admin read them on. Since 10 Nov 2026 also the four far-visit safeguards: the impossible-location refusal, the stuck-rep alert, the far visit kept as a refused attempt (refused by default, nobody approves one since 9 Dec 2026), and the 500 m line of an account. Since 25 Dec 2026 also the refusal of a fake location, told in three steps (HR, then the direct manager, then the NSM) and shown on Suspicious.",
     globs: [
       "src/lib/phoenix-crm/refused-readings-rules.ts",
       "src/lib/phoenix-crm/server/refused-readings.ts",
@@ -794,7 +794,11 @@ const HAND_MODULES = [
       "app/api/phoenix-crm/refused-readings/**",
       "tests/phoenix-crm-refused-readings*",
       "src/lib/phoenix-crm/{fake-location-rules,fake-location-notice,reading-marks}.ts",
-      "src/lib/phoenix-crm/server/fake-location.ts",
+      "src/lib/phoenix-crm/suspicious-paths.ts",
+      "src/lib/phoenix-crm/server/{fake-location,fake-location-attempts,fake-location-words,suspicious-visits}.ts",
+      "src/components/admin/suspicious-visits-view.tsx",
+      "app/**/suspicious/**",
+      "supabase/migrations/*phoenix_crm_fake_location_attempts*",
       "src/components/phoenix-crm/location-reader.ts",
       "supabase/migrations/*phoenix_crm_refused_fake_location*",
       "tests/phoenix-crm-fake-location*",

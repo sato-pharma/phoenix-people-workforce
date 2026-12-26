@@ -247,6 +247,10 @@ export type FakeLocationRefusalInput = {
   /** What the phone said beside the position (reading-marks.ts). */
   readingMarks: ReadingMarks | null;
   userAgent: string | null;
+  /** Which try of theirs this is (fake-location-attempts.ts); null when it could not be counted. */
+  attempt: number | null;
+  /** The managers told about it. The Suspicious report shows each manager only the rows that name them. */
+  toldHrIds: readonly string[];
   now: Date;
 };
 
@@ -260,9 +264,10 @@ export type FakeLocationRefusalInput = {
  * (refused-readings-board.ts). The same three rules as above: nothing more reaches the rep, it never throws, it
  * is awaited. A test account is never refused, so no row here is a test one.
  */
-export async function recordFakeLocationRefusal(input: FakeLocationRefusalInput): Promise<void> {
+/** Files it and answers its id, so the details gathered after the reply can join it. Null when it was not filed. */
+export async function recordFakeLocationRefusal(input: FakeLocationRefusalInput): Promise<string | null> {
   try {
-    const { error } = await getSupabaseAdmin()
+    const { data, error } = await getSupabaseAdmin()
       .from("phoenix_crm_refused_readings")
       .insert({
         subject_kind: input.subjectKind,
@@ -281,13 +286,20 @@ export async function recordFakeLocationRefusal(input: FakeLocationRefusalInput)
         photo_path: input.photoPath,
         device_captured_at: input.deviceCapturedAt,
         device_mocked: input.deviceMocked,
+        fake_attempt: input.attempt,
+        fake_told_hr_ids: [...input.toldHrIds],
         is_test: false,
-      });
+      })
+      .select("id")
+      .maybeSingle();
     if (error) {
       console.error("[phoenix-crm] fake-location refusal not recorded", { seatId: input.seatId, message: error.message });
+      return null;
     }
+    return data ? String((data as { id: unknown }).id) : null;
   } catch (error) {
     console.error("[phoenix-crm] fake-location refusal record failed", { seatId: input.seatId, error });
+    return null;
   }
 }
 

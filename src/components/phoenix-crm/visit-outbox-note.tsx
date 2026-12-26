@@ -55,7 +55,11 @@ export function VisitOutboxNote({
         {stuck.map((entry) => (
           <CrmNote key={entry.visitId} title={entry.status === "refused" ? VISIT_REFUSED_TITLE : VISIT_TOO_LATE_TITLE} tone="warn">
             <p className="font-black">{entry.customerName}</p>
-            {sentenceOf(entry) ? <p>{sentenceOf(entry)}</p> : null}
+            {sentenceOf(entry) ? (
+              <p className="whitespace-pre-line [unicode-bidi:plaintext]">
+                {sentenceOf(entry)}
+              </p>
+            ) : null}
             <div className="mt-2 flex flex-wrap gap-2">
               <CrmButton onClick={() => onLogAgain(entry)} size="sm" variant="primary">
                 {VISIT_LOG_AGAIN}

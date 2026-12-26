@@ -684,7 +684,7 @@ export async function loadVisitReport(viewer: PhoenixCrmViewer, input: LoadVisit
   const sharedIds = dedupeIds(places.map((place) => idOf(place.shared_place_id)));
   const placeFilterIds = placeIds;
 
-  const [sharedPlaces, notes, recommendations, reviews, unplannedRows, provenanceRows, editRows, askRows, farHolds] = await Promise.all([
+  const [sharedPlaces, notes, recommendations, reviews, unplannedRows, provenanceRows, editRows, askRows, farHolds, leftOutRows] = await Promise.all([
     needsShared ? selectByIds<Row>("phoenix_crm_shared_places", "id, name", "id", sharedIds, byIds) : Promise.resolve<Row[]>([]),
     needsNotes
       ? selectByIds<Row>("phoenix_crm_place_notes", "id, place_id, author_source, rep_visible, body, created_at", "place_id", placeFilterIds, byIds)
@@ -740,7 +740,22 @@ export async function loadVisitReport(viewer: PhoenixCrmViewer, input: LoadVisit
     // Always, as the off-plan approval above: a far visit kept on the board counts in nothing (refused by default since 9 Dec 2026)
     // (owner, 2026-11-10), and the tiles count only what the KPIs count. One small read for the whole period.
     visits.length > 0 ? loadUncountedFarVisitHolds({ from: period.from, to: period.to }) : Promise.resolve(new Map<string, FarVisitHoldStatus>()),
+    // The visits the owner ruled out of the KPIs (26 Dec 2026): still listed, in no tile.
+    // Asked of the countable view for the period: by visit it would be a request for every hundred visits of a long report.
+    visits.length > 0
+      ? fetchAllRowsKeyset<Row>(
+          () =>
+            getSupabaseAdmin()
+              .from("phoenix_crm_countable_visits_with_history")
+              .select("id")
+              .eq("left_out_of_kpis", true)
+              .gte("visit_date", period.from)
+              .lte("visit_date", period.to),
+          { cursorColumn: "id", cursorOf: (row) => idOf(row.id) },
+        )
+      : Promise.resolve<Row[]>([]),
   ]);
+  const leftOut = new Set(leftOutRows.map((row) => String(row.id)));
 
   // ── The day around the visit ──
   let planItems: Row[] = [];
@@ -1015,7 +1030,7 @@ export async function loadVisitReport(viewer: PhoenixCrmViewer, input: LoadVisit
       visitLat: typeof visit.lat === "number" ? visit.lat : null,
       visitLon: typeof visit.lon === "number" ? visit.lon : null,
       visitType: phoenixVisitKindLabel(visit.kind) ?? "",
-      kpiHoldBack: visitReportHoldBack(visit, customer, unplannedByVisit.get(visitId) ?? null, farHolds.get(visitId) ?? null),
+      kpiHoldBack: leftOut.has(visitId) ? "left_out" : visitReportHoldBack(visit, customer, unplannedByVisit.get(visitId) ?? null, farHolds.get(visitId) ?? null),
     };
   });
 

@@ -217,7 +217,7 @@ async function loadVisitTallies(
       () =>
         getSupabaseAdmin()
           .from("phoenix_crm_countable_visits")
-          .select("id, seat_id, visit_date, list_type")
+          .select("id, seat_id, visit_date, list_type, left_out_of_kpis")
           .eq("is_test", isTest)
           .eq("customer_validated", true)
           // A visit copied from iReports360 history (20261029212200) is the old system's; nothing here judges it.
@@ -235,6 +235,12 @@ async function loadVisitTallies(
     // `list_type = 'Pharmacy'` rows, and they pass `customer_validated` by construction, so a bare `else` filed
     // every one of them among the PM doctors: 393 beside 6,168 PM rows in a fortnight, across 34 territories,
     // which lifted a territory under its PM rate off this board. The last day still asks only "anything?".
+    // A visit the owner ruled out of the KPIs is in no rate either (26 Dec 2026); its day stays a day with a visit.
+    if (row.left_out_of_kpis === true) {
+      if (String(row.visit_date) === lastDay) tally.lastDay += 1;
+      out.set(seatId, tally);
+      continue;
+    }
     if (row.list_type === "AM") tally.am += 1;
     else if (row.list_type === "PM") tally.pm += 1;
     if (String(row.visit_date) === lastDay) tally.lastDay += 1;

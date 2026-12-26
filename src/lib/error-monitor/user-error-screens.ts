@@ -59,6 +59,17 @@ function failure(what: string, error: { message?: string; code?: string } | null
   return new Error(`Error screenshot ${what} failed${code}: ${error?.message ?? "unknown error"}`);
 }
 
+/** The refusal this picture says it belongs to, only when it is this person's own; else null. Never throws. */
+async function ownRefusalId(supabase: Client, owner: ScreenOwner, refusalId: string | null): Promise<string | null> {
+  if (!refusalId || !owner.hrId) return null;
+  try {
+    const { data } = await supabase.from("phoenix_crm_refused_readings").select("id").eq("id", refusalId).eq("rep_hr_id", owner.hrId.toUpperCase()).maybeSingle();
+    return data ? refusalId : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Pictures this owner stored since `sinceIso`. A failed read THROWS — the route refuses rather than guess. */
 export async function countRecentUserErrorScreens(owner: ScreenOwner, sinceIso: string, override?: Client): Promise<number> {
   const supabase = override ?? getSupabaseAdmin({ requestTimeoutMs: 8_000 });
@@ -124,7 +135,9 @@ export async function storeUserErrorScreen(
   const supabase = override ?? getSupabaseAdmin({ requestTimeoutMs: 15_000 });
   const id = crypto.randomUUID();
   const nowIso = new Date(input.nowMs ?? Date.now()).toISOString();
+  const refusedReadingId = await ownRefusalId(supabase, input.owner, input.report.refusalId);
   const storagePath = screenStoragePath({
+    kept: refusedReadingId !== null,
     cairoDate: cairoDateTimeSortable(nowIso).slice(0, 10),
     owner: input.owner.hrId ?? input.owner.loginId,
     id,
@@ -168,6 +181,7 @@ export async function storeUserErrorScreen(
       height: input.report.height,
       bytes: input.report.image.bytes.length,
       release: input.release,
+      ...(refusedReadingId ? { refused_reading_id: refusedReadingId } : {}),
       is_test: input.owner.isTest,
     });
     insertError = error;

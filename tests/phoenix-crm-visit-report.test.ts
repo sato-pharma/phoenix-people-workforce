@@ -386,13 +386,14 @@ function checkDashboard(): void {
       ...rows,
       row(4, { kpiHoldBack: "approval", planned: false, values: { nextStep: null, productsMissing: null } }),
       row(3, { kpiHoldBack: "validation", visitId: "V3b", values: { nextStep: null, productsMissing: null } }),
+      row(3, { kpiHoldBack: "left_out", visitId: "V3c", values: { nextStep: null, productsMissing: null } }),
     ],
   });
   const visitsTile = withHeld.tiles.find((tile) => tile.label === "Visits");
   assert.equal(visitsTile?.value, "3", "a visit waiting for approval or for its customer's validation is in no figure");
   assert.equal(
     visitsTile?.hint,
-    "3 days with visits · plus 1 waiting for approval, 1 waiting for customer validation, listed and counted in no figure",
+    "3 days with visits · plus 1 waiting for approval, 1 waiting for customer validation, 1 left out of the KPIs, listed and counted in no figure",
   );
   assert.deepEqual(
     withHeld.tiles.filter((tile) => tile.label !== "Visits"),
@@ -401,7 +402,7 @@ function checkDashboard(): void {
   );
   assert.match(
     withHeld.panels.find((panel) => panel.id === "next-steps")?.note ?? "",
-    /Recorded on 1 of 5 visits/,
+    /Recorded on 1 of 6 visits/,
     "the panels still describe every visit recorded — only the tiles are KPI figures",
   );
 }
@@ -853,7 +854,7 @@ function checkSource(): void {
   );
   assert.match(
     loader,
-    /kpiHoldBack: visitReportHoldBack\(visit, customer, unplannedByVisit\.get\(visitId\) \?\? null, farHolds\.get\(visitId\) \?\? null\)/,
+    /kpiHoldBack: leftOut\.has\(visitId\) \? "left_out" : visitReportHoldBack\(visit, customer, unplannedByVisit\.get\(visitId\) \?\? null, farHolds\.get\(visitId\) \?\? null\)/,
     "every row says whether it counts in a KPI — a visit held for the SFE included (owner, 2026-11-10)",
   );
   assert.match(loader, /const needsDay = categories\.has\("day"\);/, "and the day's tables");

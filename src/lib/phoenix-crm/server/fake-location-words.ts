@@ -1,5 +1,6 @@
 /**
- * Phoenix CRM — each sign of a fake location in the Super Admin's own words, naming the app where the app is known.
+ * Phoenix CRM — every word about a fake location: each sign for the people told, the app's name, and the Arabic
+ * sentence the person refused reads.
  *
  * 🔴 IN THE SERVER FOLDER ON PURPOSE. Every other Phoenix CRM file is one a rep's phone may be handed, and Golden Rule #1
  * allows none of these words there (tests/phoenix-crm-blind-half.test.ts). A screen receives the finished sentence.
@@ -17,3 +18,76 @@ export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   one_metre_habit: "The phone claims an error of exactly 1 metre again and again, at different customers. A real phone's error changes every time.",
   repeated_points: "This is exactly the same point, to the last digit, that this phone sent on another day, and it keeps doing so at several customers. A real phone never measures the same point twice.",
 };
+
+/** The app's own name as its user sees it on the phone. Only a sign that proves WHICH app has one. */
+const APP_NAMES: Partial<Record<FakeLocationSign, string>> = {
+  app_fake_traveler: "FakeTraveler",
+  app_fake_gps: "Fake GPS",
+  app_gps_emulator: "GPS Emulator",
+};
+
+/** The app behind these signs, or null when they prove an app and not which. Never a guess. */
+export function fakeAppName(signs: readonly FakeLocationSign[]): string | null {
+  for (const sign of signs) {
+    const name = APP_NAMES[sign];
+    if (name) return name;
+  }
+  return null;
+}
+
+/** "First", "Second", "Third", then "Attempt 4". */
+export function attemptInWords(attempt: number): string {
+  return ["First attempt", "Second attempt", "Third attempt"][attempt - 1] ?? `Attempt ${attempt}`;
+}
+
+/** A Latin name inside an Arabic sentence keeps its own direction, or its full stop jumps to the wrong side. */
+function latin(name: string): string {
+  return `\u2066${name}\u2069`;
+}
+
+/** The two things a person can be refused on. Arabic agrees with each: a visit is feminine, a place masculine. */
+const SAID_OF = {
+  visit: { blocked: "الزيارة دي اتمنعت ومتسجلتش", went: "الزيارة راحت", goes: "هتروح", recorded: "واتسجلت في تقرير", willBeRecorded: "هتتسجل في تقرير", all: "بكل تفاصيلها", again: "وسجل الزيارة من مكانك." },
+  place: { blocked: "المكان ده اتمنع ومتسجلش", went: "الموضوع راح", goes: "هيروح", recorded: "واتسجل في تقرير", willBeRecorded: "هيتسجل في تقرير", all: "بكل تفاصيله", again: "وسجل المكان وانت فيه." },
+} as const;
+
+/**
+ * What the person refused reads (owner, 26 Dec 2026): the app's name first, in English, and every sentence after it in
+ * Arabic. The try is blocked and went to HR only; the second goes to the direct manager too; the third to the National
+ * Sales Manager, and onto the report named Suspicious.
+ *
+ * 🔴 IT SAYS ONLY WHAT IS TRUE. `direct` and `national` are whether those people exist above him and are told, so a rep
+ * with no manager is never told that one will read it. It speaks about the phone, never about him, which also spares a
+ * sentence that would have to choose between a man and a woman.
+ */
+export function fakeLocationRefusalText(input: {
+  subjectKind: "visit" | "place";
+  signs: readonly FakeLocationSign[];
+  /** Which try this is. Null when the count could not be read: he is told it went to HR, and nothing about a next try. */
+  attempt: number | null;
+  direct: boolean;
+  /** A National Sales Manager who is not already the direct manager. */
+  national: boolean;
+}): string {
+  const said = SAID_OF[input.subjectKind];
+  const app = fakeAppName(input.signs);
+  const addOn = !app && input.signs.includes("reader_replaced");
+  const title = app ? `Fake location app: ${app}` : addOn ? "Browser add-on that changes the location" : "Fake location app";
+  const why = addOn ? "علشان المتصفح عليه إضافة بتغيّر الموقع" : "علشان الموبايل شغال عليه تطبيق بيغيّر الموقع";
+  // Held together by a no-break space, so the line never ends on the bare particle.
+  const hr = `للـ\u00a0${latin("HR")}`;
+  const manager = `${hr} ومديرك المباشر`;
+  const report = latin("Suspicious");
+
+  let told: string;
+  if (!input.direct || input.attempt === null) {
+    told = `${said.went} ${hr}.`;
+  } else if (input.attempt === 1) {
+    told = `${said.went} ${hr} بس. لو حاولت مرة تانية، ${said.goes} ${manager}.`;
+  } else if (input.attempt === 2) {
+    told = `دي تاني محاولة. ${said.went} ${manager}. لو حاولت مرة تالتة، ${input.national ? `${said.goes} كمان لمدير المبيعات القومي، و` : ""}${said.willBeRecorded} ${report} ${said.all}.`;
+  } else {
+    told = `دي المحاولة رقم ${input.attempt}. ${said.went} ${manager}${input.national ? " ومدير المبيعات القومي" : ""}، ${said.recorded} ${report} ${said.all}.`;
+  }
+  return [title, `${said.blocked}، ${why}.`, told, `اقفل ${addOn ? "الإضافة دي" : "التطبيق ده"} ${said.again}`].join("\n");
+}

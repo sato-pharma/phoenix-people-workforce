@@ -5,26 +5,30 @@ import {
   FAKE_LOCATION_SIGNS,
   fakeAppOf,
   judgeFakeLocation,
-  LOCATION_NOT_USABLE_AT_THE_PLACE,
-  LOCATION_NOT_USABLE_FOR_A_VISIT,
   ONE_METRE_HABIT,
   parseFakeLocationSigns,
   REPEATED_POINTS,
   type EarlierReading,
   type FakeLocationReading,
 } from "../src/lib/phoenix-crm/fake-location-rules.ts";
-import { fakeLocationNotice, marksInWords, type FakeLocationFacts } from "../src/lib/phoenix-crm/fake-location-notice.ts";
+import { fakeLocationNotice, mapLink, marksInWords, splitMapLinks, type FakeLocationFacts } from "../src/lib/phoenix-crm/fake-location-notice.ts";
 import { marksForPoint, parseReadingMarks, rawReadingOf, type ReadingMarks } from "../src/lib/phoenix-crm/reading-marks.ts";
 import { parseRefusedReason, refusalSentence } from "../src/lib/phoenix-crm/refused-readings-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
-import { FAKE_LOCATION_SIGN_TEXT } from "../src/lib/phoenix-crm/server/fake-location-words.ts";
+import { attemptInWords, FAKE_LOCATION_SIGN_TEXT, fakeAppName, fakeLocationRefusalText } from "../src/lib/phoenix-crm/server/fake-location-words.ts";
+import { audienceAbove, managersToldAt, readFakeLocationAttempt } from "../src/lib/phoenix-crm/server/fake-location-attempts.ts";
+import { phoenixCrmFailure } from "../src/lib/phoenix-crm/server/http.ts";
+import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
+import { canReadSuspiciousVisits, loadSuspiciousVisits } from "../src/lib/phoenix-crm/server/suspicious-visits.ts";
+import { REFUSAL_ID_HEADER } from "../src/lib/error-monitor/screen-capture-rules.ts";
 import { fakeLocationSignsOf, photoReadingOf, readFakeLocationSigns, refuseFakeLocation } from "../src/lib/phoenix-crm/server/fake-location.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// A fake location is refused, and the Super Admin alone is told everything (owner, 25 Dec 2026: "REFUSE IT AND
-// SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS").
+// A fake location is refused, and the person is told so in Arabic with the app's name in English (owner, 26 Dec 2026).
+// The first try goes to HR alone, the second to the direct manager too, the third to the National Sales Manager too,
+// every one of them with all its details on the report named Suspicious.
 //
 // The readings below are real ones: what the fake-location apps handed Chrome on a phone that night, and
 // what honest phones have on record beside each line. A sign that refused one honest phone would cost a rep a visit
@@ -154,7 +158,9 @@ function runMarks(): void {
 
 const REP = "MR-0412";
 const SEAT: OrgSeat = { seatId: "SEAT-R", parentSeatId: "SEAT-D", tier: "REP", path: ["SEAT-D", "SEAT-R"], occupantHrId: REP, lineCode: "AI", lineName: "Anti Infective", areaName: "North 1", regionName: "North", seatLabel: null };
-const DM: OrgSeat = { ...SEAT, seatId: "SEAT-D", parentSeatId: null, tier: "DM", path: ["SEAT-D"], occupantHrId: "DM-0007" };
+const DM: OrgSeat = { ...SEAT, seatId: "SEAT-D", parentSeatId: "SEAT-N", tier: "DM", path: ["SEAT-N", "SEAT-D"], occupantHrId: "DM-0007" };
+const NSM: OrgSeat = { ...SEAT, seatId: "SEAT-N", parentSeatId: null, tier: "NSM", path: ["SEAT-N"], occupantHrId: "NS-0003" };
+const ORG = buildOrgIndex([{ ...SEAT, path: ["SEAT-N", "SEAT-D", "SEAT-R"] }, DM, NSM]);
 
 function world(): StandIn {
   return {
@@ -169,6 +175,7 @@ function world(): StandIn {
         { hr_id: REP, full_name: "Test Rep", nickname: null },
         { hr_id: "DM-0007", full_name: "Test Manager", nickname: null },
       ],
+      phoenix_crm_team_starts: [{ team_seat_id: "SEAT-D", starts_on: "2026-10-03", stops_on: null }],
       app_auth_users: [],
     },
   };
@@ -180,12 +187,12 @@ async function runRefusal(): Promise<void> {
     subjectKind: "visit" as const,
     raw,
     fix: { ...DOOR, deviceMocked: null, readerReplaced: false },
-    org: buildOrgIndex([SEAT, DM]),
-    seat: SEAT,
+    org: ORG,
+    seat: ORG.seats.get("SEAT-R")!,
     senderHrId: REP,
     isTest: false,
     customerId: "c-1",
-    visit: { kind: "single", companionHrIds: [], products: ["Product A"], comment: "A word" },
+    visit: { kind: "double", companionHrIds: ["DM-0007"], products: ["Product A"], comment: "A word" },
   });
 
   const honest = world();
@@ -201,8 +208,11 @@ async function runRefusal(): Promise<void> {
       () => refuseFakeLocation(capture({ accuracyMeters: 3, readingMarks: FAKE_TRAVELER }), undefined, now),
       (error: unknown) => {
         const said = String((error as Error).message);
-        assert.equal(said, LOCATION_NOT_USABLE_FOR_A_VISIT);
-        assert.doesNotMatch(said, /fake|mock|app that|cheat|fraud/i, "🔴 the person refused never reads why");
+        assert.equal(said.split("\n")[0], "Fake location app: FakeTraveler", "the app's name comes first, in English");
+        assert.match(said, /الزيارة دي اتمنعت ومتسجلتش/);
+        assert.match(said, /لو حاولت مرة تانية/, "and he is warned what a second try does");
+        // The id of the refusal goes out in a header, so the page's picture of this screen is filed with it.
+        assert.equal(phoenixCrmFailure(error, "no").headers.get(REFUSAL_ID_HEADER), String(caught.tables.phoenix_crm_refused_readings![0]!.id));
         return true;
       },
     );
@@ -213,36 +223,101 @@ async function runRefusal(): Promise<void> {
     assert.deepEqual(row!.reading_marks, FAKE_TRAVELER, "what the phone said is kept with the refusal");
     assert.equal(row!.rep_hr_id, REP);
     assert.equal(row!.visit_date, TODAY);
+    assert.equal(row!.fake_attempt, 1);
+    assert.deepEqual(row!.fake_told_hr_ids, [], "the first try goes to HR alone");
     assert.equal(caught.tables.phoenix_crm_visits!.length, 1, "and no visit is written");
   });
 
-  // 🔴 The alert, all the way to the email service: to the Super Admin alone, nobody copied, with every row in it.
+  // 🔴 The first alert, all the way to the email service: to HR alone, nobody copied, with every row in it.
   // The general template draws no details table, so the rows need the alert's own (the first run dropped them all).
   const told = world();
   const person = (hrId: string, name: string) => ({ hr_id: hrId, full_name: name, nickname: null, work_email: `${hrId.toLowerCase()}@satopharma.com`, status: "active" });
-  told.tables.employees = [person(REP, "Test Rep"), person("DM-0007", "Test Manager"), person("SA-0001", "Test Admin"), person("SF-0001", "Test Sfe")];
+  told.tables.employees = [person(REP, "Test Rep"), person("DM-0007", "Test Manager"), person("NS-0003", "Test National"), person("SA-0001", "Test Admin"), person("SF-0001", "Test Sfe")];
   told.tables.app_auth_users = [
     { hr_id: "SA-0001", role: "Super Admin", is_active: true },
     { hr_id: "SF-0001", role: "SFE Manager", is_active: true },
     { hr_id: "TEST-SA", role: "Super Admin", is_active: true },
   ];
-  const seen = await withPostgrestStandIn(
-    told,
-    async () => {
-      await assert.rejects(() => refuseFakeLocation(capture({ accuracyMeters: 3, readingMarks: FAKE_TRAVELER }), undefined, now));
-    },
-    // "production", because anywhere else every email is turned to the testing address. The stand-in lets nothing out.
-    { env: { APP_ENV: "production", EMAIL_NOTIFICATIONS_ENABLED: "true", NOTIFICATION_EMAIL_FROM: "Phoenix <phoenix@satopharma.com>", RESEND_API_KEY: "re_stand_in" } },
-  );
-  const events = seen.filter((call) => call.kind === "write" && call.method === "POST" && call.table === "notification_events").map((call) => call.body as Record<string, unknown>);
-  assert.deepEqual(events.map((event) => event.employee_hr_id), ["SA-0001"], "🔴 one person is told: not the manager, not the SFE Manager, not a test login");
-  const mail = seen.filter((call) => call.kind === "outbound" && !call.target.includes("telegram")).map((call) => JSON.stringify(call.body)).filter((body) => body.includes("Fake location refused"));
+  // "production", because anywhere else every email is turned to the testing address. The stand-in lets nothing out.
+  const env = { APP_ENV: "production", EMAIL_NOTIFICATIONS_ENABLED: "true", NOTIFICATION_EMAIL_FROM: "Phoenix <phoenix@satopharma.com>", RESEND_API_KEY: "re_stand_in" };
+  const press = async (minute: number, customerId = "c-1") => {
+    const at = new Date(now.getTime() + minute * 60_000);
+    let said = "";
+    const calls = await withPostgrestStandIn(
+      told,
+      async () => {
+        await assert.rejects(
+          () => refuseFakeLocation({ ...capture({ accuracyMeters: 3, readingMarks: FAKE_TRAVELER }), customerId, deviceCapturedAt: at.toISOString() }, undefined, at),
+          (error: unknown) => Boolean((said = String((error as Error).message))),
+        );
+      },
+      { env },
+    );
+    const events = calls.filter((call) => call.kind === "write" && call.method === "POST" && call.table === "notification_events").map((call) => call.body as Record<string, unknown>);
+    const mail = calls.filter((call) => call.kind === "outbound" && !call.target.includes("telegram")).map((call) => JSON.stringify(call.body)).filter((body) => body.includes("Suspicious: Test Rep"));
+    return { calls, events, mail, said, to: events.map((event) => String(event.employee_hr_id)) };
+  };
+  const first = await press(0);
+  assert.deepEqual(first.to, ["SA-0001"], "🔴 the first try goes to HR alone: not the manager, not the SFE Manager, not a test login");
+  const seen = first.calls;
+  const mail = seen.filter((call) => call.kind === "outbound" && !call.target.includes("telegram")).map((call) => JSON.stringify(call.body)).filter((body) => body.includes("Suspicious: Test Rep"));
   assert.ok(mail.length > 0, "and it is emailed");
   for (const body of mail) {
     assert.ok(body.includes("sa-0001@satopharma.com"), body.slice(-400));
     assert.doesNotMatch(body, /dm-0007@|mr-0412@|sf-0001@/i, "🔴 nobody else is on it, copied or hidden");
     for (const row of ["District manager", "Doctor One (PM)", "FakeTraveler", "Last normal position", "Product A", "A word", "maps?q=30.4656269,30.9314259"]) assert.ok(body.includes(row), `every detail reaches the email: ${row}`);
   }
+
+  // 🔴 The same press sent again, because the phone lost the reply: one row, no second message, and the same words.
+  const resent = await press(0);
+  assert.equal(told.tables.phoenix_crm_refused_readings!.length, 1, "a press sent again is not a second try");
+  assert.deepEqual(resent.to, []);
+  assert.equal(resent.said, first.said);
+
+  const second = await press(5, "c-2");
+  assert.deepEqual(second.to, ["SA-0001", "DM-0007"], "🔴 the second goes to HR and the direct manager");
+  assert.match(second.said, /دي تاني محاولة/);
+  const third = await press(10, "c-3");
+  assert.deepEqual(third.to, ["SA-0001", "DM-0007", "NS-0003"], "🔴 the third to the National Sales Manager as well");
+  const told2 = second.events.map((event) => [String(event.employee_hr_id), /Said to be with/.test(JSON.stringify(event))]);
+  assert.deepEqual(told2, [["SA-0001", true], ["DM-0007", false]], "🔴 and only HR's copy says who he said was with him");
+  assert.match(third.said, /دي المحاولة رقم 3[^]*مدير المبيعات القومي[^]*Suspicious/);
+  for (const body of [...second.mail, ...third.mail]) assert.doesNotMatch(body, /dm-0007@|ns-0003@|mr-0412@|sf-0001@/i, "🔴 and never by email to anybody but HR");
+  assert.deepEqual(told.tables.phoenix_crm_refused_readings!.map((row) => [row.fake_attempt, row.fake_told_hr_ids]), [[1, []], [2, ["DM-0007"]], [3, ["DM-0007", "NS-0003"]]]);
+  assert.ok(told.tables.phoenix_crm_refused_readings!.every((row) => Array.isArray(row.fake_details) && row.fake_details.length > 8), "every detail is kept with its try");
+
+  // The report: HR reads all three with the pictures, a manager only what was sent to them, anybody else nothing.
+  told.tables.user_error_screens = [{ id: "7c0b9a52-0a2e-4d9c-8f0b-0c1f4b1f3a11", created_at: now.toISOString(), refused_reading_id: told.tables.phoenix_crm_refused_readings![2]!.id }];
+  const as = (hrId: string, isSuperAdmin = false) => ({ hrId, isSuperAdmin, org: ORG }) as unknown as PhoenixCrmViewer;
+  await withPostgrestStandIn(told, async () => {
+    const hr = await loadSuspiciousVisits(as("SA-0001", true));
+    assert.deepEqual(hr.map((row) => row.attemptNumber), [3, 2, 1], "newest first");
+    assert.deepEqual([hr[0]!.person, hr[0]!.app, hr[0]!.told], ["Test Rep", "FakeTraveler", ["HR", "Test Manager", "Test National"]]);
+    assert.ok(hr[0]!.details.some((detail) => detail.label === "Products" || detail.value.includes("Product A")), "with what he was about to save");
+    assert.deepEqual(hr.map((row) => row.screens?.length), [1, 0, 0], "the picture of his screen is on the try it belongs to");
+    const manager = await loadSuspiciousVisits(as("DM-0007"));
+    assert.deepEqual(manager.map((row) => row.attemptNumber), [3, 2], "🔴 a manager never reads the first try, as the rep was told");
+    assert.ok(manager.every((row) => row.screens === null), "🔴 and never the picture, which is in the admin account alone");
+    const saysWhoWasWithHim = (rows: typeof hr) => rows.map((row) => row.details.some((detail) => ["Visit type", "Said to be with"].includes(detail.label)));
+    assert.deepEqual([saysWhoWasWithHim(hr), saysWhoWasWithHim(manager)], [[true, true, true], [false, false]], "🔴 nor who he said was with him, which only HR reads");
+    assert.ok(manager[0]!.details.some((detail) => detail.label === "Products"), "while every other detail is there");
+    assert.deepEqual((await loadSuspiciousVisits(as("NS-0003"))).map((row) => row.attemptNumber), [3]);
+    await assert.rejects(() => loadSuspiciousVisits(as(REP)), /Not found/, "a rep has no such page");
+  });
+  assert.equal(canReadSuspiciousVisits(as(REP)), false);
+
+  // 🔴 A try that could not be filed leaves the next one with the same number: a different press is still told.
+  told.tables.phoenix_crm_refused_readings = [];
+  const afterLost = await press(20, "c-2");
+  assert.notEqual(afterLost.events[0]!.event_key, first.events[0]!.event_key, "two presses never share one notice");
+
+  // 🔴 An address the rep typed in his comment is words. Only the map address Phoenix writes becomes a link.
+  const map = mapLink({ lat: -30.4656269, lon: 30 });
+  assert.deepEqual(splitMapLinks(`3 m from the place. ${map}`), [{ text: "3 m from the place. ", isMap: false }, { text: map, isMap: true }]);
+  for (const typed of ["https://example.test/login", `${map}.example.test/login`, "https://www.google.com.example.test/maps?q=1,2", `x${map}`]) {
+    assert.deepEqual(splitMapLinks(`see ${typed}`), [{ text: `see ${typed}`, isMap: false }], `🔴 never a link: ${typed}`);
+  }
+  assert.match(readFileSync(new URL("../src/components/admin/suspicious-visits-view.tsx", import.meta.url), "utf8"), /splitMapLinks\(value\)/);
 
   // 🔴 It fails open: a history that cannot be read refuses nobody on the signs that need it.
   const down: StandIn = { ...world(), failReads: { phoenix_crm_visits: { status: 500, body: { message: "down" } } } };
@@ -283,19 +358,68 @@ async function runRefusal(): Promise<void> {
   });
 }
 
+function runWords(): void {
+  const said = (over: Partial<Parameters<typeof fakeLocationRefusalText>[0]> = {}) =>
+    fakeLocationRefusalText({ subjectKind: "visit", signs: ["app_fake_gps"], attempt: 1, direct: true, national: true, ...over });
+  for (const attempt of [null, 1, 2, 3, 9]) {
+    const [title, ...rest] = said({ attempt }).split("\n");
+    assert.equal(title, "Fake location app: Fake GPS");
+    assert.equal(rest.length, 3);
+    // His order: the app's name in English, every sentence after it in Arabic. HR and Suspicious are the only Latin words left.
+    assert.deepEqual([...new Set(rest.join(" ").match(/[A-Za-z]+/g) ?? [])].filter((word) => !["HR", "Suspicious"].includes(word)), []);
+  }
+  // 🔴 It promises only what happens: a rep with no manager above is never told that one will read it.
+  assert.doesNotMatch(said({ direct: false, national: false, attempt: 3 }), /مدير|Suspicious/);
+  assert.doesNotMatch(said({ national: false, attempt: 3 }), /القومي/);
+  assert.doesNotMatch(said({ attempt: null }), /مدير|Suspicious|مرة تانية/, "🔴 and a try that could not be counted promises nothing about the next one");
+  assert.match(said({ signs: ["zero_accuracy"] }), /^Fake location app\n/, "an app the signs do not name is not given one");
+  assert.match(said({ signs: ["reader_replaced"] }), /^Browser add-on that changes the location\n/);
+  assert.match(said({ subjectKind: "place" }), /المكان ده اتمنع ومتسجلش/);
+  assert.equal(fakeAppName(["app_gps_emulator"]), "GPS Emulator");
+  assert.equal(attemptInWords(2), "Second attempt");
+
+  assert.deepEqual(audienceAbove(ORG, "SEAT-R", REP), { direct: "DM-0007", national: "NS-0003" });
+  assert.deepEqual(audienceAbove(ORG, "SEAT-R", "dm-0007"), { direct: "NS-0003", national: null }, "a manager who sent it is never the one told about it");
+  const audience = { direct: "DM-0007", national: "NS-0003" };
+  assert.deepEqual([null, 1, 2, 3, 12].map((attempt) => managersToldAt(attempt, audience).length), [0, 0, 1, 2, 2]);
+}
+
+async function runCount(): Promise<void> {
+  const press = { lat: DOOR.lat, lon: DOOR.lon, deviceCapturedAt: "2026-12-26T10:00:00.000Z" };
+  const row = (over: Record<string, unknown>) => ({ id: "r-1", rep_hr_id: REP, reason: "fake_location", is_test: false, lat: DOOR.lat, lon: DOOR.lon, device_captured_at: "2026-12-01T10:00:00.000Z", fake_attempt: 1, ...over });
+  const standIn = world();
+  await withPostgrestStandIn(standIn, async () => {
+    assert.equal((await readFakeLocationAttempt(REP, press)).number, 1);
+    standIn.tables.phoenix_crm_refused_readings = [row({ fake_attempt: null })];
+    assert.equal((await readFakeLocationAttempt(REP, press)).number, 1, "a refusal from before he was warned is never counted against him");
+    standIn.tables.phoenix_crm_refused_readings = [row({ rep_hr_id: "MR-0999", fake_attempt: 4 }), row({ reason: "accuracy", fake_attempt: null })];
+    assert.equal((await readFakeLocationAttempt(REP, press)).number, 1, "nor is anybody else's, nor any other refusal");
+    standIn.tables.phoenix_crm_refused_readings = [row({ fake_attempt: 2, id: "r-2" })];
+    assert.deepEqual(await readFakeLocationAttempt(REP, press), { number: 3, repeat: false, refusalId: null }, "it never starts again, however long ago");
+    assert.deepEqual(await readFakeLocationAttempt(REP, { ...press, deviceCapturedAt: "2026-12-01T10:00:00.000Z" }), { number: 2, repeat: true, refusalId: "r-2" });
+  });
+  await withPostgrestStandIn({ ...world(), failReads: { phoenix_crm_refused_readings: { status: 500, body: { message: "down" } } } }, async () => {
+    assert.equal((await readFakeLocationAttempt(REP, press)).number, null, "unread is not a number, so no manager is told");
+  });
+}
+
 function runNotice(): void {
   const facts: FakeLocationFacts = {
     subjectKind: "visit", person: "Test Rep", territory: "North 1 · Anti Infective", manager: "Test Manager", customer: "Doctor One", customerList: "PM", visitKind: "single",
     companions: [], products: ["Product A"], comment: "A word", at: "25 Dec 2026, 1:00 PM", ...DOOR, accuracyMeters: 3.9000000953674316, marks: FAKE_TRAVELER, metresFromPlace: 0,
-    phone: "Android phone, Chrome 143", lastOrdinary: { at: "25 Dec 2026, 12:00 PM", minutesBefore: 60, metresAway: 43_700, lat: 30.1, lon: 31.1 }, refusedInMonth: 2, reasons: [FAKE_LOCATION_SIGN_TEXT.app_fake_traveler],
+    phone: "Android phone, Chrome 143", lastOrdinary: { at: "25 Dec 2026, 12:00 PM", minutesBefore: 60, metresAway: 43_700, lat: 30.1, lon: 31.1 }, attempt: "Second attempt", app: "FakeTraveler", toldManagers: ["Test Manager"], reasons: [FAKE_LOCATION_SIGN_TEXT.app_fake_traveler],
   };
-  const notice = fakeLocationNotice(facts);
-  for (const said of ["Test Rep", "Doctor One (PM)", "Test Manager", "1:00 PM", "FakeTraveler", "43.7 km away", "Claimed error 3.9 m", "Android phone, Chrome 143", "Product A", "A word", "https://www.google.com/maps?q=30.4656269,30.9314259"]) {
+  const notice = fakeLocationNotice(facts, "hr");
+  for (const said of ["Test Rep", "Doctor One (PM)", "Test Manager", "1:00 PM", "FakeTraveler", "43.7 km away", "Second attempt", "Claimed error 3.9 m", "Android phone, Chrome 143", "Product A", "A word", "https://www.google.com/maps?q=30.4656269,30.9314259"]) {
     assert.ok(notice.message.includes(said), `all details means this one too: ${said}`);
   }
+  // 🔴 Who he said was with him is HR's alone (owner, 26 Dec 2026).
+  const double = { ...facts, visitKind: "double", companions: ["Test Manager"] };
+  assert.ok(["Visit type: Double", "Said to be with: Test Manager"].every((line) => fakeLocationNotice(double, "hr").message.includes(line)));
+  assert.doesNotMatch(fakeLocationNotice(double, "manager").message, /Visit type|Double|Said to be with/, "a manager's notice never says a manager was on the visit");
   assert.equal(marksInWords(FAKE_TRAVELER), "Altitude 3 m, heading 1°, speed 0.01 m/s. 12 readings in a minute, all the same point.");
   assert.equal(marksInWords(null), null, "an older page says nothing, and nothing is printed");
-  const bare = fakeLocationNotice({ ...facts, manager: null, lastOrdinary: null, refusedInMonth: null, marks: null, phone: null, comment: null });
+  const bare = fakeLocationNotice({ ...facts, manager: null, lastOrdinary: null, attempt: null, app: null, marks: null, phone: null, comment: null }, "hr");
   assert.doesNotMatch(bare.message, /null|undefined|NaN/, "a fact that could not be read is left out");
   assert.equal(parseRefusedReason("fake_location"), "fake_location");
   assert.match(refusalSentence({ subjectKind: "visit", reason: "fake_location", accuracyMeters: 0, photoAccuracyMeters: null, maxAccuracyMeters: null, blockedPermission: null, fakeReasons: [FAKE_LOCATION_SIGN_TEXT.zero_accuracy] }), /fake location.*exactly 0 metres/);
@@ -316,7 +440,6 @@ function runDoors(): void {
   assert.ok(progress.includes('viewer.isSuperAdmin ? query : query.neq("reason", "fake_location")'), "🔴 nor does the SFE Manager meet one on Validation progress");
   const board = stripComments(readFileSync("src/lib/phoenix-crm/server/refused-readings-board.ts", "utf8"));
   assert.ok(board.includes('mock ? query : query.neq("reason", "fake_location")'), "🔴 the SFE Manager never reads these rows");
-  assert.doesNotMatch(LOCATION_NOT_USABLE_AT_THE_PLACE, /fake|mock/i);
   // Every screen that sends a position sends its marks from the one place.
   for (const file of ["src/components/phoenix-crm/use-silent-fix.ts", "src/components/phoenix-crm/place-editor.tsx", "src/components/phoenix-crm/shared-place-screens.tsx"]) {
     assert.match(stripComments(readFileSync(file, "utf8")), /\.\.\.readingMarksPayload\(/, `${file} sends what the phone said beside the position`);
@@ -326,7 +449,9 @@ function runDoors(): void {
 export async function runPhoenixCrmFakeLocationTests(): Promise<void> {
   runRules();
   runMarks();
+  runWords();
   runNotice();
   runDoors();
+  await runCount();
   await runRefusal();
 }

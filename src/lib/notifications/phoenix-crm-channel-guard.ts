@@ -24,7 +24,8 @@ const PHOENIX_CRM_MODULE = "phoenix_crm";
 /**
  * Event types that may email: ONE — `fake_location_refused`, to the Super Admin alone (owner, 25 Dec 2026, asked
  * what a visit with a fake location should do: "REFUSE IT AND SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL
- * DETAILS"). It goes to nobody else, so his ban below still holds for every rep and every manager.
+ * DETAILS"). It goes to nobody else, so his ban below still holds for every rep and every manager: the managers told
+ * from the second try (26 Dec 2026) read `suspicious_visit`, which never emails.
  *
  * Before that day it was NONE (owner, 2026-11-06, his rule: "cut all phoenix crm
  * emails never sent a single email once again it only sends telegram and push and in app"). That ended the
