@@ -1,17 +1,18 @@
 /**
- * Phoenix CRM — refusing a capture whose position no phone can measure, and telling the Super Admin everything.
+ * Phoenix CRM — refusing a capture whose position no phone can measure, saying so openly, and telling the people above.
  *
  * Owner, 25 Dec 2026: *"REFUSE IT AND SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*. The signs and
  * their numbers are pure and live in `@/lib/phoenix-crm/fake-location-rules`; this file reads the history two of
- * them need, files the refusal and sends the notice.
+ * them need, files the refusal and sends the notices.
  *
  * THREE RULES GOVERN IT.
  *
  *   1. 🔴 IT FAILS OPEN. A history that cannot be read judges on the reading alone, so a slow database never
  *      refuses anybody: only the signs that need no history can still fire.
- *   2. 🔴 THE PERSON REFUSED NEVER READS WHY, AND NEITHER DOES HIS MANAGER OR THE SFE MANAGER. The sentence is
- *      about the phone; the reason goes to the Super Admin alone, by notice and on Refused readings, whose
- *      reader leaves these rows out for everybody else.
+ *   2. 🔴 THE PERSON REFUSED IS TOLD, IN ARABIC: THE APP'S NAME, THAT NOTHING WAS SAVED, AND WHO WAS TOLD (owner, 26 Dec
+ *      2026, replacing "he alone is told" of the day before). The first try goes to HR alone, the second to the direct
+ *      manager too, the third to the National Sales Manager too (fake-location-attempts.ts). Every other check of a
+ *      position stays silent, and the SFE Manager is neither told nor shown.
  *   3. AN ORDINARY SAVE PAYS FOR ONE SMALL READ: "has this person sent this exact point on another day?", by the
  *      latitude index. The whole history is read only when that answers yes, or when the phone claims exactly 1 m.
  *
@@ -21,7 +22,7 @@
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { readAccuracyInput } from "@/lib/geo/coordinate-input";
 import { afterResponse } from "@/lib/http/after-response";
-import { validationError } from "@/lib/http/api-errors";
+import { RecordedRefusalError, validationError } from "@/lib/http/api-errors";
 import { phoenixCrmChannels } from "@/lib/notifications/phoenix-crm-channel-guard";
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
@@ -32,8 +33,6 @@ import {
   canJudgeRepeats,
   FAKE_LOCATION_SIGNS,
   judgeFakeLocation,
-  LOCATION_NOT_USABLE_AT_THE_PLACE,
-  LOCATION_NOT_USABLE_FOR_A_VISIT,
   needsOneMetreHistory,
   parseFakeLocationSigns,
   pointKey,
@@ -50,8 +49,10 @@ import { parseReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 import { numberOrNull } from "@/lib/phoenix-crm/server/db";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
-import { FAKE_LOCATION_SIGN_TEXT } from "@/lib/phoenix-crm/server/fake-location-words";
+import { loadFakeLocationAudience, managersToldAt, NATIONAL_MANAGER_ATTEMPT, readFakeLocationAttempt } from "@/lib/phoenix-crm/server/fake-location-attempts";
+import { attemptInWords, FAKE_LOCATION_SIGN_TEXT, fakeAppName, fakeLocationRefusalText } from "@/lib/phoenix-crm/server/fake-location-words";
 import { recordFakeLocationRefusal } from "@/lib/phoenix-crm/server/refused-readings";
+import { SUSPICIOUS_VISITS_PATHS } from "@/lib/phoenix-crm/suspicious-paths";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -60,7 +61,6 @@ type Row = Record<string, unknown>;
 const SAME_POINT_BAND = 1e-9;
 /** One person's own readings inside the look-back: about 17 a day at the most. */
 const HISTORY_LIMIT = 1_500;
-const REFUSED_READINGS_PATH = "/admin/phoenix-crm/refused-readings";
 
 export type FakeLocationCapture = {
   subjectKind: "visit" | "place";
@@ -204,35 +204,50 @@ export async function readFakeLocationSigns(
 }
 
 /**
- * Refuse this capture when its position is one no phone can measure. Asked before anything is written, so a
- * refused visit leaves no visit, no claimed recording and no notice to a manager — only the refusal, filed for
- * the Super Admin, and his alert, sent after the reply has gone. `read` is the answer of `readFakeLocationSigns`
- * when the caller already asked.
+ * Refuse this capture when its position is one no phone can measure. Asked before anything is written, so a refused
+ * visit leaves no visit and no claimed recording: only the refusal, filed with its number, and the notices, sent after
+ * the reply has gone. `read` is the answer of `readFakeLocationSigns` when the caller already asked.
  */
 export async function refuseFakeLocation(capture: FakeLocationCapture, read?: FakeLocationSign[], now: Date = new Date()): Promise<void> {
   const today = cairoBusinessDay(now);
   const reading = readingOf(capture);
   const signs = read ?? (await readFakeLocationSigns(capture, now));
   if (signs.length === 0) return;
-  const userAgent = await requestUserAgent();
-  await recordFakeLocationRefusal({
-    subjectKind: capture.subjectKind,
-    signs,
-    seatId: capture.seat.seatId,
-    senderHrId: capture.senderHrId,
-    customerId: capture.customerId,
-    lat: reading.lat,
-    lon: reading.lon,
-    accuracyMeters: reading.accuracyMeters,
-    photoPath: capture.photoPath ?? null,
-    deviceCapturedAt: capture.deviceCapturedAt ?? null,
-    deviceMocked: reading.deviceMocked,
-    readingMarks: reading.marks ?? null,
-    userAgent,
-    now,
-  });
-  await afterResponse("phoenix-crm fake location: tell the Super Admin", () => tellSuperAdmin(capture, reading, signs, userAgent, today, now));
-  throw validationError(capture.subjectKind === "place" ? LOCATION_NOT_USABLE_AT_THE_PLACE : LOCATION_NOT_USABLE_FOR_A_VISIT);
+  const [userAgent, attempt, audience] = await Promise.all([
+    requestUserAgent(),
+    readFakeLocationAttempt(capture.senderHrId, { lat: reading.lat, lon: reading.lon, deviceCapturedAt: capture.deviceCapturedAt ?? null }),
+    loadFakeLocationAudience(capture.org, capture.seat, capture.senderHrId),
+  ]);
+  let refusalId = attempt.refusalId;
+  // The same press sent again by a phone that lost the reply is answered as before: filed once, told once.
+  if (!attempt.repeat) {
+    const told = managersToldAt(attempt.number, audience);
+    refusalId = await recordFakeLocationRefusal({
+      subjectKind: capture.subjectKind,
+      signs,
+      seatId: capture.seat.seatId,
+      senderHrId: capture.senderHrId,
+      customerId: capture.customerId,
+      lat: reading.lat,
+      lon: reading.lon,
+      accuracyMeters: reading.accuracyMeters,
+      photoPath: capture.photoPath ?? null,
+      deviceCapturedAt: capture.deviceCapturedAt ?? null,
+      deviceMocked: reading.deviceMocked,
+      readingMarks: reading.marks ?? null,
+      userAgent,
+      attempt: attempt.number,
+      toldHrIds: told,
+      now,
+    });
+    const filedAs = refusalId;
+    await afterResponse("phoenix-crm fake location: tell the people above", () =>
+      tellThePeopleAbove({ capture, reading, signs, userAgent, today, now, attempt: attempt.number, told, refusalId: filedAs }),
+    );
+  }
+  const text = fakeLocationRefusalText({ subjectKind: capture.subjectKind, signs, attempt: attempt.number, direct: audience.direct !== null, national: audience.national !== null });
+  // The id goes out with the refusal, so the page's own picture of this screen is filed with it (screen-capture.ts).
+  throw refusalId ? new RecordedRefusalError(text, refusalId) : validationError(text);
 }
 
 /** The last position this phone sent that looked like a phone's own, inside a day: where it really was. */
@@ -277,25 +292,31 @@ async function lastOrdinaryReading(senderHrId: string, reading: FakeLocationRead
   return { at: cairoDateTime12h(found.at), minutesBefore: Math.round((now.getTime() - Date.parse(found.at)) / 60_000), metresAway: Math.round(distanceMeters({ lat, lon }, reading)), lat, lon };
 }
 
+/** One refusal on its way to the people told: what was sent, which try it was, and which managers read it. */
+type Refusal = {
+  capture: FakeLocationCapture;
+  reading: FakeLocationReading;
+  signs: readonly FakeLocationSign[];
+  userAgent: string | null;
+  today: string;
+  now: Date;
+  attempt: number | null;
+  told: readonly string[];
+  /** The row it was filed as, or null when the insert failed: the notices still go. */
+  refusalId: string | null;
+};
+
 /** Everything the notice states, each piece left out rather than guessed when it cannot be read. */
-async function gatherFacts(capture: FakeLocationCapture, reading: FakeLocationReading, signs: readonly FakeLocationSign[], userAgent: string | null, now: Date): Promise<FakeLocationFacts> {
+async function gatherFacts({ capture, reading, signs, userAgent, now, attempt, told }: Refusal): Promise<FakeLocationFacts> {
   const supabase = getSupabaseAdmin();
   const manager = territoryReviewer(capture.org, capture.seat.seatId)?.hrId ?? null;
   const companions = (capture.visit?.companionHrIds ?? []).filter((hrId): hrId is string => Boolean(hrId));
-  const monthAgo = new Date(now.getTime() - 30 * 24 * 3600 * 1000).toISOString();
-  const [names, customer, places, earlier, lastOrdinary] = await Promise.all([
-    loadPeopleNames([capture.senderHrId, ...(manager ? [manager] : []), ...companions]),
+  const [names, customer, places, lastOrdinary] = await Promise.all([
+    loadPeopleNames([capture.senderHrId, ...(manager ? [manager] : []), ...companions, ...told]),
     capture.customerId ? supabase.from("phoenix_crm_customers").select("name, list_type").eq("id", capture.customerId).maybeSingle() : Promise.resolve({ data: null }),
     capture.customerId
       ? supabase.from("phoenix_crm_places").select("lat, lon").eq("customer_id", capture.customerId).eq("status", "active").eq("is_test", false)
       : Promise.resolve({ data: [] }),
-    supabase
-      .from("phoenix_crm_refused_readings")
-      .select("id", { count: "exact", head: true })
-      .eq("rep_hr_id", capture.senderHrId.toUpperCase())
-      .eq("reason", "fake_location")
-      .eq("is_test", false)
-      .gte("refused_at", monthAgo),
     lastOrdinaryReading(capture.senderHrId, reading, now).catch(() => null),
   ]);
   const row = (customer.data ?? null) as Row | null;
@@ -322,55 +343,60 @@ async function gatherFacts(capture: FakeLocationCapture, reading: FakeLocationRe
     metresFromPlace: metres.length > 0 ? Math.round(Math.min(...metres)) : null,
     phone: phoneInWords(userAgent),
     lastOrdinary,
-    // This refusal is filed already, so it is one of them.
-    refusedInMonth: earlier.count ?? null,
+    attempt: attempt === null ? null : attemptInWords(attempt),
+    app: fakeAppName(signs),
+    toldManagers: told.map((hrId) => nameOf(names, hrId)).filter((name) => name !== ""),
     reasons: signs.map((sign) => FAKE_LOCATION_SIGN_TEXT[sign]),
   };
 }
 
+/** Keep every detail with the refusal, so the Suspicious report shows what the notice said and never re-reads it. */
+async function keepDetails(refusalId: string, rows: ReadonlyArray<{ label: string; value: string }>): Promise<void> {
+  const { error } = await getSupabaseAdmin().from("phoenix_crm_refused_readings").update({ fake_details: rows }).eq("id", refusalId);
+  if (error) logError("Phoenix CRM fake-location details not kept", { error, labels: { event: "phoenix_crm_fake_location_details_unwritten" } });
+}
+
 /**
- * The alert: the Super Admin alone, in-app, by email, on Telegram and on the phone — the module's one emailed
- * notice, on his own word (phoenix-crm-channel-guard.ts). One per person, customer, kind of capture and day, so a phone that keeps
- * pressing Log visit sends one message and not ten; every try is on Refused readings. Never throws.
+ * The notices. HR (the Super Admin) reads every one, in-app, by email, on Telegram and on the phone: the module's one
+ * emailed notice, on his own word (phoenix-crm-channel-guard.ts). A manager's copy is in-app, Telegram and the phone,
+ * never an email. Every one of the first three tries is told; after those, one a customer a day, so a phone that keeps
+ * pressing sends one message and not ten, and every try is on the Suspicious report. Never throws.
  */
-async function tellSuperAdmin(
-  capture: FakeLocationCapture,
-  reading: FakeLocationReading,
-  signs: readonly FakeLocationSign[],
-  userAgent: string | null,
-  today: string,
-  now: Date,
-): Promise<void> {
+async function tellThePeopleAbove(refusal: Refusal): Promise<void> {
+  const { capture, attempt, told, today, refusalId } = refusal;
   try {
+    const [admins, facts] = await Promise.all([resolveHrIdsForRole("Super Admin", "Phoenix CRM — a fake location was refused"), gatherFacts(refusal)]);
+    const notice = fakeLocationNotice(facts);
+    if (refusalId) await keepDetails(refusalId, notice.rows);
     // A customer with no row yet is told apart by the name typed for him, else by the moment of the capture.
     const about = `${capture.subjectKind}:${capture.customerId ?? capture.customerName?.trim() ?? capture.deviceCapturedAt ?? "new"}`;
-    const [admins, facts] = await Promise.all([
-      resolveHrIdsForRole("Super Admin", "Phoenix CRM — a fake location was refused"),
-      gatherFacts(capture, reading, signs, userAgent, now),
-    ]);
-    const recipients = admins.hrIds.filter((hrId) => !hrId.startsWith("TEST-"));
-    if (recipients.length === 0) return;
-    const notice = fakeLocationNotice(facts);
-    await createSystemNotificationForRecipients(
-      {
-        actionUrl: REFUSED_READINGS_PATH,
-        category: PHOENIX_CRM_NOTIFICATION_CATEGORY,
-        channels: phoenixCrmChannels("fake_location_refused"),
-        // Its own template, because the general one draws no details table and would drop every row in silence.
-        email: { ctaLabel: "Open Refused readings", metrics: notice.rows, summary: notice.summary, templateKey: "fake_location_refused" },
-        eventType: "fake_location_refused",
-        message: notice.message,
-        // 🔴 NO `subjectHrId`: a notice that names whom it is about lets the email path look up that person's manager
-        // to copy (enrichRecipientsWithManagerCc). The person is in the words, for the one reader.
-        metadata: { aboutHrId: personKey(capture.senderHrId), idempotencyKey: `phoenix_crm:fake_location:${personKey(capture.senderHrId)}:${about}:${today}`, seatId: capture.seat.seatId },
-        module: PHOENIX_CRM_NOTIFICATION_MODULE,
-        priority: "high",
-        recordId: capture.customerId,
-        telegram: { ctaLabel: "Open Refused readings", ctaUrl: REFUSED_READINGS_PATH },
-        title: notice.title,
-      },
-      recipients,
-    );
+    const which = attempt !== null && attempt <= NATIONAL_MANAGER_ATTEMPT ? `attempt-${attempt}` : `${about}:${today}`;
+    const send = async (eventType: "fake_location_refused" | "suspicious_visit", path: string, recipients: string[]) => {
+      if (recipients.length === 0) return;
+      await createSystemNotificationForRecipients(
+        {
+          actionUrl: path,
+          category: PHOENIX_CRM_NOTIFICATION_CATEGORY,
+          channels: phoenixCrmChannels(eventType),
+          // Its own template, because the general one draws no details table and would drop every row in silence.
+          ...(eventType === "fake_location_refused" ? { email: { ctaLabel: "Open Suspicious", metrics: notice.rows, summary: notice.summary, templateKey: "fake_location_refused" as const } } : {}),
+          eventType,
+          message: notice.message,
+          // 🔴 NO `subjectHrId`: a notice that names whom it is about lets the email path look up that person's manager
+          // to copy (enrichRecipientsWithManagerCc). The person is in the words, for the readers this try goes to.
+          metadata: { aboutHrId: personKey(capture.senderHrId), idempotencyKey: `phoenix_crm:${eventType}:${personKey(capture.senderHrId)}:${which}`, seatId: capture.seat.seatId },
+          module: PHOENIX_CRM_NOTIFICATION_MODULE,
+          priority: "high",
+          recordId: capture.customerId,
+          telegram: { ctaLabel: "Open Suspicious", ctaUrl: path },
+          title: notice.title,
+        },
+        recipients,
+      );
+    };
+    const hr = admins.hrIds.filter((hrId) => !hrId.startsWith("TEST-"));
+    await send("fake_location_refused", SUSPICIOUS_VISITS_PATHS.admin, hr);
+    await send("suspicious_visit", SUSPICIOUS_VISITS_PATHS.portal, told.filter((hrId) => !hr.includes(hrId)));
   } catch (error) {
     logError("Phoenix CRM fake-location alert failed", { error, labels: { event: "phoenix_crm_fake_location_notify_failed" } });
   }

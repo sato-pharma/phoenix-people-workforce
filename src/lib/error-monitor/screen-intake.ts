@@ -8,12 +8,16 @@
  * is capped; paths keep their path and lose their query (a query can carry an id or a token).
  */
 
+import { isUuid } from "@/lib/http/uuid";
 import { isScreenKind, pathWithoutQuery, type ScreenKind } from "@/lib/error-monitor/screen-capture-rules";
 
 /** Where the pictures live: a private bucket, and one row each in the table (migration 20261023203000). */
 export const USER_ERROR_SCREENS_BUCKET = "user-error-screens";
 export const USER_ERROR_SCREENS_TABLE = "user_error_screens";
-/** Kept this long, then removed by the nightly System Audit sweep (owner, 23 Oct 2026). */
+/**
+ * Kept this long, then removed by the nightly System Audit sweep (owner, 23 Oct 2026). A picture filed with a refusal
+ * (`refused_reading_id`) is evidence in a case and is never removed by it (26 Dec 2026).
+ */
 export const USER_ERROR_SCREENS_RETENTION_DAYS = 90;
 
 /** The decoded picture the route stores. The bucket itself refuses anything over 1.5 MB. */
@@ -36,6 +40,8 @@ export type ScreenReport = {
   message: string | null;
   width: number | null;
   height: number | null;
+  /** The refusal this picture belongs to, as the page read it. Whose it is is checked before it is kept. */
+  refusalId: string | null;
   image: { contentType: ScreenImageType; bytes: Uint8Array };
 };
 
@@ -130,6 +136,7 @@ export function parseScreenReport(body: unknown): ScreenReportParse {
       message: cappedText(record.message, SCREEN_MESSAGE_CAP),
       width: dimension(record.width),
       height: dimension(record.height),
+      refusalId: typeof record.refusalId === "string" && isUuid(record.refusalId) ? record.refusalId : null,
       image: { contentType: image.contentType, bytes: image.bytes },
     },
   };
@@ -148,7 +155,13 @@ function screenOwnerFolder(value: string | null | undefined): string {
 }
 
 /** `<cairo yyyy-mm-dd>/<owner>/<id>.<jpg|webp>` — the object's path in the bucket. */
-export function screenStoragePath(input: { cairoDate: string; owner: string | null | undefined; id: string; contentType: ScreenImageType }): string {
+/**
+ * The folder of a picture filed with a refusal. 🔴 Outside the day folders on purpose: the 91-day backstop
+ * (`pruneOrphanScreens`) removes every file in an old day folder, whatever its row says, and lists nothing else.
+ */
+export const KEPT_SCREENS_FOLDER = "refusals";
+
+export function screenStoragePath(input: { cairoDate: string; owner: string | null | undefined; id: string; contentType: ScreenImageType; kept?: boolean }): string {
   const extension = input.contentType === "image/webp" ? "webp" : "jpg";
-  return `${input.cairoDate}/${screenOwnerFolder(input.owner)}/${input.id}.${extension}`;
+  return `${input.kept ? `${KEPT_SCREENS_FOLDER}/` : ""}${input.cairoDate}/${screenOwnerFolder(input.owner)}/${input.id}.${extension}`;
 }

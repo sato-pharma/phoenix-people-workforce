@@ -78,11 +78,16 @@ function fakeStore(input: {
         select(columns: string, options?: { count?: string; head?: boolean }) {
           calls.push({ op: "select", args: [table, columns, options ?? null] });
           if (options?.head) {
-            return { lt: async () => input.countAnswer };
+            return { lt: () => ({ is: async (column: string) => (assert.equal(column, "refused_reading_id"), input.countAnswer) }) };
           }
           return {
             lt() {
               return {
+                // A picture filed with a refusal is evidence, and is never asked for (owner, 26 Dec 2026).
+                is(column: string, value: unknown) {
+                  assert.deepEqual([column, value], ["refused_reading_id", null]);
+                  return this;
+                },
                 order() {
                   return {
                     limit: async (limit: number) => ({ data: rows.slice(0, limit), error: null }),

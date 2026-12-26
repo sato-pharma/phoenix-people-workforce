@@ -59,6 +59,8 @@ const ACKNOWLEDGED: ReadonlyArray<{ file: string; text: string } & ({ forwards: 
   { file: "src/lib/marketing-requests/service.ts", text: "params.eventType", forwards: true },
   // The daily SLA pass: mostUrgentMarketingSla picks one of the two reminders.
   { file: "src/lib/marketing-requests/service.ts", text: "eventType", values: ["due_date_reminder", "overdue_reminder"] },
+  // A blocked fake location: HR's copy and a manager's copy leave through one closure.
+  { file: "src/lib/phoenix-crm/server/fake-location.ts", text: "eventType", values: ["fake_location_refused", "suspicious_visit"] },
   { file: "src/lib/phoenix-crm/server/notifications.ts", text: "delivery.eventType", forwards: true },
   { file: "src/lib/vacation/service.ts", text: "input.type", forwards: true },
   { file: "src/lib/weekly-planning/service.ts", text: "input.eventType", forwards: true },

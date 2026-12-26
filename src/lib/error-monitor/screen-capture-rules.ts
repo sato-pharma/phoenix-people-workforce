@@ -27,6 +27,12 @@ export const SAME_SCREEN_GAP_MS = 2 * 60 * 1000;
 /** And one tab sends at most this many pictures in any rolling hour. */
 export const MAX_SCREENS_PER_TAB_PER_HOUR = 12;
 const HOUR_MS = 60 * 60 * 1000;
+/**
+ * A refusal kept on record names its row in this header (a blocked fake location; owner, 26 Dec 2026: "screenshot to be
+ * taken and saved in the admin account of his screen"). Its picture is taken EVERY time, whatever the two limits above say,
+ * because a second try inside two minutes is exactly the one that matters, and it is filed with that row.
+ */
+export const REFUSAL_ID_HEADER = "x-phoenix-refusal";
 /** How long after the refusal arrives the picture is taken, so the page has drawn it. */
 export const CAPTURE_DELAY_MS = 900;
 /** The words read off a refused response, as the browser keeps them. The server keeps up to 1,000. */

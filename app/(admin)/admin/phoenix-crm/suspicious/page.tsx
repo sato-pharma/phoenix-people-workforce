@@ -1,0 +1,38 @@
+import { redirect } from "next/navigation";
+import { ShieldAlert } from "lucide-react";
+
+import { AdminPageHero } from "@/components/admin/admin-design-system";
+import { SuspiciousVisitsView } from "@/components/admin/suspicious-visits-view";
+import { canAccess } from "@/lib/auth/permissions";
+import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { loadSuspiciousVisits } from "@/lib/phoenix-crm/server/suspicious-visits";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Suspicious (owner, 26 Dec 2026): every visit and validation Phoenix blocked for a fake location, for HR. The managers'
+ * copy, each with the tries that were sent to them, is `/employee-portals/suspicious`.
+ *
+ * 🔴 HR's page is the Super Admin's alone: the SFE Manager opens the admin shell too and is not one of the three he named.
+ */
+export default async function PhoenixCrmSuspiciousPage() {
+  const access = await resolveAccessContextFromPage();
+  if (!(await canAccess(access, "phoenix_crm", "read"))) redirect("/admin");
+  const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
+  if (!viewer?.isSuperAdmin) redirect("/admin");
+
+  const rows = await loadSuspiciousVisits(viewer);
+
+  return (
+    <div className="space-y-5">
+      <AdminPageHero
+        description="Visits and validations Phoenix blocked because the phone sent a fake location. A first attempt goes to HR alone, a second to the direct manager too, a third to the National Sales Manager too."
+        eyebrow="CRM"
+        icon={<ShieldAlert className="h-3.5 w-3.5" />}
+        title="Suspicious"
+      />
+      <SuspiciousVisitsView rows={rows} />
+    </div>
+  );
+}

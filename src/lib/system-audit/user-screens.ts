@@ -59,6 +59,28 @@ export async function loadUserScreenSummaries(ids: readonly string[], override?:
   }));
 }
 
+/**
+ * The pictures filed with these blocked fake locations, by refusal, oldest first (owner, 26 Dec 2026). Only for a page the
+ * Super Admin alone is reading: the picture itself still opens through /api/admin/system-audit/screens/[id].
+ */
+export async function loadScreensOfRefusals(refusalIds: readonly string[], override?: Client): Promise<Map<string, Array<{ id: string; at: string }>>> {
+  const byRefusal = new Map<string, Array<{ id: string; at: string }>>();
+  const wanted = [...new Set(refusalIds.filter((id) => isUuid(id)))];
+  for (let from = 0; from < wanted.length; from += 100) {
+    const { data, error } = await client(override)
+      .from(USER_ERROR_SCREENS_TABLE)
+      .select("id, created_at, refused_reading_id")
+      .in("refused_reading_id", wanted.slice(from, from + 100))
+      .order("created_at", { ascending: true });
+    if (error) throw failure("read", error);
+    for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+      const refusal = String(row.refused_reading_id);
+      byRefusal.set(refusal, [...(byRefusal.get(refusal) ?? []), { id: String(row.id), at: String(row.created_at) }]);
+    }
+  }
+  return byRefusal;
+}
+
 /** Whose screen a picture is, for the audit row its viewing writes (screenshot-views.ts). */
 export type UserScreenTaken = {
   hrId: string | null;
@@ -265,7 +287,8 @@ async function oldCrashFiles(supabase: Client, before: string, max: number): Pro
  * swept only once every picture in it has been folded into the ledger, and not at all before the
  * first fold. At most ORPHAN_PRUNE_BATCH files a night across both buckets; a listing or removal
  * that fails is reported per bucket — `found` null, never 0 — and the caller makes the night partial.
- * Only names of the buckets' own shapes are touched.
+ * Only names of the buckets' own shapes are touched. A picture filed with a refusal is in a folder of its own
+ * (`KEPT_SCREENS_FOLDER`), which is no day's, so it is never listed here (owner, 26 Dec 2026).
  */
 async function pruneOrphanScreens(
   input: { nowMs: number; notAfter: string | null; limit?: number },
@@ -370,6 +393,8 @@ async function pruneScreenRows(supabase: Client, result: ScreenPruneResult, cuto
     .from(USER_ERROR_SCREENS_TABLE)
     .select("id, storage_path")
     .lt("created_at", cutoff)
+    // A picture filed with a refusal is evidence in a case, and stays (owner, 26 Dec 2026).
+    .is("refused_reading_id", null)
     .order("created_at", { ascending: true })
     .limit(limit);
   if (error) throw failure("retention read", error);
@@ -404,7 +429,8 @@ async function pruneScreenRows(supabase: Client, result: ScreenPruneResult, cuto
     const { count, error: countError } = await supabase
       .from(USER_ERROR_SCREENS_TABLE)
       .select("id", { count: "exact", head: true })
-      .lt("created_at", cutoff);
+      .lt("created_at", cutoff)
+      .is("refused_reading_id", null);
     result.remaining = countError || typeof count !== "number" ? null : count;
   }
 }

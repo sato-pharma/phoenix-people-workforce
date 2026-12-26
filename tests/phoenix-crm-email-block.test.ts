@@ -151,11 +151,14 @@ export function runPhoenixCrmEmailBlockTests() {
     "one Phoenix CRM notice may email, his own alert (owner, 25 Dec 2026) — his rule of 2026-11-06 holds for all the rest: \"never sent a single email once again, it only sends telegram and push and in app\"",
   );
   {
-    // It goes to the Super Admin's own accounts and to nobody else, whatever the reading was.
+    // The email goes to HR (the Super Admin) and to nobody else; a manager's copy is another type, which never emails.
     const sender = readFileSync("src/lib/phoenix-crm/server/fake-location.ts", "utf8");
     assert.equal((sender.match(/createSystemNotificationForRecipients\(/g) ?? []).length, 1, "one send");
     assert.match(sender, /resolveHrIdsForRole\("Super Admin"/, "to the Super Admin");
-    assert.match(sender, /const recipients = admins\.hrIds\.filter\(\(hrId\) => !hrId\.startsWith\("TEST-"\)\);/, "and never to a test login or anybody else");
+    assert.match(sender, /const hr = admins\.hrIds\.filter\(\(hrId\) => !hrId\.startsWith\("TEST-"\)\);/, "and never to a test login");
+    assert.match(sender, /send\("fake_location_refused", SUSPICIOUS_VISITS_PATHS\.admin, hr\)/, "🔴 the type that emails goes to HR alone");
+    assert.match(sender, /send\("suspicious_visit", SUSPICIOUS_VISITS_PATHS\.portal, told\./, "and a manager's copy is the type that never emails");
+    assert.ok(!phoenixCrmChannels("suspicious_visit").includes("email"));
     assert.deepEqual([...phoenixCrmChannels("fake_location_refused")].sort(), [...resolveNotificationPolicy({ module: "phoenix_crm", eventType: "fake_location_refused" }).channels].sort(), "the policy row and the guard name the same channels");
     assert.ok(phoenixCrmChannels("fake_location_refused").includes("email"), "his word: by email too");
   }

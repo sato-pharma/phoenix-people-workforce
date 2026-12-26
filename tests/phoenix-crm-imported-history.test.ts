@@ -349,8 +349,8 @@ export function runPhoenixCrmImportedHistoryTests() {
     assert.ok(file >= IMPORT_MIGRATION, `the countable view's newest definer (${file}) predates the import`);
     assert.match(
       sqlObject(sql, "create or replace view public.phoenix_crm_countable_visits"),
-      /v\.product_manager_hr_id, v\.imported_from_ireports360_at, v\.ireports360_checkin_id, v\.ireports360_kpi_counted, v\.archived_at from public\.phoenix_crm_visits v/,
-      "the view carries the mark, appended, then the conversion's three (owner, 2026-11-07), so ranks and exceptions can skip a copied visit by name",
+      /v\.product_manager_hr_id, v\.imported_from_ireports360_at, v\.ireports360_checkin_id, v\.ireports360_kpi_counted, v\.archived_at, v\.id in \(select lo\.visit_id from public\.phoenix_crm_visits_left_out lo\) as left_out_of_kpis, v\.id in \(select lo\.visit_id from public\.phoenix_crm_visits_left_out lo where lo\.out_of_ranks\) as left_out_of_ranks from public\.phoenix_crm_visits v/,
+      "the view carries the mark, appended, then the conversion's three (owner, 2026-11-07) and the two answers of the list the owner keeps (26 Dec 2026), so ranks and exceptions can skip a copied visit by name",
     );
   }
 

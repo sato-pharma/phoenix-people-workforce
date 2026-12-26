@@ -1,8 +1,10 @@
 /**
- * Phoenix CRM — what the Super Admin reads when a fake location is refused. Pure: no I/O, no clock.
+ * Phoenix CRM — what the people told about a refused fake location read. Pure: no I/O, no clock.
  *
- * Owner, 25 Dec 2026: *"SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*. One set of facts, two shapes:
- * labelled rows for the email's details table, and the same rows as lines for the bell, Telegram and the phone.
+ * Owner, 25 Dec 2026: *"SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*; 26 Dec 2026: the second try goes to
+ * the direct manager too and the third to the National Sales Manager, each visit with all its details. One set of
+ * facts, three shapes: labelled rows for the email's table and the Suspicious report, and the same rows as lines for
+ * the bell, Telegram and the phone.
  * A fact that could not be read is left out, never printed as a guess or a zero.
  */
 
@@ -29,7 +31,12 @@ export type FakeLocationFacts = {
   metresFromPlace: number | null;
   phone: string | null;
   lastOrdinary: { at: string; minutesBefore: number; metresAway: number; lat: number; lon: number } | null;
-  refusedInMonth: number | null;
+  /** "Second attempt", or null when it could not be counted. */
+  attempt: string | null;
+  /** The app's own name, or null when the signs prove an app and not which. */
+  app: string | null;
+  /** The names of the managers told; HR is told about every one. */
+  toldManagers: string[];
   reasons: string[];
 };
 
@@ -82,6 +89,8 @@ export function fakeLocationNotice(facts: FakeLocationFacts): FakeLocationNotice
   const add = (label: string, value: string | null) => {
     if (value) rows.push({ label, value });
   };
+  add("Attempt", facts.attempt);
+  add("App", facts.app ?? "Not known");
   add("District manager", facts.manager);
   add("Customer", facts.customerList ? `${customer} (${facts.customerList})` : customer);
   add("When", `${facts.at}, Cairo`);
@@ -102,10 +111,11 @@ export function fakeLocationNotice(facts: FakeLocationFacts): FakeLocationNotice
   add("Phone", facts.phone);
   add("Products", facts.products.join(", ") || null);
   add("Comment written", facts.comment);
-  add("Refused for this in 30 days", facts.refusedInMonth === null ? null : String(facts.refusedInMonth));
-  const summary = `Phoenix refused a ${what} because the phone sent a fake location. The ${what} was not saved, and ${facts.person} was told only that the phone's location could not be used.`;
+  add("Told", ["HR", ...facts.toldManagers].join(", "));
+  const app = facts.app ? ` made by the app ${facts.app}` : "";
+  const summary = `Phoenix blocked a ${what} because the phone sent a fake location${app}. The ${what} was not saved, and ${facts.person} was told why and who was told.`;
   return {
-    title: `Fake location refused: ${facts.person}, ${customer}`,
+    title: `Suspicious: ${facts.person}, ${customer}${facts.attempt ? ` (${facts.attempt.toLowerCase()})` : ""}`,
     summary,
     message: [summary, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n"),
     rows,

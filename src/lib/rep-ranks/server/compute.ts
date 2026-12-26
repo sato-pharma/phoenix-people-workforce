@@ -153,6 +153,8 @@ async function readVisits(seatIds: readonly string[], from: string, to: string):
           .in("seat_id", part)
           .eq("is_test", false)
           .eq("customer_validated", true)
+          // Ruled out of the Ranks by the owner (phoenix_crm_visits_left_out, 26 Dec 2026).
+          .eq("left_out_of_ranks", false)
           // A converted old visit that counts IS a visit (owner, 2026-11-07): the countable view admits a copied
           // visit only when ireports360_kpi_counted. It is never "judged" below — its capture_source is admin.
           .in("list_type", ["AM", "PM"])
@@ -401,7 +403,8 @@ export async function readUncountedFlaggedSaves(
         .eq("is_test", false)
         .is("imported_from_ireports360_at", null)
         .is("archived_at", null),
-      db().from("phoenix_crm_countable_visits").select("id").in("id", part),
+      // A visit left out of the Ranks is in no figure either, so its flags cost the pillar here (26 Dec 2026).
+      db().from("phoenix_crm_countable_visits").select("id").in("id", part).eq("left_out_of_ranks", false),
     ]);
     if (error) throw error;
     if (countable.error) throw countable.error;
@@ -454,6 +457,7 @@ async function readFieldSaves(
           .eq("is_test", false)
           // A visit copied from iReports360 history (20261029212200) is the old system's; nothing here judges it.
           .is("imported_from_ireports360_at", null)
+          .eq("left_out_of_ranks", false)
           .gte("visit_date", from)
           .lte("visit_date", to),
       { cursorColumn: "id", cursorOf: (row) => row.id },
