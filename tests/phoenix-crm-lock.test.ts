@@ -12,6 +12,7 @@ import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { resolvePhoenixCrmViewer, territoryForFocusPush, territoryForRepWrite, territoryForValidation, territoryForVisit, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { createCrmLockToken, readCrmLockToken } from "../src/lib/phoenix-crm/server/crm-lock-cookie.ts";
 import { askToOpenCrm, crmLockForPage, finishCrmOpening, setCrmLockExemption, startCrmOpening } from "../src/lib/phoenix-crm/server/crm-lock.ts";
+import { syncFieldCameraVisit } from "../src/lib/phoenix-crm/server/field-camera-sync.ts";
 import { forgetPhoenixCrmConfig } from "../src/lib/phoenix-crm/server/settings.ts";
 import { decideAccountPhone, loadAccountPhones } from "../src/lib/phoenix-crm/server/visit-phones.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -360,6 +361,10 @@ async function runViewerAndGates(): Promise<void> {
     assert.equal(door(viewerOf({ crmLock: { sid: "sign-in-1", openedAt: Date.now() - 20 * HOUR } }), "SEAT-R", false).seat.seatId, "SEAT-R", `${name} lets a save through all day after an opening`);
     assert.equal(door(viewerOf({ crmLock: undefined }), "SEAT-R", false).seat.seatId, "SEAT-R", `${name} asks nothing of anybody else`);
   }
+
+  // The Phoenix Camera has no browser to give a finger in, and nothing it sends is ever refused: it gets as far as the photo.
+  await assert.rejects(() => syncFieldCameraVisit(viewerOf(), {}, "app"), /The photo did not arrive/, "🔴 a locked rep's camera still sends");
+  await assert.rejects(() => syncFieldCameraVisit(viewerOf(), {}, "browser"), /Not found/, "and that door is no way round for a browser");
 }
 
 function runWiring(): void {
@@ -384,6 +389,7 @@ function runWiring(): void {
   assert.match(answers, /residentKey: "discouraged", userVerification: "required"/);
   assert.equal((answers.match(/requireUserVerification: true/g) ?? []).length, 2);
   assert.match(answers, /`crm-lock:\$\{input\.loginId\}`/, "🔴 with the sign-in's own user id a phone would replace the person's sign-in passkey");
+  assert.equal((code("src/lib/phoenix-crm/server/field-camera-sync.ts").match(/const viewer = atTheCamera\(caller\);/g) ?? []).length, 2, "both doors of the camera, its list and its photos");
   // The person reads about a phone, never about a check.
   const words = [...code("src/components/phoenix-crm/crm-lock.tsx").matchAll(/(?:title|text): "([^"]+)"/g)].map((found) => found[1]!);
   assert.ok(words.length >= 8);

@@ -27,6 +27,9 @@ release: *"I ask you before each goes live"*.
 Everybody who holds a rep's territory and is signed in as themselves (`crmLockCovers`). Never a manager, the SFE Manager, the
 CEO, the Super Admin, his View as Seat, or a test account. Three modes: `off`, `named` (a few reps first) and `everyone`.
 
+The **Phoenix Camera** is not asked either (`atTheCamera`): it signs in by itself with no browser to give a finger in, nothing
+it sends is ever refused, and every photo waits for the Super Admin before it becomes a visit.
+
 ## What the rep sees
 
 | When | What |
@@ -89,7 +92,7 @@ opened it yet. `off` opens it to everybody again at once and forgets nothing.
 
 - Reading through the app's own data addresses is not locked, only the pages and the saves. Somebody who writes requests by
   hand with a rep's password could still read that rep's list, as today.
-- Marketing requests, leave and the rest of Phoenix open as they always did.
+- My Map, the rank, the KPIs, marketing requests, leave and the rest of Phoenix open as they always did.
 - Managers.
 
 Pinned by `tests/phoenix-crm-lock.test.ts`, with the kept visit in `tests/phoenix-crm-visit-outbox.test.ts`.
