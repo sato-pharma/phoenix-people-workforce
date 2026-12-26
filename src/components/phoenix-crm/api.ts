@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCrmFirstRead } from "@/components/phoenix-crm/first-read";
 import { isConnectionFailure, readFailureMessage } from "@/lib/http/connection-words";
 import { firstReadFor, firstReadSpent, readFirst } from "@/lib/phoenix-crm/first-read";
+import { CRM_LOCKED_CODE, CRM_LOCKED_EVENT } from "@/lib/phoenix-crm/lock-rules";
 
 export class CrmRequestError extends Error {
   readonly code: string;
@@ -46,6 +47,8 @@ async function request<T>(url: string, init: RequestInit, key: string, fallback:
   if (response.status === 401) throw new CrmRequestError(SIGNED_OUT_MESSAGE, "signed_out", 401);
   const code = typeof body?.error === "string" && body.error ? body.error : "failed";
   const message = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : fallback;
+  // The page puts its lock up over whatever is on it (crm-lock-watch.tsx), so nothing typed is lost.
+  if (code === CRM_LOCKED_CODE && typeof window !== "undefined") window.dispatchEvent(new Event(CRM_LOCKED_EVENT));
   throw new CrmRequestError(message, code, response.status);
 }
 

@@ -51,11 +51,13 @@ import {
   type ScopeBasis,
 } from "@/lib/phoenix-crm/scope";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
+import { CRM_LOCKED_CODE, CRM_LOCKED_MESSAGE, CRM_LOCK_OFF, crmLockCovers } from "@/lib/phoenix-crm/lock-rules";
 import { PHOENIX_CRM_TEST_TAB_LABEL } from "@/lib/phoenix-crm/modules";
 import { PRODUCT_MANAGER_PLAN_ROLES, TRAINING_MANAGER_PLAN_ROLES } from "@/lib/phoenix-crm/manager-plan-rules";
 import { loadProductManagerRoster, loadTrainingManagerRoster, type ProductManagerPlanner } from "@/lib/phoenix-crm/server/manager-plan-writers";
 import { PHOENIX_CRM_ADMINISTRATOR_HR_ID, type PlanEditStage } from "@/lib/phoenix-crm/plan-edit-rules";
 import { isVisitAskAskableRole } from "@/lib/phoenix-crm/visit-ask-rules";
+import { currentCrmOpening } from "@/lib/phoenix-crm/server/crm-lock-cookie";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import type { PhoenixCrmRequestStage } from "@/lib/phoenix-crm/types";
 import type { UnplannedVisitStage } from "@/lib/phoenix-crm/unplanned-rules";
@@ -113,6 +115,11 @@ export type PhoenixCrmViewer = {
   plansAsTrainingManager: boolean;
   /** Every Training Manager who plans a week here, with the manager her HR record names. */
   trainingManagers: ReadonlyArray<ProductManagerPlanner>;
+  /**
+   * Asked for a fingerprint or a face to open the module (owner, 26 Dec 2026; lock-rules.ts), and when this sign-in last
+   * gave it: null is never, in the last day. Absent for everybody who is not asked, and always while the lock is off.
+   */
+  crmLock?: { sid: string | null; openedAt: number | null };
 };
 
 const COMPANY_ROLES = new Set<PhoenixRole>(["Super Admin", "CEO", "SFE Manager"]);
@@ -165,7 +172,13 @@ async function buildPhoenixCrmViewerOn(access: AccessContext, hrId: string): Pro
 
   const held = ownTerritories(org, hrId);
   const scope = territoriesInScope(org, hrId, basis);
+  const asked = crmLockCovers(config.lock ?? CRM_LOCK_OFF, {
+    hrId,
+    holdsTerritory: held.length > 0,
+    asThemselves: access.source === "session" && !access.testPersona && !access.seatView && !isSuperAdmin && personKey(access.hrId) === hrId,
+  });
   return {
+    ...(asked ? { crmLock: await currentCrmOpening(access.loginId) } : {}),
     access,
     hrId,
     role: access.role,
@@ -361,12 +374,22 @@ export function territoryForView(viewer: PhoenixCrmViewer, seatId: unknown, test
   return { seat: access.seat, isTest: own ? access.isTest : false };
 }
 
+/**
+ * 🔴 NOTHING IS SAVED FROM A SIGN-IN THAT NEVER OPENED PHOENIX CRM WITH THE PERSON'S OWN FINGERPRINT OR FACE (owner, 26 Dec
+ * 2026: visits saved from colleagues' phones, signed in with the account's own password). It is what makes the locked page
+ * more than a screen. Asked by every gate a rep saves through; a manager is never asked, so it never stops one.
+ */
+export function assertCrmOpen(viewer: PhoenixCrmViewer): void {
+  if (viewer.crmLock && viewer.crmLock.openedAt === null) throw new ApiError(423, CRM_LOCKED_CODE, CRM_LOCKED_MESSAGE);
+}
+
 /** Changing a territory's list or plan: its own rep, and nobody else since test mode was retired. */
 export function territoryForRepWrite(viewer: PhoenixCrmViewer, seatId: unknown, test: boolean): TerritoryAccess {
   const seat = territory(viewer, seatId);
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("change a rep's customer list or their plan");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot change a customer list or a plan.");
+  assertCrmOpen(viewer);
   // A test account's own territory is the mirrored rep's, and what it changes there is a test entry.
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest: viewer.isTestPersona };
   if (viewer.waitingTerritories.some((entry) => entry.seatId === seat.seatId)) throw lineNotOpen(viewer, seat);
@@ -397,6 +420,7 @@ export function territoryForValidation(
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("validate a customer for a rep");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot validate a customer.");
+  assertCrmOpen(viewer);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, validatedAs: "rep" };
   if (isManagerOfTerritory(viewer, seat)) return { seat, isTest, validatedAs: "manager" };
@@ -438,6 +462,7 @@ export function territoryForFocusPush(
   const seat = territory(viewer, seatId);
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("put a customer on a rep's Focus list");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot change a Focus list.");
+  assertCrmOpen(viewer);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, pushedAs: "rep" };
   if (isManagerOfTerritory(viewer, seat)) return { seat, isTest, pushedAs: "manager" };
@@ -482,6 +507,7 @@ export function territoryForVisit(
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("enter a rep's visit");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot enter visits.");
+  assertCrmOpen(viewer);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, enteredAs: "rep" };
   const inScope = viewer.scopeTerritories.some((entry) => entry.seatId === seat.seatId);

@@ -608,8 +608,9 @@ async function loadVisitRows(seatId: string, isTest: boolean, date: string): Pro
 /** Whether the viewer may enter this territory's visits (territoryForVisit, answered for a screen). */
 export function canEnterVisits(viewer: PhoenixCrmViewer, seatId: string, isTest: boolean): boolean {
   try {
-    // The answer's world must be the one asked about: a test login enters test visits only.
-    return territoryForVisit(viewer, seatId, isTest).isTest === isTest;
+    // The answer's world must be the one asked about: a test login enters test visits only. And it is about whose visits
+    // these are, never about the fingerprint: "you cannot add a visit" would be false, the form asks for it by itself.
+    return territoryForVisit({ ...viewer, crmLock: undefined }, seatId, isTest).isTest === isTest;
   } catch {
     return false;
   }

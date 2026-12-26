@@ -132,6 +132,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
   phoenix_crm: {
     add_request_waiting: LIST_REQUEST,
     approval_nudge: UNTIL_OPENED,
+    crm_lock_asked: UNTIL_OPENED,
     double_visit_days_changed: LEAVES,
     double_visit_waiting: LEAVES,
     drop_request_waiting: LIST_REQUEST,
