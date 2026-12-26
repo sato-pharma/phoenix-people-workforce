@@ -82,6 +82,8 @@ export function storedPageReading(reading: Record<string, unknown> | null): Sche
     schedulePresent: typeof reading.schedulePresent === "boolean" ? reading.schedulePresent : null,
     scheduleText: str(reading.scheduleText),
     ...(reading.uploaded === true ? { uploaded: true } : {}),
+    // Kept absent when nobody ever asked, so the reader can tell an old page from a printed one.
+    ...(typeof reading.handwritten === "boolean" || reading.handwritten === null ? { handwritten: reading.handwritten } : {}),
   };
 }
 

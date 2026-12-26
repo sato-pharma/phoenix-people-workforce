@@ -187,6 +187,15 @@ function timetableAdvice(timetable: TimetableEvidence, buildingHasNone: boolean)
       read,
     );
   }
+  // 🔴 A HANDWRITTEN PAGE NAMES HIM AND WAITS FOR YOU (owner, 27 Dec 2026): a rep can write any name on a
+  // page, and some clinics really do write their timetable by hand. Only a look at the photo tells them apart.
+  if (timetable.reason === "schedule_handwritten" || timetable.heldBecause === "timetable_handwritten") {
+    return look(
+      "timetable_handwritten",
+      "The customer's name is on this timetable, and the timetable is written by hand. Look at the photo: a clinic's own page, or one written for the photo?",
+      timetable.hoursRead ?? read,
+    );
+  }
   if (timetable.verdict === "no_schedule") {
     // The reading said why (not a timetable, or none found in every try): he rejected 57 of those 68. A
     // hold from before the reading said why carries neither, and he approved 19 of those 22.

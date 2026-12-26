@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  boardOnFileDoorAction,
   judgeSchedule,
+  parseScheduleHeldBecause,
   SCHEDULE_HELD_TEXT,
   SCHEDULE_MAX_TRIES,
   SCHEDULE_RETAKE_CODE,
   scheduleDoorAction,
   scheduleHeldText,
   scheduleHoldRecord,
+  scheduleNeedsReread,
   scheduleUnjudged,
   type PhoenixCrmScheduleCheck,
 } from "../src/lib/phoenix-crm/schedule-rules.ts";
@@ -120,6 +123,32 @@ export function runPhoenixCrmTimetableScannerTests() {
   const screenNoName = judgeSchedule({ ...base, personNames: [], scheduleText: null, legibility: "clear", problem: "on_a_screen" });
   assert.equal(scheduleDoorAction(screenNoName, 0).kind, "hold", "a screen without his name is held the same — he decides");
 
+  // 🔴 A PAGE WRITTEN BY HAND NEVER VALIDATES ANYBODY BY ITSELF (owner, 27 Dec 2026: "any dr name written by
+  // hand written in a plain paper and i did not manual approve reject him", then "Make them wait").
+  const onPaper = { ...base, personNames: ["سارة محمود"], scheduleText: "سارة محمود", legibility: "clear" as const };
+  const byHand = judgeSchedule({ ...onPaper, handwritten: true });
+  assert.equal(byHand.verdict, "unjudged", "🔴 his name on a handwritten page is no validation");
+  assert.notEqual(byHand.verdict, "no_schedule", "and never `no_schedule`: the settle would send a customer already validated out of the KPIs");
+  assert.equal(byHand.reason, "schedule_handwritten");
+  assert.equal(byHand.handwritten, true, "and the record says so");
+  for (const tries of [0, 1, 2]) {
+    const door = scheduleDoorAction(byHand, tries);
+    assert.ok(door.kind === "hold" && door.heldBecause === "timetable_handwritten", `🔴 saved and HELD for him on try ${tries + 1}, never refused and never saved as validated`);
+  }
+  const onFile = boardOnFileDoorAction(byHand, 0);
+  assert.ok(onFile.kind === "hold" && onFile.heldBecause === "timetable_handwritten", "🔴 a handwritten page already on file holds the next customer too");
+  assert.match(scheduleHeldText("timetable_handwritten") ?? "", /written by hand/, "the rep is told why in words");
+  assert.equal(parseScheduleHeldBecause("timetable_handwritten"), "timetable_handwritten", "the stored reason reads back");
+  assert.equal(scheduleNeedsReread(byHand), false, "the reader answered, so the night does not ask again");
+  for (const handwritten of [false, null, undefined]) {
+    assert.equal(judgeSchedule({ ...onPaper, handwritten }).verdict, "match", `a page the reader does not call handwritten (${handwritten}) validates as before`);
+  }
+  assert.equal("handwritten" in judgeSchedule(onPaper), false, "🔴 a caller that never asked leaves the mark ABSENT: absent is what sends an old board back to the reader");
+  assert.equal(judgeSchedule({ ...base, legibility: "clear", handwritten: true }).verdict, "other_name", "a handwritten page without his name is still held as not naming him");
+  assert.equal(judgeSchedule({ ...base, personNames: ["سارة"], scheduleText: "سارة", legibility: "clear", handwritten: true }).reason, "schedule_handwritten", "a first name alone on a handwritten page waits as well");
+  assert.equal(judgeSchedule({ ...onPaper, handwritten: true, problem: "on_a_screen" }).verdict, "no_schedule", "a photo of a screen is still a screen first");
+  assert.equal(scheduleHoldRecord(byHand, { sharedPlaceId: "v1", name: "Polyclinic", lat: 30, lon: 31 }, { heldBecause: "timetable_handwritten", tries: 1 }).handwritten, true, "the queue's evidence carries it");
+
   // 🔴 A BOARD THAT WRITES FIRST NAMES ONLY NAMES HIM WHEN NOBODY ELSE ON IT SHARES THAT NAME (owner,
   // 2026-10-24, "Count it if unique"). The two boards are the real readings of B-146's held
   // seatings that day, partial and cut off as the reader said.
@@ -202,6 +231,15 @@ export function runPhoenixCrmTimetableScannerTests() {
   assert.ok(board.indexOf("storedBoardReading(") < board.indexOf("downloadVenueTimetablePhoto({"), "before anything is downloaded or sent to the model");
   const stored = reader.slice(reader.indexOf("async function storedBoardReading("));
   assert.ok(stored.includes('legibility !== "clear" && legibility !== "partial"'), "only a reading that could SEE the board is reused — an unreadable one is read again");
+
+  // 🔴 A board read before 27 Dec 2026 was never asked whether it is handwritten, so it is asked once before it
+  // answers for another customer. Drop either test and a handwritten page on file validates the next one.
+  assert.ok(board.includes("if (stored && askedAboutHandwriting(stored)) return stored;"), "an old reading is not reused until the page has been asked about");
+  assert.ok(board.includes("return readAgainOver(stored, await readBoardPhoto(input));"), "and a reader that gives no answer leaves the old reading standing");
+  assert.ok(stored.includes("check.pages === undefined || check.pages === null || check.pages === 1"), "a verdict read over several photos never says whose hand wrote the first one");
+  assert.equal(reader.split("askedAboutHandwriting(").length - 1, 3, "the first photo and every extra page are asked the same way");
+  assert.match(reader, /handwritten_page: \{ type: \["boolean", "null"\]/, "the reader is asked");
+  assert.ok(reader.includes('"handwritten_page", "note"]'), "and must answer");
 
   // ── 5 · The counter's table ────────────────────────────────────────────────────────────────────────
   const sql = stripSqlComments(read("supabase/migrations/20261017193000_phoenix_crm_timetable_refusals.sql"));

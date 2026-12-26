@@ -258,6 +258,7 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
   const causes: Array<[verdict: string | null, reason: string | null, heldBecause: string | null, cause: PlaceHoldCause]> = [
     // 🔴 A screen photo is filed under `schedule_missing`: only `heldBecause` tells it from "no timetable".
     ["schedule", "schedule_missing", "timetable_on_a_screen", "timetable_on_screen"],
+    ["schedule", "schedule_handwritten", "timetable_handwritten", "timetable_handwritten"],
     ["schedule", "schedule_missing", "timetable_missing", "timetable_missing"],
     ["schedule", "schedule_missing", null, "timetable_missing"],
     ["schedule", "schedule_other_name", "name_not_on_timetable", "timetable_other_name"],
@@ -283,7 +284,7 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
     assert.equal(placeHoldCause({ verdict, reason, heldBecause }), cause, `${verdict} / ${reason} / ${heldBecause}`);
   }
   const everyCause = [...new Set(causes.map((row) => row[3]))];
-  assert.equal(everyCause.length, 10, "every cause is reached by a record above");
+  assert.equal(everyCause.length, 11, "every cause is reached by a record above");
   for (const cause of everyCause) {
     const sentence = placeHoldSentence({ cause, places: 1 }, "administrator");
     assert.ok(sentence.startsWith("This customer's place is waiting on Place Checks because "), `${cause} says what is waiting first`);

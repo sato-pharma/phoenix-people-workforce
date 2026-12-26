@@ -59,7 +59,7 @@ export async function runPhoenixCrmFullNameBoardTests(): Promise<void> {
   assert.ok(screen.includes('{open ? "Hide the board" : "Show the board"}'), "the toggle says what it will do");
   assert.ok(screen.includes("path={board.photoPath}") && screen.includes("path={board.schedulePhotoPath}"), "the signboard photo, and the timetable for a seated customer");
   assert.ok(screen.includes("rotatable"), "turnable, as every Place checks photo is");
-  assert.ok(screen.includes("placeSignboardText(board.signboard)") && screen.includes("PLACE_SCHEDULE_TEXT[board.schedule.verdict]"), "the reading in the validated list's own words");
+  assert.ok(screen.includes("placeSignboardText(board.signboard)") && screen.includes("timetableVerdictText(board.schedule, PLACE_SCHEDULE_TEXT)"), "the reading in the validated list's own words");
 
   console.log("phoenix-crm full name board: OK");
 }

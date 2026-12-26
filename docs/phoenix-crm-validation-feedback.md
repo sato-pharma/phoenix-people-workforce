@@ -832,6 +832,16 @@ back wording for the SFE Manager"*.
 - It still never validates by itself. In Place checks the system says what it saw and recommends nothing ("look"); he checks the customer's name on the screen and decides. Until then the doctor stays out of the KPIs, like every held seating.
 
 
+### Timetable pages written by hand (2026-12-27)
+
+- 46 customers on nine reps' lists stood validated on a notebook page or a slip that named them, and nobody had looked at one. The owner had them rejected, then chose **"Make them wait"**.
+- The timetable reader now says whether the page is written wholly by hand (`handwritten_page`). A handwritten page that names the customer is saved and held for him on the first try, as `timetable_handwritten`. The rep reads: "The timetable is written by hand, so it is held for admin approval." Place checks recommends nothing.
+- A clinic's own handwritten timetable waits too: a photo cannot say whose hand it is. A printed form filled in or corrected with a pen counts as printed.
+- The verdict is `unjudged`, not `no_schedule`, so customers already validated in a building stay validated when its board is replaced by a handwritten one.
+- A board read before this day was never asked the question. It is read once more before it answers for another customer; if that read gets no answer, the old reading stands.
+- Measured before release on real photos: 32 of 32 rep-written pages and every clinic's own handwritten timetable were caught; 3 of 116 other photos were called handwritten when they are not (a whiteboard, a corrected printed table and a filled-in form).
+- Not covered: a slip held up at a clinic's own door (a sign photo), and a photo whose reading was lost, which still saves as it always did.
+
 ### Amendment, 2026-11-19 — the SFE Manager recommends, the Super Admin decides
 
 Owner, 19 November 2026: *"in place checks make A-2 only able to recommend validation or not

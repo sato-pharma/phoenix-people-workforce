@@ -8,7 +8,7 @@ import {
   buildingApproveVariant,
   buildingDecisionControls,
   buildingStatusPill,
-  seatedTimetablePill,
+  seatedTimetablePill, timetableVerdictText,
 } from "../src/lib/phoenix-crm/approved-place-words.ts";
 import { placeCheckListSource } from "./support/place-check-list-source.ts";
 
@@ -47,15 +47,15 @@ export function runPhoenixCrmApprovedPlaceWordsTests(): void {
 
   // ── 3 · an approved customer's stale refusal is information, never a warning ──────────────────────────
   const approved = { state: "in_use", reviewStatus: "approved" } as const;
-  const staleNoTimetable = seatedTimetablePill(approved, "no_schedule", WORDS);
+  const staleNoTimetable = seatedTimetablePill(approved, { verdict: "no_schedule" }, WORDS);
   assert.equal(staleNoTimetable.tone, "neutral", "an approved customer is not drawn under a warning");
   assert.ok(staleNoTimetable.text.startsWith("Approved."), "the pill leads with the approval");
-  assert.equal(seatedTimetablePill(approved, "other_name", WORDS).tone, "neutral");
-  assert.equal(seatedTimetablePill(approved, "match", WORDS).tone, "good");
+  assert.equal(seatedTimetablePill(approved, { verdict: "other_name" }, WORDS).tone, "neutral");
+  assert.equal(seatedTimetablePill(approved, { verdict: "match" }, WORDS).tone, "good");
 
   // A customer still waiting, or rejected, keeps the warning the system read.
-  assert.equal(seatedTimetablePill({ state: "waiting", reviewStatus: "pending" }, "no_schedule", WORDS).tone, "warn");
-  assert.equal(seatedTimetablePill({ state: "rejected", reviewStatus: "rejected" }, "other_name", WORDS).text, WORDS.other_name);
+  assert.equal(seatedTimetablePill({ state: "waiting", reviewStatus: "pending" }, { verdict: "no_schedule" }, WORDS).tone, "warn");
+  assert.equal(seatedTimetablePill({ state: "rejected", reviewStatus: "rejected" }, { verdict: "other_name" }, WORDS).text, WORDS.other_name);
 
   // ── 4 · the screens use it ────────────────────────────────────────────────────────────────────────────
   const list = stripComments(placeCheckListSource("shared-place-list", read));
@@ -65,6 +65,11 @@ export function runPhoenixCrmApprovedPlaceWordsTests(): void {
   assert.ok(list.includes("buildingApproveVariant(row.decidedAtText)"), "the Approve button's look follows the decision");
 
   const customers = stripComments(placeCheckListSource("shared-place-customers", read));
+  // A page written by hand WAS read, so its pill never says it could not be (owner, 27 Dec 2026).
+  const byHand = seatedTimetablePill({ state: "waiting", reviewStatus: "pending" }, { verdict: "unjudged", heldBecause: "timetable_handwritten" }, WORDS);
+  assert.equal(byHand.text, "The timetable is written by hand");
+  assert.equal(timetableVerdictText({ verdict: "unjudged", reason: "schedule_handwritten" }, WORDS), "The timetable is written by hand");
+  assert.equal(timetableVerdictText({ verdict: "unjudged", reason: "unreadable" }, WORDS), WORDS.unjudged, "every other unjudged page keeps its words");
   assert.ok(customers.includes("seatedTimetablePill("), "the seated customer's timetable pill is the approved-aware one");
   assert.ok(customers.includes('customer.reviewStatus === "approved" && mode !== "team"'), "an approved customer carries an Approved pill on the company board");
 

@@ -197,6 +197,14 @@ function checkTimetable() {
   const heldOnScreen = note(adviseOnTimetable({ verdict: "unjudged", scheduleText: null, hoursRead: null, reason: null, heldBecause: "timetable_on_a_screen" }));
   assert.equal(heldOnScreen.kind, "look", "the scanner's own on-a-screen hold reads the same");
 
+  // 🔴 A HANDWRITTEN PAGE WAITS FOR HIM AND RECOMMENDS NOTHING (owner, 27 Dec 2026, "Make them wait").
+  for (const evidence of [{ reason: "schedule_handwritten" }, { reason: null, heldBecause: "timetable_handwritten" as const }]) {
+    const byHand = note(adviseOnTimetable({ verdict: "unjudged", scheduleText: "د. سارة محمود", hoursRead: null, ...evidence }));
+    assert.equal(byHand.kind, "look", "his to look at");
+    assert.equal(byHand.refusal, null, "and no refusal is pre-picked");
+    assert.match(byHand.reason, /written by hand/, "the reason says what was seen");
+  }
+
   for (const reason of ["call_failed", "no_api_key", "no_bytes", "held_elsewhere"]) {
     const advice = note(adviseOnTimetable({ verdict: "unjudged", scheduleText: null, hoursRead: null, reason }));
     assert.equal(advice.kind, "look", `a reading that never came back (${reason}) recommends nothing either way`);
