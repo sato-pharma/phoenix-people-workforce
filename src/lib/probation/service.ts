@@ -586,23 +586,21 @@ async function loadProbationTrackerRows(access: AccessContext): Promise<Probatio
 }
 
 async function buildProbationRows(access: AccessContext): Promise<ProbationRow[]> {
-  const [{ employees }, viewerAllowedLines] = await Promise.all([
+  // All together: neither probation read needs the staff list or the viewer's lines (26 Dec 2026).
+  const [{ employees }, viewerAllowedLines, probationReads] = await Promise.all([
     getEmployeeDirectory(),
     resolveViewerAllowedLines(access),
+    Promise.all([loadProbationByHrId(), loadCaseWorkflowsByHrId()]).catch((error: unknown) => {
+      if (!isProbationSchemaMissing(error)) throw error;
+      return null;
+    }),
   ]);
   const viewerHrId = normalizeHrId(access.hrId);
   const viewer = employees.find((employee) => normalizeHrId(employee.hrId) === viewerHrId) ?? null;
-  let probationByHrId = new Map<string, ProbationDbRow>();
-  let caseWorkflowsByHrId = new Map<string, ProbationWorkflowRecord>();
-
-  try {
-    [probationByHrId, caseWorkflowsByHrId] = await Promise.all([
-      loadProbationByHrId(),
-      loadCaseWorkflowsByHrId(),
-    ]);
-  } catch (error) {
-    if (!isProbationSchemaMissing(error)) throw error;
-  }
+  const [probationByHrId, caseWorkflowsByHrId] = probationReads ?? [
+    new Map<string, ProbationDbRow>(),
+    new Map<string, ProbationWorkflowRecord>(),
+  ];
 
   return employees
     // FIELD ROLES ONLY (owner, 13-14 Nov 2026, replacing the 2026-07-17 Medical-Reps-only rule): a Medical

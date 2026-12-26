@@ -199,6 +199,11 @@ async function loadActiveModuleLocks(): Promise<ModuleLock[]> {
   return inFlight;
 }
 
+/** Start the read every access check ends with, so it is under way before the first check asks. Never rejects. */
+export function warmModuleLocks(): void {
+  void loadActiveModuleLocks();
+}
+
 /**
  * Does this lock apply to this viewer?
  *

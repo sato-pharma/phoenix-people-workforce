@@ -9,6 +9,7 @@ import { DocumentTitleSync } from "@/components/layout/document-title-sync";
 import { SeatViewBanner } from "@/components/layout/seat-view-banner";
 import { ModuleLockedNotice } from "@/components/layout/module-locked-notice";
 import { employeeHasActiveDeviceMapping } from "@/lib/attendance/device-user-mapping";
+import { badgeCountsBrowserKey } from "@/lib/approvals-hub/badge-counts-cache";
 import { resolveModuleLocksForAccess } from "@/lib/auth/module-locks";
 import { displayTitleForAccount } from "@/lib/auth/account-job-titles";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -189,6 +190,7 @@ export async function EmployeePortalServerShell({
       </Suspense>
       <EmployeePortalChrome
         appShell={appShell}
+        badgeViewer={badgeCountsBrowserKey(access)}
         data={data}
         disableSessionGuard={disableSessionGuard}
         lockedModuleKeys={lockedModuleKeys}

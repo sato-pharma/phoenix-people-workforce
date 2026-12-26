@@ -699,6 +699,7 @@ import { runCrmDaySliceScanTests } from "./crm-day-slice-scan.test.ts";
 import { runCrmMappedAgentHrIdsTests } from "./crm-mapped-agent-hr-ids.test.ts";
 import { runCrmPlanEntryKeysetTests } from "./crm-plan-entry-keyset.test.ts";
 import { runPortalHomeCardReadsTests } from "./portal-home-card-reads.test.ts";
+import { runPortalFrameWaitsTests } from "./portal-frame-waits.test.ts";
 import { runCrmVacationDurationTests } from "./crm-vacation-duration.test.ts";
 import { runCrmSingleSourceTests } from "./crm-single-source.test.ts";
 import { runEarlyBirdsCloseSchedulerTests } from "./early-birds-close-scheduler.test.ts";
@@ -1603,6 +1604,7 @@ import { runNavBadgeStoreTests } from "./nav-badge-store.test.ts";
 import { runSessionPulseTests } from "./session-pulse.test.ts";
 import { runBadgeCountsViewerCacheTests } from "./badge-counts-viewer-cache.test.ts";
 import { runBadgePollStaysLightTests } from "./badge-poll-stays-light.test.ts";
+import { runMenuNumbersSpeedTests } from "./menu-numbers-speed.test.ts";
 import { runWeeklyRowCacheTests } from "./weekly-row-cache.test.ts";
 import { runWeeklySharedDerivationTests } from "./weekly-shared-derivation.test.ts";
 import { runExecutiveLandingRenderCostTests } from "./executive-landing-render-cost.test.ts";
@@ -5292,6 +5294,7 @@ await runTest("crm day-slice scan (company-wide CRM windows read per day, identi
 await runTest("crm mapped agent hr ids (one vendor row per person, then one shrinking question — never every visit)", runCrmMappedAgentHrIdsTests);
 await runTest("crm plan entry keyset (every paged plan read walks (day, entry id, hr id), every row once)", runCrmPlanEntryKeysetTests);
 await runTest("portal home card reads (a rep's KPI tile asks each plan read once, the interview card asks only when there is one, the focus panel leaves the field set behind)", runPortalHomeCardReadsTests);
+await runTest("the portal frame asks its questions together (owner, 26 Dec 2026): the permission matrix and the module locks start beside the sign-in check, the viewer needs no account lookup, and the interview calendar asks its three reads at once - with every refusal, lock and level as before", runPortalFrameWaitsTests);
 await runTest("crm vacation duration (per-date collapse: AM+PM = 1 day, duplicated AM+AM = 0.5)", runCrmVacationDurationTests);
 await runTest("crm single-source door (no module outside src/lib/crm queries the mirror directly)", runCrmSingleSourceTests);
 await runTest("early birds close scheduler (keeps its host guards; the retired iReports360 poller is never started again)", runEarlyBirdsCloseSchedulerTests);
@@ -7085,6 +7088,7 @@ await runTest(
   "the sidebar badge poll stays light: no full Vacation Report, no discarded inbox sources, and the same deciding code as the pages",
   runBadgePollStaysLightTests,
 );
+await runTest("the menu numbers: the open leave requests and their steps in one question, what needs no other answer asked together, no staff list for a number that decides nothing by it, and a page that opens with its own last numbers (26 Dec 2026)", runMenuNumbersSpeedTests);
 await runTest("weekly row cache: kept until a sheet's stamp moves and then only that sheet is read again, 60 s lifetime without stamps, dropped by every weekly write, shared loads, copies on read, bounded, read in short lanes, a month cut from the history it is in, filled when the server starts", runWeeklyRowCacheTests);
 await runTest("weekly rows are re-priced and de-cumulated once per load and price list, so nine reps opening Weekly Stock cannot freeze the server (12 Nov 2026)", runWeeklySharedDerivationTests);
 await runTest("the SFE overview names each sales row's territory without building a date formatter per row, and the sales dashboard groups in place (13 Nov 2026 freeze)", runExecutiveLandingRenderCostTests);

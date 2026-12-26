@@ -2174,8 +2174,11 @@ async function fetchVacationApprovalStepsForRequest(requestId: string) {
   return ((data ?? []) as VacationApprovalStepRow[]).map(mapVacationApprovalStep);
 }
 
+/** The approval steps of several requests, keyed by request id. */
+export type VacationApprovalStepsByRequest = Map<string, Awaited<ReturnType<typeof fetchVacationApprovalStepsForRequest>>>;
+
 async function fetchVacationApprovalStepsForRequests(requestIds: string[]) {
-  const byRequestId = new Map<string, Awaited<ReturnType<typeof fetchVacationApprovalStepsForRequest>>>();
+  const byRequestId: VacationApprovalStepsByRequest = new Map();
   if (requestIds.length === 0) return byRequestId;
   for (const batch of chunk(requestIds)) {
     const { data, error } = await getSupabaseAdmin()
@@ -5960,56 +5963,106 @@ function buildVacationActionCenterRows(input: {
 }
 
 /**
- * What the sidebar's leave badge needs, and nothing it does not: the Action Center rows for this
- * viewer, plus the scoped request rows the legacy sick-leave pass reads.
+ * Every leave request still waiting on somebody, each with its approval steps, in ONE request.
  *
- * WHY (2026-10-04 performance review, PERF-001): the badge polls every 30 s from every open tab, and
- * it used to build the full Vacation Report TWICE per poll — once inside getVacationActionCenterData
- * and once more for the sick rows — enriching every request ever filed (events, evidence reviews,
- * attachments, holidays, overlap warnings, the entitlement table) to produce a count and an overdue
- * flag. Neither reads any of that. The rows here are the report's own: the same directory scope,
- * the same 60 s-cached request read, the same `mapVacationRow` and `canSeeVacation`, the same
- * actionable statuses and the same extra pending-step rows; `slaAgeDays` is `businessDaysPending`,
- * which `mapVacationRow` computes exactly as the enrichment recomputes it (it reads only the stage
- * start and the clock, never the SLA settings or events).
+ * WHY (26 Dec 2026, "Speed up menu numbers"). The badge took the whole leave history (989 requests,
+ * 2.3 MB) out of the cache and then asked for the steps in up to four more requests, one after
+ * another, to count the handful still open: 1.0 s of a National Sales Manager's menu numbers. A
+ * request that is approved, rejected, returned or cancelled can never be waiting on anyone, so only
+ * the open ones are read, and they are read live.
  */
-export async function getVacationAwaitingBadgeSource(
-  access: AccessContext,
-): Promise<{ centerRows: VacationActionCenterRow[]; scopedRows: VacationRequestRecord[] }> {
+async function fetchOpenVacationRequestsWithSteps(): Promise<{
+  requests: VacationRequestDbRow[];
+  stepsByRequest: VacationApprovalStepsByRequest;
+}> {
+  const pageSize = 1000;
+  const requests: VacationRequestDbRow[] = [];
+  const stepsByRequest: VacationApprovalStepsByRequest = new Map();
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await getSupabaseAdmin()
+      .from(vacationRequestsTable)
+      .select(
+        "*,approval_steps:v2_vacation_approval_steps(id,request_id,step_key,step_order,approver_hr_id,approver_user_id,status,decision_comment,decided_at,created_at,overridden_by_hr_id,overridden_at)",
+      )
+      .in("status", Array.from(VACATION_ACTIONABLE_STATUSES))
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) {
+      if (isVacationSchemaMissingError(error)) return { requests: [], stepsByRequest: new Map() };
+      throwVacationDatabaseError(error);
+    }
+    const page = (data ?? []) as unknown as Array<VacationRequestDbRow & { approval_steps?: VacationApprovalStepRow[] | null }>;
+    for (const { approval_steps: steps, ...request } of page) {
+      requests.push(request as VacationRequestDbRow);
+      stepsByRequest.set(request.id, (steps ?? []).map(mapVacationApprovalStep));
+    }
+    if (page.length < pageSize) break;
+  }
+  return { requests, stepsByRequest };
+}
+
+/**
+ * What the sidebar's leave badge needs, and nothing it does not: the Action Center rows for this
+ * viewer, the scoped request rows the legacy sick-leave pass reads, and the steps both are decided by.
+ *
+ * WHY (2026-10-04 performance review, PERF-001): the badge polls from every open tab, and it used to
+ * build the full Vacation Report TWICE per poll — once inside getVacationActionCenterData and once
+ * more for the sick rows — enriching every request ever filed (events, evidence reviews, attachments,
+ * holidays, overlap warnings, the entitlement table) to produce a count and an overdue flag. Neither
+ * reads any of that. The rows here are the report's own open ones: the same directory scope, the same
+ * `mapVacationRow` and `canSeeVacation`, the same actionable statuses and the same extra pending-step
+ * rows; `slaAgeDays` is `businessDaysPending`, which `mapVacationRow` computes exactly as the
+ * enrichment recomputes it (it reads only the stage start and the clock, never the SLA settings or
+ * events).
+ *
+ * WHO WAITS FOR THE STAFF LIST (26 Dec 2026). Somebody outside HR is only ever counted a request that
+ * holds a pending step in his own name: `buildVacationActionCenterRows` drops every other row, and a
+ * sick leave is his turn by the same match (`sickLeaveTurnForViewer`). So with no such step the answer
+ * is nothing and the staff list is not read; after a quiet spell that list alone took a second. HR
+ * reads the whole company, where the list decides nothing.
+ */
+export async function getVacationAwaitingBadgeSource(access: AccessContext): Promise<{
+  centerRows: VacationActionCenterRow[];
+  scopedRows: VacationRequestRecord[];
+  stepsByRequest: VacationApprovalStepsByRequest;
+}> {
   await assertPermission(access, "leave", "read");
   const isHrActor = isAllVacationVisibility(access);
-  const activeEmployees = await getEmployeeDirectoryRows();
-  const visibleEmployees = await filterVacationEmployeesForAccess(access, activeEmployees);
-  const visibleEmployeeHrIds = buildVisibleHrIdSet(visibleEmployees);
-  const data = await fetchVacationReportRowsFromDatabase({
-    access,
-    filters: cleanFilters({ status: "all" }),
-    visibleEmployeeHrIds,
-  });
-  const scopedRows = (data ?? [])
-    .map((row) => mapVacationRow(row as VacationRequestDbRow))
-    .filter((row) => canSeeVacation(access, row, visibleEmployeeHrIds));
+  const { requests, stepsByRequest } = await fetchOpenVacationRequestsWithSteps();
+  const holdsPendingStep = (requestId: string) =>
+    (stepsByRequest.get(requestId) ?? []).some((step) => step.status === "pending" && approvalStepMatchesAccess(access, step));
+
+  if (!isHrActor && !requests.some((row) => holdsPendingStep(row.id))) {
+    return { centerRows: [], scopedRows: [], stepsByRequest };
+  }
+
+  let scopedRows: VacationRequestRecord[];
+  if (isHrActor) {
+    scopedRows = requests.map((row) => mapVacationRow(row));
+  } else {
+    const visibleEmployees = await filterVacationEmployeesForAccess(access, await getEmployeeDirectoryRows());
+    const visibleEmployeeHrIds = buildVisibleHrIdSet(visibleEmployees);
+    // The report's two filters, in its order: the stored employee id in the visible set, then canSeeVacation.
+    scopedRows = requests
+      .filter((row) => row.employee_hr_id != null && visibleEmployeeHrIds.has(row.employee_hr_id))
+      .map((row) => mapVacationRow(row))
+      .filter((row) => canSeeVacation(access, row, visibleEmployeeHrIds));
+  }
 
   const candidateRows = scopedRows.filter((row) => VACATION_ACTIONABLE_STATUSES.has(row.status));
   // The same out-of-scope pending approver rows getVacationActionCenterData adds, unenriched.
   if (!isHrActor) {
-    const actorPendingIds = await fetchActorPendingApprovalStepRequestIds(access);
     const existingIds = new Set(candidateRows.map((row) => row.id));
-    const extraIds = actorPendingIds.filter((id) => !existingIds.has(id));
-    if (extraIds.length > 0) {
-      const { data: extraData } = await getSupabaseAdmin()
-        .from(vacationRequestsTable)
-        .select("*")
-        .in("id", extraIds)
-        .in("status", Array.from(VACATION_ACTIONABLE_STATUSES));
-      for (const row of (extraData ?? []) as VacationRequestDbRow[]) candidateRows.push(mapVacationRow(row));
+    for (const row of requests) {
+      if (!existingIds.has(row.id) && holdsPendingStep(row.id)) candidateRows.push(mapVacationRow(row));
     }
   }
 
-  const stepsByRequest = await fetchVacationApprovalStepsForRequests(candidateRows.map((row) => row.id));
   return {
     centerRows: buildVacationActionCenterRows({ access, candidateRows, directory: null, stepsByRequest }),
     scopedRows,
+    stepsByRequest,
   };
 }
 
@@ -6028,13 +6081,15 @@ export async function getVacationAwaitingBadgeSource(
 export async function getSickLeaveTurnsForViewer(
   access: AccessContext,
   requests: VacationRequestRecord[],
+  /** The steps, when the caller already read them with the requests (the badge); read here otherwise. */
+  knownSteps?: VacationApprovalStepsByRequest,
 ): Promise<Map<string, "management" | "hr">> {
   const turns = new Map<string, "management" | "hr">();
   // applyVacationDecisionLegacy refuses anything not `pending_manager`, so nothing else is a turn.
   const open = requests.filter((request) => request.vacationType === "sick" && request.status === "pending_manager");
   if (open.length === 0) return turns;
   const isHrActor = isAllVacationVisibility(access);
-  const stepsByRequest = await fetchVacationApprovalStepsForRequests(open.map((request) => request.id));
+  const stepsByRequest = knownSteps ?? (await fetchVacationApprovalStepsForRequests(open.map((request) => request.id)));
   for (const request of open) {
     const turn = sickLeaveTurnForViewer({
       isHrActor,

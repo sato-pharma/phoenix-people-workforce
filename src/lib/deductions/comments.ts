@@ -654,19 +654,23 @@ export async function countOpenDeductionsDisputes(): Promise<number> {
   // "Do Not Take Action" has its line withdrawn, deducts nothing, and is not listed in the tab, so
   // it must not hold the badge up either. The same filter as loadPublishedLinesByCandidate.
   const stillCharged = new Set<string>();
-  for (let i = 0; i < awaitingHr.length; i += 100) {
-    const { data: lines, error: linesError } = await getSupabaseAdmin()
-      .from("deductions_publication_lines")
-      .select("candidate_id")
-      .in("candidate_id", awaitingHr.slice(i, i + 100))
-      .eq("line_status", "active");
-    if (linesError) throw linesError;
-    for (const line of (lines ?? []) as Array<{ candidate_id: string }>) stillCharged.add(line.candidate_id);
-  }
+  const readStillCharged = async () => {
+    for (let i = 0; i < awaitingHr.length; i += 100) {
+      const { data: lines, error: linesError } = await getSupabaseAdmin()
+        .from("deductions_publication_lines")
+        .select("candidate_id")
+        .in("candidate_id", awaitingHr.slice(i, i + 100))
+        .eq("line_status", "active");
+      if (linesError) throw linesError;
+      for (const line of (lines ?? []) as Array<{ candidate_id: string }>) stillCharged.add(line.candidate_id);
+    }
+  };
+  // A dispute a decision already answered is not waiting, unless the employee has written since. Asked
+  // beside the lines, not after them (26 Dec 2026): it needs only the candidates, and the answer for one
+  // that is no longer charged is never looked at.
+  const [settledAt] = await Promise.all([listCaseSettledAt("deduction", awaitingHr), readStillCharged()]);
   if (stillCharged.size === 0) return 0;
 
-  // A dispute a decision already answered is not waiting, unless the employee has written since.
-  const settledAt = await listCaseSettledAt("deduction", Array.from(stillCharged));
   let waiting = 0;
   for (const candidateId of stillCharged) {
     const stillWaiting = deductionDisputeAwaitsHr({
