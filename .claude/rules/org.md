@@ -53,4 +53,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (81):** `.claude/module-notes/org.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (84):** `.claude/module-notes/org.md` — open it before acting on anything this module's notes may cover.

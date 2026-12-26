@@ -59,4 +59,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **THE SHORT TOUR OPENS BY ITSELF ONCE, FOR A NEW JOINER ONLY, AND POINTS ONLY AT THE FRAME** (owner, 2026-12-26, item 355 of his integrations list) — hired in the last 30 days, his own sign-in, the portal's home, once per browser; for anybody else it is "Show me around" in the account menu. Its pieces are marked `data-tour` in the layout and the phone bar (`portal-tour.ts`), so a redesign of the top bar, the menu or the "+" carries its mark along. Written in Phoenix's own parts, with no library: Driver.js rounds every box. Never point it at a rep's work screens. The soft page change on the same list already existed (`.employee-portal-page-transition`, 0.16 s) and speculation rules stay refused ("no link builds a page nobody tapped"). Pinned by `tests/portal-tour.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (44):** `.claude/module-notes/portal.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (50):** `.claude/module-notes/portal.md` — open it before acting on anything this module's notes may cover.

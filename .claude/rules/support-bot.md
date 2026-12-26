@@ -43,4 +43,4 @@ The owner's desk — the screen and its two gates, All chats, replying and saved
 - 🔴 **EVERY MESSAGE IS SCREENED BY OPENAI MODERATION BEFORE CLAUDE LABELS IT — A FLAGGED ONE IS A `private_matter`, THE OWNER'S AT ONCE, AND CLAUDE NEVER READS IT** (owner, 15 Dec 2026: "OpenAI Moderation"). `supportUnderstandingForModeration` (`understanding.ts`), after the AI switch and the day's ceiling. Self-harm, violence, threats, harassment, hate and sexual content in Arabic or English; measured live: a validation question and "I hate the app" pass, Arabic self-harm and a threat to a manager are flagged. No verdict lets the message through to the label step. The log line carries the category names only (`support_bot_message_screened`), never the words. Pinned by `tests/ai-moderation-and-second-reader.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (2):** `.claude/module-notes/support-bot.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (3):** `.claude/module-notes/support-bot.md` — open it before acting on anything this module's notes may cover.

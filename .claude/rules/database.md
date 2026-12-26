@@ -69,4 +69,4 @@ Moved to `.claude/rules/database-migrations.md` on 2026-11-01 so this module's p
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (73):** `.claude/module-notes/database.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (74):** `.claude/module-notes/database.md` — open it before acting on anything this module's notes may cover.
