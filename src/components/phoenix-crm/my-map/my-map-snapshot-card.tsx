@@ -33,6 +33,8 @@ import { MY_MAP_LAYER_COLOUR, MY_MAP_LAYERS, myMapPerListText, type MyMapSnapsho
 
 const WIDTH = 320;
 const HEIGHT = 200;
+/** The drawn picture's own ground, and the halo that lifts a name off the pins. */
+const GROUND = "#f8fafc";
 
 export type MyMapCardFrame = "manager" | "rep";
 
@@ -132,8 +134,9 @@ function Picture({ snapshot }: { snapshot: MyMapSnapshot }) {
   const place = snapshotFrame(snapshot.points, WIDTH, HEIGHT, 14);
   const points = [...snapshot.points].sort((left, right) => DRAW_ORDER[left.layer] - DRAW_ORDER[right.layer]);
   return (
-    <svg aria-label="Where the validated customers are" className="phx-light-island block h-auto w-full grow border border-slate-200" role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-      <rect fill="#f8fafc" height={HEIGHT} width={WIDTH} x={0} y={0} />
+    // The box grows past the drawing's own shape (the figures beside it are taller), so the ground is the box's: painted
+    // as a WIDTH by HEIGHT square inside it, it was a pale band across a white box until the streets were in.
+    <svg aria-label="Where the validated customers are" className="phx-light-island block h-auto w-full grow border border-slate-200" role="img" style={{ backgroundColor: GROUND }} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
       {points.map((point, index) => {
         const spot = place(point);
         return <rect fill={MY_MAP_LAYER_COLOUR[point.layer]} height={5} key={index} stroke="#ffffff" strokeWidth={0.75} width={5} x={spot.x - 2.5} y={spot.y - 2.5} />;
@@ -146,7 +149,7 @@ function Picture({ snapshot }: { snapshot: MyMapSnapshot }) {
           fontWeight={700}
           key={label.name}
           paintOrder="stroke"
-          stroke="#f8fafc"
+          stroke={GROUND}
           strokeWidth={3}
           textAnchor="middle"
           x={label.x}
