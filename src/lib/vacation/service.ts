@@ -85,6 +85,7 @@ import {
   resolveActionAvailability,
   resolveActiveStep,
   resolveStageLabel,
+  resubmittedLeaveTellsHr,
   shouldIncludeManagerOfManagerStep,
   shouldIncludeThirdManagementStep,
   sickLeaveTurnForViewer,
@@ -2355,6 +2356,9 @@ async function notifyRecipients(input: {
   metadata?: Record<string, unknown>;
   recipients: Array<string | null | undefined>;
   requestId: string;
+  // When this happened, for a step one request can go through more than once (returned, resubmitted).
+  // A stored notice is never sent again under the same key, so without it only the first time is told.
+  round?: string;
   // The vacation request's own employee — every vacation email is an "official workflow
   // email" that requires a subject employee HR ID (see emailSubjectIdentityRequired in
   // notifications/system.ts); omitting this trips that guard and silently skips the email
@@ -2384,7 +2388,7 @@ async function notifyRecipients(input: {
       metadata: {
         ...(input.metadata ?? {}),
         ...(input.subjectHrId ? { employeeHrId: input.subjectHrId } : {}),
-        idempotencyKey: `vacation:${input.requestId}:${input.type}`,
+        idempotencyKey: `vacation:${input.requestId}:${input.type}${input.round ? `:${Date.parse(input.round)}` : ""}`,
       },
       module: "vacation",
       priority: "high",
@@ -4651,6 +4655,7 @@ async function returnVacationToEmployee(args: {
     metadata: { requestId: returned.id, status: "returned" },
     recipients: [returned.employeeHrId],
     requestId: returned.id,
+    round: now,
     title: "Vacation request returned for revision",
     type: "return",
   }).catch(async (error) => {
@@ -4671,6 +4676,7 @@ async function returnVacationToEmployee(args: {
     metadata: { requestId: returned.id, status: "returned" },
     recipients: hrRecipientsForReturn.map((r) => r.hrId),
     requestId: returned.id,
+    round: now,
     title: `${returned.employeeName}'s vacation request was returned for revision`,
     type: "return_hr_notice",
   }).catch(async (error) => {
@@ -5606,9 +5612,12 @@ export async function resubmitVacationRequest(
     summary: "Vacation request resubmitted by employee.",
   });
   const directory = await getEmployeeDirectory();
-  const reviewerIds = nextStatus === "pending_hr"
+  const hrReviewerIds = resubmittedLeaveTellsHr({ datesChanged, nextStatus, steps, vacationType: resubmitted.vacationType })
     ? (await getHrRecipients(directory)).map((recipient) => recipient.hrId)
-    : ([resubmitted.managerHrId, resubmitted.managerOfManagerHrId].filter(Boolean) as string[]);
+    : [];
+  const reviewerIds = nextStatus === "pending_hr"
+    ? hrReviewerIds
+    : [resubmitted.managerHrId, resubmitted.managerOfManagerHrId, ...hrReviewerIds];
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/admin/approvals/vacation/${encodeURIComponent(resubmitted.id)}`,
@@ -5616,6 +5625,7 @@ export async function resubmitVacationRequest(
     metadata: { requestId: resubmitted.id, status: nextStatus },
     recipients: reviewerIds,
     requestId: resubmitted.id,
+    round: now,
     title: "Vacation request resubmitted",
     type: "resubmit",
   }).catch(async (error) => {
@@ -5635,6 +5645,7 @@ export async function resubmitVacationRequest(
     metadata: { requestId: resubmitted.id, status: nextStatus },
     recipients: [resubmitted.employeeHrId],
     requestId: resubmitted.id,
+    round: now,
     title: "Your vacation request has been resubmitted",
     type: "employee_resubmit_confirm",
   }).catch(async (error) => {
