@@ -16,6 +16,7 @@ export type MedicalRepSimpleExpenseInput = {
    * The rep may add them one at a time or several at once, up to MEDICAL_REP_MAX_PHOTOS; the form
    * shrinks each to a JPEG first so the body fits the proxy's 10 MB. The row still waits for a
    * human exactly as before — the photos are evidence for HR, they approve nothing.
+   * With `noTicket` the photos are OPTIONAL (owner, 2026-12-27: "make photos optional for no ticket").
    */
   attachments: MedicalRepSimpleExpenseAttachment[];
   goTicketAmount: number;
@@ -42,7 +43,7 @@ export type MedicalRepSimpleExpenseInput = {
   tripStartDate: string;
 };
 
-/** The fewest photos a medical rep's traveling expense may carry (owner, 2026-11-11). */
+/** The fewest photos a medical rep's traveling expense may carry WITH a ticket (owner, 2026-11-11). */
 export const MEDICAL_REP_MIN_PHOTOS = 2;
 
 /** The most photos one claim may carry — six shrunk JPEGs stay well inside the proxy's 10 MB. */
@@ -55,9 +56,15 @@ const MEDICAL_REP_PHOTO_CONTENT_TYPES = new Set(["image/jpeg", "image/png"]);
  * Whether a set of photos is enough to submit, in words the rep can act on — ONE answer for the
  * form's Submit button and the server's refusal, so the screen never lets through what the server
  * then refuses.
+ *
+ * A No-ticket trip needs none (owner, 2026-12-27: "make photos optional for no ticket"); a photo that is
+ * added anyway still meets the most-allowed and the image-type rules.
  */
-export function medicalRepPhotoProblem(photos: ReadonlyArray<{ contentType: string }>): string | null {
-  if (photos.length < MEDICAL_REP_MIN_PHOTOS) {
+export function medicalRepPhotoProblem(
+  photos: ReadonlyArray<{ contentType: string }>,
+  { noTicket }: { noTicket: boolean },
+): string | null {
+  if (!noTicket && photos.length < MEDICAL_REP_MIN_PHOTOS) {
     const missing = MEDICAL_REP_MIN_PHOTOS - photos.length;
     return photos.length === 0
       ? `At least ${MEDICAL_REP_MIN_PHOTOS} photos are required.`
@@ -169,10 +176,10 @@ export function validateMedicalRepSimpleExpenseInput(
     throw new Error("At least one ticket amount is required.");
   }
 
-  // At least two photos, all of them images (owner, 2026-11-11). The words contain "required" or
+  // At least two photos (none owed on a No-ticket trip), all of them images. The words contain "required" or
   // "must be", which the route answers as a 400 the form shows as it is.
   const attachments = Array.isArray(input.attachments) ? input.attachments : [];
-  const photoProblem = medicalRepPhotoProblem(attachments) ?? medicalRepRepeatedFileProblem(attachments, "photo");
+  const photoProblem = medicalRepPhotoProblem(attachments, { noTicket }) ?? medicalRepRepeatedFileProblem(attachments, "photo");
   if (photoProblem) {
     throw new Error(photoProblem);
   }
