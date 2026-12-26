@@ -82,6 +82,7 @@ import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { countDirectOrderPendingValidations } from "@/lib/direct-orders/pharmacy-validation";
 import { countDirectOrderAwaitingFast, getDirectOrderUnbookedBadge } from "@/lib/direct-orders/service";
 import { getMarketAwarenessDecisionBadge } from "@/lib/market-awareness/service";
+import { countCodeSuggestions } from "@/lib/marketing-requests/code-suggestions";
 import { getMarketingApproverBadge } from "@/lib/marketing-requests/service";
 import { getProbationRows, isProbationDecisionOutstanding } from "@/lib/probation/service";
 import type { ProbationRow } from "@/lib/probation/types";
@@ -1492,6 +1493,40 @@ const stoppedApprovalEmails: NeedsYouAdapter = {
   },
 };
 
+/**
+ * Typed pharmacy codes with a pharmacy to confirm (owner, 26 Dec 2026).
+ *
+ * HEAVY BY MEASUREMENT: 2,748 ms alone against production on 26 Dec 2026 with 10 codes open, five steps of reads one
+ * after another, the lists' shops of about 70 bricks among them. With no open code it is one read beside the shared brick map.
+ */
+const typedPharmacyCodes: NeedsYouAdapter = {
+  id: "typed-pharmacy-codes",
+  cost: "heavy",
+  load: async (access, now) => {
+    const notYours = ownerOnlyQueue(access, "Correcting a pharmacy's distributor code is the Super Admin's");
+    if (notYours) return notYours;
+    const { count, oldestAt, pharmacies } = await countCodeSuggestions(access);
+    if (count <= 0) return EMPTY;
+    return ok([
+      {
+        key: "typed-pharmacy-codes:to-confirm",
+        sourceId: "typed-pharmacy-codes",
+        kind: "flag",
+        lane: "yours",
+        label: `${count} typed pharmacy ${plural(count, "code is", "codes are")} in no distributor's list, and Phoenix found the pharmacy ${count === 1 ? "it was" : "each was"} probably meant for`,
+        count,
+        people: [],
+        href: needsYouDestinations["typed-pharmacy-codes"].href,
+        externalUrl: null,
+        oldestAt,
+        ageDays: ageDaysSince(oldestAt, now),
+        overdue: false,
+        note: `${[...new Set(pharmacies)].join("، ")}. Open Marketing Control and press Use this pharmacy, or leave the code as typed.`,
+      },
+    ]);
+  },
+};
+
 // ── The vendor accounts (owner, 3 Nov 2026, vendor-accounts-rules.ts) ──
 
 const VENDOR_NOT_YOURS = "A vendor account is the Super Admin's to settle";
@@ -1544,6 +1579,7 @@ export const needsYouAdapters: readonly NeedsYouAdapter[] = [
   hireHandoffGaps,
   deductionDisputes,
   stoppedApprovalEmails,
+  typedPharmacyCodes,
   vendorGithub,
   vendorWhatsApp,
   vendorTelegram,

@@ -162,6 +162,11 @@ export const needsYouSourceIds = [
   // Notifications — the same rows that screen lists (listExhaustedDurableEmails). The drain alarm sees
   // them for a week; this keeps each one on the board until it is sent again.
   "stopped-approval-emails",
+  // Added 2026-12-26 ("Build the suggestion"). A pharmacy code a rep typed that no distributor's list holds, for which
+  // Phoenix found the pharmacy it was probably meant for. Between 21 October and that night 30 of 222 typed codes were
+  // such, and nobody knew until each was looked for by hand; the sales there count in no campaign's ROI until then. Only
+  // a code WITH a pharmacy to confirm is a row: one that fits none is listed on the screen, not asked about here.
+  "typed-pharmacy-codes",
   // Added 2026-11-03, after GitHub suspended the account on 2 Nov and no board said so. Three sources rather
   // than one, so one failed read cannot hide another or print a false all-clear (vendor-accounts-rules.ts).
   "vendor-github",
@@ -205,6 +210,7 @@ export const needsYouSourceLabels: Record<NeedsYouSourceId, string> = {
   "hire-handoff-gaps": "New hires whose hand-off did not finish",
   "deduction-disputes": "Deduction disputes waiting for a reply",
   "stopped-approval-emails": "Approval emails that stopped retrying",
+  "typed-pharmacy-codes": "Typed pharmacy codes to confirm",
   "vendor-github": "The GitHub account",
   "vendor-whatsapp": "The WhatsApp account",
   "vendor-telegram": "The Telegram bot",
@@ -276,6 +282,8 @@ export const needsYouDestinations: Record<NeedsYouSourceId, { href: `/${string}`
   // Email Notifications, whose "Approval emails that did not send" list carries the "send again"
   // button for each one. The board links; it never re-queues anything itself.
   "stopped-approval-emails": { href: "/admin/email-notifications", screen: "Email Notifications" },
+  // Marketing Control, whose first panel shows each code beside the pharmacy and takes the press. The board never does.
+  "typed-pharmacy-codes": { href: "/admin/marketing-requests/control", screen: "Marketing Control" },
   // An account is settled on the vendor's own site, and no Phoenix screen can do it. System Audit is where the
   // failed runs behind these rows are recorded, so that is where the board sends him to read more.
   "vendor-github": { href: "/admin/system-audit", screen: "System Audit" },
