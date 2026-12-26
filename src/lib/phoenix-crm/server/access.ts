@@ -178,7 +178,7 @@ async function buildPhoenixCrmViewerOn(access: AccessContext, hrId: string): Pro
     asThemselves: access.source === "session" && !access.testPersona && !access.seatView && !isSuperAdmin && personKey(access.hrId) === hrId,
   });
   return {
-    ...(asked ? { crmLock: await currentCrmOpening() } : {}),
+    ...(asked ? { crmLock: await currentCrmOpening(access.loginId) } : {}),
     access,
     hrId,
     role: access.role,
@@ -379,7 +379,7 @@ export function territoryForView(viewer: PhoenixCrmViewer, seatId: unknown, test
  * 2026: visits saved from colleagues' phones, signed in with the account's own password). It is what makes the locked page
  * more than a screen. Asked by every gate a rep saves through; a manager is never asked, so it never stops one.
  */
-function assertCrmOpen(viewer: PhoenixCrmViewer): void {
+export function assertCrmOpen(viewer: PhoenixCrmViewer): void {
   if (viewer.crmLock && viewer.crmLock.openedAt === null) throw new ApiError(423, CRM_LOCKED_CODE, CRM_LOCKED_MESSAGE);
 }
 

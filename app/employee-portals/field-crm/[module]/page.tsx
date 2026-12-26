@@ -118,7 +118,7 @@ export default async function PhoenixCrmModulePage({
     const help = await helpRead;
     return (
       <EmployeePortalPageShell badge="CRM" description={`Phoenix CRM · ${label}`} title={label}>
-        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
+        <CrmLockWatch openUntil={lock?.openUntil ?? null} />
         <div className="grid min-w-0 gap-3">
           {/* The way back, because a separated page carries no bar of the others. */}
           <p className="min-w-0">

@@ -101,7 +101,7 @@ export default async function PhoenixCrmPortalPage({
   if (load.kind === "ready") {
     return (
       <EmployeePortalPageShell badge="CRM" description={phoenixCrmPageDescription(load.overview)} title="Phoenix CRM">
-        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
+        <CrmLockWatch openUntil={lock?.openUntil ?? null} />
         <CrmPanel title="Phoenix CRM">
           {/* The modules are usable while the approval counts, Telegram status and unread markers load. */}
           <Suspense fallback={<PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={load.overview} unread={null} />}>

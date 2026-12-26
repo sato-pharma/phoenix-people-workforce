@@ -15,6 +15,8 @@
  * Pure: no clock, no database. The server half is `server/crm-lock.ts`. Account: docs/phoenix-crm-lock.md.
  */
 
+import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
+
 export const CRM_LOCK_MODES = ["off", "named", "everyone"] as const;
 export type CrmLockMode = (typeof CRM_LOCK_MODES)[number];
 
@@ -74,24 +76,35 @@ export type LockPhone = { status: "own" | "not_own" | "waiting"; decidedAt: stri
  *   - `refused`: he said this phone is not theirs.
  *
  * 🔴 ANOTHER PHONE NEVER MAKES A KEY WITHOUT HIS WORD, AND HIS WORD MUST BE LATER THAN THE KEY: a phone he approved last
- * month does not take the key away from the one in use today. With no key yet, the person's own phone makes it, and so
- * does a new number that only looks like that phone after its browser was cleared (`looksLikeTheirs`).
+ * month does not take the key away from the one in use today. With no key yet, only a phone on the person's list makes it.
+ *
+ * 🔴 "IT LOOKS LIKE THEIR PHONE" IS NOT ENOUGH, not even for the first key: a computer names no make, an iPhone never names
+ * its model, and most of the phones on the list never did either, so a colleague's phone looks like theirs most of the
+ * time. The one who presses first would have kept the key, and nobody would have been told.
  */
 export function lockStep(input: {
   key: LockKey | null;
   phone: LockPhone | null;
-  /** The account has a phone known to be theirs. A new joiner has none. */
-  hasOwnPhone: boolean;
-  looksLikeTheirs: boolean;
+  /** The first phone Phoenix ever sees of this person, and nobody else's: a new joiner. Never one whose phones he refused. */
+  firstEver: boolean;
 }): "setup" | "open" | "approval" | "refused" {
   const { key: made, phone } = input;
   if (phone?.status === "not_own") return "refused";
   const own = phone?.status === "own";
-  if (!made) return own || !input.hasOwnPhone || (phone === null && input.looksLikeTheirs) ? "setup" : "approval";
+  if (!made) return own || input.firstEver ? "setup" : "approval";
   if (own && phone?.decidedAt && Date.parse(phone.decidedAt) > Date.parse(made.createdAt)) return "setup";
   // A key that cannot leave its phone proves the phone by itself, whatever number the browser carries today.
   return made.deviceBound || own ? "open" : "approval";
 }
+
+/** What `/api/phoenix-crm/lock` answers the screen. */
+export type CrmLockAnswer =
+  | { step: "setup"; options: PublicKeyCredentialCreationOptionsJSON }
+  | { step: "open"; options: PublicKeyCredentialRequestOptionsJSON }
+  /** Waits for HR. `asked` is whether HR has the question already. */
+  | { step: "approval"; asked: boolean }
+  | { step: "refused" }
+  | { step: "done"; openedAt: number };
 
 /** A phone waits for his answer from the moment it asks until he answers after it. */
 export function lockAskIsOpen(phone: { lockAskedAt: string | null; decidedAt: string | null }): boolean {

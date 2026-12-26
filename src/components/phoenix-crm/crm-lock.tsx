@@ -11,15 +11,17 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { Fingerprint } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { crmPost, messageOf } from "@/components/phoenix-crm/api";
+import { crmPostWithin, isRetryableFailure, messageOf } from "@/components/phoenix-crm/api";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
 import { deviceInstallId } from "@/lib/phoenix-crm/device-install";
-import type { CrmLockAnswer } from "@/lib/phoenix-crm/server/crm-lock";
+import type { CrmLockAnswer } from "@/lib/phoenix-crm/lock-rules";
 
 const LOCK_PATH = "/api/phoenix-crm/lock";
 type Stage = "ready" | "waiting_for_hr" | "no_number" | "refused";
 
-const ask = (action: "start" | "finish" | "ask", more: Record<string, unknown> = {}) => crmPost<CrmLockAnswer>(LOCK_PATH, { action, installId: deviceInstallId(), ...more }, "lock");
+/** A request the network swallowed is no signal, not a button that turns for ever. */
+const ANSWER_WITHIN_MS = 20_000;
+const ask = (action: "start" | "finish" | "ask", more: Record<string, unknown> = {}) => crmPostWithin<CrmLockAnswer>(LOCK_PATH, { action, installId: deviceInstallId(), ...more }, "lock", ANSWER_WITHIN_MS);
 
 /** The sensor was dismissed, timed out, or this phone does not hold the key. The browser tells the three apart for nobody. */
 const NOT_READ = "It did not open. Press the button and try once more.";
@@ -32,7 +34,7 @@ const WORDS: Record<Stage, { title: string; text: string }> = {
   },
   waiting_for_hr: {
     title: "HR has to approve this phone",
-    text: "Phoenix CRM opens on one phone for each person, and it is not this one yet. HR has your request. When HR approves it, press the button again.",
+    text: "Phoenix CRM opens on one phone for each person, and it is not this one yet. HR has your request. When HR approves it, press the button again. If this is a private window, close it and open Phoenix in an ordinary one.",
   },
   no_number: {
     title: "Open Phoenix in an ordinary window",
@@ -44,7 +46,8 @@ const WORDS: Record<Stage, { title: string; text: string }> = {
   },
 };
 
-export function CrmLock({ onOpened }: { onOpened: (openedAt: number) => void }) {
+/** `onNoSignal`: there is a page under the lock, and it is given back until the next time, because opening needs a signal and a visit does not. */
+export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onOpened: (openedAt: number) => void }) {
   const [stage, setStage] = useState<Stage>("ready");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -73,6 +76,7 @@ export function CrmLock({ onOpened }: { onOpened: (openedAt: number) => void }) 
     try {
       await work();
     } catch (error) {
+      if (onNoSignal && isRetryableFailure(error)) return onNoSignal();
       setFailedOnce(true);
       setProblem(sensorSaidNo(error) ? NOT_READ : messageOf(error));
     } finally {

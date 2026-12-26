@@ -6,7 +6,12 @@
  * 🔴 WHAT WAS TYPED STAYS: the page is under the lock, not replaced by it. And it never comes down in the middle of a word,
  * a recording or a photo: it asks when the person comes BACK to the page, or when a save was refused for it.
  *
- * On a page the tablet opened from its saved copy the time is the copy's own, so an old copy asks at once.
+ * 🔴 AND IT NEVER STANDS BETWEEN A REP AND A VISIT WHERE THERE IS NO SIGNAL: opening needs the server, the phone keeps the
+ * visit by itself, and the server still refuses one from a sign-in that was not opened that day.
+ *
+ * It is on every page of the module, asked or not (`openUntil` null): a page that was open when the lock was switched on
+ * has to be able to show it. On a page the tablet opened from its saved copy the time is the copy's own, so an old copy asks
+ * at once.
  */
 
 import dynamic from "next/dynamic";
@@ -21,29 +26,62 @@ const loadLock = () => import("@/components/phoenix-crm/crm-lock").then((module)
 const CrmLock = dynamic(loadLock, { ssr: false });
 const CrmLockInPlace = dynamic(loadLock);
 
+/**
+ * How far this phone's clock runs ahead of the server's, learnt each time it opens. The 3 hours are the server's: on a phone
+ * set three hours fast they were over the moment they began, and the lock came back for ever.
+ */
+const CLOCK_KEY = "phx-crm-clock-ahead";
+let clockAhead: number | null = null;
+function serverNow(): number {
+  if (clockAhead === null) {
+    try {
+      clockAhead = Number(window.localStorage.getItem(CLOCK_KEY)) || 0;
+    } catch {
+      clockAhead = 0;
+    }
+  }
+  return Date.now() - clockAhead;
+}
+function learnClock(openedAt: number): void {
+  clockAhead = Date.now() - openedAt;
+  try {
+    window.localStorage.setItem(CLOCK_KEY, String(clockAhead));
+  } catch {
+    // Kept for this page alone.
+  }
+}
+
 /** In place of a page: once it is open, the same address is asked for again and the page comes back in its place. */
 export function CrmLockedPage() {
   const router = useRouter();
-  return <CrmLockInPlace onOpened={() => router.refresh()} />;
+  return (
+    <CrmLockInPlace
+      onOpened={(openedAt) => {
+        learnClock(openedAt);
+        router.refresh();
+      }}
+    />
+  );
 }
 
-export function CrmLockWatch({ openUntil }: { openUntil: number }) {
+export function CrmLockWatch({ openUntil }: { openUntil: number | null }) {
   const [until, setUntil] = useState(openUntil);
   const [locked, setLocked] = useState(false);
-  // The page was asked for again and the server's own time is the later one.
+  // The page was asked for again: the later of its time and the one this page has. Null is a person who is not asked.
   const [given, setGiven] = useState(openUntil);
   if (given !== openUntil) {
     setGiven(openUntil);
-    setUntil((held) => Math.max(held, openUntil));
+    setUntil((held) => (openUntil === null ? null : Math.max(held ?? 0, openUntil)));
   }
 
+  const asked = until !== null;
   useEffect(() => {
-    void loadLock().catch(() => undefined);
-  }, []);
+    if (asked) void loadLock().catch(() => undefined);
+  }, [asked]);
 
   useEffect(() => {
     const look = () => {
-      if (document.visibilityState === "visible" && Date.now() >= until) setLocked(true);
+      if (until !== null && document.visibilityState === "visible" && navigator.onLine !== false && serverNow() >= until) setLocked(true);
     };
     const refused = () => setLocked(true);
     // The first look waits for the page to be on screen, like every later one.
@@ -60,14 +98,16 @@ export function CrmLockWatch({ openUntil }: { openUntil: number }) {
   }, [until]);
 
   const opened = useCallback((openedAt: number) => {
+    learnClock(openedAt);
     setUntil(openedAt + CRM_LOCK_PAGES_MS);
     setLocked(false);
   }, []);
+  const noSignal = useCallback(() => setLocked(false), []);
 
   if (!locked) return null;
   return createPortal(
     <div aria-label="Open Phoenix CRM" aria-modal="true" className="fixed inset-0 z-[300] flex items-center justify-center overflow-y-auto bg-white" role="dialog">
-      <CrmLock onOpened={opened} />
+      <CrmLock onNoSignal={noSignal} onOpened={opened} />
     </div>,
     document.body,
   );

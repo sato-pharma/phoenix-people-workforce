@@ -81,7 +81,7 @@ export default async function PhoenixCrmDayPage({
   if (load.kind === "ready") {
     return (
       <EmployeePortalPageShell badge="CRM" description="Phoenix CRM · the day in full" title="The day in full">
-        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
+        <CrmLockWatch openUntil={lock?.openUntil ?? null} />
         <BackToPreviousPage fallbackHref={(typeof query.from === "string" && BACK_TO[query.from]) || BACK_TO_DEFAULT} />
         <DayDetailView view={load.view} />
       </EmployeePortalPageShell>

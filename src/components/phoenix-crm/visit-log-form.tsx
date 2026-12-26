@@ -126,6 +126,7 @@ import type { SavedVisit, VisitCustomerOption, VisitFormView, VisitPerson } from
 import { isVisitRecordingRefusal } from "@/lib/phoenix-crm/visit-recording-rules";
 import { browserLocalStorage } from "@/lib/browser-storage/owner-scoped";
 import { findHeldVisit, readQueuedVisits } from "@/lib/phoenix-crm/visit-outbox";
+import { CRM_LOCKED_CODE } from "@/lib/phoenix-crm/lock-rules";
 import { loggedAgainStart, VISIT_SAVE_TIMEOUT_MS, type QueuedVisit } from "@/lib/phoenix-crm/visit-resend-rules";
 import { cn } from "@/lib/utils";
 import { decidersText, logVisitTypeLabel, type LogVisitType } from "@/components/phoenix-crm/visit-type-label";
@@ -950,8 +951,9 @@ export function VisitLogForm({
       onSaved(saved, next.customerName);
     } catch (error) {
       if (kept) {
-        // Only no signal is held. A refusal is an answer, and it is shown here as it always was.
-        if (isRetryableFailure(error)) {
+        // Only no signal is held, and a Phoenix CRM that is not open: the lock comes up over the page, and the phone sends the
+        // visit once it is. A refusal is an answer, and it is shown here as it always was.
+        if (isRetryableFailure(error) || errorCodeOf(error) === CRM_LOCKED_CODE) {
           leaveVisitWaiting(queueOwner, visitId);
           // Log it again across 02:00 is a new visit under a new id, and the phone now holds that one, so the old
           // row goes here. The pass walks only waiting rows, so nothing else would ever clear it.

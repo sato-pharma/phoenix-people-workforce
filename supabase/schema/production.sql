@@ -75619,6 +75619,7 @@ CREATE TABLE public.phoenix_crm_lock_keys (
     times_used integer DEFAULT 0 NOT NULL,
     revoked_at timestamp with time zone,
     revoked_reason text,
+    opened_sid text,
     CONSTRAINT phoenix_crm_lock_keys_hr_id_check CHECK (((hr_id = upper(hr_id)) AND (hr_id <> ''::text))),
     CONSTRAINT phoenix_crm_lock_keys_sign_count_check CHECK ((sign_count >= 0))
 );
@@ -75630,6 +75631,12 @@ ALTER TABLE public.phoenix_crm_lock_keys OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.phoenix_crm_lock_keys IS 'The one fingerprint or face key that opens Phoenix CRM for each rep (owner, 26 December 2026). Holds no fingerprint and no face: the phone keeps the private half. An old key is revoked, never deleted.';
+
+--
+-- Name: COLUMN phoenix_crm_lock_keys.opened_sid; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_lock_keys.opened_sid IS 'The sign-in that last opened Phoenix CRM with this key. It ends with the key when the administrator says the phone is not theirs.';
 
 --
 -- Name: phoenix_crm_manager_customers; Type: TABLE; Schema: public; Owner: postgres

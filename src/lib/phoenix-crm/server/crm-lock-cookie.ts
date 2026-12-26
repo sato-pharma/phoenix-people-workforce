@@ -46,12 +46,24 @@ export function readCrmLockToken(token: string | null | undefined, sid: string, 
   }
 }
 
-/** The sign-in the request came from, and when it last opened the CRM. Both null where there is no browser behind the request. */
-export async function currentCrmOpening(nowMs: number = Date.now()): Promise<{ sid: string | null; openedAt: number | null }> {
+export type CrmOpening = { sid: string | null; openedAt: number | null };
+
+/**
+ * 🔴 THE COOKIE MUST BE THE SIGN-IN OF THE PERSON WHO WAS LET IN. A request can carry one person's cookies and another's token
+ * in its header: the header lets it in, and the cookies would then have lent it somebody else's opening.
+ */
+export function crmOpeningOf(input: { sessionToken: string | null | undefined; lockToken: string | null | undefined; loginId: string | null | undefined; nowMs: number }): CrmOpening {
+  const session = verifySessionToken(input.sessionToken);
+  const same = session && input.loginId && session.loginId.trim().toLowerCase() === input.loginId.trim().toLowerCase();
+  const sid = same ? session.sid : null;
+  return { sid, openedAt: sid ? readCrmLockToken(input.lockToken, sid, input.nowMs) : null };
+}
+
+/** The sign-in this login's request came from, and when it last opened the CRM. Both null where there is no browser behind it. */
+export async function currentCrmOpening(loginId: string | null | undefined): Promise<CrmOpening> {
   try {
     const store = await cookies();
-    const sid = verifySessionToken(store.get(phoenixSessionCookieName)?.value)?.sid ?? null;
-    return { sid, openedAt: sid ? readCrmLockToken(store.get(CRM_LOCK_COOKIE_NAME)?.value, sid, nowMs) : null };
+    return crmOpeningOf({ sessionToken: store.get(phoenixSessionCookieName)?.value, lockToken: store.get(CRM_LOCK_COOKIE_NAME)?.value, loginId, nowMs: Date.now() });
   } catch {
     // Read as "not opened", never as "opened".
     return { sid: null, openedAt: null };

@@ -17,6 +17,7 @@
 --
 -- ROLLBACK:
 --   update public.phoenix_crm_settings set lock_mode = 'off' where id = 1;  -- enough by itself to open the CRM to all
+--   Before anything below, put the release before this one back: a running release reads these columns on every CRM page.
 --   drop table if exists public.phoenix_crm_lock_keys;
 --   alter table public.phoenix_crm_settings drop column lock_mode, drop column lock_named_hr_ids, drop column lock_exempt_hr_ids;
 --   alter table public.phoenix_crm_account_phones drop column lock_asked_at;

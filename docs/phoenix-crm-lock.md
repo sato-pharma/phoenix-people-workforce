@@ -24,8 +24,8 @@ release: *"I ask you before each goes live"*.
 
 ## Who is asked
 
-Everybody who holds a rep's territory and is signed in as themselves (`crmLockCovers`). Never a manager, the SFE Manager, the
-CEO, the Super Admin, his View as Seat, or a test account. Three modes: `off`, `named` (a few reps first) and `everyone`.
+Everybody who holds a rep's territory and is signed in as themselves (`crmLockCovers`), an acting district manager who still
+holds one included. Never a manager without one, the SFE Manager, the CEO, the Super Admin, his View as Seat, or a test account. Three modes: `off`, `named` (a few reps first) and `everyone`.
 
 The **Phoenix Camera** is not asked either (`atTheCamera`): it signs in by itself with no browser to give a finger in, nothing
 it sends is ever refused, and every photo waits for the Super Admin before it becomes a visit.
@@ -45,34 +45,49 @@ a suspicion.
 
 ## Which phone may make the key (`lockStep`)
 
-1. **No key yet:** a phone on the list as theirs, a new joiner's first phone, or a new number that only looks like their own
-   phone after its browser was cleared (same make, same model, not an older browser, not a colleague's own phone). Anything
-   else waits for him.
+1. **No key yet:** a phone on the list as theirs, or a new joiner's first phone. Anything else waits for him, however much it
+   looks like theirs: a computer names no make, an iPhone never names its model, and 65 of the 70 people with an Android phone
+   had one on the list that never said its model (26 December 2026). A colleague who pressed first would have kept the key.
 2. **A key on file:** it is asked for that one key, and only this phone's own sensor may answer (`transports: ["internal"]`),
    so a phone never offers to borrow the one beside it. An iPhone whose number is not on the list waits for him.
 3. **He says "This is their phone"** after the key was made: the next press makes a new key there, and the old one is marked
    `another_phone`. A yes from before the key moves nothing.
-4. **He says "Not their phone":** its key is marked `not_their_phone` at once and the phone is refused.
+   The old phone's pages ask again within 3 hours and its saves stop within 24, so a visit it still holds can leave it.
+4. **He says "Not their phone":** its key is marked `not_their_phone`, the sign-in that opened it there ends at once
+   (`opened_sid`), and the phone is refused. A cleared browser on it does not start again as a new joiner.
 
 A key is never deleted, only marked. The database holds one live key a person (`phoenix_crm_lock_keys_one_live_idx`).
 
 ## What refuses a save
 
-The page is only a screen. What stops a colleague's phone is `assertCrmOpen`, asked by the four gates every save of a rep goes
-through (`territoryForVisit`, `territoryForRepWrite`, `territoryForValidation`, `territoryForFocusPush`): 423 `crm_locked`.
+The page is only a screen. What stops a colleague's phone is `assertCrmOpen`, asked by the four gates a rep saves through
+(`territoryForVisit`, `territoryForRepWrite`, `territoryForValidation`, `territoryForFocusPush`) and by taking a customer off
+the Focus list: 423 `crm_locked`. A new way for a rep to save asks it too.
 
 - **A visit is never lost to it.** A save is refused only from a sign-in that did not open Phoenix CRM in the last **24
-  hours**, not 3. A visit kept on the phone waits (`visit-outbox.ts`) and goes by itself once it is open.
+  hours**, not 3. A visit it stops is kept on the phone as with no signal, and goes by itself within a minute of the opening.
+- **With no signal the lock steps aside** (`crm-lock-watch.tsx`): opening needs the server, and a visit does not. The server
+  still refuses a sign-in that did not open it that day.
+- **The 3 hours are the server's.** Each opening tells the phone how far its own clock is off, so a phone set hours fast is not
+  asked for ever.
 - The opening is a signed cookie (`crm-lock-cookie.ts`) that names the sign-in it was given to. The same password on another
-  phone is another sign-in, so it carries nothing over.
+  phone is another sign-in, so it carries nothing over; and a request that brings one person's cookies beside another's token
+  carries nothing over either (`crmOpeningOf`).
 - Every question to a phone is used once, within two minutes, by the login it was given to.
 
 ## What he sees
 
 - **A phone asks:** a message on Telegram, in Phoenix and on the phone (`crm_lock_asked`), never by email, once a day for one
-  phone. It names the person, the phone, the hour, and whose own phone it is when it is a colleague's.
+  phone and for three phones of one person; the rest wait on the page. It names the person, the phone, the hour, whose own
+  phone it is when it is a colleague's, and the phone their fingerprint is on when that is another one.
 - **Suspicious**, on the list of phones: This is their phone · Not their phone · Let them in without it. The last one can be
   taken back there ("Ask for their fingerprint again").
+
+## Before it is switched on
+
+**A computer.** In the 14 days before 26 December, 13 of the 85 reps opened Phoenix CRM on a Windows computer as well as on their
+phone, 6 of them on three days or more. With one key each, the computer waits for his answer every time, and saying yes moves the
+key off the phone. Whether a computer may open it for planning is his decision, not made yet.
 
 ## Switching it on
 

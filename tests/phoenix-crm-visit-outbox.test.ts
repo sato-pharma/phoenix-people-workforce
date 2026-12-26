@@ -307,7 +307,8 @@ function checkTheFormKeepsThePressFirst(): void {
   const kept = form.indexOf("holdVisitPress({");
   const sent = form.indexOf("crmPostWithin<SavedVisit>(");
   assert.ok(kept !== -1 && sent > kept, "🔴 the press is on the phone before the request goes, or a reload loses it");
-  const onlyNoSignal = form.indexOf("if (isRetryableFailure(error)) {", sent);
+  // No signal, and since 26 Dec 2026 a Phoenix CRM that is not open: neither says anything about the visit.
+  const onlyNoSignal = form.indexOf("if (isRetryableFailure(error) || errorCodeOf(error) === CRM_LOCKED_CODE) {", sent);
   const waiting = form.indexOf("leaveVisitWaiting(queueOwner, visitId);", sent);
   assert.ok(onlyNoSignal !== -1 && waiting > onlyNoSignal, "🔴 only no signal is held: a refusal on the first press is shown as it always was");
   assert.ok(form.indexOf("forgetHeldVisit(queueOwner, visitId);", sent) > sent, "a save that landed leaves the phone");

@@ -63,7 +63,7 @@ export default async function PhoenixCrmManagerDayPage({
     return (
       <EmployeePortalPageShell badge="CRM" description="Phoenix CRM · the manager's day in full" title="The manager's day in full">
         {/* "Back" to the page the manager was pressed on (owner, 2026-11-09). */}
-        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
+        <CrmLockWatch openUntil={lock?.openUntil ?? null} />
         <BackToPreviousPage fallbackHref="/employee-portals/team-calendar" />
         <ManagerDayView view={load.view} />
       </EmployeePortalPageShell>

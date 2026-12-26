@@ -26,7 +26,7 @@ import { phoenixCrmChannels } from "@/lib/notifications/phoenix-crm-channel-guar
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
-import { CRM_LOCK_OFF, crmPagesOpenUntil, lockAskIsOpen, lockStep, type LockPhone } from "@/lib/phoenix-crm/lock-rules";
+import { CRM_LOCK_OFF, crmPagesOpenUntil, lockAskIsOpen, lockStep, type CrmLockAnswer, type LockPhone } from "@/lib/phoenix-crm/lock-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { ownTerritories, personKey, territoryName } from "@/lib/phoenix-crm/scope";
 import { resolvePhoenixCrmViewer, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
@@ -36,7 +36,7 @@ import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE } fr
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { loadPhoenixCrmConfig, readCrmLockSettingsNow, saveCrmLockSettings } from "@/lib/phoenix-crm/server/settings";
 import { SUSPICIOUS_VISITS_PATHS } from "@/lib/phoenix-crm/suspicious-paths";
-import { judgeVisitPhone, PHONE_STATUSES, phoneNamed, type KnownPhone } from "@/lib/phoenix-crm/visit-phone-rules";
+import { PHONE_STATUSES, phoneNamed, type KnownPhone } from "@/lib/phoenix-crm/visit-phone-rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -49,8 +49,9 @@ export type CrmLockOnPage = { openUntil: number | null };
 
 export async function crmLockForPage(access: AccessContext): Promise<CrmLockOnPage | null> {
   // The settings are in memory, so while the lock is off this costs no page anything.
-  if (((await loadPhoenixCrmConfig()).lock ?? CRM_LOCK_OFF).mode === "off" || access.source !== "session") return null;
-  // The page itself asks for the same viewer and says why it cannot be built.
+  const config = await loadPhoenixCrmConfig().catch(() => null);
+  // What cannot be read is not locked here: the page asks for the same two itself, and says why it cannot be built.
+  if ((config?.lock ?? CRM_LOCK_OFF).mode === "off" || access.source !== "session") return null;
   const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
   if (!viewer?.crmLock) return null;
   return { openUntil: crmPagesOpenUntil(viewer.crmLock.openedAt, Date.now()) };
@@ -59,13 +60,13 @@ export async function crmLockForPage(access: AccessContext): Promise<CrmLockOnPa
 // ── Opening it ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type Phone = LockPhone & KnownPhone & { id: string; lockAskedAt: string | null };
-type LockKeyRow = { id: string; credentialId: string; publicKey: string; signCount: number; deviceBound: boolean; createdAt: string; timesUsed: number };
+type LockKeyRow = { id: string; credentialId: string; publicKey: string; signCount: number; deviceBound: boolean; createdAt: string; timesUsed: number; installId: string; userAgent: string | null; model: string | null };
 /** What the browser that is asking says of itself, and the site it is on. */
 type Browser = { installId: string | null; userAgent: string | null; model: string | null; relyingParty: RelyingParty };
 type Asking = { viewer: PhoenixCrmViewer; login: string; hrId: string; sid: string };
 
 const PHONE_COLUMNS = "id, install_id, status, user_agent, phone_model, decided_at, lock_asked_at";
-const KEY_COLUMNS = "id, credential_id, public_key, sign_count, device_bound, created_at, times_used";
+const KEY_COLUMNS = "id, credential_id, public_key, sign_count, device_bound, created_at, times_used, install_id, user_agent, phone_model";
 
 function toPhone(row: Row): Phone[] {
   const status = PHONE_STATUSES.find((entry) => entry === row.status);
@@ -86,7 +87,7 @@ async function readState(hrId: string): Promise<{ key: LockKeyRow | null; phones
   const row = keys.data as Row | null;
   return {
     key: row
-      ? { id: String(row.id), credentialId: String(row.credential_id), publicKey: String(row.public_key), signCount: Number(row.sign_count) || 0, deviceBound: row.device_bound === true, createdAt: String(row.created_at), timesUsed: Number(row.times_used) || 0 }
+      ? { id: String(row.id), credentialId: String(row.credential_id), publicKey: String(row.public_key), signCount: Number(row.sign_count) || 0, deviceBound: row.device_bound === true, createdAt: String(row.created_at), timesUsed: Number(row.times_used) || 0, installId: String(row.install_id ?? ""), userAgent: text(row.user_agent), model: text(row.phone_model) }
       : null,
     phones: ((phones.data ?? []) as Row[]).flatMap(toPhone),
   };
@@ -103,15 +104,11 @@ async function ownerOf(installId: string, hrId: string): Promise<string | null> 
 async function whereItStands(hrId: string, browser: Browser) {
   const { key, phones } = await readState(hrId);
   const phone = phones.find((entry) => entry.installId === browser.installId) ?? null;
-  const ownerHrId = !phone && browser.installId ? await ownerOf(browser.installId, hrId) : null;
-  // A new number with nothing else against it is the same phone after its browser was cleared, or one of the same kind.
-  const reason =
-    phone || !browser.installId
-      ? null
-      : judgeVisitPhone({ installId: browser.installId, userAgent: browser.userAgent, model: browser.model, at: new Date().toISOString(), numbers14d: 0, steady14d: 0, ownerHrId, other: null }, phones);
-  const step = lockStep({ key, phone, hasOwnPhone: phones.some((entry) => entry.status === "own"), looksLikeTheirs: browser.installId !== null && reason === "new_number" });
-  return { key, phone, ownerHrId, step };
+  const ownerHrId = phone?.status !== "own" && browser.installId ? await ownerOf(browser.installId, hrId) : null;
+  const step = lockStep({ key, phone, firstEver: phones.length === 0 && browser.installId !== null && ownerHrId === null });
+  return { key, phone, phones, ownerHrId, step };
 }
+type Standing = Awaited<ReturnType<typeof whereItStands>>;
 
 function askingPerson(viewer: PhoenixCrmViewer): Asking {
   const login = viewer.access.loginId?.trim();
@@ -128,23 +125,16 @@ function browserOf(request: Request, body: Row): Browser {
   return { installId, userAgent: request.headers.get("user-agent")?.slice(0, 400) || null, model: phoneModelOf(request.headers.get("sec-ch-ua-model")), relyingParty };
 }
 
-export type CrmLockAnswer =
-  | { step: "setup"; options: Awaited<ReturnType<typeof buildLockSetup>> }
-  | { step: "open"; options: Awaited<ReturnType<typeof buildLockOpening>> }
-  /** Waits for HR. `asked` is whether HR has the question already. */
-  | { step: "approval"; asked: boolean }
-  | { step: "refused" }
-  | { step: "done"; openedAt: number };
-
 /** The first press: the question for the phone's sensor, or why this phone cannot be asked. */
 export async function startCrmOpening(viewer: PhoenixCrmViewer, request: Request, body: Row): Promise<CrmLockAnswer> {
   const asking = askingPerson(viewer);
   const browser = browserOf(request, body);
-  const { key, phone, ownerHrId, step } = await whereItStands(asking.hrId, browser);
+  const stands = await whereItStands(asking.hrId, browser);
+  const { key, step } = stands;
   if (step === "setup") return { step, options: await buildLockSetup({ loginId: asking.login, relyingParty: browser.relyingParty }) };
   if (step === "open" && key) return { step, options: await buildLockOpening({ credentialId: key.credentialId, loginId: asking.login, relyingParty: browser.relyingParty }) };
   if (step === "refused") return { step };
-  await askForPhone(asking, browser, phone, ownerHrId, "another_phone");
+  await askForPhone(asking, browser, stands);
   return { step: "approval", asked: browser.installId !== null };
 }
 
@@ -163,7 +153,7 @@ export async function finishCrmOpening(viewer: PhoenixCrmViewer, request: Reques
   } else if (step === "open" && key) {
     const used = await verifyLockOpening({ key, loginId: asking.login, relyingParty: browser.relyingParty, response: response as AuthenticationResponseJSON });
     if (!used) throw notOpened();
-    const { error } = await getSupabaseAdmin().from("phoenix_crm_lock_keys").update({ sign_count: used.signCount, install_id: browser.installId ?? "", last_used_at: now.toISOString(), times_used: key.timesUsed + 1 }).eq("id", key.id);
+    const { error } = await getSupabaseAdmin().from("phoenix_crm_lock_keys").update({ sign_count: used.signCount, install_id: browser.installId ?? key.installId, last_used_at: now.toISOString(), times_used: key.timesUsed + 1, opened_sid: asking.sid }).eq("id", key.id);
     throwIfError(error);
   } else {
     throw notOpened();
@@ -193,6 +183,7 @@ async function keepKey(asking: Asking, browser: Browser, made: { credentialId: s
     created_at: now.toISOString(),
     last_used_at: now.toISOString(),
     times_used: 1,
+    opened_sid: asking.sid,
   });
   // Two presses at once: the other one's key stands, and this phone answers with it on the next press.
   if (error?.code === "23505") throw notOpened();
@@ -218,27 +209,31 @@ async function keepPhoneAsOwn(hrId: string, browser: Browser, phone: Phone | nul
 
 // ── Asking the administrator ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** `cannot`: they pressed "It does not open on this phone". `another_phone`: Phoenix does not know this phone as theirs. */
-type AskReason = "another_phone" | "cannot";
+/**
+ * After this many phones of one person in a day he has heard enough: the rest wait on the page without a message. A private
+ * window is a new phone every time it is opened, and so is a number typed by hand.
+ */
+const PHONES_TOLD_A_DAY = 3;
 
 /** The button under the sensor's own refusal. */
 export async function askToOpenCrm(viewer: PhoenixCrmViewer, request: Request, body: Row): Promise<CrmLockAnswer> {
   const asking = askingPerson(viewer);
   const browser = browserOf(request, body);
-  const { key, phone, ownerHrId, step } = await whereItStands(asking.hrId, browser);
-  if (step === "refused") return { step };
-  // A key made on another phone, and a number Phoenix has never seen: the sensor had nothing to answer with.
-  await askForPhone(asking, browser, phone, ownerHrId, step === "approval" || (key !== null && phone === null) ? "another_phone" : "cannot");
+  const stands = await whereItStands(asking.hrId, browser);
+  if (stands.step === "refused") return { step: "refused" };
+  await askForPhone(asking, browser, stands);
   return { step: "approval", asked: browser.installId !== null };
 }
 
-async function askForPhone(asking: Asking, browser: Browser, phone: Phone | null, ownerHrId: string | null, reason: AskReason): Promise<void> {
+async function askForPhone(asking: Asking, browser: Browser, stands: Standing): Promise<void> {
   // A browser that keeps nothing has no number to approve; the screen says to open an ordinary window instead.
   if (!browser.installId) return;
+  const { phone, phones } = stands;
   const now = new Date();
   const at = now.toISOString();
+  const askedToday = (entry: Phone) => entry.lockAskedAt !== null && cairoBusinessDay(new Date(entry.lockAskedAt)) === cairoBusinessDay(now);
   // Asked and not answered yet, today: he has it.
-  if (phone && lockAskIsOpen(phone) && cairoBusinessDay(new Date(phone.lockAskedAt!)) === cairoBusinessDay(now)) return;
+  if (phone && lockAskIsOpen(phone) && askedToday(phone)) return;
   const supabase = getSupabaseAdmin();
   const { error } = phone
     ? await supabase.from("phoenix_crm_account_phones").update({ lock_asked_at: at, last_at: at, updated_at: at }).eq("id", phone.id)
@@ -247,10 +242,12 @@ async function askForPhone(asking: Asking, browser: Browser, phone: Phone | null
         { onConflict: "hr_id,install_id" },
       );
   throwIfError(error);
-  await afterResponse("phoenix-crm lock: a phone asks to open it", () => tellAdministrator(asking, browser, ownerHrId, reason, now));
+  if (phones.filter(askedToday).length >= PHONES_TOLD_A_DAY) return;
+  await afterResponse("phoenix-crm lock: a phone asks to open it", () => tellAdministrator(asking, browser, stands, now));
 }
 
-async function tellAdministrator(asking: Asking, browser: Browser, ownerHrId: string | null, reason: AskReason, now: Date): Promise<void> {
+async function tellAdministrator(asking: Asking, browser: Browser, stands: Standing, now: Date): Promise<void> {
+  const { ownerHrId } = stands;
   const [admins, names] = await Promise.all([
     resolveHrIdsForRole("Super Admin", "Phoenix CRM — a phone asks to open it"),
     loadPeopleNames([asking.hrId, ...(ownerHrId ? [ownerHrId] : [])]),
@@ -270,7 +267,7 @@ async function tellAdministrator(asking: Asking, browser: Browser, ownerHrId: st
         `Who: ${person}${seat ? `, ${territoryName(seat)}` : ""}`,
         `Phone: ${phoneNamed(browser)}`,
         `When: ${cairoDateTime12h(now.toISOString())}, Cairo`,
-        `Why: ${lockAskInWords(reason, ownerHrId ? nameOf(names, ownerHrId, "") : "")}`,
+        `Why: ${lockAskInWords(stands, browser.installId, ownerHrId ? nameOf(names, ownerHrId, "") : "")}`,
         "Answer on Suspicious: their phone, not theirs, or let them in without a fingerprint.",
       ].join("\n"),
       metadata: { aboutHrId: personKey(asking.hrId), idempotencyKey: `phoenix_crm:crm_lock_asked:${asking.hrId}:${browser.installId}:${cairoBusinessDay(now)}` },
@@ -283,9 +280,11 @@ async function tellAdministrator(asking: Asking, browser: Browser, ownerHrId: st
   );
 }
 
-export function lockAskInWords(reason: AskReason, ownerName: string): string {
+/** 🔴 It says so when the key is on ANOTHER phone, and which: letting them in without one would take the lock off them. */
+function lockAskInWords({ key, step }: Pick<Standing, "key" | "step">, installId: string | null, ownerName: string): string {
   if (ownerName) return `It is the phone ${ownerName} uses for their own visits.`;
-  return reason === "cannot" ? "They pressed “It does not open on this phone”." : "It is not the phone their fingerprint is on.";
+  if (key && key.installId !== installId) return `Their fingerprint is on another phone: ${phoneNamed(key)}.`;
+  return step === "approval" ? "Phoenix does not know this phone as theirs." : "They pressed “It does not open on this phone”.";
 }
 
 // ── His answer ───────────────────────────────────────────────────────────────────────────────────────────────────────

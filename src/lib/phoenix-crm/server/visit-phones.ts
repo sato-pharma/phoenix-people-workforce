@@ -16,6 +16,7 @@
  * Account and measurements: docs/phoenix-crm-visit-phones.md.
  */
 
+import { revokeAppSession } from "@/lib/auth/app-sessions";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { notFoundError, validationError } from "@/lib/http/api-errors";
 import { phoenixCrmChannels } from "@/lib/notifications/phoenix-crm-channel-guard";
@@ -347,10 +348,12 @@ export async function decideAccountPhone(viewer: PhoenixCrmViewer, raw: unknown)
   throwIfError(error);
   if (!data) throw notFoundError("This phone is no longer on the list. Reload the page.");
   if (status === "not_own") {
-    // The person's own key must not stand on a phone that is not theirs: cleared, its browser would carry a new number.
+    // The person's own key must not stand on a phone that is not theirs: cleared, its browser would carry a new number. And
+    // the sign-in that opened Phoenix CRM there ends now, or it could go on saving for the rest of the day.
     const { hr_id: hrId, install_id: installId } = data as { hr_id: string; install_id: string };
-    const revoked = await getSupabaseAdmin().from("phoenix_crm_lock_keys").update({ revoked_at: now, revoked_reason: "not_their_phone" }).eq("hr_id", hrId).eq("install_id", installId).is("revoked_at", null);
+    const revoked = await getSupabaseAdmin().from("phoenix_crm_lock_keys").update({ revoked_at: now, revoked_reason: "not_their_phone" }).eq("hr_id", hrId).eq("install_id", installId).is("revoked_at", null).select("opened_sid");
     throwIfError(revoked.error);
+    for (const row of (revoked.data ?? []) as Row[]) await revokeAppSession(text(row.opened_sid), "phoenix_crm_not_their_phone");
   }
   return { phoneId, status };
 }
