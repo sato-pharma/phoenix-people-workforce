@@ -153,10 +153,10 @@ export function runNeedsYouSeatDriftTests() {
     /^ {2}organogramSeatDrift,$/m,
     "an id with no adapter renders amber for ever — the adapter must be listed in the registry",
   );
-  const adapter = source.slice(
-    source.indexOf("const organogramSeatDrift: NeedsYouAdapter"),
-    registry > 0 ? registry : source.length,
-  );
+  // Its own body only: a source declared below it may be heavy, and that says nothing about this one.
+  const adapterAt = source.indexOf("const organogramSeatDrift: NeedsYouAdapter");
+  assert.ok(adapterAt > 0, "the adapter must exist in sources.ts");
+  const adapter = /^[\s\S]*?\r?\n\};/.exec(source.slice(adapterAt))?.[0] ?? "";
   assert.ok(adapter.length > 0, "the adapter must exist in sources.ts");
   assert.match(
     adapter,

@@ -604,7 +604,8 @@ function boardTests(): void {
   assert.deepEqual(hireHandoffItems([], now, HIRE_HANDOFF_MAX_ATTEMPTS), [], "a clean ledger is a true zero");
 
   const sources = flat("src/lib/needs-you/sources.ts");
-  const adapter = sources.slice(sources.indexOf('id: "hire-handoff-gaps"'), sources.indexOf("const vendorGithub"));
+  // Up to the next source: one declared below it may be heavy, and that says nothing about this one.
+  const [adapter = ""] = sources.slice(sources.indexOf('id: "hire-handoff-gaps"')).split(/const \w+: NeedsYouAdapter/);
   assert.match(adapter, /await assertPermission\(access, "employees", "create"\);/, "gated on the right that makes a hire");
   assert.ok(!/cost:/.test(adapter), "the light lane — no `cost`");
   assert.ok(!/retryHireHandoff|provisionNewHireAccess|\.insert\(|\.update\(/.test(adapter), "RED the board never acts");

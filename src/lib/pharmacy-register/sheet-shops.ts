@@ -93,7 +93,8 @@ export type SheetWorld = {
   wordUses: (sound: string) => number;
 };
 
-function named(words: readonly string[]): NamedShop {
+/** Words as the name rules compare them. A branch's own number is set by whoever read one. */
+export function named(words: readonly string[]): NamedShop {
   const sounds = words.map(soundOf);
   return { words, key: words.join(""), sound: soundOf(sounds.join("")), sortedSound: [...sounds].sort().join("|"), numbers: [] };
 }

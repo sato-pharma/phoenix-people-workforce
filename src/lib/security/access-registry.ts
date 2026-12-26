@@ -1804,6 +1804,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/marketing-requests/finance-hold", permission: null, guard: "domain-helper", csrfRequired: true }),
   // Accepting a pharmacy code the sales master now matches (REC-077): Super Admin only.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["PATCH"], pattern: "/api/marketing-requests/pharmacy-code-recheck", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // Correcting a typed pharmacy code no list holds to the pharmacy Phoenix suggests: Super Admin only.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["PATCH"], pattern: "/api/marketing-requests/pharmacy-code-suggestions", permission: null, guard: "domain-helper", csrfRequired: true }),
   // The ROI tracker: a read-only report scoped inside getMarketingRoiTracker; POST only carries the filter
   // body. Same shape as /api/marketing-requests/roi-tracking.
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["POST"], pattern: "/api/marketing-requests/roi-tracker", permission: null, guard: "domain-helper", csrfExemptReason: "Read-only ROI tracker report; uses POST only to carry a filter body, persists nothing." }),

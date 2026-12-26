@@ -3493,6 +3493,7 @@ import { runMarketingVendorAndCustomerMergeTests } from "./marketing-vendor-and-
 import { runWhatsappHandsetClockTests } from "./whatsapp-handset-clock.test.ts";
 import { runMarketingPharmacyCodeSyncJobTests } from "./marketing-pharmacy-code-sync-job.test.ts";
 import { runMarketingPharmacyCodeRecheckTests } from "./marketing-pharmacy-code-recheck.test.ts";
+import { runMarketingCodeSuggestionTests } from "./marketing-code-suggestions.test.ts";
 import { runExpensePayslipReconciliationTests } from "./expense-payslip-reconciliation.test.ts";
 import { runRecruitmentJobPostWebsiteTests } from "./recruitment-job-post-website.test.ts";
 import { runJobPostAdvertTests } from "./recruitment-job-post-adverts.test.ts";
@@ -14162,6 +14163,7 @@ await runTest("the checks on GitHub (3 Nov 2026): every scheduled workflow is wa
 await runTest("the HR handset's 14-day clock (3 Nov 2026): the stages, him only, honest wording, and a lost echoes field is not a routing fault", runWhatsappHandsetClockTests);
 await runTest("the nightly pharmacy-code sync (3 Nov 2026): a new vendor starts hidden, both guards survive, and it refuses a mass retirement", runMarketingPharmacyCodeSyncJobTests);
 await runTest("the nightly pharmacy-code re-check (REC-077, 14 Nov 2026): untouched codes are pinned to the sales master, a code a person decided is only listed, and the preview writes nothing", runMarketingPharmacyCodeRecheckTests);
+await runTest("a typed pharmacy code no list holds (26 Dec 2026): Phoenix suggests the pharmacy, and only the Super Admin's press corrects it, in Marketing and in Direct Orders", runMarketingCodeSuggestionTests);
 await runTest("approved expenses against the payslips (3 Nov 2026): four findings, held is not unpaid, carried is an inference, and the check reads three salary columns and writes nothing", runExpensePayslipReconciliationTests);
 await runTest("the Publish press reaches the careers page one card at a time", runRecruitmentJobPostWebsiteTests);
 await runTest("a QR code on each job post (24 Dec 2026): the code on the picture is the one in the message, on the CV and in the list", runJobPostAdvertTests);
