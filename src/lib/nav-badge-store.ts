@@ -142,6 +142,41 @@ function hasBatchedChannels(): boolean {
   return false;
 }
 
+/** The page behind each count: the row of this person's own menu that carries it. */
+const pageBySrc = new Map<string, string>();
+
+/**
+ * Called by each menu with the rows this person really has, already filtered by role, so a notification
+ * can only ever open a page that is on his own menu. Two rows can share a count; the first in the menu's
+ * own order wins ("Other Approvals", not the People Management hub that repeats its number).
+ */
+export function rememberNavBadgePages(rows: Iterable<{ href: string; src: string | null }>): void {
+  pageBySrc.clear();
+  for (const { href, src } of rows) {
+    if (src && !pageBySrc.has(src)) pageBySrc.set(src, href);
+  }
+}
+
+/** Tell the desktop that a queue grew. Pressing the notice opens that queue (owner, 26 Dec 2026). */
+function announceNewItems(src: string): void {
+  try {
+    const notification = new Notification("Action Center", {
+      body: "New items are awaiting your approval.",
+      icon: systemAssets.notificationIcon,
+    });
+    notification.onclick = () => {
+      notification.close();
+      window.focus();
+      const page = pageBySrc.get(src);
+      // A full page load on purpose: a page holding unsaved work still asks before it is left.
+      if (page) window.location.assign(page);
+    };
+  } catch {
+    // Chrome on Android refuses a page's own notification and throws (it shows only the push). Unheld,
+    // the throw stopped the new count from reaching the menu, silently.
+  }
+}
+
 /**
  * Apply a freshly fetched count to one channel: notification-on-increase, cache
  * update, and listener broadcast. Identical semantics to the original inline
@@ -160,10 +195,7 @@ function applyCount(src: string, newCount: number, overdue: boolean, unavailable
     if (Notification.permission === "default") {
       void Notification.requestPermission();
     } else if (Notification.permission === "granted") {
-      new Notification("Action Center", {
-        body: "New items are awaiting your approval.",
-        icon: systemAssets.notificationIcon,
-      });
+      announceNewItems(src);
     }
   }
   // An unreadable count is not a number to compare the next one against: a dead read followed by a
@@ -318,6 +350,7 @@ export function _resetNavBadgeChannels(): void {
     }
   });
   channels.clear();
+  pageBySrc.clear();
   batch.unsubscribe = null;
   _resetSessionPulse();
 }
