@@ -114,6 +114,7 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/contracts", key: "contracts", label: "Contract Renewal" },
   { prefix: "/resignations", key: "resignations", label: "Resignations" },
   { prefix: "/retention", key: "retention", label: "Retention Register" },
+  { prefix: "/retention/leaving", key: "when_people_leave", label: "When People Leave" },
   { prefix: "/reports/vacancies", key: "vacancies_report", label: "Vacancies Report" },
   { prefix: "/vacancies", key: "vacancies_report", label: "Vacancies Report" },
   { prefix: "/milestones", key: "milestones", label: "Milestones" },

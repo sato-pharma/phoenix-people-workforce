@@ -2206,16 +2206,19 @@ const HAND_MODULES = [
   // resignation file loads the PAIR and nothing that used to arrive stops arriving.
   {
     id: "resignations",
-    title: "Resignations — completing an exit and the seat it frees",
-    scope: "The resignation workflow's own mechanics: the order Complete runs in and what a failed step leaves, the date a resigner's seat falls vacant, and the clearance checklist a resignation no longer opens.",
+    title: "Resignations — completing an exit, the seat it frees, and the When People Leave page",
+    scope: "The resignation workflow's own mechanics: the order Complete runs in and what a failed step leaves, the date a resigner's seat falls vacant, and the clearance checklist a resignation no longer opens. And who counts as a leaver on When People Leave (/retention/leaving).",
     globs: [
       "src/lib/resignations/**",
       "src/components/resignations/**",
       "app/**/resignations/**",
-      "tests/*resignation*",
+      "src/lib/retention/leaving*",
+      "src/components/retention/leaving*",
+      "app/**/retention/leaving/**",
+      "tests/{*resignation*,when-people-leave*}",
       "supabase/migrations/*resignation*",
     ],
-    keywords: ["complete the resignation", "resignation completed", "resignation workflow", "complete resignation", "vacate the seat", "resign_occupant", "clearance checklist"],
+    keywords: ["when people leave", "turnover", "how many left", "how many people left", "complete the resignation", "resignation completed", "resignation workflow", "complete resignation", "vacate the seat", "resign_occupant", "clearance checklist"],
     tables: ["employee_resignations"],
   },
   // Trusted timestamps (owner, 14 Dec 2026, "Trusted timestamps (FreeTSA, DigiCert)"): an outside RFC 3161

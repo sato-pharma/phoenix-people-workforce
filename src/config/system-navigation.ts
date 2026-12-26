@@ -4537,6 +4537,14 @@ export const peopleManagementPageItems: readonly AdminToolsPageItem[] = [
     permissions: [{ resource: "retention" }],
   },
   {
+    // Owner, 26 Dec 2026. The register's own permission: it names who left each manager.
+    href: "/retention/leaving",
+    icon: Hourglass,
+    label: "When People Leave",
+    description: "How long people stay before they go, by line and by manager.",
+    permissions: [{ resource: "retention" }],
+  },
+  {
     href: "/admin/weekly-plans",
     icon: CalendarDays,
     label: "Weekly / Monthly Plans",
@@ -5660,6 +5668,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/contracts",
           "/resignations",
           "/retention",
+          "/retention/leaving",
           "/mailbox-offboarding",
           "/new-hire-mailboxes",
           "/devices",
