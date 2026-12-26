@@ -187,3 +187,6 @@ visits-by-day count. Asked about the double visits that name a manager, he chose
 figure loses them too. The visit itself stays where it is: attendance,
 deductions, trip evidence and pay read what they read before. The table was created empty. His word that night: the visits go on it
 once the change is live, and out of Phoenix Ranks too. Deleting a row puts the visit back. Rule: `.claude/rules/crm-kpis.md`.
+
+Later that day he said it again for the 73 found by the audit (AI-0029 57, B-139 10, B-136 4, B-108 2): the same point back on
+another day, one point that never moved at about 100 m, or an error of exactly 1 m in a long number. The list then held 1,173.

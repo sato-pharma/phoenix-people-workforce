@@ -67,7 +67,7 @@ export async function loadSuspiciousHistory(viewer: PhoenixCrmViewer, openPerson
   if (ruledOut.length === 0) return { people: [], open: null };
   const reasons = new Map(ruledOut.map((row) => [String(row.visit_id), reasonInWords(String(row.reason ?? ""))]));
 
-  const visits = await selectByIds("phoenix_crm_visits", "id, seat_id, list_type, customer_id, captured_at, rep_hr_id, manager_hr_id, entered_by_hr_id, lat, lon, accuracy_meters", "id", [...reasons.keys()], (query) => query.eq("is_test", false));
+  const visits = await selectByIds("phoenix_crm_visits", "id, seat_id, list_type, customer_id, captured_at, rep_hr_id, manager_hr_id, entered_by_hr_id, lat, lon, accuracy_meters", "id", [...reasons.keys()], (query) => query.eq("is_test", false).is("imported_from_ireports360_at", null));
   visits.sort((left, right) => Date.parse(String(right.captured_at)) - Date.parse(String(left.captured_at)));
 
   const byPerson = new Map<string, Row[]>();
