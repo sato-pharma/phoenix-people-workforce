@@ -15,6 +15,7 @@ import type { PlaceCheckNotesMode } from "@/components/phoenix-crm/place-check-n
 import { CustomerListTypeSwitch } from "@/components/phoenix-crm/customer-list-type-switch";
 import { CustomerNameEdit } from "@/components/phoenix-crm/place-check-name-edit";
 import { CrmPill } from "@/components/phoenix-crm/ui";
+import { timetableVerdictText } from "@/lib/phoenix-crm/approved-place-words";
 import { decisionStamp } from "@/lib/phoenix-crm/decision-stamp";
 import type { ValidatedPlaceRow } from "@/lib/phoenix-crm/view-types";
 
@@ -148,7 +149,7 @@ function Place({ row }: { row: PlaceEvidence }) {
           <>
             {row.schedule ? (
               <CrmPill tone={row.schedule.verdict === "match" ? "good" : row.schedule.verdict === "unjudged" ? "neutral" : "warn"}>
-                {SCHEDULE_TEXT[row.schedule.verdict]}
+                {timetableVerdictText(row.schedule, SCHEDULE_TEXT)}
               </CrmPill>
             ) : (
               <p className="text-xs text-slate-500">The timetable has not been read yet.</p>

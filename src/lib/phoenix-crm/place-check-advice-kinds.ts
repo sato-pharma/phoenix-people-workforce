@@ -85,6 +85,7 @@ const ADVICE_KIND_LABEL = {
   timetable_other_name: "Name not found on the timetable",
   timetable_other_photo: "Named on another photo of the building's timetable",
   timetable_on_screen: "Timetable on a screen",
+  timetable_handwritten: "Timetable written by hand",
   timetable_not_found: "No timetable found, no reason kept",
   timetable_missing: "Not a timetable",
   timetable_part_read: "Part of the timetable read",

@@ -292,7 +292,10 @@ export function runPortalRepNavigationSpeedTests(): void {
     // The premise: the question put to the model names nobody, so one reading serves every doctor.
     const board = functionBody(check, "export async function readScheduleBoard(");
     assert.doesNotMatch(board, /customerName/, "the board's reading never depends on whose name is held against it");
-    assert.ok(board.includes("downloadVenueTimetablePhoto({"), "and it still reads a reused board through the venue door");
+    assert.ok(board.includes("readBoardPhoto(input)"), "one photograph, one read");
+    const photo = functionBody(check, "async function readBoardPhoto(");
+    assert.doesNotMatch(photo, /customerName/, "nor does the photograph's own read");
+    assert.ok(photo.includes("downloadVenueTimetablePhoto({"), "and it still reads a reused board through the venue door");
     assert.match(
       functionBody(check, "export async function readPlaceSchedule("),
       /return judgeScheduleBoard\(await readScheduleBoard\(input\), input\.customerName\);/,
