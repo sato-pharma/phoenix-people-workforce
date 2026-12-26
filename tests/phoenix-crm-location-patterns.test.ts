@@ -154,7 +154,7 @@ function runWords(): void {
   assert.match(said(HELD), /^4 times the phone/);
   assert.match(said(STYLES), /^54 visits carry .*, and 4 from the same phone carry an ordinary one\./);
   assert.match(said(SHARED), /borrowed phone/, "the honest explanation stands beside the count");
-  assert.match(said(LONG), /^3 visits carry .* more than seven decimals.*ask to see the phone first\.$/);
+  assert.match(said(LONG), /^3 visits carry .* more decimals than Android writes.*ask to see the phone first\.$/);
   assert.match(said({ ...LONG, saves: 1 }), /^1 visit carries /);
   assert.match(said(STILL), /^2 visits were saved from a phone that gave one single point in up to 46 readings/);
   for (const row of [HOME, HELD, STYLES, SHARED, LONG, STILL]) assert.doesNotMatch(said(row, "Test Colleague"), /\b(lied|cheat|fraud|guilty|faked)\b/i, "it speaks about the phone, never about the person");
@@ -213,6 +213,7 @@ async function runSaves(): Promise<void> {
   assert.match(finder, /'visit'::text as kind from v where v\.a < 100 and not v\.read_earlier/);
   // A visit HR already left out of the figures is settled: it is never news a second time.
   assert.equal((finder.match(/and not v\.left_out/g) ?? []).length, 2);
+  assert.equal((finder.match(/public\.phoenix_crm_is_fine_error\(\(c\.reading_marks->>'accuracy'\)::double precision\)/g) ?? []).length, 3, "a made-up error counts beside a made-up place in both counts at the door and in the pattern");
   assert.match(stripComments(readFileSync("src/lib/phoenix-crm/server/fake-location.ts", "utf8")), /networkAddress && \(capture\.queuedSeconds \?\? 0\) <= 120 \? isOwnHomeLine\(/);
 }
 

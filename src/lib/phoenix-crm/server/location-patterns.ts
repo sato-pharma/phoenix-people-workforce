@@ -3,7 +3,7 @@
  *
  * Owner, 26 Dec 2026: *"enhance detecting"*. One position gives an app away only when the app writes something no phone
  * writes (fake-location-rules.ts). An app that moves its point a little, or a computer driving the phone, writes nothing of
- * the kind, and six things over several saves still see it. They are found by one database function,
+ * the kind, and seven things over several saves still see it. They are found by one database function,
  * `phoenix_crm_find_location_patterns`, asked for one person after each of their saves.
  *
  * 🔴 EVIDENCE, NEVER A REFUSAL. Each was measured on every visit since 1 October 2026 and names nobody honest there, yet a
@@ -90,7 +90,7 @@ export function patternInWords(found: Pick<Found, "pattern" | "saves" | "detail"
     case "one_phone_two_people":
       return `${times("visit was", "visits were")} saved from the phone ${other || "another person"} uses for their own. It can be a borrowed phone, so it is a question to ask first.`;
     case "long_points":
-      return `${times("visit carries", "visits carry")} a position with more than seven decimals, sent from Chrome on an Android phone. Android's own location service writes seven, and an app that makes up a position writes more. A phone without Google's services can do it honestly, so ask to see the phone first.`;
+      return `${times("visit carries", "visits carry")} a position or an error with more decimals than Android writes, sent from Chrome on an Android phone. Android's own location service gives a place seven decimals and an error three, and an app that makes up a position writes more. A phone without Google's services can do it honestly, so ask to see the phone first.`;
     case "still_readings": {
       const readings = numberOrNull(found.detail.readings);
       return `${times("visit was", "visits were")} saved from a phone that gave one single point${readings === null ? " in every reading" : ` in up to ${readings} readings`}, one after another. A real phone moves a little with every reading, even on a desk. Nothing else about these saves names an app, so it is a question to ask first.`;

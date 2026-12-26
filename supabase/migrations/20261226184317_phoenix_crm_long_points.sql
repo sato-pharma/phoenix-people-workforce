@@ -1,8 +1,8 @@
 -- phoenix_crm_long_points
 --
 -- WHAT THIS CHANGES:
---   1. Two small helpers, phoenix_crm_is_long_point and phoenix_crm_is_android_chrome: more than seven decimals, and Chrome
---      on an Android phone.
+--   1. Three small helpers, phoenix_crm_is_long_point, phoenix_crm_is_fine_error and phoenix_crm_is_android_chrome: a place with
+--      more than seven decimals, an error with more than three, and Chrome on an Android phone.
 --   2. phoenix_crm_long_point_facts, read-only: how many ordinary positions one phone has saved, and how many other people's
 --      phones sent a long one in the last three days. The door asks it only when a long position arrives.
 --   3. phoenix_crm_find_location_patterns learns two patterns, long_points and still_readings. The four it had are unchanged.
@@ -11,16 +11,18 @@
 --
 -- WHY (owner, 26 December 2026: "find any other app we didn't yet try ... until all your gaps regarding this matter is closed"):
 --   An app that shakes its point writes figures like a phone's, and nothing refused it. What it cannot copy is the length of
---   the number: Android's own location service gives Chrome seven decimals, and an app's position arrives with fourteen or
---   more. Of 22,568 visits logged from Chrome on Android since 12 October, by 75 people, 1,205 carry a long number, and all of
+--   the number: Android's own location service gives Chrome seven decimals, and a made-up position nearly always arrives with
+--   fourteen or more. Of 22,568 visits logged from Chrome on Android since 12 October, by 75 people, 1,205 carry a long number, and all of
 --   them are from nine people already caught. A phone whose own location service is missing can write long numbers honestly, so
 --   the door refuses only a phone that has itself saved ordinary ones before; the rest is told to HR as a pattern.
+--   The error says the same: Android gives it three decimals. Of 401 such visits that carry what the phone said, 396 keep to it and
+--   five do not, all five made up, three of them with a place that was searched for and so has only seven decimals.
 --
 -- ROLLBACK:
 --   run the function in 20261226144639_phoenix_crm_location_patterns_held_saves.sql again;
 --   delete from public.phoenix_crm_location_patterns where pattern in ('long_points', 'still_readings');
 --   alter table public.phoenix_crm_location_patterns drop constraint phoenix_crm_location_patterns_pattern_check;
---   then add it back with the four names, and drop the three new functions.
+--   then add it back with the four names, and drop the four new functions.
 --   Production has NO point-in-time recovery: 7 daily backups are the whole recovery story. This writes no rows.
 
 begin;
@@ -40,6 +42,17 @@ security definer
 set search_path to 'public'
 as $$
   select coalesce(greatest(abs(p_lat - round(p_lat::numeric, 7)::double precision), abs(p_lon - round(p_lon::numeric, 7)::double precision)) > 1e-10, false)
+$$;
+
+-- 13.038 m is kept by the phone as a 32-bit figure and handed over as 13.038000106811523, so the margin is twice that slip.
+create or replace function public.phoenix_crm_is_fine_error(p_error double precision)
+returns boolean
+language sql
+immutable
+security definer
+set search_path to 'public'
+as $$
+  select coalesce(abs(p_error - round(p_error::numeric, 3)::double precision) > p_error * 1.2e-7, false)
 $$;
 
 -- "X11; Linux" is a phone asking for the desktop page. Huawei's phones have no Google service and write long numbers honestly.
@@ -68,7 +81,8 @@ with other_saves as (
     and x.captured_at >= p_at - interval '3 days' and x.captured_at < p_at
     and not x.is_test and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null
     and x.accuracy_meters < 1000
-    and public.phoenix_crm_is_long_point(x.lat, x.lon) and public.phoenix_crm_is_android_chrome(c.user_agent)
+    and (public.phoenix_crm_is_long_point(x.lat, x.lon) or public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision))
+    and public.phoenix_crm_is_android_chrome(c.user_agent)
     and not exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id)
   union
   -- Refused for this and for nothing else. One an app's own figures gave away says nothing about anybody's phone.
@@ -83,12 +97,13 @@ select
    join public.phoenix_crm_visits x on x.id = c.visit_id
    where c.device_install_id = p_install and not c.is_test and x.lat is not null and x.accuracy_meters < 1000
      and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null
-     and public.phoenix_crm_is_android_chrome(c.user_agent) and not public.phoenix_crm_is_long_point(x.lat, x.lon)),
+     and public.phoenix_crm_is_android_chrome(c.user_agent) and not public.phoenix_crm_is_long_point(x.lat, x.lon)
+     and not public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision)),
   (select count(*)::integer from other_saves o where o.p <> upper(p_hr_id))
 $$;
 
 comment on function public.phoenix_crm_long_point_facts(text, text, timestamptz) is
-  'How many ordinary seven-decimal positions this phone has saved, and how many other people sent a longer one from Chrome on Android in the last three days. Reads only.';
+  'How many ordinary positions this phone has saved, and how many other people sent one written more finely than Android does, from Chrome on Android, in the last three days. Reads only.';
 
 create or replace function public.phoenix_crm_find_location_patterns(
   p_hr_id text default null,
@@ -117,7 +132,7 @@ with v as materialized (
     -- Kept on the phone without signal, or read a while before the press: it arrives from wherever the phone is by then.
     coalesce(c.queued_seconds, 0) > 120 or coalesce(c.fix_age_seconds, 0) > 120 as read_earlier,
     greatest(length(split_part(x.lat::text, '.', 2)), length(split_part(x.lon::text, '.', 2))) > 8 as long_number,
-    public.phoenix_crm_is_long_point(x.lat, x.lon) as finer, c.reading_marks as marks,
+    public.phoenix_crm_is_long_point(x.lat, x.lon) or public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision) as finer, c.reading_marks as marks,
     exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id) as left_out
   from public.phoenix_crm_visits x
   left join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
@@ -265,6 +280,8 @@ $$;
 
 revoke execute on function public.phoenix_crm_is_long_point(double precision, double precision) from public, anon, authenticated;
 grant execute on function public.phoenix_crm_is_long_point(double precision, double precision) to service_role;
+revoke execute on function public.phoenix_crm_is_fine_error(double precision) from public, anon, authenticated;
+grant execute on function public.phoenix_crm_is_fine_error(double precision) to service_role;
 revoke execute on function public.phoenix_crm_is_android_chrome(text) from public, anon, authenticated;
 grant execute on function public.phoenix_crm_is_android_chrome(text) to service_role;
 revoke execute on function public.phoenix_crm_long_point_facts(text, text, timestamptz) from public, anon, authenticated;

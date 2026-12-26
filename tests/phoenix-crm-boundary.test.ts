@@ -1325,7 +1325,7 @@ const LATER_MIGRATIONS = [
   // one, phoenix_crm_is_home_line. Neither writes a row or replaces anything save_visit depends on.
   "supabase/migrations/20261226143145_phoenix_crm_location_patterns.sql",
   "supabase/migrations/20261226144639_phoenix_crm_location_patterns_held_saves.sql",
-  // The length of a phone's own number (owner, 26 Dec 2026): three NEW read-only functions, two more names in that table's
+  // The length of a phone's own number (owner, 26 Dec 2026): three NEW read-only functions, three more names in that table's
   // CHECK, and the last replacer of phoenix_crm_find_location_patterns. It writes no row and touches nothing save_visit reads.
   "supabase/migrations/20261226184317_phoenix_crm_long_points.sql",
 ];
