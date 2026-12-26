@@ -182,7 +182,7 @@ export function runPhoenixCrmDmRecordsHisDayTests(): void {
     assert.ok(tab.includes("view.canSetDayActivity || view.canSetOwnDayActivity"), "the start screen unlocks the tiles for him");
     // A regional manager enters no visit, so the way in is a button of its own and the visit form is never asked for.
     assert.ok(tab.includes("const dayOnly = view != null && !view.canAdd && view.canSetOwnDayActivity;"), "the day screen knows a reader who only records his own day");
-    assert.ok(tab.includes("isToday && (view?.canAdd || dayOnly) ? ("), "and offers him the button");
+    assert.ok(tab.includes("isToday && (phoneOnly ? recordsDay : view?.canAdd || dayOnly) ? ("), "and offers him the button");
     assert.ok(tab.includes("(step !== null && !dayOnly) ||"), "without reading the visit form, which refuses him");
     assert.ok(source("src/components/phoenix-crm/visit-start.tsx").includes("{visitsOpen ? ("), "and shows no visit to log");
     for (const route of ["day-activities", "day-activities/companions", "day-interviews", "day-interviews/remove"]) {

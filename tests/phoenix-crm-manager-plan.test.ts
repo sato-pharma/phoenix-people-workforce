@@ -1404,7 +1404,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(capSource, /unplannedFitsNow: dmSingleVisitCapError\(used, singleVisitHalfKey\(input\.date, halfNow\(\)\), "visit", approvedDates\) === null/, "whether an unplanned visit fits now is the log's own test");
   const singleVisitsScreen = source("src/components/phoenix-crm/manager-single-visits.tsx");
   assert.match(singleVisitsScreen, /dmSingleVisitLimitLine\(view\.singleVisitLimit\.used, view\.singleVisitLimit\.approvedDays\)/, "My single visits shows the count before he finds a customer");
-  assert.match(singleVisitsScreen, /logging \? null : view\.singleVisitLimit\?\.unplannedFitsNow === false \? \(/, "a full week offers no unplanned log to be refused after the form");
+  assert.match(singleVisitsScreen, /logging \|\| phoneOnly \? null : view\.singleVisitLimit\?\.unplannedFitsNow === false \? \(/, "a full week offers no unplanned log to be refused after the form");
   assert.match(singleVisitsScreen, /<CrmNote tone="warn">\s*Log an unplanned customer is closed for now/, "and says so where the button would be, so it never reads as a missing button (owner, 2026-10-20)");
 
   // ── A save whose answer was lost (production, 24 Oct 2026, Osama PD-0012) ───────────────────────

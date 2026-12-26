@@ -59,6 +59,7 @@ import { loadManagerSlotCustomers, loadManagerSlotRows, MANAGER_PLAN_COLUMNS, ma
 import { lineProductsByFamily } from "@/lib/phoenix-crm/server/products";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { loadManagerVisitCompanionIds } from "@/lib/phoenix-crm/server/visit-companions";
+import { assertLoggedFromPhoneOrTablet } from "@/lib/phoenix-crm/server/visit-device";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -506,6 +507,7 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
   const writer = assertManagerPlanWriter(viewer);
   const body = record(raw);
   const isTest = testModeFor(viewer, body.test);
+  await assertLoggedFromPhoneOrTablet(viewer, body);
   const clientRef = typeof body.clientRef === "string" ? body.clientRef.trim() : "";
   if (clientRef.length < 8 || clientRef.length > 100) throw validationError("This visit could not be read. Reload the page.");
   const customerId = textOrNull(body.customerId);

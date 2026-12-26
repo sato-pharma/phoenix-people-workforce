@@ -369,7 +369,7 @@ async function runViewerAndGates(): Promise<void> {
     return { page: seen[0], viewer: viewers[0]! };
   };
   const on = await lockOn({}, session());
-  assert.deepEqual([on.page, on.viewer.crmLock], [{ openUntil: null }, { sid: null, openedAt: null }], "🔴 a sign-in that never opened it reads the lock, not the page");
+  assert.deepEqual([on.page, on.viewer.crmLock], [{ openUntil: null }, { sid: null, openedAt: null, onComputer: false }], "🔴 a sign-in that never opened it reads the lock, not the page");
   for (const [what, settings, access] of [
     ["the switch is off", { lock_mode: "off" }, session()],
     ["it is on for somebody else", { lock_mode: "named", lock_named_hr_ids: [OTHER] }, session()],

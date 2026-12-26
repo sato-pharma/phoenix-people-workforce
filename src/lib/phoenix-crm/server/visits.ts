@@ -64,6 +64,7 @@ import {
   type VisitDraft,
 } from "@/lib/phoenix-crm/entry-rules";
 import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
+import { assertLoggedFromPhoneOrTablet } from "@/lib/phoenix-crm/server/visit-device";
 import { checkVisitLocation } from "@/lib/phoenix-crm/geo";
 import { customerKindMissing } from "@/lib/phoenix-crm/speciality-list";
 import { FAR_VISIT_REJECTED_NOTE, farRefusalLineFor } from "@/lib/phoenix-crm/far-visit-safeguards";
@@ -1761,6 +1762,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   const visitId = String(body.id).toLowerCase();
   const { seat, isTest, enteredAs } = territoryForVisit(viewer, body.seatId, readTestFlag(body.test));
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so visits cannot be saved.");
+  await assertLoggedFromPhoneOrTablet(viewer, body);
   // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VISIT (owner, 13 Dec 2026 — test-persona-rules.ts): its rough reading
   // saves as measured, and the far, third-visit and full-name refusals below are not asked of it.
   const checksWaived = entryChecksWaived(viewer);
