@@ -340,6 +340,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
  * `Not in sidebar — <reason>` with source `none`: the honest answer, never a guessed module.
  */
 export const API_NO_UI: Readonly<Record<string, string>> = {
+  "/api/christmas-card": "The person's own Christmas card, opened from the top bar and the account menu of every page until 10 January 2027",
   "/api/cron": "Scheduled job",
   "/api/telegram/mini-app": "The Telegram Mini App (/telegram-app), opened from the Phoenix bot inside Telegram, never from a Phoenix page",
   "/api/webhooks": "Webhook from an outside service",

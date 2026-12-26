@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
+import { ChristmasCardHost } from "@/components/christmas-card/christmas-card-host";
 import type { Season } from "@/lib/theme/season";
 
 /**
@@ -53,6 +54,7 @@ export function SeasonProvider({ children, endsAt, season }: { children: ReactNo
   return (
     <SeasonContext.Provider value={worn}>
       {children}
+      {worn ? <ChristmasCardHost /> : null}
       {/* Keyed by the page: a phone's snow falls for a while and rests, and comes again with the next page. */}
       {worn ? (
         <div aria-hidden="true" className="phx-snow" data-no-print="" key={pathname}>

@@ -108,6 +108,7 @@ import { SessionSecurityGuard } from "@/components/auth/session-security-guard";
 import { OneSignalProvider } from "@/components/notifications/onesignal-provider";
 import { useVisitsCanBeHeld } from "@/components/phoenix-crm/visit-hold-signal";
 import { VisitOutboxRunner } from "@/components/phoenix-crm/visit-outbox-runner";
+import { ChristmasCardDoor } from "@/components/christmas-card/christmas-card-door";
 import { signOutAndLeave } from "@/lib/auth/sign-out-client";
 import { DisplayScaleControl } from "@/components/layout/display-scale-control";
 import { usePortalThemeScope } from "@/components/layout/theme-provider";
@@ -1856,6 +1857,7 @@ export function EmployeePortalTopNav({
                   <UserCog className="h-4 w-4" />
                   My Profile
                 </Link>
+                <ChristmasCardDoor className={userMenuLinkClass} onOpen={() => setUserMenuOpen(false)} role="menuitem" />
                 <Link className={userMenuLinkClass} href="/employee-portals/payslips" onClick={() => setUserMenuOpen(false)} role="menuitem">
                   <FileText className="h-4 w-4" />
                   Payslips

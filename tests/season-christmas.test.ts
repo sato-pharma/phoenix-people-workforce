@@ -57,7 +57,7 @@ function wholeColoursOnly() {
 /** A picture named and not there is a hole in the sign-in page: the phone's bird was one on the evening it was made. */
 function picturesAreThere() {
   const named = new Set<string>();
-  for (const path of ["src/styles/season-christmas.css", "src/components/auth/auth-poster.module.css", "src/components/auth/auth-poster.tsx", "src/lib/ui/living-phoenix-figures.ts", "src/lib/theme/season.ts"]) {
+  for (const path of ["src/styles/season-christmas.css", "src/components/auth/auth-poster.module.css", "src/components/auth/auth-poster.tsx", "src/lib/ui/living-phoenix-figures.ts", "src/lib/theme/season.ts", "src/lib/christmas-card/card.ts"]) {
     for (const [address] of read(path).matchAll(/\/brand\/season\/[\w-]+\.(?:webp|svg)/g)) named.add(address);
   }
   assert.ok(named.has(CHRISTMAS_MENU_LOGO) && named.size >= 15, `the pictures were found (${named.size})`);

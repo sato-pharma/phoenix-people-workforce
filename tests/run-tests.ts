@@ -3713,6 +3713,7 @@ import { runEmptyPictureTests } from "./empty-picture.test.ts";
 import { runLivingPhoenixTests } from "./living-phoenix.test.ts";
 import { runHallTorchesTests } from "./hall-torches.test.ts";
 import { runSeasonChristmasTests } from "./season-christmas.test.ts";
+import { runChristmasCardTests } from "./christmas-card.test.ts";
 import { runSeasonPhotosTests } from "./season-photos.test.ts";
 import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
 import { runWordsAreNeverCutTests } from "./words-are-never-cut.test.ts";
@@ -14423,6 +14424,7 @@ await runTest("the sign-in page's living phoenix, the hall's and the phone's: hi
 await runTest("the hall's two torches: their fire never jumps and the wall never flashes, it stands on its rim, the phoenix never hides it, it is only fire, and it stays still for less movement", runHallTorchesTests);
 await runTest("Phoenix in its Christmas dress: it ends by itself at the first moment of 10 January 2027 in Cairo, offers and shared pages never wear it, nothing of it stays without its attribute, every picture is there, and words stay as clear as they were", runSeasonChristmasTests);
 await runTest("everybody's photo in the season's clothes: the photo on file is never changed, a new photo is never shown in an old one's hat, only an address that asks is given a dressed picture, and out of the season there is none", runSeasonPhotosTests);
+await runTest("everybody's own Christmas card: it carries every picture and letter it needs, says a name and a title and no code, is cut round the hat, stands the phoenix in for whoever has no photo, and is only ever the signed-in person's own", runChristmasCardTests);
 await runTest("no desktop table cuts a heading inside a word on a laptop: every fixed column holds its longest word at the size both shells force", runTableHeadingsKeepWordsWholeTests);
 await runTest("🔒 the whole-words golden rule: a row of tiles is never narrower than its longest word on a phone, a tablet or a desk, no new row chooses its columns from the window, nothing breaks at any letter, and every dropdown draws its whole value", runWordsAreNeverCutTests);
 await runTest("the approvals tab: every approval's chart is drawn whole with no box over another, every chart is on a page, none is on a screen a medical rep opens in the CRM, and the hiring and payroll charts match the code that decides", runApprovalChartsTests);

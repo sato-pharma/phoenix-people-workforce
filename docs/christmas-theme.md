@@ -68,3 +68,21 @@ Pinned by `tests/season-christmas.test.ts` and `tests/living-phoenix.test.ts`.
   with it; a man gets the small white Douglas on his own mouth; a scarf stays the scarf it is; a plain studio wall becomes the
   winter evening and a real place keeps its place, with snow in it. Every picture was looked at by eye.
 - The pictures of the hat, the Douglas, the jumper, the evening and the snow are the owner's (177 to 187).
+
+## Everybody's own card
+
+"Make a button in the system … to export a Christmas card with their photos and New Year decoration and uniform and Sato logo and
+Phoenix logo … premium polish, .jpg and .pdf export" (26 Dec 2026).
+
+- **The thought:** his tree is full of gold balls, and one gold frame hangs among them. The person's photo is in it.
+- **Where it opens:** the tree in the admin top bar, "My Christmas card" in both account menus, and one line on the portal's home
+  until this browser has saved the card. All of them ask `useSeason()` or `seasonNow`, so they go on 10 January with the rest.
+- **It is only ever your own.** `GET /api/christmas-card?format=jpg|pdf` draws the card of the person signed in; nothing in the
+  address names anybody. It writes nothing, and after the season it answers 410.
+- **What is on it:** the photo in the hat and the jumper; a photo put up after Christmas has no such copy, so it is shown as it
+  is; with no photo the phoenix stands in the frame. A wide photo is cut round the hat (`hatFocus`). A long name is drawn smaller.
+- **The files:** a picture of 1800 by 2700, and one page of 10 by 15 cm, both from `src/lib/christmas-card/card.ts` through the one
+  Chromium helper. The scene, the gold 2027 and the bird are his own pictures, put together by `noel_card.py`,
+  `noel_card_2027.py` and `noel_card_bird.py` beside them. A new scene means a new `card-scene.webp` and a new `CARD_OPENING`.
+
+Pinned by `tests/christmas-card.test.ts`.
