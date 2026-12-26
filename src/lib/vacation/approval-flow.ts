@@ -542,3 +542,20 @@ export function sickLeaveTurnForViewer(input: {
   if (input.isHrActor && input.pendingSteps.some((step) => step.stepKey === "hr")) return "hr";
   return null;
 }
+
+/**
+ * Whether HR is told that a returned request was resubmitted: when it goes back to HR's own turn, and
+ * on SICK leave whenever HR's step is still to be decided, since HR decides beside the managers there
+ * and the status never reads `pending_hr` (26 Dec 2026, VAC-1046: HR returned a sick leave, it came
+ * back unchanged, and only the managers were on the notice). Changed dates reopen every step.
+ */
+export function resubmittedLeaveTellsHr(input: {
+  datesChanged: boolean;
+  nextStatus: VacationRequestStatus;
+  steps: Array<{ status: string; stepKey: VacationWorkflowStepKey }>;
+  vacationType: VacationType;
+}): boolean {
+  if (input.nextStatus === "pending_hr") return true;
+  if (isSequentialWorkflowType(input.vacationType)) return false;
+  return input.steps.some((step) => step.stepKey === "hr" && (input.datesChanged || step.status === "pending"));
+}
