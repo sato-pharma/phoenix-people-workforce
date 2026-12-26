@@ -373,7 +373,7 @@ $Protected = @(
   # Added 2026-09-01 with the RAM-pressure rule below. A "kill the largest offender" rule that
   # can reach a browser or an editor is a rule that eventually eats the owner's open tabs or
   # unsaved buffers. Everything the new rule targets is explicitly a dev server instead.
-  'chrome','msedge','firefox','brave','ChatGPT Classic','Notion','slack','Teams',
+  'chrome','msedge','firefox','brave','ChatGPT Classic','Notion','slack','Teams','WhatsApp','WhatsApp.Root',
   'Phoenix.Attendance.Agent','WindowsTerminal','OpenConsole','conhost'
 )
 
@@ -1316,7 +1316,7 @@ $ClaudeFirstEverySec = 15
 $ClaudeFamilyScanSec = 60     # the parent-chain scan is a CIM query - once a minute, not every poll
 $ClaudeFirstDemote = @(
   'msedgewebview2','firefox','brave','Notion*','slack','*Teams*',
-  'WhatsApp*','Telegram','Discord','Zoom','Spotify','OneDrive*','GoogleDriveFS','IDMan','FileJuggler*',
+  'Telegram','Discord','Zoom','Spotify','OneDrive*','GoogleDriveFS','IDMan','FileJuggler*',
   'Everything','ShareX','SnippingTool','WidgetBoard','SystemSettings','Dell.*'
 )
 # OWNER PRIORITY APPS (owner, 2026-12-21: "i neeed the claude code desktop app and chat gpt to be alsways fast and
@@ -1325,7 +1325,11 @@ $ClaudeFirstDemote = @(
 # Edge joined 2026-12-21 00:30 ("priotrize also edge so claude code desktop app and chat gpt and edge fast and
 # priotrized"). Only 'msedge' - msedgewebview2 is OTHER apps' web engine (Outlook, widgets) and stays demoted.
 # Chrome joined 2026-12-23 ("prioritize Google Chrome in RAM and memory") - never put it back on $ClaudeFirstDemote.
-$OwnerPriorityApps = @('ChatGPT*','msedge','chrome')
+# WhatsApp Desktop joined 2026-12-26 ("prioritize WhatsApp desktop app") - never put it back on $ClaudeFirstDemote.
+# Its chats are drawn by msedgewebview2 processes started by WhatsApp.Root, so those pids are collected by parent
+# chain in Get-ClaudeFamilyPids ($script:waWebPids); every other msedgewebview2 stays demoted.
+$OwnerPriorityApps = @('ChatGPT*','msedge','chrome','WhatsApp*')
+$script:waWebPids = @{}
 function Test-OwnerPriorityApp {
   param([string]$Name)
   foreach ($pat in $OwnerPriorityApps) { if ($Name -like $pat) { return $true } }
@@ -1366,6 +1370,19 @@ function Get-ClaudeFamilyPids {
   try {
     foreach ($w in (Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name -ErrorAction Stop)) { $all[[int]$w.ProcessId] = $w }
   } catch { return @{} }
+  $wa = @{}
+  foreach ($w in $all.Values) {
+    if ($w.Name -ne 'msedgewebview2.exe') { continue }
+    $cur = $w
+    for ($depth = 0; $depth -lt 4; $depth++) {
+      $par = $all[[int]$cur.ParentProcessId]
+      if (-not $par -or [int]$par.ProcessId -eq [int]$cur.ProcessId) { break }
+      if ($par.Name -like 'WhatsApp*') { $wa[[int]$w.ProcessId] = $true; break }
+      if ($par.Name -ne 'msedgewebview2.exe') { break }
+      $cur = $par
+    }
+  }
+  $script:waWebPids = $wa
   $fam = @{}
   foreach ($w in $all.Values) {
     if ($w.Name -eq 'claude.exe') { $fam[[int]$w.ProcessId] = $true; continue }
@@ -1410,7 +1427,7 @@ function Invoke-ClaudeFirst {
   foreach ($p in $Procs) {
     if ($p.Id -le 4 -or $p.Id -eq $PID) { continue }
     $live[$p.Id] = $true
-    $isClaude = $fam.ContainsKey($p.Id) -or (Test-OwnerPriorityApp -Name $p.ProcessName)   # ChatGPT too, 2026-12-21
+    $isClaude = $fam.ContainsKey($p.Id) -or (Test-OwnerPriorityApp -Name $p.ProcessName) -or $script:waWebPids.ContainsKey($p.Id)   # ChatGPT too, 2026-12-21; WhatsApp's web engine, 2026-12-26
     if (-not $isClaude -and -not (Test-ClaudeFirstDemotable -Name $p.ProcessName)) { continue }
     try {
       $h = $p.Handle
@@ -1452,7 +1469,7 @@ if ($env:PHX_CLAUDE_FIRST_LIVETEST) {
   }
   $r = Invoke-ClaudeFirst -Procs $procsNow
   Write-Output ("LIVETEST rule10 pass: raised {0} Claude, demoted {1} background, restored {2} (foreground app: '{3}')" -f $r[0], $r[1], $r[2], $script:cfForegroundName)
-  foreach ($g in ($procsNow | Where-Object { $before.ContainsKey($_.Id) } | Group-Object { if ($fam.ContainsKey($_.Id)) { 'CLAUDE ' + $_.ProcessName } elseif (Test-OwnerPriorityApp -Name $_.ProcessName) { 'FIRST  ' + $_.ProcessName } else { 'app    ' + $_.ProcessName } })) {
+  foreach ($g in ($procsNow | Where-Object { $before.ContainsKey($_.Id) } | Group-Object { if ($fam.ContainsKey($_.Id)) { 'CLAUDE ' + $_.ProcessName } elseif ((Test-OwnerPriorityApp -Name $_.ProcessName) -or $script:waWebPids.ContainsKey($_.Id)) { 'FIRST  ' + $_.ProcessName } else { 'app    ' + $_.ProcessName } })) {
     $b = @($g.Group | ForEach-Object { $before[$_.Id] }) | Group-Object | ForEach-Object { "{0}:{1}" -f $_.Name, $_.Count }
     $a = @($g.Group | ForEach-Object { try { [PhxPrio]::Get($_.Handle) } catch { -1 } }) | Group-Object | ForEach-Object { "{0}:{1}" -f $_.Name, $_.Count }
     Write-Output ("  {0,-34} x{1,-3} priority:count before [{2}]  after [{3}]" -f $g.Name, $g.Count, ($b -join ' '), ($a -join ' '))

@@ -1,4 +1,4 @@
-# claude-boost.ps1 — Claude Code Desktop, ChatGPT, Edge, Chrome and Windows Explorer first, everything else second. Closes nothing.
+# claude-boost.ps1 — Claude Code Desktop, ChatGPT, Edge, Chrome, Windows Explorer and WhatsApp first, everything else second. Closes nothing.
 #
 # Every run (scheduled task "Claude Boost": every 3 minutes, and at logon):
 #   Claude desktop window, its GPU process and its main renderer  -> CPU priority High
@@ -15,6 +15,7 @@
 #                           memory and disk priority normal, efficiency mode OFF (block 1c).
 #   Chrome (owner, 2026-12-23) -> the same treatment as Edge (block 1d).
 #   Windows Explorer (owner, 2026-12-25) -> High, memory and disk priority normal, efficiency mode OFF (block 1e).
+#   WhatsApp Desktop (owner, 2026-12-26) -> the ChatGPT treatment, its own web engine included (block 1f).
 #   background apps (mail, notes, Office, Zoom)     -> CPU BelowNormal,
 #                           memory priority low, disk priority low
 #   memory trim OFF by default since 2026-09-17 (owner decision): pushing background apps out to
@@ -188,10 +189,35 @@ foreach ($cim in @(Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe'"
   if (Tune $p.Id 5 $false 2 $false) { $expHigh++ }
 }
 
-# 2. Background apps give way. ChatGPT (1b), Edge (1c) and Chrome (1d, 2026-12-23) left this list - never put them back.
+# 1f. WhatsApp Desktop beside the other five (owner, 2026-12-26: "prioritize WhatsApp desktop app"). The app is a thin
+#     shell (WhatsApp.Root.exe, found running at Idle that night); the chats are drawn by its own msedgewebview2
+#     processes, told apart from Outlook's and the widgets' by the WhatsAppDesktop data folder on their command line.
+#     Shell, engine, GPU process and biggest renderer High, its other helpers AboveNormal.
+$waHigh = 0; $waAbove = 0
+$waCims = @(Get-CimInstance Win32_Process -Filter "Name LIKE 'WhatsApp%' OR Name = 'msedgewebview2.exe'" |
+  Where-Object { $_.Name -like 'WhatsApp*' -or [string]$_.CommandLine -like '*WhatsAppDesktop*' })
+$waMainRenderer = $waCims | Where-Object { [string]$_.CommandLine -match '--type=renderer' } |
+  Sort-Object { [double]$_.WorkingSetSize } -Descending | Select-Object -First 1
+foreach ($cim in $waCims) {
+  $p = Get-Process -Id $cim.ProcessId
+  if (-not $p) { continue }
+  $cmd = [string]$cim.CommandLine
+  $isTop = ($cmd -notmatch '--type=') -or ($cmd -match '--type=gpu-process') -or
+           ($waMainRenderer -and $cim.ProcessId -eq $waMainRenderer.ProcessId)
+  if ($isTop) {
+    if ($p.PriorityClass -ne 'High') { $p.PriorityClass = 'High' }
+    $waHigh++
+  } else {
+    if ($p.PriorityClass -ne 'High' -and $p.PriorityClass -ne 'AboveNormal') { $p.PriorityClass = 'AboveNormal' }
+    $waAbove++
+  }
+  [void](Tune $p.Id 5 $false 2 $false)
+}
+
+# 2. Background apps give way. ChatGPT (1b), Edge (1c), Chrome (1d, 2026-12-23) and WhatsApp (1f, 2026-12-26) left this list - never put them back.
 $background = 'Mailbird','Notion','Zoom','Simplenote',
               'CefSharp.BrowserSubprocess','Photos','EXCEL','POWERPNT','WINWORD','SnippingTool','ShareX',
-              'OneDrive','OneDrive.Sync.Service','Spotify','Teams','ms-teams','WhatsApp','Telegram','Discord'
+              'OneDrive','OneDrive.Sync.Service','Spotify','Teams','ms-teams','Telegram','Discord'
 $trim = $before -lt $TrimBelowMB
 $lowered = 0
 # The app in front: matched by process NAME, so a browser's tab and GPU processes are spared with its
@@ -217,6 +243,6 @@ foreach ($name in $background) {
 if ($trim) { Start-Sleep -Milliseconds 800 }
 $after = FreeMB
 $frontNote = if ($spared -gt 0) { '{0} ({1} processes)' -f $front, $spared } elseif ($front) { '{0} (not a listed app)' -f $front } else { 'none' }
-$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  ChatGPT: {8} at High, {9} at AboveNormal  |  Edge: {10} at High, {11} at AboveNormal  |  Chrome: {12} at High, {13} at AboveNormal  |  Explorer: {14} at High  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote, $gptHigh, $gptAbove, $edgeHigh, $edgeAbove, $chromeHigh, $chromeAbove, $expHigh
+$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  ChatGPT: {8} at High, {9} at AboveNormal  |  Edge: {10} at High, {11} at AboveNormal  |  Chrome: {12} at High, {13} at AboveNormal  |  Explorer: {14} at High  |  WhatsApp: {15} at High, {16} at AboveNormal  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote, $gptHigh, $gptAbove, $edgeHigh, $edgeAbove, $chromeHigh, $chromeAbove, $expHigh, $waHigh, $waAbove
 Set-Content -Path (Join-Path $here 'claude-boost.last.txt') -Value $line -Encoding UTF8
 if (-not $Quiet) { $line }
