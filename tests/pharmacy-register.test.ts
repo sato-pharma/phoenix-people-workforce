@@ -288,7 +288,7 @@ async function whereAndWhatItIsCalled() {
 async function aShortReadWritesNothing() {
   // HEADLINE: a night the customer lists are not read must not rewrite the register or close his questions.
   const tables = Object.fromEntries(
-    ["source_of_sales_customer_map", "source_of_sales_bricks", "direct_order_pharmacies", "direct_order_pharmacy_distributor_codes", "direct_order_pharmacy_validations", "marketing_pharmacies", "marketing_pharmacy_distributor_codes", "phoenix_crm_pharmacy_distributor_links", "distributor_shop_locations", "distributor_address_pins", "source_of_sales_import_rows", "pharmacy_register", "pharmacy_register_codes", "pharmacy_register_questions"].map((table) => [table, []]),
+    ["source_of_sales_customer_map", "source_of_sales_bricks", "direct_order_pharmacies", "direct_order_pharmacy_distributor_codes", "direct_order_pharmacy_validations", "marketing_pharmacies", "marketing_pharmacy_distributor_codes", "phoenix_crm_pharmacy_distributor_links", "distributor_shop_locations", "distributor_address_pins", "source_of_sales_import_rows", "pharmacy_register", "pharmacy_register_codes", "pharmacy_register_questions", "pharmacy_register_location_codes"].map((table) => [table, []]),
   );
   const standIn: StandIn = { tables, unknownRpc: () => ({ status: 200, body: {} }) };
   await withPostgrestStandIn(standIn, async (seen) => {
@@ -301,11 +301,12 @@ async function aShortReadWritesNothing() {
 // ── The screen, the job and the locks ──────────────────────────────────────────────────────────
 
 function theScreensAddress() {
-  const query = readRegisterQuery({ q: " سنابل ", region: "TR", area: "TA", brick: "T1", bricks: "two", page: "3", tab: "nothing" });
-  assert.deepEqual(query, { tab: "pharmacies", search: "سنابل", region: "TR", area: "TA", brick: "T1", twoBricks: true, page: 3 });
+  const query = readRegisterQuery({ q: " سنابل ", region: "TR", area: "TA", brick: "T1", bricks: "two", page: "3", tab: "nothing", says: "nothing" });
+  assert.deepEqual(query, { tab: "pharmacies", search: "سنابل", region: "TR", area: "TA", brick: "T1", twoBricks: true, says: "", page: 3 });
   assert.equal(registerHref(query, { region: "TX" }).includes("area="), false, "a wider territory clears the narrower one");
   assert.equal(registerHref(query, { brick: "T2" }).includes("page="), false, "a new filter starts from the first page");
   assert.equal(registerHref(readRegisterQuery({})), "/admin/pharmacy-master");
+  assert.equal(registerHref(readRegisterQuery({ tab: "confirm", says: "one" })), "/admin/pharmacy-master?tab=confirm&says=one");
 
   assert.deepEqual(readRegisterSearch("0001500700"), { codeKey: "1500700", satoCode: "", namePattern: "0001500700" });
   assert.equal(readRegisterSearch("sato-000012").satoCode, "SATO-000012");

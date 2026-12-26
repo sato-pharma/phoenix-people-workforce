@@ -53,6 +53,7 @@ import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { writeStoreSplitNetForBatch, writeStoreSplitNetForPeriods } from "@/lib/sales/attribution-store-split-refresh";
 import { holdImportTailRepair, releaseImportTailRepair } from "@/lib/sales/import-tail-repair";
+import { keepLocationCodes } from "@/lib/pharmacy-register/server/location-code-store";
 
 export type SalesDistributorOption = {
   code: string;
@@ -3526,6 +3527,7 @@ export async function persistDistributorSalesUpload(
     invalidateSalesDashboardCache("source of sales import — split net written, attribution refreshed");
     // The tail landed: cross the repair note off, so the drain never rebuilds this file again.
     await releaseImportTailRepair(supabase, tailRepair);
+    await keepLocationCodes(parsedRows);
   }
 
   return {

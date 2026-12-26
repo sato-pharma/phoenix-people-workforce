@@ -475,6 +475,16 @@ export async function googlePharmacyIdSearch(words: string, centre: LatLng, km: 
 }
 
 /**
+ * The place ids Google gives for a written address, five at most, the first the one it takes the address for. It asks for
+ * the ids alone, the search Google gives free without a monthly limit (see {@link googlePharmacyIdSearch}). `null` means
+ * "could not ask", and an empty list that Google knows no such address. Never throws.
+ */
+export async function googleAddressIds(address: string): Promise<string[] | null> {
+  const payload = (await postToPlaces("searchText", { pageSize: 5, textQuery: address }, { "X-Goog-FieldMask": "places.id" })) as { places?: Array<{ id?: string }> } | null;
+  return payload && (payload.places ?? []).flatMap(({ id }) => (id ? [id] : []));
+}
+
+/**
  * The pharmacies within `km` of a point that Google's search box offers for a name, each with its id and its own
  * name: the free way to learn a listing's name (10,000 a month). `null` means "could not ask". Never throws.
  */

@@ -64,11 +64,19 @@ export function sheetWords(text: string | null | undefined): string[] {
 const SOUNDS_LIKE: Readonly<Record<string, string>> = { ظ: "ز", ض: "د", ذ: "د", ث: "ت", ط: "ت", ص: "س" };
 /** A word by its sound: the letters the sheets swap made one, a doubled letter single, a last ه off. */
 export function soundOf(word: string): string {
-  return word
+  const heard = sounds.get(word);
+  if (heard !== undefined) return heard;
+  const sound = word
     .replace(/[ظضذثطص]/g, (letter) => SOUNDS_LIKE[letter])
     .replace(/ه$/, "")
     .replace(/(.)\1+/g, "$1");
+  if (sounds.size >= SOUNDS_KEPT) sounds.clear();
+  sounds.set(word, sound);
+  return sound;
 }
+/** A run asks for the sound of the same few thousand words tens of millions of times. */
+const SOUNDS_KEPT = 50_000;
+const sounds = new Map<string, string>();
 
 /** Letters changed, added or dropped between two words, counted no further than `most`. */
 export function lettersApart(left: string, right: string, most = 2): number {

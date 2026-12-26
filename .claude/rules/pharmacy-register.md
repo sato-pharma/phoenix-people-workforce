@@ -7,6 +7,8 @@ paths:
   - "app/api/cron/pharmacy-register/**"
   - "supabase/migrations/*pharmacy_register*"
   - "tests/pharmacy-register*"
+  - "scripts/pharmacy-register/**"
+  - "docs/pharmacy-register-witnesses.md"
 ---
 
 # Module memory — Pharmacy register — one pharmacy across every distributor, and its Sato code
@@ -22,6 +24,10 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE REGISTER IS READ BY POTENTIAL VS SALES, SO A WRONG TIE MOVES A CUSTOMER'S BOXES.** `phx_pharmacy_record_codes` gives it to `same-shop-rules.ts`. It never changes a closing, a target, a link a rep made or what a line may link.
 - 🔴 **A NIGHT WHOSE LISTS WERE READ SHORT WRITES NOTHING** — under 60,000 pharmacies (`FEWEST_SHOPS`), or one distributor missing over a tenth of its registered codes (`listsReadShort`). 🔴 EPDA's pharmacies list gives one code to shops of different bricks: a code that turns up in another brick is another shop (`isAnotherShopNow`). `/api/cron/pharmacy-register`, 03:17 Cairo, worker only; by hand `runPharmacyRegister({ dryRun: true })` first. It tells nobody.
 - 🔒 **ONLY THE SUPER ADMIN SAYS "ONE PHARMACY" OR "TWO", OR TAKES A CODE OFF** (`customer_identity` update; `answer` and `separate` routes). An answer is kept for good and is never asked again; "two pharmacies" and "Not this pharmacy" stop every later run, a list's own renumbering included, from joining them. "One pharmacy" is refused when the two sides hold different codes of one distributor. The three writers share one lock.
+- 🔴 **NINE SOURCES SPEAK ABOUT A PAIR THAT WAITS, AND NONE OF THEM TIES TWO CODES** (owner, 26 Dec 2026: *"BUILD ALL 9"*). Every night `pair-witnesses.ts` gives each open question a mark from the checker (`pair-checker.ts`, taught on 9,805 pairs read one by one), what Google makes of its two addresses, and up to three rows of six public lists; "To confirm" runs from the surest down. The one exception is a fact, not a witness: a Drug Authority location code (GLN) in a sales file ties as a person's record does and parts two codes that differ. Whether the checker may tie its surest pairs is his to say; until he does, it sorts. How each was measured, and how to teach the checker again: `docs/pharmacy-register-witnesses.md`.
+- 🔴 **GOOGLE IS ASKED BY ADDRESS, NEVER BY NAME, AND FOR IDS ALONE.** With the name in the search two namesakes of one town get one place almost as often as one pharmacy does. `googleAddressIds` asks for `places.id` and nothing else: one more field makes every call paid. Google finding no place in common is not shown on the card, because it is as true of most real pairs. An address is asked once (`pharmacy_register_address_places`).
+- 🔴 **NOTHING OUTSIDE PHOENIX EVER FAILS THE NIGHTLY RUN OR A SALES IMPORT.** A public list that does not answer, or comes back under 60% of what is held, keeps its older rows; evidence that cannot be read leaves the pairs saved without it; `keepLocationCodes` only notes a refusal. No phone number of a public list is kept.
+- 🔴 **THE CHECKER'S FEATURES AND ITS TREES GO TOGETHER**: a feature added, dropped or moved in `pairFeatures` needs the trees taught again (`tests/pharmacy-register-witnesses.test.ts` compares the counts). The read pairs name real pharmacies and stay out of this repository, which is public.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

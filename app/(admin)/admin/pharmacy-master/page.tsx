@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/admin-design-tokens";
 import { PharmacyMasterWorkspace } from "@/components/pharmacy-master/pharmacy-master-workspace";
 import { PharmacyRegisterFilters } from "@/components/pharmacy-master/pharmacy-register-filters";
+import { PharmacyRegisterChecks, PharmacyRegisterSources } from "@/components/pharmacy-master/pharmacy-register-evidence";
 import { PharmacyRegisterList } from "@/components/pharmacy-master/pharmacy-register-list";
 import { PharmacyRegisterPages } from "@/components/pharmacy-master/pharmacy-register-pages";
 import { PharmacyRegisterQuestions } from "@/components/pharmacy-master/pharmacy-register-questions";
@@ -17,14 +18,14 @@ import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canAccessPharmacyMaster } from "@/lib/pharmacy-master/pharmacy-matching";
 import { readRegisterQuery, registerHref, type RegisterQuery, type RegisterTab } from "@/lib/pharmacy-register/register-view";
-import { countRegister, loadRegisterPharmacies, loadRegisterQuestions, loadRegisterTerritories, PHARMACIES_A_PAGE, QUESTIONS_A_PAGE } from "@/lib/pharmacy-register/server/register-reads";
+import { countRegister, countRegisterQuestions, loadRegisterPharmacies, loadRegisterQuestions, loadRegisterTerritories, loadWitnessSources, PHARMACIES_A_PAGE, QUESTIONS_A_PAGE } from "@/lib/pharmacy-register/server/register-reads";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 const ABOUT: Readonly<Record<RegisterTab, string>> = {
   pharmacies: "Every pharmacy found in two or more distributor lists, once, with its Sato code and what each list calls it. New codes join by themselves every night.",
-  confirm: "Two names that may be one pharmacy, with too little to be certain. They stay apart until you answer.",
+  confirm: "Two names that may be one pharmacy, with too little to be certain, the likeliest first. They stay apart until you answer.",
   marketing: "Marketing pharmacies that may be recorded twice. This is a report only; nothing changes here.",
 };
 
@@ -75,12 +76,14 @@ function Tab({ query, tab, label, count }: { query: RegisterQuery; tab: Register
 async function Register({ query, canAnswer }: { query: RegisterQuery; canAnswer: boolean }) {
   const territories = await loadRegisterTerritories();
   if (query.tab === "confirm") {
-    const { questions, total } = await loadRegisterQuestions(query, territories);
+    const [{ questions, total }, counts, sources] = await Promise.all([loadRegisterQuestions(query, territories), countRegisterQuestions(query, territories), loadWitnessSources()]);
     return (
       <div className="space-y-4">
         <PharmacyRegisterFilters key={registerHref(query)} query={query} territories={territories} withSearch={false} />
+        <PharmacyRegisterChecks counts={counts} query={query} />
         <PharmacyRegisterQuestions canAnswer={canAnswer} questions={questions} />
         <PharmacyRegisterPages pageSize={QUESTIONS_A_PAGE} query={query} total={total} />
+        <PharmacyRegisterSources sources={sources} />
       </div>
     );
   }
