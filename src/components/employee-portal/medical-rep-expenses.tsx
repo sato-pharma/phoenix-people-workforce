@@ -463,8 +463,12 @@ export function MedicalRepExpensesWorkspace({
 
   // AT LEAST TWO PHOTOS, EVERY ONE AN IMAGE (owner, 2026-11-11: "upload photo or multiple and all
   // required", answered "Minimum two photos"). The same function the server refuses with, so the
-  // button never lets through what the server would then send back.
-  const photoProblem = medicalRepPhotoProblem(attachments.map((photo) => ({ contentType: photo.file.type })));
+  // button never lets through what the server would then send back. With No ticket the photos are
+  // optional (owner, 2026-12-27).
+  const photoProblem = medicalRepPhotoProblem(
+    attachments.map((photo) => ({ contentType: photo.file.type })),
+    { noTicket },
+  );
 
   const canSendTraveling =
     canSubmit &&
@@ -891,7 +895,7 @@ export function MedicalRepExpensesWorkspace({
               </div>
 
               <div className="md:col-span-4">
-                <FormField label={`Photos (at least ${MEDICAL_REP_MIN_PHOTOS})`}>
+                <FormField label={noTicket ? "Photos (optional)" : `Photos (at least ${MEDICAL_REP_MIN_PHOTOS})`}>
                   <label
                     className={cn(
                       "flex min-h-12 items-center justify-center gap-2 rounded-none border border-dashed border-orange-300 bg-orange-50 px-4 text-sm font-bold text-orange-700 transition",
@@ -949,11 +953,13 @@ export function MedicalRepExpensesWorkspace({
                   <p
                     className={cn(
                       "mt-2 text-sm font-semibold",
-                      photoProblem ? "text-amber-800" : "text-emerald-700",
+                      photoProblem ? "text-amber-800" : attachments.length === 0 ? "text-slate-600" : "text-emerald-700",
                     )}
                   >
                     {photoProblem ??
-                      `${countLabel(attachments.length, "photo", "photos")} ready. You can add up to ${MEDICAL_REP_MAX_PHOTOS}.`}
+                      (attachments.length === 0
+                        ? "With No ticket you can submit without photos."
+                        : `${countLabel(attachments.length, "photo", "photos")} ready. You can add up to ${MEDICAL_REP_MAX_PHOTOS}.`)}
                   </p>
                 </FormField>
               </div>

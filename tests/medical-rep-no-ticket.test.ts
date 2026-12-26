@@ -97,10 +97,23 @@ function typedAmounts() {
     [0, 0, 0],
     "HEADLINE: amounts sent with a No-ticket trip are dropped, never claimed",
   );
+  // Photos are optional with No ticket (owner, 2026-12-27: "make photos optional for no ticket").
+  for (const attachments of [[], [photo]]) {
+    assert.equal(
+      validateMedicalRepSimpleExpenseInput({ ...base, attachments, noTicket: true }).attachments.length,
+      attachments.length,
+      "HEADLINE: a No-ticket trip is sent with no photo, or with one",
+    );
+    assert.throws(
+      () => validateMedicalRepSimpleExpenseInput({ ...base, attachments, noTicket: false }),
+      /at least 2 photos are required/i,
+      "a Ticket trip still needs two",
+    );
+  }
   assert.throws(
-    () => validateMedicalRepSimpleExpenseInput({ ...base, attachments: [photo], noTicket: true }),
-    /at least 2 photos are required/i,
-    "No ticket still needs the trip's photos",
+    () => validateMedicalRepSimpleExpenseInput({ ...base, attachments: [{ ...photo, contentType: "application/pdf" }], noTicket: true }),
+    /must be a photo/i,
+    "what is added is still a photo",
   );
 
   // Ticket is the form as it always was, said or not said.
