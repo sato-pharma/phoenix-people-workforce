@@ -4385,7 +4385,7 @@ export const peopleManagementPageItems: readonly AdminToolsPageItem[] = [
     // also awards "Project completed" here (26 Dec 2026).
     href: "/admin/training-passes",
     icon: Award,
-    label: "Training and Project Badges",
+    label: "Badges",
     description: "Record who passed a training or completed a project; each earns a signed badge anyone can check.",
     permissions: [{ resource: "employees", action: "read" }],
   },

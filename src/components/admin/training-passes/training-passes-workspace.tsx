@@ -311,7 +311,7 @@ export function TrainingPassesWorkspace({ canAwardProjects, canRecord }: { canAw
       ) : null}
 
       <PortalSection
-        actions={view ? <Badge variant="neutral">{`${hrCount} trainings · ${projectCount} projects · ${pvCount} from PV sheets`}</Badge> : null}
+        actions={view ? <Badge variant="neutral">{`${hrCount} ${plural(hrCount, "training")} · ${projectCount} ${plural(projectCount, "project")} · ${pvCount} from PV sheets`}</Badge> : null}
         description="Every training and project badge, newest first: those recorded here and the pharmacovigilance badges the signed PV training sheets earned. A badge's link opens its public page, which anyone can check."
         eyebrow="Badges"
         title="Badges given"

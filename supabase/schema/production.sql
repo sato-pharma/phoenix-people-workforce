@@ -67542,7 +67542,7 @@ CREATE TABLE public.employee_open_badges (
     key_id text NOT NULL,
     revoked_at timestamp with time zone,
     revoked_reason text,
-    CONSTRAINT employee_open_badges_achievement_check CHECK ((achievement = ANY (ARRAY['coaching-completed'::text, 'training-passed'::text, 'pv-training-completed'::text])))
+    CONSTRAINT employee_open_badges_achievement_check CHECK ((achievement = ANY (ARRAY['coaching-completed'::text, 'training-passed'::text, 'pv-training-completed'::text, 'project-completed'::text])))
 );
 
 ALTER TABLE public.employee_open_badges OWNER TO postgres;
@@ -67785,6 +67785,22 @@ ALTER SEQUENCE public.employee_probation_id_seq OWNER TO postgres;
 --
 
 ALTER SEQUENCE public.employee_probation_id_seq OWNED BY public.employee_probation.id;
+
+--
+-- Name: employee_project_awards; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.employee_project_awards (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    project_name text NOT NULL,
+    completed_on date NOT NULL,
+    awarded_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT employee_project_awards_name_length CHECK (((char_length(btrim(project_name)) >= 3) AND (char_length(btrim(project_name)) <= 120)))
+);
+
+ALTER TABLE public.employee_project_awards OWNER TO postgres;
 
 --
 -- Name: employee_resignations; Type: TABLE; Schema: public; Owner: postgres
@@ -86642,6 +86658,20 @@ ALTER TABLE ONLY public.employee_probation
     ADD CONSTRAINT employee_probation_pkey PRIMARY KEY (id);
 
 --
+-- Name: employee_project_awards employee_project_awards_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_project_awards
+    ADD CONSTRAINT employee_project_awards_once UNIQUE (hr_id, project_name, completed_on);
+
+--
+-- Name: employee_project_awards employee_project_awards_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_project_awards
+    ADD CONSTRAINT employee_project_awards_pkey PRIMARY KEY (id);
+
+--
 -- Name: employee_resignations employee_resignations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -93897,6 +93927,12 @@ CREATE INDEX employee_probation_end_date_idx ON public.employee_probation USING 
 --
 
 CREATE INDEX employee_probation_manager_hr_id_idx ON public.employee_probation USING btree (manager_hr_id);
+
+--
+-- Name: employee_project_awards_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX employee_project_awards_recent_idx ON public.employee_project_awards USING btree (completed_on DESC, created_at DESC);
 
 --
 -- Name: employee_resignations_contract_renewal_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -108082,6 +108118,12 @@ CREATE POLICY employee_probation_select_access ON public.employee_probation FOR 
 CREATE POLICY employee_probation_update_access ON public.employee_probation FOR UPDATE TO authenticated USING (private.phx_can_manage_workforce()) WITH CHECK (private.phx_can_manage_workforce());
 
 --
+-- Name: employee_project_awards; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.employee_project_awards ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: employee_resignations; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -121071,6 +121113,12 @@ GRANT ALL ON TABLE public.employee_probation TO service_role;
 GRANT ALL ON SEQUENCE public.employee_probation_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.employee_probation_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.employee_probation_id_seq TO service_role;
+
+--
+-- Name: TABLE employee_project_awards; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.employee_project_awards TO service_role;
 
 --
 -- Name: TABLE employee_resignations; Type: ACL; Schema: public; Owner: postgres

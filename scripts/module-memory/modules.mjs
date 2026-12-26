@@ -2287,9 +2287,10 @@ const HAND_MODULES = [
       "tests/training-badges*",
       "supabase/migrations/*open_badges*",
       "supabase/migrations/*training_passes*",
+      "supabase/migrations/*project_badges*",
     ],
     keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass", "add to linkedin", "my badges"],
-    tables: ["employee_open_badges", "employee_training_passes"],
+    tables: ["employee_open_badges", "employee_project_awards", "employee_training_passes"],
   },
   {
     id: "probation",
