@@ -559,3 +559,25 @@ export function resubmittedLeaveTellsHr(input: {
   if (isSequentialWorkflowType(input.vacationType)) return false;
   return input.steps.some((step) => step.stepKey === "hr" && (input.datesChanged || step.status === "pending"));
 }
+
+/**
+ * The third manager (the National Sales Manager above a Regional Manager) told that a returned request
+ * came back, or null when it is not his to decide yet. The request row names the first two managers only,
+ * so until 26 Dec 2026 a request that came back to HIS step was announced to the two below him and not to
+ * him. Sick leave: whenever his step is open, since its approvers decide side by side. Every other type:
+ * only once the managers below him have approved — changed dates start again at the first of them.
+ */
+export function resubmittedLeaveThirdManager(input: {
+  datesChanged: boolean;
+  steps: Array<{ approverHrId: string; status: string; stepKey: VacationWorkflowStepKey }>;
+  vacationType: VacationType;
+}): string | null {
+  const third = input.steps.find((step) => step.stepKey === "manager_level_3");
+  if (!third) return null;
+  if (!isSequentialWorkflowType(input.vacationType)) {
+    return input.datesChanged || third.status === "pending" ? third.approverHrId : null;
+  }
+  if (input.datesChanged || third.status !== "pending") return null;
+  const waitsBelow = input.steps.some((step) => isManagementStep(step.stepKey) && step !== third && step.status === "pending");
+  return waitsBelow ? null : third.approverHrId;
+}
