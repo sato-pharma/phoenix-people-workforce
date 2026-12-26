@@ -1,6 +1,7 @@
 import sanitizeHtml from "sanitize-html";
 
 import { systemDeployment, systemLegalEntity } from "@/config/system-settings";
+import { breakLongLinks } from "@/emails/joint-breaks";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety";
 import { HOUSE_COLORS } from "@/lib/hiring-pack/house-identity";
 import { satoLogoUrl } from "@/lib/offers/brand";
@@ -239,8 +240,9 @@ function sectionHeadings(html: string): string {
 
 const TABLE_STYLE =
   `width:100%;border-collapse:collapse;${MSO_TABLE_RESET};margin:0 0 18px 0;` +
-  `font-size:15px;line-height:22px;${MSO_EXACT_LEADING}`;
-const CELL_BASE = `padding:8px 11px;border:1px solid ${TABLE_GRID};vertical-align:top`;
+  `font-size:14px;line-height:20px;${MSO_EXACT_LEADING}`;
+// The phone's space and size inline; a computer's come back by `sato-cell` in the sheet (see `responsiveCss`).
+const CELL_BASE = `padding:6px 7px;mso-padding-alt:8px 11px;border:1px solid ${TABLE_GRID};vertical-align:top`;
 const HEAD_CELL =
   `${CELL_BASE};border-bottom:2px solid ${HOUSE_COLORS.blue};color:${HOUSE_COLORS.deep};` +
   "font-weight:bold;text-align:left";
@@ -416,8 +418,9 @@ function sanitizeFinishedBody(html: string): string {
     allowProtocolRelative: false,
     allowedTags: [
       "a", "b", "blockquote", "br", "em", "hr", "i", "img", "li", "ol", "p", "s", "span",
-      "strong", "table", "tbody", "td", "th", "thead", "tr", "u", "ul",
+      "strong", "table", "tbody", "td", "th", "thead", "tr", "u", "ul", "wbr",
     ],
+    selfClosing: [...sanitizeHtml.defaults.selfClosing, "wbr"],
     disallowedTagsMode: "discard",
     enforceHtmlBoundary: true,
     parseStyleAttributes: false,
@@ -427,11 +430,13 @@ function sanitizeFinishedBody(html: string): string {
 
 export function prepareSatoEmailBody(bodyHtml: string): string {
   const safe = dropEmptyStyles(stripFills(sanitizeEmailTemplateHtml(bodyHtml)));
-  return sanitizeFinishedBody(sectionHeadings(styleSenderTables(styleSenderBlocks(directionPerBlock(safe)))));
+  return sanitizeFinishedBody(breakLongLinks(sectionHeadings(styleSenderTables(styleSenderBlocks(directionPerBlock(safe))))));
 }
 
 export function satoEmailHtmlToText(html: string): string {
   return html
+    // A place a long link may wrap is no character of it: a space there would break the link.
+    .replace(/<wbr\s*\/?>/gi, "")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<li\b[^>]*>/gi, "\n- ")
     .replace(/<\/(p|li|tr|blockquote|ul|ol)>/gi, "\n")
@@ -585,7 +590,7 @@ export function renderSatoEmail(content: SatoEmailContent): { html: string; text
 
   // Everything inside the frame, in the paper's order.
   const documentBlock =
-    '<tr><td class="sato-pad" style="padding:30px 34px 30px 34px">' +
+    '<tr><td class="sato-pad" style="padding:22px 18px;mso-padding-alt:30px 34px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ' +
     `style="width:100%;border-collapse:collapse;${MSO_TABLE_RESET}">` +
     masthead +
@@ -602,12 +607,20 @@ export function renderSatoEmail(content: SatoEmailContent): { html: string; text
     footer +
     "</table></td></tr>";
 
-  // The only stylesheet in the message, and nothing depends on it: a client that discards it gets the
-  // 640 px layout it would have got anyway. It exists so a phone gets the gutter back.
+  // The only stylesheet in the message, and nothing depends on it: a client that discards it still
+  // gets a letter that fits its screen.
+  //
+  // 🔴 The frame's own spaces are the other way round (2026-12-26): inline is the PHONE's, and the
+  // computer's come back here, because the Gmail app on a mailbox that is not Google's drops this
+  // whole sheet and keeps only what is inline. Old Outlook has the computer's in `mso-padding-alt`.
   const responsiveCss =
+    "@media only screen and (min-width:621px){" +
+    ".sato-shell{padding:36px 24px !important}" +
+    ".sato-pad{padding:30px 34px !important}" +
+    // Where a long link may wrap is a phone's need; with room for the whole of it, it stays in one piece.
+    ".sato-message wbr{display:none !important}" +
+    ".sato-cell{padding:8px 11px !important;font-size:15px !important;line-height:22px !important}}" +
     "@media only screen and (max-width:620px){" +
-    ".sato-shell{padding:20px 12px !important}" +
-    ".sato-pad{padding:22px 18px !important}" +
     ".sato-title{font-size:21px !important;line-height:29px !important}" +
     ".sato-kicker{letter-spacing:1.4px !important}" +
     ".sato-std{letter-spacing:0 !important}" +
@@ -615,8 +628,7 @@ export function renderSatoEmail(content: SatoEmailContent): { html: string; text
     // is the one layout move mobile clients agree on, and the `!important` beats the `align`
     // attribute — a presentational hint, which loses to any author rule.
     ".sato-prov{display:block !important;width:100% !important;text-align:left !important;" +
-    "padding:0 0 14px 0 !important}" +
-    ".sato-cell{padding:6px 7px !important;font-size:14px !important;line-height:20px !important}}";
+    "padding:0 0 14px 0 !important}}";
 
   const html =
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
@@ -629,7 +641,7 @@ export function renderSatoEmail(content: SatoEmailContent): { html: string; text
     preheader(bodyText) +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ' +
     `style="width:100%;border-collapse:collapse;${MSO_TABLE_RESET};background:#ffffff">` +
-    '<tr><td align="center" class="sato-shell" style="padding:36px 24px">' +
+    '<tr><td align="center" class="sato-shell" style="padding:20px 12px;mso-padding-alt:36px 24px">' +
     `<table role="presentation" width="${MAX_WIDTH}" cellpadding="0" cellspacing="0" border="0" ` +
     `style="width:100%;max-width:${MAX_WIDTH}px;border-collapse:collapse;${MSO_TABLE_RESET};` +
     `font-family:${FONT_STACK};color:${HOUSE_COLORS.body}">` +

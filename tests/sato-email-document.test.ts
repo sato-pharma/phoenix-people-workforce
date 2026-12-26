@@ -317,9 +317,9 @@ export function runSatoEmailDocumentTests() {
     "🔴 THE ZEBRA: Brand Blue at 6% on the second of three data rows — both its cells, and nothing else",
   );
   assert.equal(
-    sent.includes("padding:8px 11px;border:1px solid #CFDCE7"),
+    sent.includes("padding:6px 7px;mso-padding-alt:8px 11px;border:1px solid #CFDCE7"),
     true,
-    "the house grid and the house padding, on the cells themselves — email has no stylesheet",
+    "the house grid and the phone's padding on the cells themselves: the Gmail app keeps nothing else. A computer's 8px 11px is in the sheet, and in mso-padding-alt for old Outlook",
   );
 
   // What the sender chose is still his. The toolbar has no border control and no padding control,

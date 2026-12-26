@@ -20,6 +20,13 @@ export type RecipientPolicyResult = {
   totalRecipients: number;
 };
 
+/** The class names `phoenix-email-layout.tsx` gives the tables it draws, so its phone rules can find them. */
+const PHOENIX_TABLE_CLASSES = [
+  "phoenix-grid", "phoenix-grid-cell", "phoenix-grid-head", "phoenix-grid-heading", "phoenix-grid-row", "phoenix-grid-row-alt",
+  "phoenix-metadata", "phoenix-metadata-cell", "phoenix-metadata-row", "phoenix-metadata-row-alt",
+  "phoenix-muted", "phoenix-section-title", "phoenix-text",
+] as const;
+
 export function sanitizeEmailTemplateHtml(value: string) {
   return sanitizeHtml(value, {
     allowedAttributes: {
@@ -33,8 +40,20 @@ export function sanitizeEmailTemplateHtml(value: string) {
       // backgrounds on a table cell, so the attribute is what stripes the row there. Dropping it
       // here flattened every {{detailsTable}} that reached an email through a template body.
       tr: ["bgcolor", "style", "dir"],
-      td: ["colspan", "rowspan", "bgcolor", "style", "dir"],
+      // `valign` keeps two boxes side by side level when one holds more lines (the Satoslim figures).
+      td: ["colspan", "rowspan", "bgcolor", { name: "valign", values: ["top", "middle", "bottom"] }, "style", "dir"],
       th: ["colspan", "rowspan", "bgcolor", "style", "dir"],
+    },
+    // The layout's own names for the cells of the tables it draws, and nothing a sender can invent.
+    // A details table or a column grid reaches most emails inside a template body, and without its
+    // class no phone rule can find it: Yahoo Mail reads neither `:nth-child` nor a bare `[bgcolor]`
+    // selector, which were the only other handles (2026-12-26). `class` stays refused everywhere else.
+    allowedClasses: {
+      p: [...PHOENIX_TABLE_CLASSES],
+      table: [...PHOENIX_TABLE_CLASSES],
+      td: [...PHOENIX_TABLE_CLASSES],
+      th: [...PHOENIX_TABLE_CLASSES],
+      tr: [...PHOENIX_TABLE_CLASSES],
     },
     allowedSchemes: ["http", "https", "mailto", "tel"],
     // Email clients only load remote images over HTTPS; plain-http would also break the
@@ -70,6 +89,8 @@ export function sanitizeEmailTemplateHtml(value: string) {
         "line-height": [/^(normal|\d(\.\d+)?(px)?)$/],
         "max-width": [/^\d{1,3}%$/, /^\d{1,4}px$/],
         padding: [/^[\d\s]+(px|%)?( \d+(px|%)?){0,3}$/],
+        // The computer's space beside a phone's `padding`: only old Outlook reads it, and it reads no @media.
+        "mso-padding-alt": [/^\d+(px|%)?( \d+(px|%)?){0,3}$/],
         "text-align": [/^(left|right|center|justify)$/],
         "text-decoration": [/^(underline|line-through)$/],
         width: [/^\d{1,3}%$/, /^\d{1,4}px$/],

@@ -127,6 +127,12 @@ export function renderPhoenixMetadataTable(rows: PhoenixEmailMetadataRow[] | und
   // allows `background-color` but not `background`, and strips `bgcolor` unless it is on the
   // element's allow-list. Either mistake removes the striping silently: the table still renders,
   // just flat. Pinned by tests/email-zebra-survives-sanitizer.test.ts.
+  //
+  // 🔴 EVERY INLINE SPACE HERE IS THE PHONE'S, and the computer's comes back from the layout's
+  // `min-width: 641px` rules (2026-12-26). The Gmail app on a mailbox that is not Google's, which is
+  // what a Sato mailbox is, throws the whole <style> block away, so a phone rule never reaches it:
+  // what is inline is all it reads. A new space or a `nowrap` that only a computer has room for goes
+  // in those rules, never inline.
   const zebraBase = "#ffffff";
   const zebraAlt = "#f1f5f9";
   return `
@@ -140,8 +146,8 @@ export function renderPhoenixMetadataTable(rows: PhoenixEmailMetadataRow[] | und
           const altClass = isAlt ? " phoenix-metadata-row-alt" : "";
           return `
             <tr class="phoenix-metadata-row${altClass}" bgcolor="${rowBg}">
-              <td class="phoenix-muted phoenix-metadata-cell${altClass}" bgcolor="${rowBg}" style="padding:16px 20px;background-color:${rowBg};${cellBorder}${mutedTextStyle};font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;line-height:1.5;vertical-align:middle;white-space:nowrap">${escapeAndIsolate(row.label)}</td>
-              <td class="phoenix-text phoenix-metadata-cell${altClass}" bgcolor="${rowBg}" style="padding:16px 20px;background-color:${rowBg};${cellBorder}${bodyTextStyle};font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:900;line-height:1.5;text-align:right;vertical-align:middle;unicode-bidi:isolate">${bidiIsolate(escapeWithJointBreaks(row.value, escapeEmailHtml))}</td>
+              <td class="phoenix-muted phoenix-metadata-cell${altClass}" bgcolor="${rowBg}" style="padding:12px 10px;mso-padding-alt:16px 20px;background-color:${rowBg};${cellBorder}${mutedTextStyle};font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;line-height:1.5;vertical-align:middle">${escapeAndIsolate(row.label)}</td>
+              <td class="phoenix-text phoenix-metadata-cell${altClass}" bgcolor="${rowBg}" style="padding:12px 10px;mso-padding-alt:16px 20px;background-color:${rowBg};${cellBorder}${bodyTextStyle};font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:900;line-height:1.5;text-align:right;vertical-align:middle;unicode-bidi:isolate">${bidiIsolate(escapeWithJointBreaks(row.value, escapeEmailHtml))}</td>
             </tr>`;
         })
         .join("")}
@@ -239,13 +245,13 @@ export function renderPhoenixDataGrid(
   const hairline = "1px solid rgba(100,116,139,0.35)";
   const font = "Arial,Helvetica,sans-serif";
   /** Size and weight only. The colour is the reader's — see the note above. */
-  const ink = (value: string, size: number, weight: "bold" | "normal", spaced = false) =>
-    `<span style="font-family:${font};font-size:${size}px;font-weight:${weight}${spaced ? ";letter-spacing:0.5px" : ""}">${value}</span>`;
+  const ink = (value: string, size: number, weight: "bold" | "normal") =>
+    `<span style="font-family:${font};font-size:${size}px;font-weight:${weight}">${value}</span>`;
 
   const head = columns
     .map(
       (column) =>
-        `<th bgcolor="${headRow.attr}" style="background-color:${headRow.css};border:${hairline};padding:10px 12px;font-family:${font};font-size:11px;font-weight:bold;letter-spacing:0.5px;line-height:1.5;text-align:${column.align === "right" ? "right" : "left"}">${ink(escapeEmailHtml(column.label), 11, "bold", true)}</th>`,
+        `<th class="phoenix-grid-heading" bgcolor="${headRow.attr}" style="background-color:${headRow.css};border:${hairline};padding:8px 3px;mso-padding-alt:10px 12px;font-family:${font};font-size:11px;font-weight:bold;line-height:1.5;text-align:${column.align === "right" ? "right" : "left"}">${ink(escapeEmailHtml(column.label), 11, "bold")}</th>`,
     )
     .join("");
 
@@ -265,7 +271,7 @@ export function renderPhoenixDataGrid(
           const subHtml = sub ? `<br />${ink(escapeAndIsolate(sub), 11, "normal")}` : "";
           const text = String(cell.text ?? "").trim();
           const value = ink(text ? escapeAndIsolate(text) : "—", 13, columnIndex === 0 ? "bold" : "normal");
-          return `<td class="phoenix-grid-cell${altClass}" bgcolor="${rowBg.attr}" style="background-color:${rowBg.css};border:${hairline};padding:10px 12px;font-family:${font};font-size:13px;line-height:1.5;text-align:${column.align === "right" ? "right" : "left"}">${value}${subHtml}${noteHtml}</td>`;
+          return `<td class="phoenix-grid-cell${altClass}" bgcolor="${rowBg.attr}" style="background-color:${rowBg.css};border:${hairline};padding:8px 3px;mso-padding-alt:10px 12px;font-family:${font};font-size:13px;line-height:1.5;text-align:${column.align === "right" ? "right" : "left"}">${value}${subHtml}${noteHtml}</td>`;
         })
         .join("");
       return `<tr class="phoenix-grid-row${altClass}" bgcolor="${rowBg.attr}">${cells}</tr>`;
@@ -344,22 +350,26 @@ function renderPhoenixHeroStat(stat: PhoenixEmailHeroStat | undefined) {
   return `
     <table class="phoenix-hero" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 0;width:100%;border-collapse:separate;border-spacing:0;mso-table-lspace:0pt;mso-table-rspace:0pt">
       <tr>
-        <td class="phoenix-hero-cell" bgcolor="#fff7ed" style="padding:18px 20px;background:#fff7ed;background-image:linear-gradient(135deg,#fff7ed 0%,#ffedd5 100%);border:1px solid #fed7aa;border-radius:14px">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt">
+        <td class="phoenix-hero-cell" bgcolor="#fff7ed" style="padding:16px 14px;mso-padding-alt:18px 20px;background:#fff7ed;background-image:linear-gradient(135deg,#fff7ed 0%,#ffedd5 100%);border:1px solid #fed7aa;border-radius:14px">
+          <table role="presentation" align="left" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt">
             <tr>
               <td style="vertical-align:middle">
                 <p class="phoenix-hero-label" style="margin:0;color:#9a3412;-webkit-text-fill-color:#9a3412;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:900;letter-spacing:0.1em;line-height:1.4;text-transform:uppercase">${escapeEmailHtml(stat.label)}</p>
                 <p class="phoenix-hero-value" style="margin:5px 0 0;color:#7c2d12;-webkit-text-fill-color:#7c2d12;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:900;letter-spacing:-0.01em;line-height:1.2;white-space:nowrap">${escapeEmailHtml(stat.value)}</p>
               </td>
-              ${
-                badge
-                  ? `<td align="right" style="vertical-align:middle;padding-left:12px">
-                <span class="phoenix-hero-badge" style="display:inline-block;white-space:nowrap;border:1px solid #fdba74;background:#ffffff;color:#c2410c;-webkit-text-fill-color:#c2410c;border-radius:999px;padding:7px 16px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:900">${escapeEmailHtml(badge)}</span>
-              </td>`
-                  : ""
-              }
             </tr>
           </table>
+          ${
+            badge
+              ? `<table class="phoenix-hero-side" role="presentation" align="right" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt">
+            <tr>
+              <td style="padding:12px 0">
+                <span class="phoenix-hero-badge" style="display:inline-block;white-space:nowrap;border:1px solid #fdba74;background:#ffffff;color:#c2410c;-webkit-text-fill-color:#c2410c;border-radius:999px;padding:7px 16px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:900">${escapeEmailHtml(badge)}</span>
+              </td>
+            </tr>
+          </table>`
+              : ""
+          }
         </td>
       </tr>
     </table>`;
@@ -506,27 +516,29 @@ export function renderPhoenixEmailHtml(input: PhoenixEmailLayoutProps) {
       @media screen and (min-width: 780px) {
         .phoenix-text wbr { display: none !important; }
       }
+      /* THE COMPUTER'S SPACES. Every space written inline is the phone's, because the Gmail app on a
+         mailbox that is not Google's reads nothing but inline styles: it drops this whole block. So a
+         phone is right with no rule at all, and a computer, whose mail apps all read this block, gets
+         its own spaces back here. Old Outlook reads no @media, and has them in mso-padding-alt. */
+      @media screen and (min-width: 641px) {
+        .phoenix-outer { padding: 28px 14px !important; }
+        .phoenix-header { padding: 30px 30px 28px !important; }
+        .phoenix-body { padding: 26px 30px 30px !important; }
+        .phoenix-hero-cell { padding: 18px 20px !important; }
+        .phoenix-metadata-cell { padding: 16px 20px !important; }
+        .phoenix-metadata-cell.phoenix-muted { white-space: nowrap !important; }
+        .phoenix-grid-heading, .phoenix-grid-cell { padding: 10px 12px !important; }
+        .phoenix-grid-heading span { letter-spacing: 0.5px !important; }
+      }
       @media screen and (max-width: 640px) {
-        .phoenix-outer { padding: 14px 8px !important; }
         .phoenix-shell { width: 100% !important; max-width: 100% !important; }
-        .phoenix-header { padding: 24px 16px !important; }
-        .phoenix-body { padding: 22px 16px !important; }
-        /* A column grid keeps its columns, and its side padding goes to the words. */
-        .phoenix-text th[bgcolor] { padding: 8px 3px !important; }
-        .phoenix-text th[bgcolor] span { letter-spacing: 0 !important; }
-        .phoenix-text tr[bgcolor] td[bgcolor] { padding: 8px 3px !important; }
-        /* A details table stacks on a phone: the label on its own line, its value under it. Side by
-           side, a label that may not wrap and a long value were wider than the screen together.
-           The first pair is by class. The second is for a table that came through a TEMPLATE BODY,
-           whose classes the sanitizer removed: a row of exactly two cells, so a grid never matches.
-           They are separate rules because a mail app that cannot read one drops that whole rule. */
-        .phoenix-metadata-cell { display: block !important; width: auto !important; padding: 0 14px 12px !important; text-align: left !important; white-space: normal !important; overflow-wrap: break-word !important; }
+        /* A details table stacks on a phone: the label on its own line, its value under it. By class
+           alone: the sanitizer keeps these class names on a table inside a TEMPLATE BODY, and Yahoo
+           Mail reads neither :nth-child nor a bare [bgcolor], so a rule by either never reached it. */
+        .phoenix-metadata-cell { display: block !important; width: auto !important; padding: 0 14px 12px !important; text-align: left !important; overflow-wrap: break-word !important; }
         .phoenix-metadata-cell.phoenix-muted { padding: 12px 14px 3px !important; border-bottom: 0 !important; }
-        .phoenix-text tr[bgcolor] td[bgcolor]:nth-child(2):last-child { display: block !important; width: auto !important; padding: 0 14px 12px !important; text-align: left !important; overflow-wrap: break-word !important; }
-        .phoenix-text tr[bgcolor] td[bgcolor]:first-child:nth-last-child(2) { display: block !important; width: auto !important; padding: 12px 14px 3px !important; }
-        /* The headline figure and its badge, one under the other: neither may wrap. */
-        .phoenix-hero-cell td { display: block !important; width: auto !important; padding-left: 0 !important; text-align: left !important; }
-        .phoenix-hero-badge { margin-top: 10px !important; }
+        /* The badge drops under the headline figure by itself when there is no room; here it starts on the left. */
+        .phoenix-hero-side { float: left !important; clear: left !important; }
         /* A second button drops under the first on a phone, so its side gap goes. */
         .phoenix-action { margin: 16px 0 0 !important; }
         .phoenix-title { font-size: 22px !important; line-height: 1.25 !important; }
@@ -538,10 +550,10 @@ export function renderPhoenixEmailHtml(input: PhoenixEmailLayoutProps) {
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeEmailHtml(input.previewText)}</div>
     <table class="phoenix-frame" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f8fafc" style="width:100%;background:#f8fafc;background-image:linear-gradient(#f8fafc,#f8fafc);border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt">
       <tr>
-        <td class="phoenix-outer" align="center" bgcolor="#f8fafc" style="padding:28px 14px;background:#f8fafc;background-image:linear-gradient(#f8fafc,#f8fafc)">
+        <td class="phoenix-outer" align="center" bgcolor="#f8fafc" style="padding:14px 8px;mso-padding-alt:28px 14px;background:#f8fafc;background-image:linear-gradient(#f8fafc,#f8fafc)">
           <table class="phoenix-shell" role="presentation" width="680" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:680px;border-collapse:separate;border-spacing:0;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);border:1px solid #dbe3ee;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,0.14);mso-table-lspace:0pt;mso-table-rspace:0pt">
             <tr>
-              <td class="phoenix-header" bgcolor="#070b12" style="padding:30px 30px 28px;background:#070b12;background-image:linear-gradient(135deg,#070b12 0%,#0d1423 58%,#1b1008 100%);border-radius:18px 18px 0 0;color:#ffffff">
+              <td class="phoenix-header" bgcolor="#070b12" style="padding:24px 16px;mso-padding-alt:30px 30px 28px;background:#070b12;background-image:linear-gradient(135deg,#070b12 0%,#0d1423 58%,#1b1008 100%);border-radius:18px 18px 0 0;color:#ffffff">
                 <div class="phoenix-eyebrow" style="margin:0;color:#fb923c;-webkit-text-fill-color:#fb923c;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:900;letter-spacing:0.24em;line-height:1.4;text-transform:uppercase">${escapeEmailHtml(`${systemIdentity.appName} HR System`)}</div>
                 <h1 class="phoenix-title" style="margin:12px 0 0;color:#ffffff;-webkit-text-fill-color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:900;letter-spacing:0;line-height:1.22">${escapeAndIsolate(input.title)}</h1>
                 <p class="phoenix-header-subtitle" style="margin:12px 0 0;color:#dbeafe;-webkit-text-fill-color:#dbeafe;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:400;line-height:1.65">${escapeEmailHtml(subtitle)}</p>
@@ -562,7 +574,7 @@ export function renderPhoenixEmailHtml(input: PhoenixEmailLayoutProps) {
               </td>
             </tr>
             <tr>
-              <td class="phoenix-body" bgcolor="#ffffff" style="padding:26px 30px 30px;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);color:#0f172a">
+              <td class="phoenix-body" bgcolor="#ffffff" style="padding:22px 16px;mso-padding-alt:26px 30px 30px;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);color:#0f172a">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt">
                   <tr>
                     <td class="phoenix-text" style="padding-top:0;${bodyTextStyle}">

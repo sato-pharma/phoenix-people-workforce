@@ -15,6 +15,7 @@ import {
   renderClosingLedger,
   renderClosingPublishedEmailHtml,
 } from "@/emails/closing-published-email";
+import { breakLongLinks } from "@/emails/joint-breaks";
 import { renderSatoslimDailyEmailHtml, renderSatoslimReportBlocks, SATOSLIM_RETURNS_REMINDER_BAND } from "@/emails/satoslim-daily-email";
 import { summarizeEmailTemplateReadiness } from "@/lib/communication/metrics";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety";
@@ -2531,9 +2532,10 @@ export function renderEmailTemplate(
   };
   const subject = interpolate(template.subject, inlineVariables, false) || template.templateName;
   const greeting = interpolate(template.greeting, inlineVariables, false);
-  const bodyHtml = sanitizeEmailTemplateHtml(
+  // A pasted map or meeting link is one unbroken string: it held the whole email wider than a phone.
+  const bodyHtml = breakLongLinks(sanitizeEmailTemplateHtml(
     interpolate(template.bodyHtml, variables, true, htmlBlockTokens, { lineBreaks: options.lineBreaks }),
-  );
+  ));
   const bodyText = interpolate(template.bodyText, bodyTextVariables, false);
   const closingText = interpolate(template.closingText, inlineVariables, false);
   const previewLine = interpolate(template.previewText, inlineVariables, false);
