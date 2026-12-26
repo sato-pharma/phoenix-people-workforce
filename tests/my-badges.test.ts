@@ -134,6 +134,9 @@ export function runBadgeCertificateTests() {
   assert.ok(badgeRosette("aaab").flatMap((ring) => ring.path.match(/-?\d+\.\d/g) ?? []).every((at) => Math.abs(Number(at)) <= 100), "it never leaves its box");
   const refused = drawSheet("BadgeNotice", { body: "Withdrawn.", title: "This badge was withdrawn", tone: "refused" });
   assert.ok(!/Verified by|Awarded to|<dl|<svg/.test(refused), "a refused badge never wears the certificate");
+  for (const frame of ["badge-frame", "badge-frame-a4"]) {
+    assert.doesNotMatch(readFileSync(`public/brand/${frame}.svg`, "utf8"), /<text|font-family/, "the frame's small lettering is drawn as shapes: Chrome left it out as text on the owner's own screen");
+  }
   const page = readFileSync("app/badges/[id]/page.tsx", "utf8");
   assert.ok(page.indexOf("verifyBadgeJwt(badge.jwt") < page.indexOf("<BadgeCertificate"), "the signature is checked before the certificate is drawn");
 }
