@@ -61108,6 +61108,31 @@ CREATE TABLE public.blocked_ips (
 ALTER TABLE public.blocked_ips OWNER TO postgres;
 
 --
+-- Name: brick_borders; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.brick_borders (
+    brick_id text NOT NULL,
+    worked_out jsonb,
+    worked_out_at timestamp with time zone,
+    drawn jsonb,
+    drawn_by_hr_id text,
+    drawn_at timestamp with time zone,
+    CONSTRAINT brick_borders_drawn_by_someone CHECK ((((drawn IS NULL) = (drawn_by_hr_id IS NULL)) AND ((drawn IS NULL) = (drawn_at IS NULL)))),
+    CONSTRAINT brick_borders_drawn_check CHECK (((drawn IS NULL) OR (jsonb_typeof(drawn) = 'array'::text))),
+    CONSTRAINT brick_borders_not_empty CHECK (((worked_out IS NOT NULL) OR (drawn IS NOT NULL))),
+    CONSTRAINT brick_borders_worked_out_check CHECK (((worked_out IS NULL) OR (jsonb_typeof(worked_out) = 'array'::text)))
+);
+
+ALTER TABLE public.brick_borders OWNER TO postgres;
+
+--
+-- Name: TABLE brick_borders; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.brick_borders IS 'Where a brick ends: worked_out from known pharmacies by scripts/brick-borders-build.ts, drawn by hand on Territory Management. drawn wins. GeoJSON MultiPolygon coordinates, [lng, lat].';
+
+--
 -- Name: brick_reference_imports; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -84614,6 +84639,13 @@ ALTER TABLE ONLY public.blocked_ips
     ADD CONSTRAINT blocked_ips_pkey PRIMARY KEY (id);
 
 --
+-- Name: brick_borders brick_borders_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.brick_borders
+    ADD CONSTRAINT brick_borders_pkey PRIMARY KEY (brick_id);
+
+--
 -- Name: brick_reference_imports brick_reference_imports_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -100954,6 +100986,13 @@ ALTER TABLE ONLY public.automated_payroll_step_state
     ADD CONSTRAINT automated_payroll_step_state_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.automated_payroll_runs(id) ON DELETE CASCADE;
 
 --
+-- Name: brick_borders brick_borders_brick_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.brick_borders
+    ADD CONSTRAINT brick_borders_brick_id_fkey FOREIGN KEY (brick_id) REFERENCES public.source_of_sales_bricks(brick_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
 -- Name: brick_reference_rows brick_reference_rows_import_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -105652,6 +105691,12 @@ ALTER TABLE public.background_jobs ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.blocked_ips ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: brick_borders; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.brick_borders ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: brick_reference_imports; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -118695,6 +118740,12 @@ GRANT ALL ON TABLE public.automated_payroll_step_state TO service_role;
 --
 
 GRANT ALL ON TABLE public.blocked_ips TO service_role;
+
+--
+-- Name: TABLE brick_borders; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.brick_borders TO service_role;
 
 --
 -- Name: TABLE brick_reference_imports; Type: ACL; Schema: public; Owner: postgres

@@ -2941,6 +2941,9 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/egypt-live/sales", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/egypt-live/visits", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/egypt-live/people", permission: { resource: "territory", action: "read" } }),
+  // Brick borders: territory:read, then the Super Admin alone, to see them; sales:import, then the Super Admin alone, to draw one.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/brick-borders", permission: { resource: "territory", action: "read" } }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/territory-management/brick-borders", permission: { resource: "sales", action: "import" }, csrfExemptReason: "Authenticated Super-Admin-only JSON write: stores or clears one hand-drawn brick border after a server-side role check and a shape and Egypt bounding-box validation." }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/territory-management/pin", permission: { resource: "sales", action: "import" }, csrfExemptReason: "Authenticated Super-Admin-only JSON write: stores one hand-placed brick coordinate after a server-side role check and an Egypt bounding-box validation." }),
   // Area Consolidation — the Super Admin folds a legacy area's live rows onto a current one, and
   // can put them back. The gate is assertAreaConsolidationAccess INSIDE

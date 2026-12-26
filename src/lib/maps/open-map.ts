@@ -331,6 +331,8 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
   class OpenMap implements GoogleMapHandle {
     readonly native: NativeMap;
     removed = false;
+    /** The map has loaded once, and from then on a layer can always be added. See `whenStyled`. */
+    private loaded = false;
     private readonly lines: LineEntry[] = [];
     private sequence = 0;
     private readonly keepEdge: MutationObserver | null;
@@ -361,6 +363,9 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
         zoom,
       });
       if (!threeD) this.native.touchZoomRotate?.disableRotation?.();
+      this.native.once("load", () => {
+        this.loaded = true;
+      });
       // A tile that fails to arrive is the map's business, not an error for the page's log.
       this.native.on("error", () => undefined);
       // The zoom buttons sit bottom-right, where Google kept them: the top edge is where a screen floats
@@ -433,9 +438,14 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
       this.native.remove();
     }
 
+    /**
+     * Run now, or when the map has loaded. `isStyleLoaded()` alone is not the question: it answers false again for a
+     * moment after every layer that is added, and "load" comes once, so on a map already loaded the first line of
+     * several was drawn and every other one waited for ever (found 26 Dec 2026: 1 of 20 brick borders on the map).
+     */
     whenStyled(run: () => void): void {
       if (this.removed) return;
-      if (this.native.isStyleLoaded()) run();
+      if (this.loaded || this.native.isStyleLoaded()) run();
       else this.native.once("load", () => !this.removed && run());
     }
 
