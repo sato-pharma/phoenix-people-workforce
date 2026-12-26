@@ -2534,8 +2534,9 @@ const HAND_MODULES = [
       "app/employee-portals/page.tsx",
       "src/components/employee-portal/portal-command-center.tsx",
       "tests/portal-landing-light-open*",
+      "tests/portal-frame-waits*",
     ],
-    keywords: ["landing slow", "today tab", "weak signal", "best order", "landing download", "topbar panels"],
+    keywords: ["landing slow", "portal home slow", "speed up portal home", "today tab", "weak signal", "best order", "landing download", "topbar panels"],
     tables: [],
   },
   // 🔴 SPLIT 2026-11-18, FOR THE REASON `phoenix-crm-approvals` RECORDS: `portal` measured a 4,026-byte pointer

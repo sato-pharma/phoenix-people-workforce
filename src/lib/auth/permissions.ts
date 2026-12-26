@@ -14,7 +14,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { hrBundleGrants, isSalaryBlindRole } from "@/lib/auth/hr-functions";
 // Temporary per-account module suspensions. Imported for its VALUE; module-locks.ts imports only
 // TYPES back from this file, so there is no runtime cycle between the two.
-import { isModuleLockedForAccess } from "@/lib/auth/module-locks";
+import { isModuleLockedForAccess, warmModuleLocks } from "@/lib/auth/module-locks";
 import { SignedOutRefusal } from "@/lib/auth/signed-out-refusal";
 // The admin-shell role list, read by the sidebar without this module. It imports only a TYPE back.
 import { adminShellEmployeeRoles } from "@/lib/auth/admin-shell-roles";
@@ -2484,6 +2484,19 @@ async function resolvePermissionMatrix(): Promise<PermissionMatrix> {
   }
 
   return permissionMatrixPromise;
+}
+
+/**
+ * Start the two reads every access check needs, the matrix and the module locks, without waiting for either.
+ *
+ * Neither depends on who is asking, and each is remembered for seconds only, so most page loads read one of them
+ * again. They used to start after the sign-in check had answered, one after the other: two round trips in a row
+ * before a page could begin its own reads (26 Dec 2026, "speed up portal home"). `canAccess` joins the read in
+ * flight, so what it decides, and what it does when a read fails, is unchanged.
+ */
+export function warmAccessChecks(): void {
+  void resolvePermissionMatrix().catch(() => undefined);
+  warmModuleLocks();
 }
 
 /**
