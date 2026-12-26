@@ -238,8 +238,13 @@ async function runRefusal(): Promise<void> {
     { hr_id: "SF-0001", role: "SFE Manager", is_active: true },
     { hr_id: "TEST-SA", role: "Super Admin", is_active: true },
   ];
+  // His Telegram is connected, as the real one is.
+  told.tables.notification_channel_settings = [{ channel: "telegram", enabled_globally: true }];
+  told.tables.notification_preferences = [{ hr_id: "SA-0001", telegram_enabled: true }];
+  told.tables.telegram_connections = [{ hr_id: "SA-0001", status: "connected", telegram_chat_id: "4100" }];
+  told.outbound = (seen) => (seen.target.includes("telegram") ? { status: 200, body: { ok: true, result: { message_id: 1 } } } : { status: 200, body: { id: "sent" } });
   // "production", because anywhere else every email is turned to the testing address. The stand-in lets nothing out.
-  const env = { APP_ENV: "production", EMAIL_NOTIFICATIONS_ENABLED: "true", NOTIFICATION_EMAIL_FROM: "Phoenix <phoenix@satopharma.com>", RESEND_API_KEY: "re_stand_in" };
+  const env = { APP_ENV: "production", EMAIL_NOTIFICATIONS_ENABLED: "true", NOTIFICATION_EMAIL_FROM: "Phoenix <phoenix@satopharma.com>", RESEND_API_KEY: "re_stand_in", TELEGRAM_BOT_TOKEN: "1:stand-in", NEXT_PUBLIC_APP_URL: "https://phoenix-hr.satopharma.com" };
   const press = async (minute: number, customerId = "c-1") => {
     const at = new Date(now.getTime() + minute * 60_000);
     let said = "";
@@ -305,6 +310,17 @@ async function runRefusal(): Promise<void> {
     await assert.rejects(() => loadSuspiciousVisits(as(REP)), /Not found/, "a rep has no such page");
   });
   assert.equal(canReadSuspiciousVisits(as(REP)), false);
+
+  // 🔴 EVERY TRY REACHES HR AT ONCE, however many (owner, 26 Dec 2026), the Telegram first; a manager one a customer a day.
+  const fourth = await press(12, "c-3");
+  const fifth = await press(13, "c-3");
+  assert.deepEqual([fourth.to.filter((hrId) => hrId === "SA-0001").length, fifth.to.filter((hrId) => hrId === "SA-0001").length], [1, 1], "the same customer, a minute apart: HR is told both");
+  assert.notEqual(fourth.events[0]!.event_key, fifth.events[0]!.event_key);
+  const managerKeys = [...fourth.events, ...fifth.events].filter((event) => event.employee_hr_id === "DM-0007").map((event) => event.event_key);
+  assert.equal(new Set(managerKeys).size, 1, "while a manager reads one for that customer that day");
+  const sentOut = fourth.calls.filter((call) => call.kind === "outbound").map((call) => (call.target.includes("telegram") ? "telegram" : JSON.stringify(call.body).includes("Suspicious: Test Rep") ? "email" : "other")).filter((kind) => kind !== "other");
+  assert.equal(sentOut[0], "telegram", `🔴 a slow email never holds the Telegram: ${sentOut.join(", ")}`);
+  assert.ok(sentOut.includes("email"), "and the email still goes");
 
   // 🔴 A try that could not be filed leaves the next one with the same number: a different press is still told.
   told.tables.phoenix_crm_refused_readings = [];

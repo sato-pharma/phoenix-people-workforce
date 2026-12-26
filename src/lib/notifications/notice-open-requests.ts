@@ -30,6 +30,9 @@ function currentSteps(rows: Row[], orderOf: (row: Row) => number): Row[] {
   return pending.filter((row) => orderOf(row) === lowest);
 }
 
+/** On hold with the administrator (approvals/fake-location-holds.ts): its step is open and asks nobody. */
+const openHolds = (rows: Row[], column: string) => new Set(rows.filter((row) => row.outcome == null).map((row) => text(row[column])));
+
 /** The ids of the notices whose request still waits for `reader`. */
 export async function noticesStillWaiting(client: ReadClient, notices: readonly AskedNotice[], reader: NoticeReader): Promise<Set<string>> {
   const waiting = new Set<string>();
@@ -72,21 +75,27 @@ export async function noticesStillWaiting(client: ReadClient, notices: readonly 
       };
     }),
     answer("marketing", async (ids) => {
-      const steps = await read("marketing_request_approval_steps", "request_id,status,assigned_hr_id", "request_id", ids);
+      const [steps, holds] = await Promise.all([
+        read("marketing_request_approval_steps", "request_id,status,assigned_hr_id", "request_id", ids),
+        read("fake_location_request_holds", "marketing_request_id,outcome", "marketing_request_id", ids),
+      ]);
+      const onHold = openHolds(holds, "marketing_request_id");
       return (id, facts) =>
-        steps.some((step) => text(step.request_id) === id && (step.status === "current" ? isMe(step.assigned_hr_id) : step.status === "returned" && isMe(facts.metadata.requestOwnerHrId)));
+        !onHold.has(id) && steps.some((step) => text(step.request_id) === id && (step.status === "current" ? isMe(step.assigned_hr_id) : step.status === "returned" && isMe(facts.metadata.requestOwnerHrId)));
     }),
     answer("direct_order", async (ids) => {
-      const [orders, steps] = await Promise.all([
+      const [orders, steps, holds] = await Promise.all([
         read("direct_order_requests", "id,status,requester_hr_id", "id", ids),
         read("direct_order_approval_steps", "request_id,status,step_order,approver_kind,approver_role,approver_hr_id", "request_id", ids),
+        read("fake_location_request_holds", "direct_order_request_id,outcome", "direct_order_request_id", ids),
       ]);
+      const onHold = openHolds(holds, "direct_order_request_id");
       const orderOf = byId(orders);
       return (id) => {
         const order = orderOf.get(id);
         const status = text(order?.status);
         if (status === "returned" || status === "held") return isMe(order?.requester_hr_id);
-        if (status !== "pending_approval") return false;
+        if (status !== "pending_approval" || onHold.has(id)) return false;
         const own = steps.filter((step) => text(step.request_id) === id);
         return currentSteps(own, (step) => Number(step.step_order)).some((step) => (step.approver_kind === "role" ? step.approver_role === reader.role : isMe(step.approver_hr_id)));
       };
@@ -105,6 +114,10 @@ export async function noticesStillWaiting(client: ReadClient, notices: readonly 
       const requestOf = byId(await read("phoenix_crm_plan_edit_requests", "id,status", "id", ids));
       // The key ends in the step that was asked, so a request that moved on no longer asks this person.
       return (id, facts) => text(requestOf.get(id)?.status) === text(facts.metadata.idempotencyKey).split(":")[4];
+    }),
+    answer("request_hold", async (ids) => {
+      const waiting = new Set((await read("fake_location_request_holds", "id,outcome", "id", ids)).filter((row) => row.outcome == null).map((row) => text(row.id)));
+      return (id) => waiting.has(id);
     }),
     answer("rep_plan", async (ids) => {
       const planOf = byId(await read("phoenix_crm_plans", "id,status", "id", ids));

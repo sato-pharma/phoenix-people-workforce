@@ -21,6 +21,7 @@ import { customerPhotoLabel } from "@/lib/marketing-requests/crm-doctor-proof";
 import { cairoDateTime, plainDate } from "@/lib/marketing-requests/request-report-columns";
 import type { MarketingRequestStatus } from "@/lib/marketing-requests/types";
 import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
+import { FakeLocationHoldBand } from "@/components/approvals-hub/fake-location-hold-band";
 import { MarketingCaseFileGoDeeper } from "@/components/marketing-requests/marketing-case-file-go-deeper";
 import { MarketingFinanceHoldControl } from "@/components/marketing-requests/marketing-finance-hold-control";
 import { MarketingCancelControl } from "@/components/marketing-requests/marketing-cancel-control";
@@ -636,6 +637,7 @@ export function MarketingRequestCaseFileView({
     financeHold,
     header,
     history,
+    hold,
     lazySections,
     money,
     outcome,
@@ -685,6 +687,8 @@ export function MarketingRequestCaseFileView({
           {/* One sentence: where it is and what happens next. Never a bare status code. */}
           <p className="mt-1.5 text-phx-md leading-5 text-slate-300">{header.lifecycleSentence}</p>
         </div>
+
+        <FakeLocationHoldBand hold={hold} />
 
         {financeHold ? (
           <FinanceHoldPanel

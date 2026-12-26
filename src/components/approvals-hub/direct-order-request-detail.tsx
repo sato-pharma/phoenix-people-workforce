@@ -38,6 +38,7 @@ import { describeDirectOrderAutoLinkRefusal } from "@/lib/direct-orders/hold-dec
 import type { DirectOrderApprovalDetail } from "@/lib/direct-orders/types";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { DirectOrderVenueValidationPhotos } from "@/components/approvals-hub/direct-order-venue-validation-photos";
+import { FakeLocationHoldBand } from "@/components/approvals-hub/fake-location-hold-band";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
 import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
 import { PharmacyLicenseEvidence } from "@/components/venues/pharmacy-license-evidence";
@@ -185,6 +186,7 @@ export function DirectOrderRequestDetail({
     pharmacyFieldEvidenceGap = null,
     venueValidationPhotos = [],
     samePharmacyMarketingRequests = null,
+    fakeLocationHold = null,
     possibleDistributorMatches,
     autoLinkRefusal,
     productPharmacyPrice,
@@ -330,6 +332,8 @@ export function DirectOrderRequestDetail({
           </Link>
         ) : null}
       </div>
+
+      <FakeLocationHoldBand hold={fakeLocationHold} />
 
       <section className={adminPanelClassName}>
         <header className={`flex flex-wrap items-center justify-between gap-2 ${adminPanelHeaderClassName} px-4 py-3`}>

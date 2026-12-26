@@ -26,6 +26,8 @@ import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { resolveGovernorate } from "@/lib/geo/egypt-locations";
 import { afterResponse } from "@/lib/http/after-response";
+import { assertNotOnHold, heldForAdministrator, isOnHoldError, onHoldError, requestsOnHold, tellAdministratorOfHolds } from "@/lib/approvals/fake-location-holds";
+import { HELD_BY, ON_HOLD } from "@/lib/approvals/fake-location-hold-words";
 import { invalidateFinanceDashboardCache } from "@/lib/dashboard/invalidation";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { isUuid } from "@/lib/http/uuid";
@@ -3459,6 +3461,12 @@ async function notifyMarketingWorkflow(params: {
   title: string;
 }) {
   const isAssigned = params.eventType === "request_assigned";
+  // A request on hold with the administrator asks nobody else to act: he is told instead, and why (fake-location-holds.ts).
+  const asksForAct = isAssigned || params.eventType === "due_date_reminder" || params.eventType === "overdue_reminder";
+  if (asksForAct && (await heldForAdministrator("marketing", params.request.id).catch(() => false))) {
+    await tellAdministratorOfHolds();
+    return;
+  }
   const ccHrIds = Array.from(new Set((params.ccHrIds ?? []).filter((hrId): hrId is string => Boolean(hrId))));
   const existingParticipants = Array.isArray(params.metadata?.workflowParticipantHrIds)
     ? (params.metadata.workflowParticipantHrIds as string[])
@@ -3713,6 +3721,10 @@ export async function dispatchMarketingAssignmentEmail(requestId: string): Promi
       .limit(1);
     if ((alreadySent ?? []).length > 0) {
       return { dispatched: false, reason: "already_notified", requestCode: request.requestCode, stepName: currentStep.stepName };
+    }
+    if (await heldForAdministrator("marketing", id)) {
+      await tellAdministratorOfHolds();
+      return { dispatched: false, reason: "on_hold", requestCode: request.requestCode, stepName: currentStep.stepName };
     }
     const employeeRows = await loadEmployeeDirectoryRows();
     const requestTypeName = await loadMarketingRequestTypeName(supabase, request.requestTypeId);
@@ -3983,6 +3995,7 @@ export async function runMarketingSlaDaily(): Promise<{
     const rows = (data ?? []) as MarketingRequestDbRow[];
     scanned = rows.length;
     const nowIso = new Date().toISOString();
+    const onHold = await requestsOnHold("marketing");
     // Every rung's opening in ONE round trip rather than one per request — this runs against
     // Frankfurt from Amsterdam, so a per-request lookup inside the loop below would pay that
     // latency `scanned` times over for data that is a single indexed read.
@@ -3992,6 +4005,7 @@ export async function runMarketingSlaDaily(): Promise<{
     );
     for (const row of rows) {
       const request = mapRequest(row);
+      if (onHold.has(request.id)) continue;
       try {
         // Current approver — feeds assigned_approver / workflow_step_approver routing.
         const { data: stepData } = await supabase
@@ -4482,6 +4496,7 @@ export async function getMarketingRequestDecisionSummary(
   if (request.status !== "pending_approval") {
     throw conflictError("This marketing request is no longer pending approval.");
   }
+  await assertNotOnHold("marketing", requestUuid);
 
   // Rich request context so the approver can decide in place (products, financials, the chain).
   const [productsResult, pharmaciesResult, customerResult, contactResult, requestTypeName] = await Promise.all([
@@ -4741,6 +4756,7 @@ export async function decideMarketingRequestWorkflow(
   if (request.status !== "pending_approval") {
     throw conflictError("This marketing request is no longer pending approval.");
   }
+  await assertNotOnHold("marketing", requestId);
   if (decision === "reject" && currentStep.allowReject === false) {
     throw validationError("This step cannot reject the request; return it with a note instead.", "marketing_reject_not_allowed");
   }
@@ -4761,6 +4777,7 @@ export async function decideMarketingRequestWorkflow(
     p_step_id: currentStep.id,
   });
   if (rpcErr) {
+    if (isOnHoldError(rpcErr)) throw onHoldError();
     if (rpcErr.message?.includes("marketing_step_already_decided")) {
       throw conflictError("This marketing approval step was already decided. Refresh Phoenix and try again.");
     }
@@ -9821,9 +9838,10 @@ export async function getApproverPendingRequests(access: AccessContext): Promise
       allStepsByRequest.set(step.requestId, [...(allStepsByRequest.get(step.requestId) ?? []), step]);
     }
   }
-  const [requestsResult, employeeRows] = await Promise.all([
+  const [requestsResult, employeeRows, onHold] = await Promise.all([
     supabase.from("marketing_requests").select("*").in("id", requestIds).eq("status", "pending_approval"),
     loadEmployeeDirectoryRows(),
+    requestsOnHold("marketing"),
   ]);
   if (requestsResult.error) throw requestsResult.error;
   const requestById = new Map(((requestsResult.data ?? []) as MarketingRequestDbRow[]).map((row) => {
@@ -9891,12 +9909,12 @@ export async function getApproverPendingRequests(access: AccessContext): Promise
   const rows: MarketingApproverInboxRow[] = [];
   for (const step of gatingSteps) {
     const request = requestById.get(step.requestId);
-    if (request) rows.push(buildRow(step, request));
+    if (request && !onHold.has(request.id)) rows.push(buildRow(step, request));
   }
   const advisoryRows: MarketingApproverInboxRow[] = [];
   for (const step of activeCcSteps) {
     const request = requestById.get(step.requestId);
-    if (request) advisoryRows.push(buildRow(step, request));
+    if (request && !onHold.has(request.id)) advisoryRows.push(buildRow(step, request));
   }
   // Age is measured from SUBMISSION, not from when it reached the current holder: the question a
   // reader of a read-only queue is asking is "how long has this been in the system?".
@@ -9908,7 +9926,9 @@ export async function getApproverPendingRequests(access: AccessContext): Promise
   };
 
   const upcomingRows: MarketingApproverUpcomingRow[] = [];
-  for (const step of upcomingSteps) {
+  // On hold with the administrator: his own step is open and there is nothing for him to do, so it is listed with what is
+  // on its way to him and never with what asks for his answer.
+  for (const step of [...upcomingSteps, ...gatingSteps.filter((mine) => onHold.has(mine.requestId))]) {
     const request = requestById.get(step.requestId);
     if (!request) continue;
     const chain = (allStepsByRequest.get(step.requestId) ?? []).sort((left, right) => left.sequence - right.sequence);
@@ -9918,8 +9938,8 @@ export async function getApproverPendingRequests(access: AccessContext): Promise
     upcomingRows.push({
       ...buildRow(step, request),
       ageDays,
-      awaitingApproverName: holder ? employeeNameByHrId(employeeRows, holder.assignedHrId) : null,
-      awaitingStepName: holder?.stepName ?? null,
+      awaitingApproverName: onHold.has(request.id) ? HELD_BY : holder ? employeeNameByHrId(employeeRows, holder.assignedHrId) : null,
+      awaitingStepName: onHold.has(request.id) ? ON_HOLD : (holder?.stepName ?? null),
       myStepSequence: step.sequence,
       totalGatingSteps: chain.length,
     });
@@ -9945,8 +9965,8 @@ export async function getApproverPendingRequests(access: AccessContext): Promise
       allowReject: false,
       allowReturn: false,
       ageDays: ageDaysSinceSubmission(request),
-      awaitingApproverName: employeeNameByHrId(employeeRows, step.assignedHrId),
-      awaitingStepName: step.stepName,
+      awaitingApproverName: onHold.has(request.id) ? HELD_BY : employeeNameByHrId(employeeRows, step.assignedHrId),
+      awaitingStepName: onHold.has(request.id) ? ON_HOLD : step.stepName,
       totalGatingSteps: chain.length,
       // The one action an oversight viewer may take on a request that is not his to decide: call it
       // off. Gated by the same rule the case-file and API use, so the button never shows on a status
@@ -10480,7 +10500,8 @@ export async function getMarketingInboxQueueLink(
     // The same gate as the badge below: the viewer's own steps only (owner, 27 Nov 2026: "only mine").
     const gatingResult = await gatingQuery.in("assigned_hr_id", hrIdLookupKeys(actorHrId));
     if (gatingResult.error) throw gatingResult.error;
-    const gatingRows = (gatingResult.data ?? []) as Array<{ request_id: string }>;
+    const onHold = await requestsOnHold("marketing");
+    const gatingRows = ((gatingResult.data ?? []) as Array<{ request_id: string }>).filter((row) => !onHold.has(row.request_id));
 
     const submittedAtById = new Map<string, string | null>();
     for (const batch of chunk(Array.from(new Set(gatingRows.map((row) => row.request_id))))) {
@@ -10631,6 +10652,8 @@ export async function getMarketingApproverBadge(access: AccessContext): Promise<
     if (liveResult.error) throw liveResult.error;
     for (const row of (liveResult.data ?? []) as Array<{ id: string }>) liveRequestIds.add(row.id);
   }
+  // One on hold with the administrator asks this approver for nothing (fake-location-holds.ts).
+  for (const id of await requestsOnHold("marketing")) liveRequestIds.delete(id);
   if (liveRequestIds.size === 0) return { count: 0, overdue: false };
 
   // Inactive steps are loaded too: a request already sitting on a step that was later deactivated

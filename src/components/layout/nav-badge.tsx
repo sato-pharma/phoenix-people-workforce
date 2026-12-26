@@ -253,6 +253,9 @@ export function navBadgeSrc(navBadge: NavigationSectionItem["navBadge"]): string
       return "/api/approvals/owner-queues/pending-count?queue=contract-renewals";
     case "owner-held-emails":
       return "/api/approvals/owner-queues/pending-count?queue=held-emails";
+    // The requests held for a fake location on their customer (26 Dec 2026).
+    case "owner-request-holds":
+      return "/api/approvals/owner-queues/pending-count?queue=request-holds";
     default:
       return null;
   }
