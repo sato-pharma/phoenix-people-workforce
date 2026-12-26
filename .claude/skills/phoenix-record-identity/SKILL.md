@@ -28,7 +28,7 @@ Blocks: `figures` (3 or 4 key numbers, the first in orange), `facts`, `table` (w
 `reference/specimen.ts` uses every one of them, with invented data. Run it from the repository root:
 
 ```
-node --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs .claude/skills/phoenix-record-identity/reference/specimen.ts <out.pdf>
+node scripts/run-ts.mjs .claude/skills/phoenix-record-identity/reference/specimen.ts <out.pdf>
 ```
 
 ## What makes it this look
