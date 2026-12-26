@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
 import { adminShellBackgroundClassName } from "@/components/admin/admin-design-tokens";
+import { badgeCountsBrowserKey } from "@/lib/approvals-hub/badge-counts-cache";
 import {
   buildPermissionLookup,
   getPermissionMatrix,
@@ -207,7 +208,7 @@ export async function AppShell({
       <ModuleLockProvider lockedModuleKeys={lockedModuleKeys}>
       <NewPagesProvider pages={pagesStillNew(launches)}>
       <div className={`min-h-screen text-phx-ink ${isAdminMode ? `admin-shell ${adminShellBackgroundClassName}` : "bg-phx-paper"}`}>
-        <SessionSecurityGuard />
+        <SessionSecurityGuard badgeViewer={badgeCountsBrowserKey(access)} />
         <OneSignalProvider pushHrId={pushHrId} />
         <VisitOutboxRunner ownerHrId={pushHrId} />
         {/* Suspense because DocumentTitleSync reads useSearchParams. Names the tab on

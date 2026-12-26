@@ -10615,21 +10615,37 @@ export async function getMarketingApproverBadge(access: AccessContext): Promise<
   }>;
   if (gatingRows.length === 0) return { count: 0, overdue: false };
 
-  // Opened-at drives the overdue colour; a failure here must not suppress the COUNT, which is the
-  // point of the badge — so it degrades to the row stamps rather than throwing, exactly as the SLA
-  // lookup below does.
-  let openedAt = new Map<string, string>();
-  try {
-    openedAt = await loadMarketingStepOpenedAt(
-      supabase,
-      gatingRows.map((row) => row.request_id),
-    );
-  } catch (error) {
-    logWarning("Marketing approver badge could not load step openings — count kept, clock falls back", {
-      context: { message: error instanceof Error ? error.message : String(error) },
-      labels: { event: "marketing_approver_badge_step_opened_unavailable" },
-    });
-  }
+  // The four reads below need the request ids and nothing from each other, so they are asked together
+  // (26 Dec 2026, "Speed up menu numbers"): one after another they were 1.1 s of a National Sales
+  // Manager's menu numbers.
+  const requestIds = Array.from(new Set(gatingRows.map((row) => row.request_id)));
+  const [openedAt, liveIds, heldIds, slaResult] = await Promise.all([
+    // Opened-at drives the overdue colour; a failure here must not suppress the COUNT, which is the
+    // point of the badge — so it degrades to the row stamps rather than throwing, exactly as the SLA
+    // lookup does.
+    loadMarketingStepOpenedAt(supabase, requestIds).catch((error: unknown) => {
+      logWarning("Marketing approver badge could not load step openings — count kept, clock falls back", {
+        context: { message: error instanceof Error ? error.message : String(error) },
+        labels: { event: "marketing_approver_badge_step_opened_unavailable" },
+      });
+      return new Map<string, string>();
+    }),
+    Promise.all(
+      chunk(requestIds).map(async (batch) => {
+        const liveResult = await supabase
+          .from("marketing_requests")
+          .select("id")
+          .in("id", batch)
+          .eq("status", "pending_approval");
+        if (liveResult.error) throw liveResult.error;
+        return ((liveResult.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+      }),
+    ),
+    requestsOnHold("marketing"),
+    // Inactive steps are loaded too: a request already sitting on a step that was later deactivated
+    // still has an SLA.
+    supabase.from("marketing_workflow_steps").select("id, step_code, default_sla_days"),
+  ]);
 
   const gatingSteps: MarketingApproverBadgeStep[] = gatingRows.map((row) => ({
     createdAt: row.created_at ?? null,
@@ -10641,27 +10657,15 @@ export async function getMarketingApproverBadge(access: AccessContext): Promise<
       row.workflow_step_id === null || row.workflow_step_id === undefined ? null : Number(row.workflow_step_id),
   }));
 
-  const requestIds = Array.from(new Set(gatingSteps.map((step) => step.requestId)));
-  const liveRequestIds = new Set<string>();
-  for (const batch of chunk(requestIds)) {
-    const liveResult = await supabase
-      .from("marketing_requests")
-      .select("id")
-      .in("id", batch)
-      .eq("status", "pending_approval");
-    if (liveResult.error) throw liveResult.error;
-    for (const row of (liveResult.data ?? []) as Array<{ id: string }>) liveRequestIds.add(row.id);
-  }
+  const liveRequestIds = new Set(liveIds.flat());
   // One on hold with the administrator asks this approver for nothing (fake-location-holds.ts).
-  for (const id of await requestsOnHold("marketing")) liveRequestIds.delete(id);
+  for (const id of heldIds) liveRequestIds.delete(id);
   if (liveRequestIds.size === 0) return { count: 0, overdue: false };
 
-  // Inactive steps are loaded too: a request already sitting on a step that was later deactivated
-  // still has an SLA. A failure here must never suppress the count — the number is the point of the
-  // badge, the colour is the refinement — so it degrades to "not overdue" and says so in the log.
+  // A failure of the SLA read must never suppress the count — the number is the point of the badge,
+  // the colour is the refinement — so it degrades to "not overdue" and says so in the log.
   const slaDaysByWorkflowStepId = new Map<number, number | null>();
   const slaDaysByStepCode = new Map<string, number | null>();
-  const slaResult = await supabase.from("marketing_workflow_steps").select("id, step_code, default_sla_days");
   if (slaResult.error) {
     logWarning("Marketing approver badge could not load step SLAs — count kept, overdue state suppressed", {
       context: { message: slaResult.error.message },

@@ -13,6 +13,7 @@ import {
   getVacationActionCenterData,
   getVacationAwaitingBadgeSource,
   getSickLeaveTurnsForViewer,
+  type VacationApprovalStepsByRequest,
   getVacationReportData,
   hasAcceptedRequiredVacationEvidence,
   isAllVacationVisibility,
@@ -305,6 +306,8 @@ async function partitionVacationApprovals(
   access: AccessContext,
   centerRows: VacationActionCenterRow[],
   reportRows: VacationRequestRecord[],
+  /** The approval steps, when the caller already holds them (the badge); the sick-leave turn reads them otherwise. */
+  stepsByRequest?: VacationApprovalStepsByRequest,
 ): Promise<VacationApprovalsBuckets> {
   const hrId = access.hrId?.trim() ?? "";
   const awaiting: VacationActionCenterRow[] = [];
@@ -324,7 +327,7 @@ async function partitionVacationApprovals(
   const sickCandidates = reportRows.filter(
     (record) => record.vacationType === "sick" && !seen.has(record.id) && !isViewer(record.employeeHrId, hrId),
   );
-  const sickTurns = await getSickLeaveTurnsForViewer(access, sickCandidates).catch((error) => {
+  const sickTurns = await getSickLeaveTurnsForViewer(access, sickCandidates, stepsByRequest).catch((error) => {
     logLoadFailure("Approvals hub sick-leave turn read failed", {
       labels: { event: "approvals_hub_sick_leave_turns_failed", hrId: access.hrId, role: access.role, scope: access.scope },
       error,
@@ -360,9 +363,13 @@ async function getVacationAwaitingForBadge(access: AccessContext): Promise<Vacat
     });
     return null;
   });
-  return (await partitionVacationApprovals(access, source?.centerRows ?? [], source?.scopedRows ?? [])).awaiting.filter((row) =>
-    isVacationViewersTurn(access, row),
+  const { awaiting } = await partitionVacationApprovals(
+    access,
+    source?.centerRows ?? [],
+    source?.scopedRows ?? [],
+    source?.stepsByRequest,
   );
+  return awaiting.filter((row) => isVacationViewersTurn(access, row));
 }
 
 /**
@@ -1671,7 +1678,11 @@ export function planSourcesUnavailableNotice(unavailable: PlanApprovalsSource[])
  * Authority mirrors resolveApproverPlanStage (the same rule the server decide guards enforce),
  * so a plan only lands in "awaiting" for someone actually allowed to act on it now.
  */
-export async function getPlanApprovalsForResponder(access: AccessContext): Promise<PlanApprovalsBuckets> {
+export async function getPlanApprovalsForResponder(
+  access: AccessContext,
+  /** `names: false` for a caller that only counts: here the staff list gives nothing but the names on the rows. */
+  options: { names?: boolean } = {},
+): Promise<PlanApprovalsBuckets> {
   const hrId = access.hrId?.trim() ?? "";
   const isCeo = access.role === "CEO";
   const hrActor = isPlanHrActor(access);
@@ -1686,7 +1697,7 @@ export async function getPlanApprovalsForResponder(access: AccessContext): Promi
         .order("submitted_at", { ascending: true })
         .order("id", { ascending: true }),
     ),
-    getEmployeeDirectory(),
+    options.names === false ? { employees: [] } : getEmployeeDirectory(),
     // The district manager's weekly plan in Phoenix CRM (owner, 2026-10-16). A failed read costs these
     // items only, logged and named in `unavailable`, never the legacy plans beside them — the same
     // trade the legacy read makes.
@@ -1877,7 +1888,7 @@ export async function countPlanAwaiting(access: AccessContext): Promise<{ count:
  */
 export async function getPlanAwaitingBadge(access: AccessContext): Promise<{ count: number; overdue: boolean; available: boolean }> {
   try {
-    const { awaiting, unavailable } = await getPlanApprovalsForResponder(access);
+    const { awaiting, unavailable } = await getPlanApprovalsForResponder(access, { names: false });
     return {
       count: awaiting.length,
       overdue: awaiting.some((item) => slaTone(item.ageDays, APPROVALS_SLA_THRESHOLDS.plan) === "overdue"),
