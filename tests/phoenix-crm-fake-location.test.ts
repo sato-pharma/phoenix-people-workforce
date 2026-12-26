@@ -20,6 +20,7 @@ import { audienceAbove, managersToldAt, readFakeLocationAttempt } from "../src/l
 import { phoenixCrmFailure } from "../src/lib/phoenix-crm/server/http.ts";
 import { clearTelegramGovernanceCache } from "../src/lib/notifications/telegram-governance.ts";
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
+import { loadSuspiciousHistory } from "../src/lib/phoenix-crm/server/suspicious-history.ts";
 import { canReadSuspiciousVisits, loadSuspiciousVisits } from "../src/lib/phoenix-crm/server/suspicious-visits.ts";
 import { REFUSAL_ID_HEADER } from "../src/lib/error-monitor/screen-capture-rules.ts";
 import { startDay } from "../src/lib/phoenix-crm/server/day-start.ts";
@@ -337,6 +338,13 @@ async function runRefusal(): Promise<void> {
   told.tables.user_error_screens = [{ id: "7c0b9a52-0a2e-4d9c-8f0b-0c1f4b1f3a11", created_at: now.toISOString(), refused_reading_id: told.tables.phoenix_crm_refused_readings![2]!.id }];
   const as = (hrId: string, isSuperAdmin = false) => ({ hrId, isSuperAdmin, org: ORG }) as unknown as PhoenixCrmViewer;
   await withPostgrestStandIn(told, async () => {
+    // 🔴 A manager's copy begins on 26 December 2026 in Cairo; what is older is the Super Admin's alone (owner, that day).
+    const tries = told.tables.phoenix_crm_refused_readings!;
+    const pressed = tries.map((row) => row.refused_at);
+    for (const row of tries) row.refused_at = "2026-12-25T21:59:59.000Z";
+    assert.deepEqual([(await loadSuspiciousVisits(as("DM-0007"))).length, (await loadSuspiciousVisits(as("NS-0003"))).length], [0, 0], "🔴 no manager reads what came before");
+    assert.equal((await loadSuspiciousVisits(as("SA-0001", true))).length, 3, "while he reads it all");
+    tries.forEach((row, index) => (row.refused_at = new Date(Date.parse(String(pressed[index])) + 86_400_000).toISOString()));
     const hr = await loadSuspiciousVisits(as("SA-0001", true));
     assert.deepEqual(hr.map((row) => row.attemptNumber), [3, 2, 1], "newest first");
     assert.deepEqual([hr[0]!.person, hr[0]!.app, hr[0]!.told], ["Test Rep", "FakeTraveler", ["HR", "Test Manager", "Test National"]]);
@@ -350,8 +358,26 @@ async function runRefusal(): Promise<void> {
     assert.ok(manager[0]!.details.some((detail) => detail.label === "Products"), "while every other detail is there");
     assert.deepEqual((await loadSuspiciousVisits(as("NS-0003"))).map((row) => row.attemptNumber), [3]);
     await assert.rejects(() => loadSuspiciousVisits(as(REP)), /Not found/, "a rep has no such page");
+    tries.forEach((row, index) => (row.refused_at = pressed[index]));
   });
   assert.equal(canReadSuspiciousVisits(as(REP)), false);
+
+  // 🔴 The visits saved before Phoenix refused them: his alone, three counts apart, and one person's opened by name.
+  const past = world();
+  const saved = (id: string, over: Record<string, unknown>) => ({ id, is_test: false, seat_id: "SEAT-R", rep_hr_id: REP, manager_hr_id: null, entered_by_hr_id: REP, customer_id: "c-1", list_type: "PM", ...DOOR, accuracy_meters: 0, captured_at: "2026-12-01T10:00:00.000Z", ...over });
+  past.tables.phoenix_crm_visits = [saved("v-1", {}), saved("v-2", { captured_at: "2026-12-03T10:00:00.000Z", list_type: "AM" }), saved("v-3", { list_type: "Pharmacy" }), saved("v-4", { rep_hr_id: "DM-0007", entered_by_hr_id: "DM-0007" }), saved("v-5", {})];
+  past.tables.phoenix_crm_visits_left_out = ["v-1", "v-2", "v-3", "v-4"].map((visit_id) => ({ visit_id, reason: "Fake location: the phone's error was written as exactly 0 m by an app" }));
+  await withPostgrestStandIn(past, async () => {
+    for (const reader of ["DM-0007", "NS-0003", REP]) await assert.rejects(() => loadSuspiciousHistory(as(reader), null), /Not found/, "🔴 no manager and no rep has it");
+    const closed = await loadSuspiciousHistory(as("SA-0001", true), null);
+    assert.deepEqual(closed.people.map((entry) => [entry.person, entry.am, entry.pm, entry.pharmacies]), [["Test Rep", 1, 1, 1], ["Test Manager", 0, 1, 0]], "a visit he did not rule out is not on it");
+    assert.equal(closed.open, null);
+    const { open } = await loadSuspiciousHistory(as("SA-0001", true), REP.toLowerCase());
+    assert.deepEqual(open!.visits.map((visit) => visit.id)[0], "v-2", "newest first");
+    assert.deepEqual([open!.visits.length, open!.visits[0]!.customer, open!.visits[0]!.reason], [3, "Doctor One", "The phone's error was written as exactly 0 m by an app"]);
+    assert.equal((await loadSuspiciousHistory(as("SA-0001", true), "MR-9999")).open, null, "a name that is not on it opens nothing");
+  });
+  assert.doesNotMatch(readFileSync("app/employee-portals/suspicious/page.tsx", "utf8"), /history/i, "🔴 and a manager's page never speaks of it");
 
   // 🔴 EVERY TRY REACHES HR AT ONCE, however many (owner, 26 Dec 2026), the Telegram first; a manager one a customer a day.
   const fourth = await press(12, "c-3");
