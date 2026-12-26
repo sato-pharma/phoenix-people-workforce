@@ -11,19 +11,18 @@ import { AdminTableShell } from "@/components/admin/admin-design-system";
 import { TryLocationsMap } from "@/components/admin/refused-try-map";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
 import { PagedRows } from "@/components/ui/paged-rows";
+import { splitMapLinks } from "@/lib/phoenix-crm/fake-location-notice";
 import type { SuspiciousVisit } from "@/lib/phoenix-crm/server/suspicious-visits";
-
-const LINK = /(https:\/\/\S+)/;
 
 /** A detail in words, its map address as a link that says what it opens. */
 function Said({ value }: { value: string }): ReactNode {
-  return value.split(LINK).map((part, index) =>
-    LINK.test(part) ? (
-      <a className="font-semibold text-sky-700 underline" href={part} key={index} rel="noreferrer" target="_blank">
+  return splitMapLinks(value).map((part, index) =>
+    part.isMap ? (
+      <a className="font-semibold text-sky-700 underline" href={part.text} key={index} rel="noreferrer" target="_blank">
         Open in Google Maps
       </a>
     ) : (
-      part
+      part.text
     ),
   );
 }
@@ -102,7 +101,7 @@ export function SuspiciousVisitsView({ rows }: { rows: readonly SuspiciousVisit[
   const people = new Set(rows.map((row) => `${row.person}|${row.territory}`)).size;
   return (
     <AdminTableShell
-      description={rows.length === 0 ? "No visit with a fake location has been sent to you." : `${rows.length} blocked, by ${people} ${people === 1 ? "person" : "people"}. Newest first. None of them was saved as a visit.`}
+      description={rows.length === 0 ? "No blocked visit to show." : `${rows.length} blocked, by ${people} ${people === 1 ? "person" : "people"}. Newest first. None of them was saved as a visit.`}
       title="Blocked for a fake location"
     >
       {rows.length === 0 ? null : (

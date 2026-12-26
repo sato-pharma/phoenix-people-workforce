@@ -28,7 +28,7 @@
  * that was working again), anything sent or answered while either picture is being drawn (the
  * shared capture lock — html-to-image downloads the page's images again through this wrapper), and
  * anything beyond the per-tab throttle — the same screen once in 2 minutes, 12 a tab an hour (a refusal kept on
- * record, REFUSAL_ID_HEADER, is outside the throttle: every one of those is photographed).
+ * record, REFUSAL_ID_HEADER, is outside the throttle).
  *
  * NOTHING WHILE THE SERVER CANNOT STORE ONE. An upload answered 5xx, 429 or not at all pauses every
  * tab of the browser — nothing drawn, nothing sent — for 5 minutes, doubling to an hour while it
@@ -88,7 +88,7 @@ type CaptureInput = {
   method: string | null;
   apiPath: string | null;
   message: string | null;
-  /** The refusal's own record, when the server kept one: photographed every time and filed with it. */
+  /** The refusal's own record, when the server kept one: its picture is outside the throttle and filed with it. */
   refusalId?: string | null;
 };
 

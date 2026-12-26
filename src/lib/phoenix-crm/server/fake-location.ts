@@ -372,7 +372,8 @@ async function tellThePeopleAbove(refusal: Refusal): Promise<void> {
     if (refusalId) await keepDetails(refusalId, forHr.rows);
     // A customer with no row yet is told apart by the name typed for him, else by the moment of the capture.
     const about = `${capture.subjectKind}:${capture.customerId ?? capture.customerName?.trim() ?? capture.deviceCapturedAt ?? "new"}`;
-    const which = attempt !== null && attempt <= NATIONAL_MANAGER_ATTEMPT ? `attempt-${attempt}` : `${about}:${today}`;
+    // The moment of the tap is in it: two different presses can carry one number, when they land together or the first was not filed.
+    const which = attempt !== null && attempt <= NATIONAL_MANAGER_ATTEMPT ? `attempt-${attempt}:${capture.deviceCapturedAt ?? about}` : `${about}:${today}`;
     const send = async (eventType: "fake_location_refused" | "suspicious_visit", path: string, recipients: string[]) => {
       if (recipients.length === 0) return;
       const notice = eventType === "fake_location_refused" ? forHr : forManagers;

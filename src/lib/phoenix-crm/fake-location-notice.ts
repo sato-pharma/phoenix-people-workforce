@@ -77,6 +77,17 @@ export function mapLink(point: { lat: number; lon: number }): string {
   return `https://www.google.com/maps?q=${point.lat},${point.lon}`;
 }
 
+/**
+ * A detail in pieces, each address `mapLink` wrote apart from the words. 🔴 Only that address: a detail can be the rep's own
+ * comment, and an address typed there stays plain words, never a link that says it opens a map.
+ */
+export function splitMapLinks(value: string): Array<{ text: string; isMap: boolean }> {
+  return value
+    .split(/(?<!\S)(https:\/\/www\.google\.com\/maps\?q=-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?)(?!\S)/)
+    .map((text, index) => ({ text, isMap: index % 2 === 1 }))
+    .filter((part) => part.text !== "");
+}
+
 /** "Android phone, Firefox 162" from the request's own user agent, or null when it names nothing we can state. */
 export function phoneInWords(userAgent: string | null): string | null {
   if (!userAgent) return null;

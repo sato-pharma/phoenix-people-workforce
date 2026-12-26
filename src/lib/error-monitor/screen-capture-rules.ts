@@ -29,7 +29,7 @@ export const MAX_SCREENS_PER_TAB_PER_HOUR = 12;
 const HOUR_MS = 60 * 60 * 1000;
 /**
  * A refusal kept on record names its row in this header (a blocked fake location; owner, 26 Dec 2026: "screenshot to be
- * taken and saved in the admin account of his screen"). Its picture is taken EVERY time, whatever the two limits above say,
+ * taken and saved in the admin account of his screen"). Its picture is outside the two limits above,
  * because a second try inside two minutes is exactly the one that matters, and it is filed with that row.
  */
 export const REFUSAL_ID_HEADER = "x-phoenix-refusal";

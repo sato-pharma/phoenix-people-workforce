@@ -11,7 +11,7 @@ import {
   type EarlierReading,
   type FakeLocationReading,
 } from "../src/lib/phoenix-crm/fake-location-rules.ts";
-import { fakeLocationNotice, marksInWords, type FakeLocationFacts } from "../src/lib/phoenix-crm/fake-location-notice.ts";
+import { fakeLocationNotice, mapLink, marksInWords, splitMapLinks, type FakeLocationFacts } from "../src/lib/phoenix-crm/fake-location-notice.ts";
 import { marksForPoint, parseReadingMarks, rawReadingOf, type ReadingMarks } from "../src/lib/phoenix-crm/reading-marks.ts";
 import { parseRefusedReason, refusalSentence } from "../src/lib/phoenix-crm/refused-readings-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
@@ -305,6 +305,19 @@ async function runRefusal(): Promise<void> {
     await assert.rejects(() => loadSuspiciousVisits(as(REP)), /Not found/, "a rep has no such page");
   });
   assert.equal(canReadSuspiciousVisits(as(REP)), false);
+
+  // 🔴 A try that could not be filed leaves the next one with the same number: a different press is still told.
+  told.tables.phoenix_crm_refused_readings = [];
+  const afterLost = await press(20, "c-2");
+  assert.notEqual(afterLost.events[0]!.event_key, first.events[0]!.event_key, "two presses never share one notice");
+
+  // 🔴 An address the rep typed in his comment is words. Only the map address Phoenix writes becomes a link.
+  const map = mapLink({ lat: -30.4656269, lon: 30 });
+  assert.deepEqual(splitMapLinks(`3 m from the place. ${map}`), [{ text: "3 m from the place. ", isMap: false }, { text: map, isMap: true }]);
+  for (const typed of ["https://example.test/login", `${map}.example.test/login`, "https://www.google.com.example.test/maps?q=1,2", `x${map}`]) {
+    assert.deepEqual(splitMapLinks(`see ${typed}`), [{ text: `see ${typed}`, isMap: false }], `🔴 never a link: ${typed}`);
+  }
+  assert.match(readFileSync(new URL("../src/components/admin/suspicious-visits-view.tsx", import.meta.url), "utf8"), /splitMapLinks\(value\)/);
 
   // 🔴 It fails open: a history that cannot be read refuses nobody on the signs that need it.
   const down: StandIn = { ...world(), failReads: { phoenix_crm_visits: { status: 500, body: { message: "down" } } } };

@@ -154,13 +154,13 @@ function screenOwnerFolder(value: string | null | undefined): string {
   return cleaned || "unknown";
 }
 
-/** `<cairo yyyy-mm-dd>/<owner>/<id>.<jpg|webp>` — the object's path in the bucket. */
 /**
  * The folder of a picture filed with a refusal. 🔴 Outside the day folders on purpose: the 91-day backstop
  * (`pruneOrphanScreens`) removes every file in an old day folder, whatever its row says, and lists nothing else.
  */
 export const KEPT_SCREENS_FOLDER = "refusals";
 
+/** `<cairo yyyy-mm-dd>/<owner>/<id>.<jpg|webp>`, inside `KEPT_SCREENS_FOLDER` when kept: the object's path in the bucket. */
 export function screenStoragePath(input: { cairoDate: string; owner: string | null | undefined; id: string; contentType: ScreenImageType; kept?: boolean }): string {
   const extension = input.contentType === "image/webp" ? "webp" : "jpg";
   return `${input.kept ? `${KEPT_SCREENS_FOLDER}/` : ""}${input.cairoDate}/${screenOwnerFolder(input.owner)}/${input.id}.${extension}`;

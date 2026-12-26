@@ -122,7 +122,7 @@ async function leftOutListTests(): Promise<void> {
   const reports = readFileSync(new URL("../supabase/migrations/20261226043000_ruled_out_visits_count_for_nobody.sql", import.meta.url), "utf8");
   assert.equal((reports.match(/and not v\.left_out_of_kpis/g) ?? []).length, 5, "the visits by day, and a manager's visits in each of his four places");
   assert.match(reports, /not exists \(select 1 from public\.phoenix_crm_visits_left_out lo where lo\.visit_id = v\.id\)/, "a planned day whose visit was ruled out is not a day kept");
-  for (const path of ["src/lib/crm/weekly-sheet.ts", "src/lib/phoenix-crm/server/double-visit-plans.ts"]) {
+  for (const path of ["src/lib/crm/weekly-sheet.ts", "src/lib/phoenix-crm/server/double-visit-plans.ts", "src/lib/phoenix-crm/server/manager-plan-report.ts"]) {
     assert.ok(read(path).includes('.eq("left_out_of_kpis", false)'), `🔴 ${path} counts only what the KPIs count`);
   }
   assert.match(read("src/lib/phoenix-crm/server/exceptions.ts"), /if \(row\.left_out_of_kpis === true\) \{\s*if \(String\(row\.visit_date\) === lastDay\) tally\.lastDay \+= 1;/, "in no rate on the exceptions board, while the day stays a day with a visit");
