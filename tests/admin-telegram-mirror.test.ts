@@ -31,6 +31,16 @@ import { withPostgrestStandIn, writesTo, writtenRow, type Row } from "./support/
  * must never be able to break the email send.
  */
 export async function runAdminTelegramMirrorTests() {
+  // --- A break mark inside an address is not a space ------------------------------
+  assert.ok(
+    buildAdminMirrorMessage({
+      html: "<td>sample.<wbr />person@<wbr />satopharma.<wbr>com</td>",
+      subject: "Details",
+      to: ["someone@satopharma.com"],
+    }).message.includes("sample.person@satopharma.com"),
+    "an address that may wrap on a phone reads as one address in the Telegram copy",
+  );
+
   // --- The standing admin is the owner's own mailbox identity ---------------------
   assert.equal(
     ADMIN_STANDING_EMAIL,

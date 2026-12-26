@@ -131,6 +131,7 @@ import type {
   WireSupplier,
   WireWorkspace,
 } from "@/lib/production-planning/wire";
+import { OrderTimingTab } from "@/components/production-planning/order-timing-tab";
 import { phxCheckTileClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 
@@ -986,6 +987,10 @@ export function ProductionPlanningWorkspace() {
             sampleUnits={sampleUnits}
             willSend={willSend}
           />
+        ) : null}
+
+        {tab === "timing" && selectedProductId ? (
+          <OrderTimingTab key={selectedProductId} productId={selectedProductId} S={S} />
         ) : null}
 
         {tab === "stock" ? (

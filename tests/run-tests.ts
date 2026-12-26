@@ -2495,6 +2495,7 @@ import { runPhoenixCrmBuildingSignTests } from "./phoenix-crm-building-sign.test
 import { runPhoenixCrmSignWinsTests } from "./phoenix-crm-sign-wins.test.ts";
 import { runPhoenixCrmSignboardBoardReuseTests } from "./phoenix-crm-signboard-check-board-reuse.test.ts";
 import { runPhotoRotationTests } from "./photo-rotation.test.ts";
+import { runPhoenixCrmPhotoToolsTests } from "./phoenix-crm-photo-tools.test.ts";
 import { runPhoenixCrmPlaceCheckScorecardTests } from "./phoenix-crm-place-check-scorecard.test.ts";
 import { runPhoenixCrmPlaceChecksOnDemandTests } from "./phoenix-crm-place-checks-on-demand.test.ts";
 import { runPhoenixCrmMasterListTests } from "./phoenix-crm-master-list.test.ts";
@@ -3622,6 +3623,9 @@ import { runSupportBotAnnouncementTests } from "./support-bot-announcement.test.
 import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
 import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
 import { runProductionPlanningDisposalTests } from "./production-planning-disposal.test.ts";
+import { runPortalTourTests } from "./portal-tour.test.ts";
+import { runMarketingRoiLiftTests } from "./marketing-roi-lift.test.ts";
+import { runProductionPlanningOrderTimingTests } from "./production-planning-order-timing.test.ts";
 import { runVacationReturnedStatusLabelTests } from "./vacation-returned-status-label.test.ts";
 import { runCredentialEmailQuietHoursTests } from "./credential-email-quiet-hours.test.ts";
 import { runPhoenixCrmPharmacyDetailsTests } from "./phoenix-crm-pharmacy-details.test.ts";
@@ -9106,6 +9110,11 @@ await runTest(
 );
 
 await runTest(
+  "the light copy a list draws and \"Go to the sign\" on Place checks (owner, 26 Dec 2026). Pinned: the copy is the whole photo at 640 px and a photo nobody can read simply has none; it is looked up only for photos the reach check has just allowed, nothing that judges a photo reads it, and an opened photo is always the photo itself; the sign's stored place is put back on the photo WITH its caption, a reading borrowed from another photo places nothing, and the zoom lands on the sign whichever way the photo is turned; a rep and a district manager are answered nothing",
+  runPhoenixCrmPhotoToolsTests,
+);
+
+await runTest(
   "the Phoenix CRM place checks' REP SCORECARD — each rep's captures on one line, worst first (owner, 2026-10-17: \"is this a report that really shows me data? or it's a bunch of chaos\"; the board drew every row and summed nothing, 104,455 px tall on its Clinics tab). Pinned: every place sits in exactly one of six columns so a line adds up to its own Places figure; a place waiting for a decision is counted there once, never again among the places in use, and a place listed twice is one place; a customer sent back sits beside the sum; a seated customer is judged on the timetable and never on a signboard reading; a lost call is 'not read', never a bad photograph; reps sort by the SHARE of photographs that went wrong, then the count, then the name; the total reads every count a line carries; the phone cards come before the table and the header is mapped from the same columns; a manager's line says 'Being checked', never 'Waiting for you'; and tapping a rep narrows the whole board through its own Rep filter",
   runPhoenixCrmPlaceCheckScorecardTests,
 );
@@ -14307,6 +14316,9 @@ await runTest(
   "the Production Planner destroys stock as its own entry and hands out the history of every production (owner, 2026-12-06, the planner asked for a way to take an expired active ingredient or non-conforming packaging off the books for good, and for a sheet of what was there before each production, what it used and what was left): a disposal is one appended row that leaves the lot at what remains and says how much went and why, a lot destroyed to zero is in neither the stock nor the expired list, stock destroyed at the factory while a production waits for its balance is read out of that production's consumption and back in again if the disposal is reversed, and the sheet leaves a figure that does not exist yet empty rather than zero",
   runProductionPlanningDisposalTests,
 );
+await runTest("the portal's short tour is offered by itself once, to somebody hired in the last 30 days on his own sign-in, and sits in the account menu for anybody after that (owner, 2026-12-26): every step points at a piece that is really on the frame, the card never covers its piece or leaves the screen, and it is loaded only when it opens", runPortalTourTests);
+await runTest("the Marketing ROI Report compares the paid pharmacies with similar ones (owner, 2026-12-26): sales before and after the pay month against what pharmacies in the same area did, each pharmacy and product once, both sides at one price; only a reader of the whole company opens it, and no ROI result or request approval reads it", runMarketingRoiLiftTests);
+await runTest("the Production Planner says when to order each raw material from what the published closings really sell (owner, 2026-12-26): one batch left is six days of Saginkgo and 48 of Ivyronc, a missing delivery time gives no order date, an unpublished month never counts, the boxes sold reach only a reader with full control, and the reorder email is untouched", runProductionPlanningOrderTimingTests);
 await runTest("Phoenix Support (reaching out, 6 Dec 2026): a failing screen is three different people inside half an hour and never one person three times, the watch only proposes and nobody is told without the owner's own tap, a notice reaches exactly the people who met the failure and each of them once, a returned request is reminded once after a full day, nothing is sent outside 09:00 to 17:00 Cairo or on a Friday, a new joiner gets only pages the owner approved, the weekly report counts solved against handed over, the off-switch is asked before every paid reading, the usage table holds no person and no text, and the watch is declared the same in every list", runSupportBotOutreachTests);
 await runTest("Phoenix Support (Claude fixes, 6 Dec 2026): a correction to a person's own mobile number or home address is saved before the owner is told and never twice, nothing on the record changes until he approves, the decision is taken before the write and a write that fails puts the record and the decision back telling nobody, Undo puts back exactly what was there only inside its day and wipes both values, the bell names no value, Ask Claude starts one session per ticket and at most five a day with a brief that names nobody, and the Claude client posts only to a task's own address, never throws and never sends for a test account", runSupportBotFixesTests);
 await runTest("Phoenix Support (6 Dec 2026): All chats is one chat a person with every message of every ticket in the order it was said, hands the browser no HR id or Telegram number, marks only that person's tickets read and only after reading them, and a failed read is an error, never an empty list", runSupportBotAllChatsTests);

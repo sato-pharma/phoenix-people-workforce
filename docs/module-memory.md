@@ -183,7 +183,7 @@ fold splits off is in its parent's group by itself.
 | `phoenix-crm-place-checks` — Phoenix CRM — the Place checks page: groups, the same-place comparison and the decisions | `src/lib/phoenix-crm/{shared-place-groups,place-match-groups,customer-match-groups,validation-review-filters,place-checks-on-demand,place-checks-board-sets,waiting-rules}.ts` and 18 more |
 | `phoenix-crm-place-check-desk` — Phoenix CRM — the Place checks desk: two lanes, one waiting number, and what the system approves by itself | `src/lib/phoenix-crm/{place-check-lanes,place-check-address,place-check-layout,place-check-stored-advice,sign-wins-rules,decision-stamp}.ts` and 4 more |
 | `phoenix-crm-place-decisions` — Phoenix CRM — deciding a validation on Place checks: who decides, what it says, what a send-back changes | `src/lib/phoenix-crm/server/{validation-reviews,line-twins,shared-places}.ts` and 4 more |
-| `phoenix-crm-place-review-deck` — Phoenix CRM — Place checks' Review one by one and the photo's quarter turn | `src/components/place-review-deck/**` and 4 more |
+| `phoenix-crm-place-review-deck` — Phoenix CRM — Place checks' Review one by one and the photo's quarter turn | `src/components/place-review-deck/**` and 8 more |
 | `phoenix-crm-place-checks-speed` — Phoenix CRM — how Place checks loads and redraws | `src/lib/phoenix-crm/{place-checks-on-demand,place-checks-board-sets}.ts` and 5 more |
 
 ### 8. Phoenix CRM: the managers' plans (8)

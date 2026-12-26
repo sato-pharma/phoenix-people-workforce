@@ -20,7 +20,7 @@ export function runEmailTemplatesTriggersTests() {
   assert.match(layout, /<html lang="en">/, "html must declare a language");
   assert.match(layout, /unicode-bidi:isolate/, "the metadata value cell must isolate direction");
   assert.match(layout, /escapeAndIsolate\(input\.title\)/, "title must be bidi-isolated");
-  assert.match(layout, /escapeAndIsolate\(row\.value\)/, "metadata values must be bidi-isolated");
+  assert.match(layout, /bidiIsolate\(escapeWithJointBreaks\(row\.value, escapeEmailHtml\)\)/, "metadata values must be escaped and bidi-isolated");
 
   // --- Offer status on its own editable template ------------------------------------
   const emailSource = readFileSync("src/lib/notifications/email.ts", "utf8");
