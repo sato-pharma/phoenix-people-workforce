@@ -221,6 +221,13 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(self), geolocation=(self), payment=()",
   },
+  // Asks an Android browser for the exact phone model ("SM-A155F") with every request after the page: Chrome's own
+  // user agent has said only "Android 10; K" since 2023. It tells one phone from another when a visit is saved on
+  // somebody else's account (owner, 26 Dec 2026; src/lib/phoenix-crm/server/visit-phones.ts). An iPhone ignores it.
+  {
+    key: "Accept-CH",
+    value: "Sec-CH-UA-Model",
+  },
   {
     key: "Cross-Origin-Opener-Policy",
     value: "same-origin",

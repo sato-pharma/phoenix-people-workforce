@@ -437,6 +437,7 @@ export async function recordPageView(input: RecordPageViewInput): Promise<void> 
     duration_ms: Math.round(duration),
     role: input.role,
     user_agent: input.userAgent ? input.userAgent.slice(0, 400) : null,
+    network_address: input.networkAddress,
     entered_at: input.enteredAtIso,
   });
 

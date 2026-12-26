@@ -166,6 +166,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     validation_not_confirmed: LEAVES,
     validation_review_waiting: LEAVES,
     visit_ask_waiting: LEAVES,
+    visit_other_phone: UNTIL_OPENED,
   },
   private_calendar: {
     dispute_center_reopen_requested: UNTIL_OPENED,

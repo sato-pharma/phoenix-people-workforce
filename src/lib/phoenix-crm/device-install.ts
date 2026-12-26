@@ -5,8 +5,9 @@
  * browser's own storage from then on. It names a BROWSER INSTALL and nothing else:
  *
  *   · not a person — a rep who signs in on a colleague's phone sends the colleague's id;
- *   · not a handset — no serial, no model, no advertising id, no package list. 🔴 The owner forbids
- *     a package or APK scan by name, and nothing here reads one;
+ *   · not a handset — no serial, no advertising id, no package list. 🔴 The owner forbids a package or
+ *     APK scan by name, and nothing here reads one. The model an Android browser names is read by the
+ *     server, not here (server/capture-provenance.ts; his word, 26 Dec 2026);
  *   · not permanent — clearing site data, a private window, or a new browser all answer with a new
  *     id, and that is accepted. An id that could not be cleared would be a device fingerprint, which
  *     is a different thing from the question being asked.
@@ -14,7 +15,8 @@
  * WHY. Nothing on a capture said which device sent it, so "two people saving from one phone" had no
  * answer at all. Two saves carrying the SAME id came from one browser profile; two carrying
  * different ids tell you nothing either way, which is the honest shape — it can only ever
- * corroborate, never accuse.
+ * corroborate, never accuse. Since 26 Dec 2026 it is also what a rep's own phone is known by
+ * (server/visit-phones.ts), so a new id is a question for the Super Admin and still refuses nothing.
  *
  * 🔴 SILENT (Golden Rule #1). The rep is never told this id exists, it is never shown to him, and it
  * can never refuse him a visit: every path below answers `null` rather than throwing, and the server
