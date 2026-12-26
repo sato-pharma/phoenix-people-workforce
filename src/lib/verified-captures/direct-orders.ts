@@ -3,8 +3,10 @@ import { assessCaptureTrust, type CaptureFix } from "@/lib/evidence/capture-trus
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   listDirectOrderPharmacyValidations,
+  type DirectOrderValidationRow,
   type DirectOrderValidationStatus,
 } from "@/lib/direct-orders/pharmacy-validation";
+import { automaticVenueDecisionMethod } from "@/lib/direct-orders/venue-record-validation";
 
 import { assertVerifiedCapturesAccess } from "./access";
 import { loadDirectOrderDistributorCodes } from "./distributor-codes";
@@ -63,6 +65,7 @@ export async function listVerifiedDirectOrderCaptures(
   return verified.map((row) => {
     const manager = resolveManager(directory, row.requestedByHrId);
     const geography = geographyByPharmacy.get(row.pharmacyId);
+    const settledBy = settledAutomaticallyBy(row);
     return {
       id: row.id,
       pharmacyId: row.pharmacyId,
@@ -76,8 +79,8 @@ export async function listVerifiedDirectOrderCaptures(
       managerName: manager.name,
       managerTitle: manager.title,
       verifiedAt: row.decidedAt,
-      verifiedByName: employeeName(directory, row.decidedByHrId),
-      verifiedByTitle: employeeTitle(directory, row.decidedByHrId),
+      verifiedByName: settledBy ? "Automatic" : employeeName(directory, row.decidedByHrId),
+      verifiedByTitle: settledBy ?? employeeTitle(directory, row.decidedByHrId),
       photoUrl: row.photoUrl,
       invoiceUrl: row.invoiceUrl,
       invoiceIsPdf: row.invoiceContentType === "application/pdf",
@@ -101,6 +104,16 @@ export async function listVerifiedDirectOrderCaptures(
       }),
     } satisfies VerifiedDirectOrderCaptureRow;
   });
+}
+
+/**
+ * How a capture nobody decided by hand was settled, as a line of its own; null when a person decided it.
+ * An invoice is always read by a person, so one with no name on it stays unnamed.
+ */
+function settledAutomaticallyBy(row: DirectOrderValidationRow): string | null {
+  if (row.decidedByHrId || row.validationRoute === "invoice") return null;
+  const method = automaticVenueDecisionMethod(row.decisionNotes);
+  return method.charAt(0).toUpperCase() + method.slice(1);
 }
 
 const CHUNK = 200;

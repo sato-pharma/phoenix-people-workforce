@@ -21,6 +21,7 @@ import { canOpenVerifiedCaptures } from "../src/lib/verified-captures/access.ts"
 import { listVerifiedDirectOrderCaptures } from "../src/lib/verified-captures/direct-orders.ts";
 import type { AccessContext, PhoenixRole } from "../src/lib/auth/permissions.ts";
 import { listDirectOrderPharmacyValidations } from "../src/lib/direct-orders/pharmacy-validation.ts";
+import { VENUE_VALIDATED_ON_CODE_NOTE } from "../src/lib/direct-orders/venue-record-validation.ts";
 import { withPostgrestStandIn, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // The Verified Captures gallery is the Super Admin AND the SFE Manager (owner, 2026-09-24, then
@@ -140,6 +141,28 @@ async function theSfeManagerSeesEveryCapture(): Promise<void> {
   });
 }
 
+/**
+ * 170 of 189 captures read "—, Title not on file" as their verifier, as if a name were missing, when Phoenix
+ * itself had settled them from a validation it already held (owner, 26 Dec 2026, "Say Automatic").
+ */
+async function aCaptureNobodyDecidedSaysAutomatic(): Promise<void> {
+  const world = capturesWorld();
+  const claims = world.tables.direct_order_pharmacy_validations;
+  const settled = (id: string, over: Row) => Object.assign(claims.find((row) => row.id === id) ?? {}, over);
+  settled("claim-1", { decided_by_hr_id: null, decision_notes: "Validated automatically from the Marketing customer validation" });
+  settled("claim-2", { decided_by_hr_id: null, decision_notes: VENUE_VALIDATED_ON_CODE_NOTE });
+  settled("claim-3", { decided_by_hr_id: null, validation_route: "invoice" });
+  world.tables.employees = [{ full_name: "Test Decider", hr_id: "B-10", job_title: "Test Title", nickname: null }];
+
+  await withPostgrestStandIn(world, async () => {
+    const said = new Map((await listVerifiedDirectOrderCaptures(ADMIN)).map((row) => [row.id, [row.verifiedByName, row.verifiedByTitle]]));
+    assert.deepEqual(said.get("claim-1"), ["Automatic", "Validated in Marketing"]);
+    assert.deepEqual(said.get("claim-2"), ["Automatic", "Its code and location are on file"]);
+    assert.deepEqual(said.get("claim-3"), [null, null], "an invoice is read by a person, so it never claims to be automatic");
+    assert.deepEqual(said.get("claim-5"), ["Test Decider", "Test Title"], "a person who decided is still named");
+  });
+}
+
 /** Two tiles to a phone's row left a label 70px, and "PHARMACIES" needs 94: it read "PHARMA / CIES". */
 function noTileCutsItsWord(): void {
   const source = readFileSync(new URL("../src/components/admin/verified-captures-workspace.tsx", import.meta.url), "utf8");
@@ -155,6 +178,7 @@ function noTileCutsItsWord(): void {
 export async function runVerifiedCapturesTests() {
   await eachAreaIsReadOnce();
   await theSfeManagerSeesEveryCapture();
+  await aCaptureNobodyDecidedSaysAutomatic();
   noTileCutsItsWord();
 
   // ── The gate is the narrowest one there is ─────────────────────────────────
