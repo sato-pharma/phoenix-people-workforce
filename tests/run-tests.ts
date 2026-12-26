@@ -699,6 +699,7 @@ import { runCrmDaySliceScanTests } from "./crm-day-slice-scan.test.ts";
 import { runCrmMappedAgentHrIdsTests } from "./crm-mapped-agent-hr-ids.test.ts";
 import { runCrmPlanEntryKeysetTests } from "./crm-plan-entry-keyset.test.ts";
 import { runPortalHomeCardReadsTests } from "./portal-home-card-reads.test.ts";
+import { runPortalFrameWaitsTests } from "./portal-frame-waits.test.ts";
 import { runCrmVacationDurationTests } from "./crm-vacation-duration.test.ts";
 import { runCrmSingleSourceTests } from "./crm-single-source.test.ts";
 import { runEarlyBirdsCloseSchedulerTests } from "./early-birds-close-scheduler.test.ts";
@@ -5292,6 +5293,7 @@ await runTest("crm day-slice scan (company-wide CRM windows read per day, identi
 await runTest("crm mapped agent hr ids (one vendor row per person, then one shrinking question — never every visit)", runCrmMappedAgentHrIdsTests);
 await runTest("crm plan entry keyset (every paged plan read walks (day, entry id, hr id), every row once)", runCrmPlanEntryKeysetTests);
 await runTest("portal home card reads (a rep's KPI tile asks each plan read once, the interview card asks only when there is one, the focus panel leaves the field set behind)", runPortalHomeCardReadsTests);
+await runTest("the portal frame asks its questions together (owner, 26 Dec 2026): the permission matrix and the module locks start beside the sign-in check, the viewer needs no account lookup, and the interview calendar asks its three reads at once - with every refusal, lock and level as before", runPortalFrameWaitsTests);
 await runTest("crm vacation duration (per-date collapse: AM+PM = 1 day, duplicated AM+AM = 0.5)", runCrmVacationDurationTests);
 await runTest("crm single-source door (no module outside src/lib/crm queries the mirror directly)", runCrmSingleSourceTests);
 await runTest("early birds close scheduler (keeps its host guards; the retired iReports360 poller is never started again)", runEarlyBirdsCloseSchedulerTests);
