@@ -89,7 +89,7 @@ export function runEmployeePortalNavigationTests() {
     "The merged ROI Tracker sidebar link must be present and gated on either the ROI or the Coverage flag",
   );
   assert.doesNotMatch(marketingDraftsSource, /\u00E2\u20AC\u00A6/, "Marketing request drafts should not render mojibake ellipsis text.");
-  assert.match(marketingDraftsSource, /Math\.max\(0, maxLen - 3\)\)\}\.\.\./);
+  assert.doesNotMatch(marketingDraftsSource, /maxLen|shortProductName/, "a product's name is shown whole in the products list, never cut to a length");
   assert.match(adminPageSource, /canReadAdmin/);
   assert.match(adminPageSource, /canReadOverview/);
   assert.match(adminPageSource, /canAccess\(access, "employee_profile", "read"\)/);

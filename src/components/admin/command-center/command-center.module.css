@@ -829,8 +829,13 @@
   font-size: 14px;
 }
 
+/* Both sides keep one width for their figure, so their months are drawn to one width too. */
+.side > header > div {
+  min-width: 220px;
+}
+
 .side .months ol {
-  height: 128px;
+  height: calc(128px + var(--drop));
 }
 
 .side .months li b,
@@ -890,6 +895,7 @@
 
 .months {
   --tone: var(--flame);
+  container: months / inline-size;
   color: var(--tone);
 }
 
@@ -922,6 +928,7 @@
 }
 
 .months > div {
+  --drop: 0px;
   --foot: 24px;
   position: relative;
   margin-top: 12px;
@@ -936,7 +943,7 @@
   top: 24px;
   left: 0;
   width: 100%;
-  height: calc(100% - 24px - var(--foot));
+  height: calc(100% - 24px - var(--foot) - var(--drop));
   overflow: visible;
 }
 
@@ -956,17 +963,17 @@
 
 .months ol {
   display: grid;
-  height: 168px;
+  height: calc(168px + var(--drop));
 }
 
 .months[data-noted="true"] ol {
-  height: 186px;
+  height: calc(186px + var(--drop));
 }
 
 .months li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 24px minmax(0, 1fr) var(--foot);
+  grid-template-rows: 24px minmax(0, 1fr) calc(var(--foot) + var(--drop));
   color: var(--soft);
   font-size: 13px;
   text-align: center;
@@ -990,16 +997,63 @@
   transform: translate(-50%, -50%) rotate(45deg);
 }
 
-.months li em {
+/* A month is written whole. Where the months stand too close for that, every second name takes the row
+   below, under a thin line from its month, so each one has the room of two. */
+.months li em,
+.months li small {
   grid-area: 3 / 1;
+  justify-self: center;
+  white-space: nowrap;
+}
+
+.months li em {
   padding-top: 5px;
   font-style: normal;
 }
 
 .months li small {
-  grid-area: 3 / 1;
   align-self: end;
+  margin-bottom: var(--drop);
   font-size: 12px;
+}
+
+.months li:nth-last-child(even) em {
+  padding-top: calc(5px + var(--drop));
+}
+
+.months li:nth-last-child(even) small {
+  margin-bottom: 0;
+}
+
+.months li:nth-last-child(even)::after {
+  grid-area: 3 / 1;
+  justify-self: center;
+  width: 1px;
+  height: var(--drop);
+  margin-top: 3px;
+  background: var(--line);
+  content: "";
+}
+
+@container months (max-width: 360px) {
+  .months > div {
+    --drop: 18px;
+  }
+
+  .months[data-noted="true"] > div {
+    --drop: 36px;
+  }
+}
+
+/* Six months ask for more. */
+@container months (max-width: 432px) {
+  .months > div:has(li:nth-child(6)) {
+    --drop: 18px;
+  }
+
+  .months[data-noted="true"] > div:has(li:nth-child(6)) {
+    --drop: 36px;
+  }
 }
 
 .months li[data-now="true"] i {

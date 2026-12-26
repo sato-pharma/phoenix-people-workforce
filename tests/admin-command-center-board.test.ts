@@ -217,6 +217,22 @@ function page() {
   assert.doesNotMatch(source, /Scoreboard/, "the banner carries no scoreboard");
 }
 
+/** The charts wrote Jul, Aug, Sep: each name cut to three letters by the code, which no measuring of a screen can see (26 Dec 2026). */
+function monthsAreWhole() {
+  const folder = "src/components/admin/command-center/";
+  const named = ["closing-section.tsx", "money-section.tsx", "product-sides.tsx"].map((file) => stripComments(readFileSync(folder + file, "utf8")));
+  for (const source of named) {
+    assert.match(source, /name: monthName\(row\.period\),/, "a chart's month is written whole");
+    assert.doesNotMatch(source, /monthName\([^)]*\)\s*\.(?:slice|substring|substr)\(/, "and never cut to its first letters");
+  }
+  const look = readFileSync(`${folder}command-center.module.css`, "utf8").replace(/\r\n/g, "\n");
+  assert.match(look, /\n\.months \{[^}]*container: months \/ inline-size;/, "the chart reads its own width");
+  assert.match(look, /\.months li:nth-last-child\(even\) em \{\s*padding-top: calc\(5px \+ var\(--drop\)\);/, "where the months stand close, every second name takes the row below");
+  // The longest name is 64px at 13px, and the last one is bold: under 72px a month, two neighbours would touch.
+  const upTo = [...look.matchAll(/@container months \(max-width: (\d+)px\) \{\n {2}\.months > div(:has\(li:nth-child\(6\)\))? \{\n {4}--drop: 18px;/g)].map((m) => [m[2] ? 6 : 5, Number(m[1])]);
+  assert.deepEqual(upTo.map(([months, width]) => width / months), [72, 72], "five months and six both step down before they touch");
+}
+
 export async function runAdminCommandCenterBoardTests() {
   await theDownFades();
   wings(seats());
@@ -225,4 +241,5 @@ export async function runAdminCommandCenterBoardTests() {
   places();
   regions();
   page();
+  monthsAreWhole();
 }
