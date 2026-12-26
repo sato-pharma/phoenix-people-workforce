@@ -295,6 +295,87 @@ function hookCases(): void {
 }
 
 /**
+ * A READ THAT FAILED IS ASKED AGAIN; AN ANSWER NEVER IS (26 Dec 2026). One lost read used to refuse the
+ * merge: 73 in a week, on 46 green pull requests. The `gh` here fails the check-runs read `lost` times with
+ * the text `says`, then answers, and logs every call.
+ */
+function retryCases(): void {
+  const dir = mkdtempSync(join(tmpdir(), "phx-merge-retry-"));
+  try {
+    const green = [run("validate", "completed", "success"), run("checks", "completed", "success")];
+    const red = [run("validate", "completed", "success"), run("checks", "completed", "failure")];
+    const merge = (runs: Run[], lost: number, says: string) => {
+      const log = join(mkdtempSync(join(dir, "log-")), "calls.jsonl");
+      const bin = ghShim(dir, phoenixAnswers(runs), { delayMs: 0, log });
+      const shim = join(bin, "gh.mjs");
+      const source = readFileSync(shim, "utf8");
+      const answer = "const hit = table.find(";
+      assert.ok(source.includes(answer), "the shim's answer line has moved");
+      const failing = [
+        'const before = readFileSync(' + JSON.stringify(log) + ', "utf8").trim().split("\\n").filter((l) => l.includes("check-runs")).length;',
+        `if (args.includes("check-runs") && before <= ${lost}) { process.stderr.write(${JSON.stringify(says)}); process.exit(1); }`,
+      ].join("\n");
+      writeFileSync(shim, source.replace(answer, () => `${failing}\n${answer}`), "utf8");
+      const out = runGuard(dir, `gh pr merge 17 --squash --repo ${REPO}`, bin);
+      const calls = readFileSync(log, "utf8").trim().split(/\r?\n/);
+      return { ...out, asked: calls.filter((l) => l.includes("check-runs")).length, protection: calls.filter((l) => l.includes("required_status_checks")).length };
+    };
+    const blip = 'Get "https://api.github.com/": net/http: TLS handshake timeout';
+
+    const passed = merge(green, 1, blip);
+    assert.equal(passed.decision, "allow", `one lost read must not refuse a green merge: ${passed.reason}`);
+    assert.equal(passed.asked, 2);
+    assert.equal(passed.protection, 1, "protection has a fallback of its own, so its 403 is never asked again");
+
+    const stillRed = merge(red, 1, blip);
+    assert.equal(stillRed.decision, "deny", "a red answer after a lost read is still red");
+    assert.match(stillRed.reason, /red: checks/);
+    assert.equal(merge(red, 0, blip).asked, 1, "a red ANSWER is never asked again");
+
+    const never = merge(green, 99, blip);
+    assert.equal(never.decision, "deny", "a read that never answers still refuses the merge");
+    assert.equal(never.asked, 3);
+    assert.match(never.reason, /could not read the checks[\s\S]*TLS handshake timeout; asked 3 times/, "and the refusal names what failed");
+
+    const noAccess = merge(green, 99, "gh: Not Found (HTTP 404)");
+    assert.equal(noAccess.decision, "deny");
+    assert.equal(noAccess.asked, 1, "GitHub answered: asking again gets the same answer");
+    assert.match(noAccess.reason, /HTTP 404\); asked once/);
+  } finally {
+    // A refusal ends the hook while another read's gh may still be closing, and Windows holds its folder.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
+}
+
+/** The retries stop inside a window, or the hook's own 90 s limit would end it and let the merge through. */
+async function retryWindowCases(): Promise<void> {
+  const { GH_READ_TIMEOUT_MS, GH_RETRY_WINDOW_MS, readWithRetry } = await import("../.claude/hooks/lib/gh-retry.mjs");
+  for (const eachMs of [100, 6000, 10000, GH_READ_TIMEOUT_MS]) {
+    let clock = 0;
+    let asked = 0;
+    const read = async (timeout: number) => {
+      asked += 1;
+      clock += Math.min(eachMs, timeout);
+      throw new Error("TLS handshake timeout");
+    };
+    const sleep = async (ms: number) => {
+      clock += ms;
+    };
+    await assert.rejects(readWithRetry(read, { startedAt: 0, now: () => clock, sleep }), /TLS handshake timeout; asked/);
+    assert.ok(clock <= GH_RETRY_WINDOW_MS, `reads that take ${eachMs} ms each ended at ${clock} ms`);
+    assert.ok(asked >= 1 && asked <= 3);
+  }
+  // A read that starts after the window is asked once, as it always was.
+  let late = 0;
+  const lost = async () => {
+    late += 1;
+    throw new Error("TLS handshake timeout");
+  };
+  await assert.rejects(readWithRetry(lost, { startedAt: 0, now: () => GH_RETRY_WINDOW_MS + 1, sleep: async () => {} }), /asked once/);
+  assert.equal(late, 1);
+}
+
+/**
  * 🔴 THE MERGE CHECK ASKS GITHUB ITS QUESTIONS TOGETHER, AND EACH ONE ONCE (2026-11-13). C21, C13 and C10
  * asked about nine questions one after another, 1.3–2 s each: one merge profiled at 17.0 s in this hook,
  * and twice that day one read in the chain stalled past its 20 s timeout and C21 refused a green merge.
@@ -334,9 +415,11 @@ function parallelReadCases(): void {
   }
 }
 
-export function runMergeChecksGuardTests(): void {
+export async function runMergeChecksGuardTests(): Promise<void> {
   verdictCases();
   declarationCases();
   hookCases();
   parallelReadCases();
+  retryCases();
+  await retryWindowCases();
 }

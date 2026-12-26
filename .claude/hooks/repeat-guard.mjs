@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse(Bash|PowerShell|Read): refuses four things sessions did over and over and points out two more, measured from
+// PreToolUse(Bash|PowerShell|Read): refuses six things sessions did over and over and points out two more, measured from
 // 224 session transcripts, 4-19 Dec 2026 (account: docs/repeat-audit-2026-12-19.md):
 //
 //   R1 a SECOND read of a background task's output (`…/tasks/<id>.output`) before that task has
@@ -23,13 +23,18 @@
 //      loop whose sleeps add up to it, or any `while`/`until` loop that sleeps (681 sleeps, 281 of
 //      them loops, 4-19 Dec). Background it and act on the notification, or use the Monitor tool.
 //      A background command passes. PHX_WAIT_OK=1 stands it down.
+//   R7 a hand-written script that parses saved chats (643 in 140 sessions, 19-26 Dec) and
+//   R8 one that writes a line into the memory index's inbox (96 in 58 sessions) are each refused ONCE
+//      a session, with the command that does it: `scripts/chat-search.mjs` and
+//      `scripts/module-memory/note-line.mjs`. A pointer alone did not hold (R4, R5). The same command
+//      sent again passes, for the odd job neither one covers.
 //
 // Only fs: no process, no network (tests/hook-hot-path.test.ts). Fails open on every error.
 // Pinned by tests/repeat-guards.test.ts.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CI_REPOLL_SECONDS, WAIT_LIMIT_SECONDS, bearingsCommand, ciReadKey, foregroundWait, singleFileRead } from './lib/repeat-guard-rules.mjs';
+import { CI_REPOLL_SECONDS, WAIT_LIMIT_SECONDS, bearingsCommand, ciReadKey, foregroundWait, handParsedChat, handWrittenInboxLine, singleFileRead } from './lib/repeat-guard-rules.mjs';
 
 const HOME = process.env.USERPROFILE || os.homedir();
 const STATE_DIR = path.join(HOME, '.claude', 'relay', 'state');
@@ -180,6 +185,33 @@ try {
           'Edit later needs the file read by Read (120 of 124 refused Edits in Dec 2026 followed a shell read). ' +
           'Several files at once stay fine in one shell command. ' +
           standDown('PHX_SHELL_READ_OK'),
+      );
+    }
+  }
+
+  // R7 and R8 — a script written by hand for a job one command does: refused once a session, then let through.
+  if (tool === 'Bash' || ps) {
+    const refuseOnce = (flag, reason) => {
+      const state = readState(stateFile);
+      if (state[flag]) return;
+      writeState(stateFile, { ...state, [flag]: true });
+      deny(`${reason} This is said once a session: if that command cannot answer it, send yours again.`);
+    };
+    if (handParsedChat(command)) {
+      refuseOnce(
+        'chatRefused',
+        'R7 — one command searches saved chats: `node scripts/chat-search.mjs "<words>" ["<more words>"] [--session <id>] ' +
+          '[--days 7] [--only you,claude,call,result] [--full]`. It prints who said or ran it, the Cairo time and the chat, ' +
+          'each message once even when a fork copied it. With --session and no words it lists what the owner typed there. ' +
+          'Outside this repository: `node "F:/Phoenix Workforce/phoenix-workforce/scripts/chat-search.mjs" …`.',
+      );
+    }
+    if (handWrittenInboxLine(command)) {
+      refuseOnce(
+        'noteRefused',
+        'R8 — one command adds a note to the memory index: `node scripts/module-memory/note-line.mjs <note>.md "<title>" ' +
+          '["<what to know>"]`. It puts the line at the top of the inbox with today\'s Cairo date, and refuses a missing ' +
+          'note, a second line for the same note (--replace changes it) and a line that is too long. Write the note file first.',
       );
     }
   }
