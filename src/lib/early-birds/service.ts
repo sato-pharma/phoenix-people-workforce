@@ -9,7 +9,12 @@ import { cairoTodayIso } from "@/lib/crm/dates";
 import { logError } from "@/lib/observability/log";
 import { collectEarlyBirdsInputs } from "@/lib/early-birds/collect";
 import { countWinsByHrIdKey } from "@/lib/early-birds/win-counts";
-import { completeWinnerIdentities } from "@/lib/early-birds/winner-identity";
+import {
+  completeWinnerIdentities,
+  completeWinnersFromEmployees,
+  WINNER_EMPLOYEE_COLUMNS,
+  type WinnerEmployeeRow,
+} from "@/lib/early-birds/winner-identity";
 import { buildEarlyBirdsRanking } from "@/lib/early-birds/scoring";
 import {
   currentEarlyBirdsPeriod,
@@ -19,6 +24,7 @@ import {
   type EarlyBirdsPeriod,
 } from "@/lib/early-birds/period";
 import type { EarlyBirdsRanking, EarlyBirdsRepProfile } from "@/lib/early-birds/types";
+import { loadReferenceAreas } from "@/lib/reference/reference-lists";
 
 export type EarlyBirdsWinnerRecord = {
   id: string;
@@ -38,6 +44,9 @@ export type EarlyBirdsWinnerRecord = {
   confirmedAt: string | null;
   isNational: boolean;
 };
+
+/** A winner as the landing card shows one: everything but the fortnight's day-by-day record, which it never prints. */
+export type EarlyBirdStar = Omit<EarlyBirdsWinnerRecord, "headlineStats" | "timeline">;
 
 export type EarlyBirdsBoardData = {
   period: EarlyBirdsPeriod;
@@ -71,7 +80,7 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((to - from) / 86_400_000);
 }
 
-function mapWinnerRow(row: Record<string, unknown>, isNational: boolean): EarlyBirdsWinnerRecord {
+function mapStarRow(row: Record<string, unknown>, isNational: boolean): EarlyBirdStar {
   const periodKey = String(row.period_key ?? "");
   return {
     id: String(row.id ?? ""),
@@ -85,11 +94,17 @@ function mapWinnerRow(row: Record<string, unknown>, isNational: boolean): EarlyB
     managerHrId: String(row.manager_hr_id ?? ""),
     totalScore: Number(row.total_score ?? 0),
     rankAtApproval: Number(row.rank_at_approval ?? 0),
-    headlineStats: (row.headline_stats as Record<string, unknown>) ?? {},
-    timeline: Array.isArray(row.timeline) ? (row.timeline as unknown[]) : [],
     confirmationSource: row.confirmation_source === "auto" ? "auto" : "manager",
     confirmedAt: (row.confirmed_at as string | null) ?? null,
     isNational,
+  };
+}
+
+function mapWinnerRow(row: Record<string, unknown>, isNational: boolean): EarlyBirdsWinnerRecord {
+  return {
+    ...mapStarRow(row, isNational),
+    headlineStats: (row.headline_stats as Record<string, unknown>) ?? {},
+    timeline: Array.isArray(row.timeline) ? (row.timeline as unknown[]) : [],
   };
 }
 
@@ -243,13 +258,30 @@ export async function getEarlyBirdsBoard(input: {
  * {@link resolveEarlyBirdsScopeFrom}: ties keep the first-seen row, and a line simply does not
  * appear if it has no confirmed winner in `winners` — never a placeholder.
  */
-export function pickTopEarlyBirdPerLine(winners: readonly EarlyBirdsWinnerRecord[]): EarlyBirdsWinnerRecord[] {
-  const byLine = new Map<string, EarlyBirdsWinnerRecord>();
+export function pickTopEarlyBirdPerLine<Winner extends EarlyBirdStar>(winners: readonly Winner[]): Winner[] {
+  const byLine = new Map<string, Winner>();
   for (const winner of [...winners].sort((a, b) => b.totalScore - a.totalScore)) {
     if (!winner.lineName || byLine.has(winner.lineName)) continue;
     byLine.set(winner.lineName, winner);
   }
   return Array.from(byLine.values()).sort((a, b) => b.totalScore - a.totalScore);
+}
+
+/** A star's own columns, and the employee it names, through the row's own foreign key. */
+const LINE_STAR_COLUMNS =
+  "id, period_key, employee_hr_id, employee_name, area_name, line_name, hire_date, manager_hr_id, total_score, " +
+  `rank_at_approval, confirmation_source, confirmed_at, employee:employees!early_birds_winners_employee_hr_id_fkey(${WINNER_EMPLOYEE_COLUMNS})`;
+
+type LineStarRow = Record<string, unknown> & { employee?: WinnerEmployeeRow | null };
+
+async function readLineStarRows(periodKeys: readonly string[]): Promise<LineStarRow[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("early_birds_winners")
+    .select(LINE_STAR_COLUMNS)
+    .in("period_key", [...periodKeys])
+    .is("revoked_at", null);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as LineStarRow[];
 }
 
 /**
@@ -258,11 +290,23 @@ export function pickTopEarlyBirdPerLine(winners: readonly EarlyBirdsWinnerRecord
  * `early_birds_national_winners` already provides — then picks each line's own top scorer among
  * that period's confirmed district winners. `isNational` marks whichever of them is ALSO the
  * single overall company-wide winner for that period.
+ *
+ * EVERYTHING IS ASKED FOR AT ONCE (26 Dec 2026, "speed up manager cards"). The crowned period, then its winners,
+ * then their names, then the areas went one after another, four waits for three names on every landing. A crown is
+ * only ever given to a fortnight that has closed, and it is given days after the close, so the two newest closed
+ * fortnights are read beside the question of which one it is, each winner bringing his own employee row. A crown
+ * older than those two, which has not happened yet, costs a second read and is still shown.
  */
-export async function getLatestLineEarlyBirds(): Promise<EarlyBirdsWinnerRecord[]> {
+export async function getLatestLineEarlyBirds(): Promise<EarlyBirdStar[]> {
   try {
-    const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
+    const closedPeriodKeys = listRecentEarlyBirdsPeriods(cairoTodayIso(), 3).slice(1).map((period) => period.periodKey);
+    const recentRead = readLineStarRows(closedPeriodKeys);
+    const areasRead = loadReferenceAreas();
+    // Each is awaited only once the crown says it is wanted; until then a failure must not surface unhandled.
+    recentRead.catch(() => undefined);
+    areasRead.catch(() => undefined);
+
+    const { data, error } = await getSupabaseAdmin()
       .from("early_birds_national_winners")
       .select("winner_id, period_key")
       .is("revoked_at", null)
@@ -274,22 +318,14 @@ export async function getLatestLineEarlyBirds(): Promise<EarlyBirdsWinnerRecord[
     if (!periodKey) return [];
     const nationalWinnerId = String((data ?? [])[0]?.winner_id ?? "");
 
-    const { data: winnerRows, error: winnerError } = await supabase
-      .from("early_birds_winners")
-      .select(
-        "id, period_key, employee_hr_id, employee_name, area_name, line_name, hire_date, " +
-          "manager_hr_id, total_score, rank_at_approval, headline_stats, timeline, " +
-          "confirmation_source, confirmed_at",
-      )
-      .eq("period_key", periodKey)
-      .is("revoked_at", null);
-    if (winnerError) throw new Error(winnerError.message);
-
-    const rows = (winnerRows ?? []) as unknown as Array<Record<string, unknown>>;
+    const rows = closedPeriodKeys.includes(periodKey)
+      ? (await recentRead).filter((row) => row.period_key === periodKey)
+      : await readLineStarRows([periodKey]);
     if (rows.length === 0) return [];
 
-    const candidates = rows.map((row) => mapWinnerRow(row, String(row.id ?? "") === nationalWinnerId));
-    return await completeWinnerIdentities(pickTopEarlyBirdPerLine(candidates));
+    const candidates = rows.map((row) => mapStarRow(row, String(row.id ?? "") === nationalWinnerId));
+    const employees = rows.flatMap((row) => row.employee ?? []);
+    return await completeWinnersFromEmployees(pickTopEarlyBirdPerLine(candidates), employees, () => areasRead);
   } catch (error) {
     logError("Early Birds line stars read failed", {
       labels: { event: "early_birds_line_stars_read_failed" },

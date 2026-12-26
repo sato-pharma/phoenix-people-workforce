@@ -165,6 +165,16 @@ export async function register() {
       } catch (error) {
         console.error("[weekly-rows] failed to start:", error);
       }
+
+      // The double-visit weeks behind the managers' home card, read into memory once for the same reason
+      // (src/lib/double-visit-analytics/warm-weeks.ts).
+      try {
+        const { startDoubleVisitWeeksWarmUp } = await import("@/lib/double-visit-analytics/warm-weeks");
+        const result = startDoubleVisitWeeksWarmUp();
+        console.log(result.started ? "[double-visit-weeks] reading them into memory" : `[double-visit-weeks] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[double-visit-weeks] failed to start:", error);
+      }
     } else {
       console.log("[schedulers] not started: not a production build (next dev does not compile them)");
     }

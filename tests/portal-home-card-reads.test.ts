@@ -376,15 +376,10 @@ async function testTheFocusPanelLeavesTheFieldSetBehind() {
   // Only the panel: the report prints these columns, and it reads this same loader.
   const service = stripComments(readFileSync("src/lib/double-visit-analytics/service.ts", "utf8"));
   assert.equal(service.split("withoutVisitDetail: true").length - 1, 1, "one read shape leaves the field set out");
-  assert.equal(service.split("...FOCUS_READ_SHAPE").length - 1, 2, "used by the panel's two reads: the recent days it starts early, and its listed days");
+  assert.equal(service.split("...FOCUS_READ_SHAPE").length - 1, 1, "used by the panel's one read");
   assert.ok(
-    /function readRecentFocusRows\([^{]*\{ end: string; start: string \}\)[^{]*\{[^}]*\.\.\.FOCUS_READ_SHAPE/.test(service),
-    "the panel's recent days",
-  );
-  const focus = service.slice(service.indexOf("async function getDoubleVisitPortalFocus("));
-  assert.ok(
-    focus.indexOf("...FOCUS_READ_SHAPE") >= 0 && focus.indexOf("...FOCUS_READ_SHAPE") < focus.indexOf("doubleVisitFocusTallies("),
-    "and the read its tallies count",
+    /function readFocusRows\([^{]*\{ end: string; start: string \}\)[^{]*\{[^}]*\.\.\.FOCUS_READ_SHAPE/.test(service),
+    "every visit its tallies count comes from it",
   );
   const tallies = service.slice(service.indexOf("function doubleVisitFocusTallies("));
   assert.ok(!tallies.slice(0, tallies.indexOf("\n}\n")).includes("phoenix_detail"), "the tallies never read what the panel left out");
@@ -421,15 +416,17 @@ async function testTheFocusPanelsFirstReadsStartTogether() {
         assert.ok(request.at < probe.doneAt, `the ${name} read starts while the schema probe is still on its way — it needs nothing the probe answers`);
       }
       const visitReads = asked.filter((request) => request.table === VISITS && !isProbe(request.table, request.url));
-      const focusRead = visitReads[0];
-      assert.ok(focusRead, "the panel reads its people's double-visit days");
-      // 25 Dec 2026, "fix the double visit card": the viewer's own days and the recent visits wait for nothing.
-      const isDayQuestion = (request: Asked) => !(request.url.searchParams.get("select") ?? "").includes("agent_name");
-      for (const [name, request] of [["viewer's own days", visitReads.find(isDayQuestion)], ["recent visits", visitReads.find((read) => !isDayQuestion(read))]] as const) {
-        assert.ok(request && request.at < probe.doneAt, `the ${name} are asked for while the schema probe is still on its way`);
-        assert.ok(roster.doneAt !== undefined && request.at < roster.doneAt, `and the ${name} never wait for the probation roster`);
+      // 25 and 26 Dec 2026, "fix the double visit card" and "speed up manager cards": the visits wait for nothing, and
+      // nobody asks the database which days a person had.
+      assert.ok(visitReads.length > 0, "the panel reads its visits");
+      for (const request of visitReads) {
+        assert.ok(request.at < probe.doneAt, "the visits are asked for while the schema probe is still on its way");
+        assert.ok(roster.doneAt !== undefined && request.at < roster.doneAt, "and never wait for the probation roster");
+        assert.ok(request.at < progress.doneAt, "nor for the probation progress, which only Block 3 reads, after the visits");
+        assert.ok((request.url.searchParams.get("select") ?? "").includes("agent_name"), `RED no question goes out for one person's days: ${request.url.search.slice(0, 160)}`);
       }
-      assert.ok(focusRead.at < progress.doneAt, "the visits read never waits for the probation progress — only Block 3 reads it, after the visits");
+      const progressDays = asked.find((request) => request.table === "probation_dv_days");
+      assert.ok(progressDays && progressDays.at < progress.doneAt, "RED the probationers' double-visit days leave with the list of cases, not after it");
     },
     delayOf,
   );

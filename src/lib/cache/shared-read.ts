@@ -14,7 +14,7 @@
  *     runs on the worker service; direct SQL);
  *   • concurrent misses on one key share a single load;
  *   • every read hands back fresh shallow COPIES, because the door's callers mark and collapse rows
- *     in place;
+ *     in place — unless the reader says it only looks (`frozen`), and then everyone gets the same frozen rows;
  *   • bounded by an entry count and a row budget per namespace; a load larger than the budget is
  *     served but not stored, and a load that a write overtook is served but never kept.
  *
@@ -23,7 +23,7 @@
  *
  * A longer lifetime (`ttlMs`) is the owner's to give, read by read. He has given one: the portal's double-visit
  * panel may count weeks more than 7 days old from a copy up to an hour old (2026-11-03,
- * readListedDaysSharingSettledWeeks in src/lib/double-visit-analytics/service.ts).
+ * readWindowSharingSettledWeeks in src/lib/double-visit-analytics/service.ts).
  */
 
 export const SHARED_READ_TTL_MS = 60_000;
@@ -33,6 +33,11 @@ export type SharedReadLimits = {
   maxRowsTotal: number;
   /** How long a copy lives; SHARED_READ_TTL_MS when unset. */
   ttlMs?: number;
+  /**
+   * The stored rows themselves, frozen, instead of a copy of each on every read: for a reader that never writes to a row.
+   * The rows of a year took 40 ms to copy on every open of a manager's home (26 Dec 2026).
+   */
+  frozen?: boolean;
 };
 
 type Entry = { rows: object[]; storedAt: number };
@@ -43,7 +48,15 @@ type Namespace = {
   generation: number;
 };
 
-const namespaces = new Map<string, Namespace>();
+/**
+ * 🔴 ONE MEMORY FOR THE WHOLE SERVER, ON globalThis (26 Dec 2026), as row-cache.ts holds the weekly rows. Next.js can give
+ * a page, a route and instrumentation.ts each their own copy of this module. While this was a plain variable, a read made
+ * at start-up would have filled a memory no page looks at, and a write made in a route could leave a page's copy standing
+ * for the rest of its minute.
+ */
+const MEMORY_KEY = Symbol.for("phoenix.sharedReads");
+const holder = globalThis as unknown as Record<symbol, Map<string, Namespace> | undefined>;
+const namespaces = (holder[MEMORY_KEY] ??= new Map<string, Namespace>());
 
 function namespaceFor(name: string): Namespace {
   let namespace = namespaces.get(name);
@@ -99,17 +112,18 @@ export async function getOrLoadShared<Row extends object>(
     // Re-insert so the Map's order stays least-recently-used first.
     namespace.entries.delete(fullKey);
     namespace.entries.set(fullKey, cached);
-    return { rows: copyRows(cached.rows as Row[]), cache: "hit" };
+    return { rows: handOut(cached.rows as Row[], limits), cache: "hit" };
   }
   if (cached) namespace.entries.delete(fullKey);
 
   let pending = namespace.inFlight.get(fullKey) as Promise<Row[] | null> | undefined;
   if (!pending) {
     const startedGeneration = namespace.generation;
-    pending = load().then((rows) => {
+    pending = load().then((loaded) => {
+      const rows = loaded && limits.frozen ? freezeRows(loaded) : loaded;
       // A write that landed while this load ran may not be in these rows — serve them, never keep them.
       if (rows && startedGeneration === namespace.generation && rows.length <= limits.maxRowsTotal) {
-        namespace.entries.set(fullKey, { rows: copyRows(rows), storedAt: now() });
+        namespace.entries.set(fullKey, { rows: handOut(rows, limits), storedAt: now() });
         while (namespace.entries.size > limits.maxEntries || cachedRowCount(namespace) > limits.maxRowsTotal) {
           const oldest = namespace.entries.keys().next().value;
           if (oldest === undefined) break;
@@ -125,13 +139,22 @@ export async function getOrLoadShared<Row extends object>(
     );
   }
   const rows = await pending;
-  return { rows: rows ? copyRows(rows) : null, cache: "miss" };
+  return { rows: rows ? handOut(rows, limits) : null, cache: "miss" };
 }
 
 function cachedRowCount(namespace: Namespace): number {
   let total = 0;
   for (const entry of namespace.entries.values()) total += entry.rows.length;
   return total;
+}
+
+function handOut<Row extends object>(rows: Row[], limits: SharedReadLimits): Row[] {
+  return limits.frozen ? rows : copyRows(rows);
+}
+
+function freezeRows<Row extends object>(rows: Row[]): Row[] {
+  for (const row of rows) Object.freeze(row);
+  return Object.freeze(rows) as Row[];
 }
 
 function copyRows<Row extends object>(rows: readonly Row[]): Row[] {

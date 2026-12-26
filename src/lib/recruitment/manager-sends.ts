@@ -274,6 +274,27 @@ export async function listSendsForManager(
 }
 
 /**
+ * Every send of ONE manager, with no window at all, for a caller that shows it to a FOLDER HOLDER and to nobody else
+ * ({@link listSendsForManager} drops sends older than 45 days for everybody else). It exists so that the overview's
+ * folder row can ask for the sends beside the organogram that says who holds folders, not after it (26 Dec 2026,
+ * "speed up manager cards"). The same rows in the same order as that function gives a folder holder.
+ */
+export async function listFolderHolderSends(managerHrId: string | null | undefined): Promise<ManagerSend[] | null> {
+  const keys = hrIdLookupKeys(managerHrId);
+  if (keys.length === 0) return [];
+  try {
+    const rows = await fetchAllRows<SendDbRow>(
+      () => recruitmentDb().from(MANAGER_SENDS_TABLE).select(SEND_COLUMNS).in("manager_hr_id", keys).order("sent_at", { ascending: false }),
+      "id",
+    );
+    return rows.map(mapSend).filter((send) => send.candidateId.length > 0);
+  } catch (error) {
+    if (isMissingTable(error)) return null;
+    throw error;
+  }
+}
+
+/**
  * Every send of ONE candidate, newest first — the manager half of that person's timeline.
  *
  * The candidate row carries only the LAST send, so a CV that went to Tanta and then to Mansoura
