@@ -104,6 +104,10 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   assert.equal(shortForms("سامي عبد الله فريد", "سامي عبدالله فريد").length, 1, "عبد الله and عبدالله are one word, which the spelling rule reads as two names");
   assert.equal(shortForms("نبيل حسن حسن", "نبيل سعيد حسن").length, 1, "a word written twice to fill the third box is that word once");
   assert.equal(shortForms("سامي زغبى", "سامي علي زغبي").length, 1, "the spellings the board folds are folded here too");
+  // One name written two ways (owner, 26 Dec 2026): a real pair stood at one door with one phone, unlisted.
+  assert.equal(shortForms("نادية رؤف", "نادية رؤوف حلمي").length, 1, "رؤف and رؤوف are one name");
+  assert.equal(shortForms("شرين داوود", "شيرين داود").length, 1, "داوود and داود, and the closed list the sign comparison keeps");
+  assert.equal(shortForms("محمد فريد", "محمود فريد منصور").length, 0, "a long vowel is still another name");
   assert.equal(shortForms("علي حسن علي", "علي حسن الصاوي").length, 0, "every word is counted: two doctors in one building shared two words of three");
   assert.equal(shortForms("سامي منصور فريد", "سامي فريد").length, 1, "in order");
   assert.equal(shortForms("سامي فريد منصور", "سامي منصور فريد").length, 0, "the same words in another order are another name");

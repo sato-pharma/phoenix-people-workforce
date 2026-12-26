@@ -2495,6 +2495,7 @@ import { runPhoenixCrmBuildingSignTests } from "./phoenix-crm-building-sign.test
 import { runPhoenixCrmSignWinsTests } from "./phoenix-crm-sign-wins.test.ts";
 import { runPhoenixCrmSignboardBoardReuseTests } from "./phoenix-crm-signboard-check-board-reuse.test.ts";
 import { runPhotoRotationTests } from "./photo-rotation.test.ts";
+import { runPhoenixCrmPhotoToolsTests } from "./phoenix-crm-photo-tools.test.ts";
 import { runPhoenixCrmPlaceCheckScorecardTests } from "./phoenix-crm-place-check-scorecard.test.ts";
 import { runPhoenixCrmPlaceChecksOnDemandTests } from "./phoenix-crm-place-checks-on-demand.test.ts";
 import { runPhoenixCrmMasterListTests } from "./phoenix-crm-master-list.test.ts";
@@ -9102,6 +9103,11 @@ await runTest(
 await runTest(
   "a Place checks photo turns a quarter at a time and still fits its frame (owner, 2026-10-17: \"make me able to rotate the picture of validation in place checks bec some timetables are rotated and i cannot read\"). Pinned: on its side the photo is sized to the frame's height by its width, whole and never cropped, and the full-screen view swaps its limits the same way; the turn follows the photo into the full-screen view; a turn button fires nothing on the card under it; the stored photograph is never changed; and every Place checks photograph offers the turn while no other screen does — a rep's screens stay exactly as they were",
   runPhotoRotationTests,
+);
+
+await runTest(
+  "the light copy a list draws and \"Go to the sign\" on Place checks (owner, 26 Dec 2026). Pinned: the copy is the whole photo at 640 px and a photo nobody can read simply has none; it is looked up only for photos the reach check has just allowed, nothing that judges a photo reads it, and an opened photo is always the photo itself; the sign's stored place is put back on the photo WITH its caption, a reading borrowed from another photo places nothing, and the zoom lands on the sign whichever way the photo is turned; a rep and a district manager are answered nothing",
+  runPhoenixCrmPhotoToolsTests,
 );
 
 await runTest(
