@@ -48,4 +48,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE BOARD ON FILE IS NEVER THE REP'S THIRD PHOTOGRAPH — A REUSED BOARD THAT DOES NOT NAME HIM ASKS FOR A PHOTO, WHATEVER HE TRIED BEFORE** (B-95, 23 Nov 2026: two clear photos of El Kholafaa's board naming فتحي عطا الله were refused, and the system then saved and held the board stored on 1 Nov, which does not show him). `boardOnFileDoorAction` (`schedule-rules.ts`) judges a reused board as a first try: unreadable or no timetable is a retake ("Try n of 3"), another name holds, a match saves; only the rep's OWN third photograph is saved and held by `scheduleDoorAction`. `scanSeatedTimetable` (`server/list.ts`) asks it whenever `seatedPhoto.reused`. Pinned by `tests/phoenix-crm-validation-audit-door.test.ts` section 4.
 <!-- module-memory:rules:end -->
 
-**Memory notes (1):** `.claude/module-notes/phoenix-crm-polyclinic.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (2):** `.claude/module-notes/phoenix-crm-polyclinic.md` — open it before acting on anything this module's notes may cover.
