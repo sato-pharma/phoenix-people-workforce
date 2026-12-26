@@ -12,6 +12,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -89,6 +90,7 @@ import {
   PanelLeftOpen,
   WifiOff,
   Command,
+  Compass,
   Keyboard,
   Maximize2,
   Minimize2,
@@ -125,6 +127,7 @@ import { hasNewPage, NameWithNewDot, NewPageDot, NewPagesProvider, useNewPages }
 import { announceRouteTransition, isRouteOnItsWay, RouteTransitionProvider } from "@/components/layout/route-transition-provider";
 import { PageTransition } from "@/components/ui/page-transition";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
+import { usePortalTour } from "@/components/employee-portal/use-portal-tour";
 import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
 import type { EmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { isEmployeePortalOwnedRoute } from "@/lib/employee-portal/routes";
@@ -178,6 +181,9 @@ import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 /** The default fold set: EMPTY — every section opens expanded (owner, 2026-10-03). Module-level so
  *  its identity is stable across renders, exactly as the useMemo it replaced was. */
 const NO_SECTIONS_FOLDED: readonly string[] = [];
+
+/** The short tour, loaded only when somebody opens it (portal-tour.tsx). */
+const PortalTour = dynamic(() => import("@/components/employee-portal/portal-tour"), { ssr: false });
 
 const EMPLOYEE_SIDEBAR_COLLAPSED_KEY = "phoenix-employee-sidebar-collapsed";
 const EMPLOYEE_SIDEBAR_COLLAPSED_EVENT = "phoenix-employee-sidebar-collapsed-change";
@@ -1112,6 +1118,7 @@ function PortalQuickActions({
         aria-haspopup="menu"
         aria-label="New — start something"
         className="flex h-9 items-center gap-1.5 border border-[#F05A1A] bg-[#F05A1A] px-2.5 text-phx-xs font-black text-white shadow-[0_8px_20px_rgba(240,90,26,0.22)] transition hover:bg-[#d94e14] focus:outline-none focus:ring-2 focus:ring-orange-400/40 sm:px-3"
+        data-tour="start"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
@@ -1533,12 +1540,15 @@ export function EmployeePortalTopNav({
   focusMode = false,
   onOpenCommandBar,
   onShowShortcuts,
+  onShowTour,
   visibility,
 }: EmployeePortalNavProps & {
   /** Focus mode hides the bar — it stays MOUNTED, so the session guard and push binding keep running. */
   focusMode?: boolean;
   onOpenCommandBar?: () => void;
   onShowShortcuts?: () => void;
+  /** Opens the short tour of the frame (portal-tour.tsx). */
+  onShowTour?: () => void;
 }) {
   const currentPathname = usePathname();
   const router = useRouter();
@@ -1647,6 +1657,7 @@ export function EmployeePortalTopNav({
             aria-controls="employee-portal-mobile-sidebar"
             aria-expanded={mobileMenuOpen}
             className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-orange-200 bg-orange-50 text-orange-700 shadow-[0_6px_16px_rgba(249,115,22,0.10)] transition hover:border-orange-300 hover:bg-orange-100 focus:outline-none focus:ring-2 focus:ring-orange-500/20 lg:hidden"
+            data-tour="menu"
             onClick={() => {
               setPinMode(false);
               setMobileMenuOpen((open) => !open);
@@ -1687,7 +1698,7 @@ export function EmployeePortalTopNav({
             </p>
           ) : null}
 
-          <div className="relative ml-auto hidden w-full max-w-sm items-center md:flex">
+          <div className="relative ml-auto hidden w-full max-w-sm items-center md:flex" data-tour="search">
             <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
             <input
               aria-activedescendant={searchListOpen && searchMatches.length > 0 ? `employee-portal-search-option-${activeSearchIndex}` : undefined}
@@ -1807,6 +1818,7 @@ export function EmployeePortalTopNav({
               className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-phx-ink-soft hover:bg-phx-paper hover:text-phx-ink md:hidden"
               onClick={onOpenCommandBar}
               type="button"
+              data-tour="search"
             >
               <Search className="h-[18px] w-[18px]" />
             </button>
@@ -1824,7 +1836,7 @@ export function EmployeePortalTopNav({
               notifications and messages — with hairline dividers, so they read as one control group at
               even 36px targets rather than floating buttons. The theme switch lives here, not in the
               account menu (owner, 18 Dec 2026: "add a switch to change between light and dark"). */}
-          <div className={`flex shrink-0 items-center border border-slate-200 bg-white [&>*:not(:first-child)]:border-l [&>*]:border-slate-200 ${adminSoftDepthClassName}`}>
+          <div className={`flex shrink-0 items-center border border-slate-200 bg-white [&>*:not(:first-child)]:border-l [&>*]:border-slate-200 ${adminSoftDepthClassName}`} data-tour="tools">
             <DisplayScaleControl isAdminMode={false} />
             <PortalThemeSwitch />
             <EmployeePortalInbox mailboxConnected={data.mailboxConnected} />
@@ -1835,6 +1847,7 @@ export function EmployeePortalTopNav({
               aria-haspopup="menu"
               aria-label={`Account menu for ${employeeName}`}
               className="flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-1.5 py-1 shadow-[0_8px_20px_rgba(15,23,42,0.06)] transition hover:border-orange-200 hover:bg-orange-50/70 sm:px-2"
+              data-tour="account"
               onClick={() => setUserMenuOpen((open) => !open)}
               type="button"
             >
@@ -1885,6 +1898,20 @@ export function EmployeePortalTopNav({
                   >
                     <Keyboard className="h-4 w-4" />
                     Keyboard shortcuts
+                  </button>
+                ) : null}
+                {onShowTour ? (
+                  <button
+                    className={userMenuLinkClass}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onShowTour();
+                    }}
+                    role="menuitem"
+                    type="button"
+                  >
+                    <Compass className="h-4 w-4" />
+                    Show me around
                   </button>
                 ) : null}
                 <div className="mx-3 h-px bg-slate-100" />
@@ -2144,7 +2171,7 @@ export function EmployeePortalSidebar({
 
   return (
     <aside className={`hidden shrink-0 self-stretch transition-[width] duration-200 lg:block ${collapsed ? "w-[78px]" : "w-[324px]"}`}>
-      <div className="sticky top-[78px] flex max-h-[calc(100vh-104px)] w-full overflow-hidden rounded-sm border border-slate-200/90 bg-white/96 shadow-[0_24px_70px_rgba(15,23,42,0.14)] ring-1 ring-white/80 backdrop-blur">
+      <div data-tour="menu" className="sticky top-[78px] flex max-h-[calc(100vh-104px)] w-full overflow-hidden rounded-sm border border-slate-200/90 bg-white/96 shadow-[0_24px_70px_rgba(15,23,42,0.14)] ring-1 ring-white/80 backdrop-blur">
         <div className={`${collapsed ? "w-full" : "w-[58px]"} shrink-0 bg-[#101a31]`}>
           <div className="flex h-full min-h-0 flex-col items-center py-4 phx-side-foot">
             {/* The brand at the top of the collapsed rail (owner, 2026-09-29). The rail opens folded
@@ -2429,6 +2456,12 @@ export function EmployeePortalChrome({
   usePortalThemeScope();
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const { closeTour, openTour, tourOpen } = usePortalTour({
+    hireDate: data.hrContract?.hireDate,
+    // Null while somebody looks through another person's seat: it is never offered there.
+    hrId: data.pushHrId ?? null,
+    onHome: !appShell && pathname === "/employee-portals",
+  });
   // Focus mode: the sidebar, the top bar and the phone bar step away so a wide table gets the whole
   // screen. Not remembered — every page load starts with the chrome in place, and the floating
   // button and Esc are always there to bring it back.
@@ -2638,6 +2671,7 @@ export function EmployeePortalChrome({
             focusMode={focusMode}
             onOpenCommandBar={() => setCommandOpen(true)}
             onShowShortcuts={() => setShortcutsOpen(true)}
+            onShowTour={focusMode ? undefined : openTour}
             visibility={visibility}
           />
         )}
@@ -2693,6 +2727,7 @@ export function EmployeePortalChrome({
           />
         ) : null}
         {shortcutsOpen ? <PortalShortcutsCard onClose={closeShortcuts} sections={sections} /> : null}
+        {tourOpen ? <PortalTour firstName={data.employee.fullName.split(/\s+/)[0] ?? ""} onClose={closeTour} /> : null}
       </div>
       </NewPagesProvider>
       </ModuleLockProvider>
