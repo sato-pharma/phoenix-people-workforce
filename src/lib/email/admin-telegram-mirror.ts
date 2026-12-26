@@ -75,7 +75,8 @@ function dropBlocks(html: string, tag: "script" | "style"): string {
 
 // The result is the Telegram message's plain text (sendMessage carries no parse_mode), never HTML.
 function stripHtml(html: string): string {
-  const blockless = dropBlocks(dropBlocks(html, "style"), "script");
+  // A `<wbr>` is a place an address MAY wrap, never a space in it: "name@satopharma.com" stays whole.
+  const blockless = dropBlocks(dropBlocks(html, "style"), "script").replace(/<wbr ?\/?>/gi, "");
   // Every tag ends at a `>`, so the tail after the last one holds none. Leaving it out of the scan
   // is the same result, and stops `/<[^>]+>/` re-reading that tail to the end once per `<` in it.
   const lastTag = blockless.lastIndexOf(">") + 1;
