@@ -476,11 +476,11 @@ export function runProductionPlanningStringsTests() {
   // ── The tabs ──────────────────────────────────────────────────────────────────────────────────
   assert.deepEqual(
     PRODUCTION_PLANNING_TABS.map((tab) => tab.key),
-    ["planner", "stock", "cost", "run", "settings"],
+    ["planner", "timing", "stock", "cost", "run", "settings"],
   );
   assert.deepEqual(
     PRODUCTION_PLANNING_TABS.map((tab) => tab.label),
-    ["المُخطِّط", "المخزون", "التكلفة", "التنفيذ", "الإعدادات"],
+    ["المُخطِّط", "متى نطلب", "المخزون", "التكلفة", "التنفيذ", "الإعدادات"],
   );
   for (const tab of PRODUCTION_PLANNING_TABS) {
     assert.ok(tab.label.trim().length > 0 && tab.label.length <= 20, `${tab.key} needs a short noun-phrase label`);

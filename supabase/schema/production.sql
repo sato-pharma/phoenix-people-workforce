@@ -39390,6 +39390,153 @@ ALTER FUNCTION public.phx_marketing_roi_latest_validated_period() OWNER TO postg
 COMMENT ON FUNCTION public.phx_marketing_roi_latest_validated_period() IS 'Latest validated Source-of-Sales invoice period (YYYY-MM) — the "sales data as of" trust badge for the marketing ROI report.';
 
 --
+-- Name: phx_marketing_sales_lift(text, text[], text[], integer, numeric); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_marketing_sales_lift(p_last_period text, p_statuses text[], p_exclude_codes text[] DEFAULT '{}'::text[], p_window_months integer DEFAULT 3, p_min_similar_units numeric DEFAULT 100) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'pg_temp'
+    SET statement_timeout TO '30s'
+    AS $$
+  with bounds as (
+    select to_date(p_last_period || '-01', 'YYYY-MM-DD') as last_month
+  ),
+  req as materialized (
+    select mr.id,
+      date_trunc('month', mr.pay_date)::date as pay_month,
+      coalesce(mr.estimated_cost, 0)::numeric as cost,
+      least(
+        p_window_months,
+        ((extract(year from b.last_month) - extract(year from mr.pay_date)) * 12
+          + extract(month from b.last_month) - extract(month from mr.pay_date) + 1)::integer
+      ) as months
+    from marketing_requests mr
+    cross join bounds b
+    where mr.pay_date is not null
+      and mr.status = any (p_statuses)
+      and mr.pay_date < (b.last_month + interval '1 month')
+  ),
+  dist as materialized (
+    select distinct ru.marketing_normalized_name, ru.parent_distributor_code from marketing_roi_distributor_rollup ru
+  ),
+  feeds as materialized (
+    select distinct ru.sos_distributor_code, ru.parent_distributor_code from marketing_roi_distributor_rollup ru
+  ),
+  claims as materialized (
+    select distinct on (d.parent_distributor_code, c.normalized_pharmacy_code, upper(btrim(sp.product_code)))
+      req.pay_month, req.months,
+      d.parent_distributor_code as distributor_code,
+      c.normalized_pharmacy_code as customer_code,
+      upper(btrim(sp.product_code)) as product_code
+    from req
+    join marketing_request_pharmacies ph on ph.request_id = req.id
+    join marketing_pharmacy_distributor_codes c on c.id = ph.distributor_code_id
+    join marketing_distributors md on md.id = c.distributor_id
+    join dist d on d.marketing_normalized_name = md.normalized_name
+    join marketing_request_products pr on pr.request_id = req.id
+    join marketing_products mp on mp.id = pr.product_id
+    join source_of_sales_products sp on lower(btrim(sp.normalized_product_name)) = lower(btrim(mp.normalized_name))
+    where coalesce(btrim(c.normalized_pharmacy_code), '') <> ''
+      and coalesce(c.active, true)
+      and not (upper(btrim(sp.product_code)) = any (p_exclude_codes))
+    order by d.parent_distributor_code, c.normalized_pharmacy_code, upper(btrim(sp.product_code)), req.pay_month, req.months desc
+  ),
+  span as (
+    select to_char(min(pay_month - make_interval(months => months)), 'YYYY-MM') as first_period from claims
+  ),
+  sales as materialized (
+    select f.parent_distributor_code as distributor_code,
+      lower(btrim(regexp_replace(coalesce(r.client_code, ''), '\s+', ' ', 'g'))) as customer_code,
+      upper(btrim(r.product_code)) as product_code,
+      nullif(btrim(r.area_code), '') as area_code,
+      r.invoice_period,
+      sum(coalesce(r.qty, 0))::numeric as units
+    from source_of_sales_import_rows r
+    join source_of_sales_import_batches b on b.id = r.batch_id and b.status = 'validated'
+    join feeds f on f.sos_distributor_code = r.distributor_code
+    where r.validation_state = 'valid'
+      and not coalesce(r.is_direct, false)
+      and coalesce(btrim(r.client_code), '') <> ''
+      and r.invoice_period >= (select first_period from span)
+      and r.invoice_period <= p_last_period
+      and upper(btrim(r.product_code)) in (select product_code from claims)
+    group by 1, 2, 3, 4, 5
+  ),
+  mine as materialized (
+    select cl.pay_month, cl.months, cl.distributor_code, cl.customer_code, cl.product_code,
+      min(s.area_code) as area_code,
+      coalesce(sum(s.units) filter (where s.invoice_period < to_char(cl.pay_month, 'YYYY-MM')), 0) as before_units,
+      coalesce(sum(s.units) filter (where s.invoice_period >= to_char(cl.pay_month, 'YYYY-MM')), 0) as after_units
+    from claims cl
+    left join sales s
+      on s.distributor_code = cl.distributor_code
+     and s.customer_code = cl.customer_code
+     and s.product_code = cl.product_code
+     and s.invoice_period >= to_char(cl.pay_month - make_interval(months => cl.months), 'YYYY-MM')
+     and s.invoice_period < to_char(cl.pay_month + make_interval(months => cl.months), 'YYYY-MM')
+    group by 1, 2, 3, 4, 5
+  ),
+  similar_pharmacies as materialized (
+    select w.pay_month, w.months, s.product_code, s.area_code,
+      sum(s.units) filter (where s.invoice_period < to_char(w.pay_month, 'YYYY-MM')) as before_units,
+      sum(s.units) filter (where s.invoice_period >= to_char(w.pay_month, 'YYYY-MM')) as after_units
+    from (select distinct pay_month, months, product_code from claims) w
+    join sales s
+      on s.product_code = w.product_code
+     and s.invoice_period >= to_char(w.pay_month - make_interval(months => w.months), 'YYYY-MM')
+     and s.invoice_period < to_char(w.pay_month + make_interval(months => w.months), 'YYYY-MM')
+    where not exists (
+      select 1 from claims t where t.distributor_code = s.distributor_code and t.customer_code = s.customer_code
+    )
+    group by 1, 2, 3, 4
+  ),
+  company as materialized (
+    select pay_month, months, product_code, sum(before_units) as before_units, sum(after_units) as after_units
+    from similar_pharmacies group by 1, 2, 3
+  ),
+  compared as (
+    select m.pay_month, m.months, m.product_code, m.before_units, m.after_units,
+      m.before_units * case
+        when coalesce(a.before_units, 0) >= p_min_similar_units then coalesce(a.after_units, 0) / a.before_units
+        when coalesce(c.before_units, 0) >= p_min_similar_units then coalesce(c.after_units, 0) / c.before_units
+        else 1
+      end as expected_units
+    from mine m
+    left join similar_pharmacies a
+      on a.pay_month = m.pay_month and a.months = m.months and a.product_code = m.product_code and a.area_code = m.area_code
+    left join company c
+      on c.pay_month = m.pay_month and c.months = m.months and c.product_code = m.product_code
+  ),
+  prices as (
+    select product_code, coalesce(public.phx_factory_price(product_code, p_last_period), 0)::numeric as price
+    from (select distinct product_code from claims) p
+  )
+  select jsonb_build_object(
+    'spend', coalesce((
+      select jsonb_agg(jsonb_build_object('payMonth', to_char(pay_month, 'YYYY-MM'), 'months', months, 'requests', n, 'cost', cost) order by pay_month)
+      from (select pay_month, max(months) as months, count(*) as n, sum(cost) as cost from req group by pay_month) x
+    ), '[]'::jsonb),
+    'pairs', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'payMonth', to_char(cp.pay_month, 'YYYY-MM'),
+        'before', round(cp.before_units * pr.price, 2),
+        'after', round(cp.after_units * pr.price, 2),
+        'expected', round(cp.expected_units * pr.price, 2)
+      ) order by cp.pay_month, cp.product_code)
+      from compared cp join prices pr using (product_code)
+    ), '[]'::jsonb)
+  );
+$$;
+
+ALTER FUNCTION public.phx_marketing_sales_lift(p_last_period text, p_statuses text[], p_exclude_codes text[], p_window_months integer, p_min_similar_units numeric) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_marketing_sales_lift(p_last_period text, p_statuses text[], p_exclude_codes text[], p_window_months integer, p_min_similar_units numeric); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_marketing_sales_lift(p_last_period text, p_statuses text[], p_exclude_codes text[], p_window_months integer, p_min_similar_units numeric) IS 'Marketing ROI Report, Extra sales tab: target pharmacies before and after the pay month against similar pharmacies. Read-only; no ROI verdict uses it.';
+
+--
 -- Name: phx_marketing_vendor_code_counts(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -77557,6 +77704,7 @@ CREATE TABLE public.prodplan_products (
     strips_per_box integer,
     batch_weight_display numeric(14,4),
     unit_weight_display numeric(14,4),
+    sales_product_code text,
     CONSTRAINT prodplan_products_batch_weight_display_check CHECK (((batch_weight_display IS NULL) OR ((batch_weight_display > (0)::numeric) AND (batch_weight_display <= (1000000)::numeric)))),
     CONSTRAINT prodplan_products_code_check CHECK (((code = upper(btrim(code))) AND ((char_length(code) >= 2) AND (char_length(code) <= 40)))),
     CONSTRAINT prodplan_products_default_sample_units_check CHECK (((default_sample_units >= 0) AND (default_sample_units <= 100000000))),
@@ -77569,6 +77717,7 @@ CREATE TABLE public.prodplan_products (
     CONSTRAINT prodplan_products_run_holds_unit_check CHECK ((run_volume_ml >= good_unit_ml)),
     CONSTRAINT prodplan_products_run_volume_check CHECK (((run_volume_ml >= 1) AND (run_volume_ml <= 100000000))),
     CONSTRAINT prodplan_products_run_volume_dose_check CHECK (((run_volume_ml % (dose_ml)::bigint) = 0)),
+    CONSTRAINT prodplan_products_sales_code_shape CHECK (((sales_product_code IS NULL) OR (sales_product_code ~ '^[A-Z]{2}[0-9]{3}$'::text))),
     CONSTRAINT prodplan_products_sample_unit_check CHECK (((sample_unit_ml >= 1) AND (sample_unit_ml <= 100000))),
     CONSTRAINT prodplan_products_sample_unit_dose_check CHECK (((sample_unit_ml % dose_ml) = 0)),
     CONSTRAINT prodplan_products_strips_per_box_check CHECK (((strips_per_box IS NULL) OR ((strips_per_box >= 1) AND (strips_per_box <= 1000)))),
@@ -77661,6 +77810,12 @@ COMMENT ON COLUMN public.prodplan_products.batch_weight_display IS 'One batch''s
 --
 
 COMMENT ON COLUMN public.prodplan_products.unit_weight_display IS 'One saleable unit''s weight as the paper states it, in the small unit (mg). Shown instead of dose_ml; never used to count. NULL shows dose_ml.';
+
+--
+-- Name: COLUMN prodplan_products.sales_product_code; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.prodplan_products.sales_product_code IS 'The product''s code in the monthly closing (IV001). Null = not linked; the When to order tab says so.';
 
 --
 -- Name: prodplan_run_materials; Type: TABLE; Schema: public; Owner: postgres
@@ -77825,10 +77980,12 @@ CREATE TABLE public.prodplan_settings (
     expiry_alarm_dry_run boolean DEFAULT true NOT NULL,
     expiry_last_evaluated_on date,
     expiry_last_sent_on date,
+    reorder_safety_days integer DEFAULT 30 NOT NULL,
     CONSTRAINT prodplan_settings_cover_check CHECK (((reorder_cover_runs >= (0)::numeric) AND (reorder_cover_runs <= (100)::numeric))),
     CONSTRAINT prodplan_settings_expiry_warn_days_check CHECK (((expiry_warn_days >= 1) AND (expiry_warn_days <= 1095))),
     CONSTRAINT prodplan_settings_fallback_check CHECK (((fx_fallback_usd_to_egp IS NULL) OR (fx_fallback_usd_to_egp > (0)::numeric))),
     CONSTRAINT prodplan_settings_overage_check CHECK (((default_overage_pct >= (0)::numeric) AND (default_overage_pct <= (100)::numeric))),
+    CONSTRAINT prodplan_settings_safety_days_range CHECK (((reorder_safety_days >= 0) AND (reorder_safety_days <= 365))),
     CONSTRAINT prodplan_settings_singleton_check CHECK ((id = 1))
 );
 
@@ -77863,6 +78020,12 @@ COMMENT ON COLUMN public.prodplan_settings.expiry_warn_days IS 'How many days be
 --
 
 COMMENT ON COLUMN public.prodplan_settings.expiry_alarm_enabled IS 'The expiry warning sends nothing unless this is explicitly true. It ships false: arming it is the owner''s click, not a deployment. Independent of alarm_enabled, which is the reorder alarm.';
+
+--
+-- Name: COLUMN prodplan_settings.reorder_safety_days; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.prodplan_settings.reorder_safety_days IS 'Extra days kept between an order arriving and the stock running out, on the When to order tab.';
 
 --
 -- Name: prodplan_stock_entries; Type: TABLE; Schema: public; Owner: postgres
@@ -115722,6 +115885,13 @@ GRANT ALL ON FUNCTION public.phx_marketing_roi_health() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_marketing_roi_latest_validated_period() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_marketing_roi_latest_validated_period() TO service_role;
+
+--
+-- Name: FUNCTION phx_marketing_sales_lift(p_last_period text, p_statuses text[], p_exclude_codes text[], p_window_months integer, p_min_similar_units numeric); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_marketing_sales_lift(p_last_period text, p_statuses text[], p_exclude_codes text[], p_window_months integer, p_min_similar_units numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_marketing_sales_lift(p_last_period text, p_statuses text[], p_exclude_codes text[], p_window_months integer, p_min_similar_units numeric) TO service_role;
 
 --
 -- Name: FUNCTION phx_marketing_vendor_code_counts(); Type: ACL; Schema: public; Owner: postgres
