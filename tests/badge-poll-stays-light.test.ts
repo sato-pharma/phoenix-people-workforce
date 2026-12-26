@@ -42,14 +42,19 @@ export function runBadgePollStaysLightTests() {
         "not rebuild the full Vacation Report (or its enrichment) to produce a count and an overdue flag.",
     );
   }
+  // Since 26 Dec 2026 ("Speed up menu numbers") the badge reads the open requests alone, live, with their
+  // steps: tests/menu-numbers-speed.test.ts runs it. Its scope must stay the report's two filters, in order.
+  assert.match(badgeSource, /fetchOpenVacationRequestsWithSteps\(\)/, "the badge must read the open requests with their steps, in one request");
+  assert.ok(!badgeSource.includes("fetchVacationReportRowsFromDatabase("), "the badge must not take the whole leave history to count the open requests");
   assert.match(
     badgeSource,
-    /fetchVacationReportRowsFromDatabase\(\{\s*access,\s*filters: cleanFilters\(\{ status: "all" \}\),/,
-    "the badge must read the SAME scoped, cached request rows the report reads for status \"all\"",
+    /row\.employee_hr_id != null && visibleEmployeeHrIds\.has\(row\.employee_hr_id\)/,
+    "the badge must keep the report's own scope: the stored employee id, in the viewer's visible set",
   );
   assert.match(badgeSource, /canSeeVacation\(access, row, visibleEmployeeHrIds\)/, "the badge must apply the report's own visibility filter");
   assert.match(badgeSource, /VACATION_ACTIONABLE_STATUSES\.has\(row\.status\)/, "the badge must keep the Action Center's actionable statuses");
-  assert.match(badgeSource, /fetchActorPendingApprovalStepRequestIds\(access\)/, "the badge must add the same out-of-scope pending-approver rows");
+  assert.match(badgeSource, /!existingIds\.has\(row\.id\) && holdsPendingStep\(row\.id\)/, "the badge must add the same out-of-scope pending-approver rows");
+  assert.match(badgeSource, /step\.status === "pending" && approvalStepMatchesAccess\(access, step\)/, "and match the approver exactly as the row builder does");
 
   // ── Same answer: both vacation paths run the one per-row decision ───────────
   assert.match(
@@ -77,7 +82,7 @@ export function runBadgePollStaysLightTests() {
   }
   assert.match(
     bodyOf(hub, "async function getVacationAwaitingForBadge(", HUB),
-    /\(await partitionVacationApprovals\(access, source\?\.centerRows \?\? \[\], source\?\.scopedRows \?\? \[\]\)\)\.awaiting/,
+    /const \{ awaiting \} = await partitionVacationApprovals\(\s*access,\s*source\?\.centerRows \?\? \[\],\s*source\?\.scopedRows \?\? \[\],\s*source\?\.stepsByRequest,\s*\);/,
     "the badge must split awaiting from upcoming with the hub page's own partition",
   );
   assert.match(

@@ -292,6 +292,8 @@ function resolveActivePortalHref(pathname: string, sections: readonly EmployeePo
 
 type EmployeePortalNavProps = {
   activePathOverride?: string;
+  /** Who this page is drawn for, so the menu can show their last numbers at once (SessionSecurityGuard). */
+  badgeViewer?: string | null;
   data: EmployeePortalShellData;
   disableSessionGuard?: boolean;
   visibility: EmployeePortalNavVisibility;
@@ -1535,6 +1537,7 @@ function EmployeePortalMenu({
 
 export function EmployeePortalTopNav({
   activePathOverride,
+  badgeViewer = null,
   data,
   disableSessionGuard = false,
   focusMode = false,
@@ -1642,7 +1645,7 @@ export function EmployeePortalTopNav({
 
   return (
     <>
-      {disableSessionGuard ? null : <SessionSecurityGuard />}
+      {disableSessionGuard ? null : <SessionSecurityGuard badgeViewer={badgeViewer} />}
       <OneSignalProvider pushHrId={data.pushHrId} />
       <header
         className={`fixed inset-x-0 top-0 z-30 w-full border-b border-slate-200/80 bg-white/96 shadow-[0_12px_34px_rgba(15,23,42,0.10)] backdrop-blur-2xl phx-chrome-edge ${
@@ -2416,6 +2419,7 @@ function isTypingTarget(target: EventTarget | null) {
 export function EmployeePortalChrome({
   activePathOverride,
   appShell = false,
+  badgeViewer = null,
   children,
   data,
   disableSessionGuard = false,
@@ -2432,6 +2436,8 @@ export function EmployeePortalChrome({
    * (NATIVE_WEB_APP_SHELL_COOKIE); false for every ordinary browser, so the web portal is unchanged.
    */
   appShell?: boolean;
+  /** Who this page is drawn for, resolved server-side (badgeCountsBrowserKey). */
+  badgeViewer?: string | null;
   children: ReactNode;
   data: EmployeePortalShellData;
   disableSessionGuard?: boolean;
@@ -2666,6 +2672,7 @@ export function EmployeePortalChrome({
         {appShell ? null : (
           <EmployeePortalTopNav
             activePathOverride={activePathOverride}
+            badgeViewer={badgeViewer}
             data={data}
             disableSessionGuard={disableSessionGuard}
             focusMode={focusMode}

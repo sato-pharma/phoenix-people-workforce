@@ -18,10 +18,12 @@
  */
 
 import { systemAssets } from "@/config/system-settings";
+import { recallBadges, rememberBadges } from "@/lib/nav-badge-memory";
 import {
   PULSE_RETURN_GAP_MS,
   pulseBadgesSnapshot,
   requestPulseBadges,
+  setFreshBadgesHandler,
   subscribePulseBadges,
   _resetSessionPulse,
   type PulseBadges,
@@ -229,6 +231,39 @@ function applyBatch(d: PulseBadges | null | undefined, onlySrc?: string): void {
   }
 }
 
+// ── The last numbers, shown while the first answer is on its way ─────────────
+
+/** What this browser kept for the viewer of this page (nav-badge-memory.ts); null once a real answer has come. */
+let rememberedBadges: PulseBadges | null = null;
+
+setFreshBadgesHandler((viewer, badges) => {
+  rememberedBadges = null;
+  rememberBadges(viewer, badges);
+});
+
+/**
+ * Draw one kept number on a channel that has none yet. It is never a baseline: `prevCount` stays null,
+ * so the first real answer after it announces nothing, exactly as on a page that opened with no numbers.
+ */
+function applyRemembered(src: string): void {
+  const channel = channels.get(src);
+  const slot = rememberedBadges?.[BATCH_KEY_BY_SRC[src] ?? ""];
+  if (!channel || channel.count !== null || !slot || typeof slot.count !== "number") return;
+  channel.count = slot.count;
+  channel.overdue = slot.overdue === true;
+  channel.listeners.forEach((l) => l(slot.count as number, slot.overdue === true, false));
+}
+
+/**
+ * Called once a page knows who it is drawn for. `viewer` is the server's own fingerprint of this page's
+ * viewer; numbers kept for anybody else are never shown. Does nothing once a real answer has arrived.
+ */
+export function showRememberedNavBadges(viewer: string | null | undefined): void {
+  if (!viewer || pulseBadgesSnapshot()) return;
+  rememberedBadges = recallBadges(viewer);
+  if (rememberedBadges) for (const src of Object.keys(BATCH_KEY_BY_SRC)) applyRemembered(src);
+}
+
 function teardownBatchIfIdle(): void {
   if (hasBatchedChannels()) return;
   batch.unsubscribe?.();
@@ -308,6 +343,7 @@ export function subscribeNavBadge(src: string, listener: Listener): () => void {
         if (cached) applyBatch(cached, src);
         else requestPulseBadges();
       }
+      applyRemembered(src);
     }
   } else if (ch.listeners.size === 1) {
     // Only the first subscriber starts the polling infrastructure.
@@ -353,6 +389,7 @@ export function _resetNavBadgeChannels(): void {
   });
   channels.clear();
   pageBySrc.clear();
+  rememberedBadges = null;
   batch.unsubscribe = null;
   _resetSessionPulse();
 }

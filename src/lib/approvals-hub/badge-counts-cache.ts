@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { AccessContext } from "@/lib/auth/permissions";
 import { sharedReadKey } from "@/lib/cache/shared-read";
 
@@ -59,6 +61,16 @@ export function badgeCountsViewerKey(access: AccessContext): string | null {
   if (access.source !== "session" && access.source !== "dev-header") return null;
   if (!access.hrId && !access.loginId) return null;
   return `badge-counts:${sharedReadKey(access)}`;
+}
+
+/**
+ * The same key as a short fingerprint a browser may hold: it says whose numbers an answer carries and
+ * who a page is drawn for, and tells nothing about the person (nav-badge-memory.ts). Null for a viewer
+ * who must never be remembered.
+ */
+export function badgeCountsBrowserKey(access: AccessContext): string | null {
+  const key = badgeCountsViewerKey(access);
+  return key === null ? null : createHash("sha256").update(key, "utf8").digest("hex").slice(0, 24);
 }
 
 /**

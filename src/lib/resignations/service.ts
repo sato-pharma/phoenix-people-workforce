@@ -978,14 +978,15 @@ export async function listVisibleResignationStatuses(
   access?: AccessContext,
 ): Promise<Array<{ employeeHrId: string; status: ResignationStatus }>> {
   const supabase = getSupabaseAdmin();
+  const scopedAccess = access ?? systemAccessContext;
   const [directory, resignationsResult] = await Promise.all([
-    getEmployeeDirectory(),
+    // A company reader is given every record, so the staff list decides nothing for them (26 Dec 2026).
+    isCompanyResignationReader(scopedAccess) ? { employees: [] } : getEmployeeDirectory(),
     supabase.from("employee_resignations").select("employee_hr_id, status, exit_status"),
   ]);
   if (resignationsResult.error) throw resignationsResult.error;
 
   const employeesByHrId = new Map(directory.employees.map((employee) => [normalizeHrId(employee.hrId), employee]));
-  const scopedAccess = access ?? systemAccessContext;
   const rows = (resignationsResult.data ?? []) as Array<Pick<ResignationRow, "employee_hr_id" | "status" | "exit_status">>;
   const visibleRows = isCompanyResignationReader(scopedAccess)
     ? rows

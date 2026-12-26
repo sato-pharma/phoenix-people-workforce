@@ -622,6 +622,45 @@ can see were the same set (83 for the company readers, 0 for the rest).
 read of a seat that can see others' requests) and its `payroll_resignation_candidates` reads (now only the
 resignations page itself); compare the day's total with Wednesday 28 Oct's 689,708.
 
+### The menu numbers in fewer steps, and shown at once (26 Dec 2026)
+
+The owner: "Speed up menu numbers". On production that morning (one release, 06:24 to 11:16 Cairo) 139 reads
+took 1.37 s in the middle and 11.4 s at worst. The database answers every one of these questions in under
+1 ms (`pg_stat_statements`), and one round trip from the server took 100 to 300 ms, so the time was the number
+of round trips that waited for the one before.
+
+What waited, and what changed:
+
+- **Leave** took the whole leave history from the cache (989 requests, 2.3 MB) after loading the staff list,
+  then asked for the steps in up to four more requests, one after another. It now reads the open requests with
+  their steps in one request (six that day), live. Outside HR the staff list is read only when an open request
+  holds a pending step in the viewer's name, because nothing else is ever counted for them.
+- **Marketing** asked for the opening dates, the live requests, the holds and the time limits in a row. They go
+  together once the viewer's own steps are known.
+- **Deduction disputes** asked for the payslip lines and then the decisions; both need only the candidates.
+- **Probation** read its two tables after the staff list; all go together.
+- **Plans** loaded the staff list for names a number never shows, and **Other Approvals** loaded it for a
+  company reader, whom it never narrows.
+
+Measured read-only against production from the owner's laptop, saved copies held as the server holds them, the
+answers identical before and after for all four viewers:
+
+| Viewer | Open page, before → after | After a quiet spell (staff list not in memory) |
+| --- | --- | --- |
+| Medical Rep | 0.2 s → 0.2 s | 1.2 to 2.1 s → 0.2 s |
+| District Manager | 0.4 s → 0.4 s | 1.1 to 2.7 s → 1.2 to 1.3 s |
+| National Sales Manager | 0.9 to 1.5 s, six steps → 0.6 s, three steps | 2.0 to 2.4 s → 1.3 to 1.7 s |
+| Super Admin | 1.0 to 1.2 s, three steps → 0.9 to 1.0 s, two steps | not faster |
+
+The Super Admin's number asks about thirty questions at once and leaves when the slowest is in, so fewer steps
+gain him little. What he and everybody gain is the second change: **the browser keeps the last numbers and shows
+them the moment a page opens** (`src/lib/nav-badge-memory.ts`), at most ten minutes old, until the real ones
+arrive. They are shown only to the viewer the server named on the answer; the rule is in
+`.claude/rules/approvals.md`.
+
+**How to see that it worked after the deploy.** The `badge_counts` timing on the per-minute `process_health`
+line, over a morning, against 1.37 s in the middle.
+
 ### Session pulse and Field CRM during the 29 Nov 2026 slowdown
 
 At 20:01 Cairo, the process log recorded a badge refresh at 10.5 seconds and a Supabase fetch at
