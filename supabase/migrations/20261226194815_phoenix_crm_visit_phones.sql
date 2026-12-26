@@ -239,4 +239,6 @@ grant execute on function public.phoenix_crm_account_phone_use(text) to service_
 comment on function public.phoenix_crm_account_phone_use(text) is
   'How much each phone of an account was used: visits, days, first and last. Read-only; read by src/lib/phoenix-crm/server/visit-phones.ts.';
 
+notify pgrst, 'reload schema';
+
 commit;

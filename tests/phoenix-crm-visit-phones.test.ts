@@ -210,6 +210,12 @@ async function runWatch(): Promise<void> {
   assert.match(risen.telegram.join("\n"), /was in use 60 seconds after, on another internet line/);
   assert.deepEqual((await look(late, new Date(NOW.getTime() + 2 * MINUTE))).events, [], "once a visit");
   assert.equal(late.tables.phoenix_crm_other_phone_visits![0]!.reason, "elsewhere");
+  // And of a visit he was already told about as something weaker.
+  const twice = world([phoneRow(OWN)], [fact(STRANGE, iso(-60 * MINUTE), { user_agent: android(150) })]);
+  assert.equal((await look(twice)).events.length, 1);
+  Object.assign(twice.facts[0]!, { other_at: iso(-59 * MINUTE), other_user_agent: IPHONE, other_same_line: false });
+  assert.equal((await look(twice, new Date(NOW.getTime() + MINUTE))).events.length, 1, "🔴 told again when it turns into proof");
+  assert.deepEqual((await look(twice, new Date(NOW.getTime() + 2 * MINUTE))).events, [], "and then no more");
 
   // A phone he refused: every visit after his answer, none from before it.
   const refused = world([phoneRow(OWN), phoneRow(STRANGE, { status: "not_own", decided_by_hr_id: "SA-0001", decided_at: iso(-30 * MINUTE), told_at: iso(-60 * MINUTE) })], [fact(STRANGE, iso(-60 * MINUTE)), fact(STRANGE, iso(-20 * MINUTE)), fact(STRANGE, iso(-10 * MINUTE))]);
