@@ -96,6 +96,7 @@ export async function runMyBadgesReadTests() {
     assert.ok(html.indexOf("Field coaching") < html.indexOf("Coaching completed"), "the training's own name leads, so two badges of one kind read apart");
     assert.equal(html.match(/Add to LinkedIn/g)?.length, 2);
     assert.equal(html.match(/<svg/g)?.length, 2, "each badge wears its own seal");
+    assert.ok((html.match(/<path[^>]*>/g) ?? []).every((path) => path.includes('pathLength="1"')), "a line measured otherwise is drawn as dots once the seal has drawn itself");
     assert.match(html, /href="\/badges\/new"[^>]*target="_blank"/);
     assert.match(html, /Adding a badge is your choice/, "they are told what others will see before they press");
   });

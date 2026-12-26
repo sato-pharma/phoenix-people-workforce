@@ -18,7 +18,7 @@ export function BadgeSeal({ className, seed, small = false }: { className: strin
           </g>
         );
       })}
-      <path d="M-11 1l7.5 7.5L11.5-8" strokeWidth={small ? 6 : 2.6} />
+      <path d="M-11 1l7.5 7.5L11.5-8" pathLength={1} strokeWidth={small ? 6 : 2.6} />
     </svg>
   );
 }
