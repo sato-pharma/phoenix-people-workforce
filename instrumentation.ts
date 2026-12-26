@@ -155,6 +155,16 @@ export async function register() {
       } catch (error) {
         console.error("[saved-keys] failed to start:", error);
       }
+
+      // The weekly sales history, read into memory once on the page server, so the first manager to open Weekly
+      // Sales after a release does not wait for all of it (src/lib/sales/weekly/warm-rows.ts).
+      try {
+        const { startWeeklyRowsWarmUp } = await import("@/lib/sales/weekly/warm-rows");
+        const result = startWeeklyRowsWarmUp();
+        console.log(result.started ? "[weekly-rows] reading the history into memory" : `[weekly-rows] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[weekly-rows] failed to start:", error);
+      }
     } else {
       console.log("[schedulers] not started: not a production build (next dev does not compile them)");
     }
