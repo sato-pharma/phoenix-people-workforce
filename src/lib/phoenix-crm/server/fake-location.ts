@@ -2,7 +2,7 @@
  * Phoenix CRM — refusing a capture whose position no phone can measure, saying so openly, and telling the people above.
  *
  * Owner, 25 Dec 2026: *"REFUSE IT AND SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS"*. The signs and
- * their numbers are pure and live in `@/lib/phoenix-crm/fake-location-rules`; this file reads the history two of
+ * their numbers are pure and live in `@/lib/phoenix-crm/fake-location-rules`; this file reads the history three of
  * them need, files the refusal and sends the notices.
  *
  * THREE RULES GOVERN IT.

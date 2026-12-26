@@ -106,16 +106,17 @@ visit was sent). "First try" is what one reading alone says; "later" is what the
 | the same with its error set to 0 | exactly 0 m | exactly 65 | exactly 0 | 0 | the same | refused | refused |
 | GPS Emulator 3.01 | exactly 1 m | 0 | 0 | 0.0278 | the same, 32-bit | refused | refused |
 | Fly GPS 7.2.7 | 1 or 3.9 m | 0 | 0 or none | none | the same | saved | refused if it repeats |
-| Fake GPS Location Professional 1.93 | 4.35 to 7.35 m | about 99 | about 300 | 0.01 to 0.08 | the same | saved | refused if it repeats |
+| Fake GPS Location Professional 1.93 | 4.35 to 7.35 m | 99 to 102 | changes | 0.01 to 0.93 | the same | refused | refused |
 | GeoJoystick 0.1.5 | 3 m | typed | 0 | 0 | the same | saved | refused if it repeats |
 | Mock Location 0.2.3 | 3.9 m | typed | none | 0 | the same | saved | refused if it repeats |
 | Fake GPS Location by Lexa 2.0.7, 2.1.2 | 1.2 to 6 m | 42 to 47 | none | 0.002 to 0.03 | moves | saved | saved |
 | GPS JoyStick 5.3.4 | 2 to 5 m | about 62 | none | 0 | moves | saved | saved |
 | Mock Locations by Dvaoru 1.37.5 | 6 to 14 m, whole | typed | changes | 0 | moves | saved | saved |
 
-"Refused if it repeats" is `repeated_points`: the same saved point sent on another day, three points or more. The last
-three move their point a little on purpose, so no sign written today sees them; none of the eight people's false
-positions looks like theirs. The phone was a virtual one with Chrome; nothing was read in Firefox.
+"Refused if it repeats" is the same saved point sent on other days: three such points (`repeated_points`), or one of them
+on a third day with another error (`same_point_third_day`). The last three move their point a little on purpose, so no sign
+written today sees them; none of the eight people's false positions looks like theirs. The phone was a virtual one with
+Chrome; nothing was read in Firefox.
 
 A fourth visit was sent with the phone's clock moved back 35 hours. **Phoenix filed it at the real day and hour**: the
 server's clock dates a visit, and the phone's error is stored beside it (`device_skew_minutes`).
@@ -135,11 +136,43 @@ Three ideas were measured and left out:
   is proven about;
 - an error of exactly 3 m: the commonest honest figure in Chrome;
 - more than seven decimals on an Android phone: 57 of 61 people on Chrome never send them and every app does, but a Huawei
-  phone (HMSCore in its user agent) and a phone reading its GPS chip directly send them honestly, hundreds of times.
+  phone (HMSCore in its user agent) and a phone reading its GPS chip directly send them honestly, hundreds of times. Beside
+  an error of exactly 1 m they are never honest, and that pair is a sign since 26 December.
 
 The page now also sends altitude, heading, speed and how many different points the phone gave
 (`src/lib/phoenix-crm/reading-marks.ts`), stored on every visit in `phoenix_crm_visit_capture_provenance.reading_marks`.
 **The next sign is counted there first**: compare the marks of honest phones with those of the apps, then write it.
+
+## The three signs of 26 December
+
+Owner, 26 December 2026, shown four more people whose positions were not where they stood: *"refuse these signs too"*.
+Each was replayed first on every position on record since 15 September: 61,720 of them from 111 people, visits, starts of
+work, places, place photos and refused tries together, each judged on the history it would have had at that moment.
+
+| Sign | What it says | Refuses on record | Whose |
+| --- | --- | --- | --- |
+| `app_fake_gps_professional` | the phone says it moves, 97 to 104 m up, while ten readings or more give one point | 5 | two people |
+| `one_metre_long_point` | an error of exactly 1 m on a coordinate of more than eight decimals | 667 | seven people |
+| `same_point_third_day` | one point to its last digit on a third different day, with another error, under 50 m | 26 | two people |
+
+Together they refuse 57 positions that no older sign did, and every one belongs to somebody whose visits were already ruled
+out or who had been shown to him that day. The honest cases that sit beside each line, and set it:
+
+- **A held point is not enough.** Two reps' phones hold one point at about 100 m and say a speed of exactly 0. A phone reading
+  its GPS chip directly may say the same, so speed 0 is not refused. One of the two is refused by the third sign anyway.
+- **Exactly 1 m, or long coordinates, are each honest alone.** Of 11,800 visits with long coordinates by 48 people, no
+  honest one claims less than 1.5 m.
+- **A point from the phone's memory comes back with its error.** One honest rep's point stands on four days, always at 8.6 m.
+  So the error must change by more than 0.2 m; a saved error is rounded to a tenth and the one at the door is not, and
+  compared exactly they would have refused that rep on 7 December.
+
+A comment in the rule used to say that lowering `repeated_points` to two would refuse an honest hospital round. That round was
+not honest: the same two hospitals' points had come back on six days and on three. `same_point_third_day` refuses it.
+
+What none of them sees: an app that moves its point a little on purpose, and one phone's 436 visits since 17 October whose
+point holds still but whose errors look ordinary. Those are evidence for a person to read, not a refusal.
+
+To replay a new idea: `~/.claude/scripts/false-location-audit/signs-replayed.ts`, run from the checkout that holds it.
 
 ## The visits from before Phoenix refused them
 

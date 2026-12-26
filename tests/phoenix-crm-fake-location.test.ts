@@ -80,7 +80,7 @@ function runRules(): void {
   assert.equal(fakeAppOf(DOOR, { ...FAKE_TRAVELER, accuracy: 8.2 }), "fake_traveler", "whatever accuracy its user typed");
   assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: 1, marks: FAKE_GPS }), TODAY).signs, ["app_fake_gps"], "one reading, long before there is a habit");
   assert.equal(fakeAppOf(DOOR, { ...FAKE_GPS, speed: 0 }), "fake_gps", "its December version writes a speed of 0");
-  assert.deepEqual(judgeFakeLocation(reading({ ...GPS_EMULATOR_POINT, accuracyMeters: 1, marks: GPS_EMULATOR }), TODAY).signs, ["app_gps_emulator"]);
+  assert.deepEqual(judgeFakeLocation(reading({ ...GPS_EMULATOR_POINT, accuracyMeters: 1, marks: GPS_EMULATOR }), TODAY).signs, ["app_gps_emulator", "one_metre_long_point"]);
   assert.equal(fakeAppOf(GPS_EMULATOR_POINT, null), "gps_emulator", "the point alone says it, so an older page is caught too");
   // A number both sizes hold exactly says nothing, and one 32-bit figure beside a receiver's own is chance.
   assert.equal(fakeAppOf({ lat: 30.5, lon: 31.25 }, null), null);
@@ -98,7 +98,13 @@ function runRules(): void {
     "Fake GPS Location by Lexa, until honest phones are counted": LEXA,
     "GPS JoyStick, until honest phones are counted": JOYSTICK,
     "Fly GPS, until honest phones are counted": FLY_GPS,
-    "Fake GPS Location Professional, until honest phones are counted": FAKE_GPS_PRO,
+    "one point at that height by a phone that says it is still, as two reps' phones do": { ...FAKE_GPS_PRO, speed: 0 },
+    "the same with no speed at all": { ...FAKE_GPS_PRO, speed: null },
+    "the same with no heading": { ...FAKE_GPS_PRO, heading: null },
+    "a phone walking at that height, whose point moves": { ...FAKE_GPS_PRO, points: 14 },
+    "a phone that has only just woken up": { ...FAKE_GPS_PRO, readings: 9 },
+    "one held point in Cairo, at 28 m": { ...FAKE_GPS_PRO, altitude: 28.6 },
+    "one held point on higher ground": { ...FAKE_GPS_PRO, altitude: 104.1 },
     "Mock Locations, until honest phones are counted": MOCK_LOCATIONS,
     "a phone lying still at 65 m, with a real error": marks({ accuracy: 4.2, altitude: 65, heading: 0, speed: 0 }),
     "a phone at 1 m and another height": marks({ accuracy: 1, altitude: 64.8, heading: 0, speed: 0 }),
@@ -108,8 +114,20 @@ function runRules(): void {
     assert.equal(fakeAppOf(DOOR, near), null, `never refused on these marks alone: ${name}`);
   }
   assert.equal(fakeAppOf(DOOR, null), null);
+  // 🔴 Fake GPS Location Professional, on the first try (owner, 26 Dec 2026: "refuse these signs too"). The second is what a
+  // rep's phone sent that morning.
+  for (const seen of [FAKE_GPS_PRO, marks({ accuracy: 5.99, altitude: 101.7, heading: 1, speed: 0.91, readings: 225, points: 1 })]) {
+    assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs, ["app_fake_gps_professional"]);
+  }
 
-  // Exactly 1 m: honest once, never a habit.
+  // 🔴 Exactly 1 m on a long coordinate, on the first reading. Each half alone is honest.
+  const longPoint = { lat: 28.0940569571789, lon: 30.7535061612725 };
+  assert.deepEqual(judgeFakeLocation(reading({ ...longPoint, accuracyMeters: 1 }), TODAY).signs, ["one_metre_long_point"]);
+  assert.deepEqual(judgeFakeLocation(reading({ lat: longPoint.lat, accuracyMeters: 1 }), TODAY).signs, ["one_metre_long_point"], "one long coordinate of the two is enough");
+  for (const honest of [1.5, 0.96, 2, 6.4]) assert.deepEqual(judgeFakeLocation(reading({ ...longPoint, accuracyMeters: honest }), TODAY).signs, [], `an iPhone's or a Huawei's own long point, at ${honest} m`);
+  assert.deepEqual(judgeFakeLocation(reading({ lat: 30.46562691, lon: 30.93142591, accuracyMeters: 1 }), TODAY).signs, [], "eight decimals is not a long one");
+
+  // Exactly 1 m on an ordinary coordinate: honest once, never a habit.
   const habit = Array.from({ length: ONE_METRE_HABIT }, (_, index) => earlier({ accuracyMeters: 1, lat: 30 + index / 100, customerId: `c-${index}`, day: `2026-12-${20 - index}` }));
   const atOne = reading({ accuracyMeters: 1 });
   assert.deepEqual(judgeFakeLocation(atOne, TODAY).signs, [], "a first reading at 1 m is saved");
@@ -124,7 +142,7 @@ function runRules(): void {
   const saved = (index: number, day: string) => earlier({ lat: 30.1 + index / 1000, day, customerId: `c-${index}` });
   const twoBack = [saved(1, "2026-12-01"), saved(1, "2026-12-08"), saved(2, "2026-12-02"), saved(2, "2026-12-09")];
   const third = reading({ lat: 30.103 });
-  assert.equal(REPEATED_POINTS, 3, "two would refuse an honest hospital round");
+  assert.equal(REPEATED_POINTS, 3);
   assert.deepEqual(judgeFakeLocation(third, TODAY, [...twoBack, saved(3, "2026-12-10")]).signs, ["repeated_points"]);
   assert.deepEqual(judgeFakeLocation(third, TODAY, [saved(1, "2026-12-01"), saved(1, "2026-12-08"), saved(3, "2026-12-10")]).signs, [], "the second such point is saved");
   assert.deepEqual(judgeFakeLocation(third, TODAY, [...twoBack, saved(3, TODAY)]).signs, [], "the same day is one phone standing still");
@@ -134,6 +152,17 @@ function runRules(): void {
   const long = 31.233500000000014;
   const cut = [saved(1, "2026-12-01"), saved(1, "2026-12-08"), saved(2, "2026-12-02"), saved(2, "2026-12-09"), earlier({ lat: Number(long.toPrecision(15)), day: "2026-12-10" })];
   assert.deepEqual(judgeFakeLocation(reading({ lat: long }), TODAY, cut).signs, ["repeated_points"], "and the two are still the same point");
+
+  // 🔴 One point on a third different day, with another error, is enough by itself.
+  const round = (...days: [day: string, accuracyMeters: number][]) => days.map(([day, accuracyMeters]) => earlier({ day, accuracyMeters }));
+  const back = reading({ accuracyMeters: 4 });
+  assert.deepEqual(judgeFakeLocation(back, TODAY, round(["2026-12-06", 12], ["2026-12-21", 6])).signs, ["same_point_third_day"]);
+  assert.deepEqual(judgeFakeLocation(back, TODAY, round(["2026-12-21", 12], ["2026-12-21", 6])).signs, [], "twice on one day is one day");
+  assert.deepEqual(judgeFakeLocation(back, TODAY, round(["2026-12-21", 12], [TODAY, 6])).signs, [], "and today is not an earlier one");
+  assert.deepEqual(judgeFakeLocation(back, TODAY, round(["2026-10-20", 12], ["2026-12-21", 6])).signs, [], "nor is a day long past");
+  assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: 60 }), TODAY, round(["2026-12-06", 70], ["2026-12-21", 80])).signs, [], "a rough network answer repeats honestly");
+  // 🔴 A phone answering from its memory repeats the error as well, as one honest rep's did. The saved one is rounded to 8.6.
+  assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: 8.600000381469727 }), TODAY, round(["2026-12-01", 8.6], ["2026-12-07", 8.6])).signs, [], "the same error is one reading kept, never three");
 
   assert.deepEqual(parseFakeLocationSigns(["zero_accuracy", "made up", 4]), ["zero_accuracy"]);
   assert.match(FAKE_LOCATION_SIGN_TEXT.app_gps_emulator, /GPS Emulator/, "the refusal names the app");
@@ -407,6 +436,18 @@ async function runRefusal(): Promise<void> {
     assert.deepEqual(await readFakeLocationSigns({ ...again, visitId: null, isTest: true }, now), [], "a test entry is never judged against the real person's history");
   });
 
+  // 🔴 One point come back on a third day, read from the person's own visits and refused tries together.
+  const returning = world();
+  returning.tables.phoenix_crm_visits = [["2026-12-06", 12], ["2026-12-21", 6]].map(([day, accuracy], index) => ({
+    entered_by_hr_id: REP, is_test: false, imported_from_ireports360_at: null, linked_from_visit_id: null, ...DOOR, accuracy_meters: accuracy, visit_date: day, customer_id: `c-${index}`,
+  }));
+  await withPostgrestStandIn(returning, async () => {
+    assert.deepEqual(await fakeLocationSignsOf(REP, reading({ accuracyMeters: 4 }), TODAY), ["same_point_third_day"]);
+    returning.tables.phoenix_crm_refused_readings = [{ rep_hr_id: REP, reason: "fake_location", is_test: false, ...DOOR, accuracy_meters: 6, visit_date: "2026-12-21", customer_id: "c-1", fake_signs: ["same_point_third_day"] }];
+    returning.tables.phoenix_crm_visits!.pop();
+    assert.deepEqual(await fakeLocationSignsOf(REP, reading({ accuracyMeters: 4 }), TODAY), ["same_point_third_day"], "a refused try left no visit, and its day still counts");
+  });
+
   // A refusal for another sign, at 1 m, never starts the 1 m habit.
   const other = world();
   other.tables.phoenix_crm_refused_readings = [{ rep_hr_id: REP, reason: "fake_location", is_test: false, lat: 30.4, lon: 31, accuracy_meters: 1, visit_date: "2026-12-20", customer_id: "c-2", fake_signs: ["reader_replaced"] }];
@@ -421,6 +462,7 @@ async function runRefusal(): Promise<void> {
     const place = { ...capture({ accuracyMeters: 6.4 }), subjectKind: "place" as const };
     assert.deepEqual(await readFakeLocationSigns({ ...place, photoReading: photoReadingOf({ photoLat: 30.4, photoLon: 30.9, photoAccuracyMeters: 0 }) }, now), ["zero_accuracy"]);
     assert.deepEqual(await readFakeLocationSigns({ ...place, photoReading: photoReadingOf({ photoLat: 30.4, photoLon: 30.9, photoAccuracyMeters: 2000 }) }, now), [], "an iPhone's rough photo reading is honest");
+    assert.deepEqual(await readFakeLocationSigns({ ...place, photoReading: photoReadingOf({ photoLat: 28.0940569571789, photoLon: 30.7535061612725, photoAccuracyMeters: 1 }) }, now), ["one_metre_long_point"]);
     assert.equal(photoReadingOf({ photoLat: null, photoLon: null, photoAccuracyMeters: null }), null);
   });
 }
@@ -443,6 +485,8 @@ function runWords(): void {
   assert.match(said({ signs: ["reader_replaced"] }), /^Browser add-on that changes the location\n/);
   assert.match(said({ subjectKind: "place" }), /المكان ده اتمنع ومتسجلش/);
   assert.equal(fakeAppName(["app_gps_emulator"]), "GPS Emulator");
+  assert.match(said({ signs: ["app_fake_gps_professional"] }), /^Fake location app: Fake GPS Location Professional\n/, "the refusal names it as the phone's own menu does");
+  assert.match(said({ signs: ["one_metre_long_point", "same_point_third_day"] }), /^Fake location app\n/, "while these two prove an app and never which");
   assert.equal(attemptInWords(2), "Second attempt");
 
   assert.deepEqual(audienceAbove(ORG, "SEAT-R", REP), { direct: "DM-0007", national: "NS-0003" });
