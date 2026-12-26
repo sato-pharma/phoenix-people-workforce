@@ -105,7 +105,14 @@ export type RefusedReason =
   | "impossible_travel"
   | "readings_apart"
   | "fake_location";
-export type RefusedSubject = "visit" | "place";
+/** What was being saved. `day_start` is "I started working", refused for a fake location only (owner, 26 Dec 2026). */
+export type RefusedSubject = "visit" | "place" | "day_start";
+/** The two captures a blocked browser permission can end. */
+export type CaptureSubject = Exclude<RefusedSubject, "day_start">;
+
+export function parseRefusedSubject(value: unknown): RefusedSubject {
+  return value === "place" || value === "day_start" ? value : "visit";
+}
 /** Which permission the browser blocked. Only these two are capable of ending a capture. */
 export type BlockedPermission = "location" | "camera";
 
@@ -156,7 +163,7 @@ export function parseBlockedPermission(value: unknown): BlockedPermission | null
 
 /** What the browser posts when a permission it needed was blocked. */
 export type BlockedPermissionReport = {
-  subjectKind: RefusedSubject;
+  subjectKind: CaptureSubject;
   permission: BlockedPermission;
   /** The territory's seat, when the screen names one in its path. Null is correct, never missing. */
   seatId: string | null;
@@ -175,7 +182,7 @@ export function parseBlockedPermissionReport(raw: unknown): BlockedPermissionRep
   const body = raw as Record<string, unknown>;
   const permission = parseBlockedPermission(body.permission);
   if (permission === null) return null;
-  const subjectKind: RefusedSubject | null =
+  const subjectKind: CaptureSubject | null =
     body.subjectKind === "place" ? "place" : body.subjectKind === "visit" ? "visit" : null;
   if (subjectKind === null) return null;
   const seat = typeof body.seatId === "string" ? body.seatId.trim() : "";
@@ -233,11 +240,14 @@ export const OUTCOME_LABELS: Record<AttemptOutcome, string> = {
 const SUBJECT_LABELS: Record<RefusedSubject, string> = {
   place: "Validating a place",
   visit: "Saving a visit",
+  day_start: "Starting work",
 };
 
 export function refusedSubjectLabel(kind: RefusedSubject): string {
   return SUBJECT_LABELS[kind] ?? kind;
 }
+
+const FAKE_LOCATION_REFUSED: Record<RefusedSubject, string> = { place: "validation", visit: "visit", day_start: "start of work" };
 
 function metres(value: number | null): string {
   return value === null || !Number.isFinite(value) ? "not reported" : `${Math.round(value)} m`;
@@ -256,7 +266,7 @@ export function refusalSentence(
   if (attempt.reason === "fake_location") {
     // The Super Admin's own words, never "too rough": the reading claimed to be perfect, and that is the trouble.
     const reasons = (attempt.fakeReasons ?? []).join(" ");
-    return `The phone sent a fake location, so the ${attempt.subjectKind === "place" ? "validation" : "visit"} was not saved.${reasons ? ` ${reasons}` : ""}`;
+    return `The phone sent a fake location, so the ${FAKE_LOCATION_REFUSED[attempt.subjectKind]} was not saved.${reasons ? ` ${reasons}` : ""}`;
   }
   if (attempt.reason === "impossible_travel") {
     // Never "too rough": the reading claimed to be sharp, and that is the trouble — an indoor Wi-Fi guess
@@ -371,6 +381,8 @@ export type RepRefusals = {
   attempts: number;
   places: number;
   visits: number;
+  /** Presses of "I started working". */
+  starts: number;
   /** Distinct customers this rep was refused on and then saved, out of those he was refused on. */
   targets: number;
   gotThrough: number;
@@ -400,6 +412,7 @@ export function summariseByRep(attempts: readonly RefusedAttempt[], saves: reado
         attempts: 0,
         places: 0,
         visits: 0,
+        starts: 0,
         targets: 0,
         gotThrough: 0,
         untied: 0,
@@ -411,6 +424,7 @@ export function summariseByRep(attempts: readonly RefusedAttempt[], saves: reado
       };
     entry.attempts += 1;
     if (attempt.subjectKind === "place") entry.places += 1;
+    else if (attempt.subjectKind === "day_start") entry.starts += 1;
     else entry.visits += 1;
     if (attempt.reason === "no_fix") entry.noFix += 1;
     const widest = widestReading(attempt);

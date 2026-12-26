@@ -7,6 +7,7 @@
  */
 
 import { type FakeLocationSign } from "@/lib/phoenix-crm/fake-location-rules";
+import { type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 
 export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   mock_reported: "The phone itself said this position came from a fake-location app.",
@@ -14,9 +15,12 @@ export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   app_fake_traveler: "The app is FakeTraveler: the altitude, heading and speed are the exact figures it puts on every position it makes up.",
   app_fake_gps: "The app is Fake GPS, by ByteRev: the error, altitude and heading are the exact figures it puts on every position it makes up.",
   app_gps_emulator: "The app is GPS Emulator: both coordinates are written in a number format that, of the apps tested, only this one uses. A real phone never sends it.",
+  app_fake_gps_professional: "The app is Fake GPS Location Professional: the phone says it is moving, at about 100 metres above the sea, while every reading gives one single point. That is how this app writes a position; a real phone that moves gives a new point each time.",
   zero_accuracy: "The phone claimed an error of exactly 0 metres. A real phone never does; a fake-location app does.",
+  one_metre_long_point: "The phone claimed an error of exactly 1 metre on a position with more than eight decimals. An app writes the two together; no real phone that writes positions this long has ever claimed less than 1.5 metres.",
   one_metre_habit: "The phone claims an error of exactly 1 metre again and again, at different customers. A real phone's error changes every time.",
   repeated_points: "This is exactly the same point, to the last digit, that this phone sent on another day, and it keeps doing so at several customers. A real phone never measures the same point twice.",
+  same_point_third_day: "This is exactly the same point, to the last digit, on at least three different days, and with a different error. A real phone that measures again never lands on the same digits.",
 };
 
 /** The app's own name as its user sees it on the phone. Only a sign that proves WHICH app has one. */
@@ -24,6 +28,7 @@ const APP_NAMES: Partial<Record<FakeLocationSign, string>> = {
   app_fake_traveler: "FakeTraveler",
   app_fake_gps: "Fake GPS",
   app_gps_emulator: "GPS Emulator",
+  app_fake_gps_professional: "Fake GPS Location Professional",
 };
 
 /** The app behind these signs, or null when they prove an app and not which. Never a guess. */
@@ -45,10 +50,11 @@ function latin(name: string): string {
   return `\u2066${name}\u2069`;
 }
 
-/** The two things a person can be refused on. Arabic agrees with each: a visit is feminine, a place masculine. */
+/** The three things a person can be refused on. Arabic agrees with each: a visit is feminine, a place masculine. */
 const SAID_OF = {
   visit: { blocked: "الزيارة دي اتمنعت ومتسجلتش", went: "الزيارة راحت", goes: "هتروح", recorded: "واتسجلت في تقرير", willBeRecorded: "هتتسجل في تقرير", all: "بكل تفاصيلها", again: "وسجل الزيارة من مكانك." },
   place: { blocked: "المكان ده اتمنع ومتسجلش", went: "الموضوع راح", goes: "هيروح", recorded: "واتسجل في تقرير", willBeRecorded: "هيتسجل في تقرير", all: "بكل تفاصيله", again: "وسجل المكان وانت فيه." },
+  day_start: { blocked: "بداية الشغل دي اتمنعت ومتسجلتش", went: "الموضوع راح", goes: "هيروح", recorded: "واتسجل في تقرير", willBeRecorded: "هيتسجل في تقرير", all: "بكل تفاصيله", again: "واضغط زرار بداية الشغل تاني من مكانك." },
 } as const;
 
 /**
@@ -61,7 +67,7 @@ const SAID_OF = {
  * sentence that would have to choose between a man and a woman.
  */
 export function fakeLocationRefusalText(input: {
-  subjectKind: "visit" | "place";
+  subjectKind: RefusedSubject;
   signs: readonly FakeLocationSign[];
   /** Which try this is. Null when the count could not be read: he is told it went to HR, and nothing about a next try. */
   attempt: number | null;

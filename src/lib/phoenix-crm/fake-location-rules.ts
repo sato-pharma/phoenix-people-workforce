@@ -9,8 +9,10 @@
  *
  * 🔴 A REFUSAL NEEDS MORE PROOF THAN A FLAG. A flag costs a rep a question; a refusal costs him a visit he made,
  * at the customer's door. So a sign is here only if no honest phone gives it, measured on production before it
- * was written: 36,570 visits by 109 people, 1 October to 25 December 2026. The signs refuse 1,117 of them, and every
- * one belongs to eight people whose false positions were already proven or carry a fake app's own mark.
+ * was written: 36,570 visits by 109 people, 1 October to 25 December 2026. The first signs refuse 1,117 of them, and
+ * every one belongs to eight people whose false positions were already proven or carry a fake app's own mark. Signs 7 to
+ * 9 were added on 26 December (owner: "refuse these signs too") after the same replay, on visits, starts of work, places,
+ * photos and refused tries together: docs/phoenix-crm-fake-location.md, "The three signs of 26 December".
  * `tests/phoenix-crm-fake-location.test.ts` pins each line and the honest readings that sit just beside it.
  *
  *   1. `mock_reported`    — the phone itself said the position came from a mock provider.
@@ -26,10 +28,18 @@
  *   6. `repeated_points`  — the reading is, to its last digit, one this person already sent on another day, and
  *                           at least three different points of theirs came back that way. A phone never measures
  *                           the same point twice to the last digit; a list of saved favourites does nothing else.
- *                           One honest rep has two such points and nobody has three.
+ *                           Nobody outside the proven cases has more than one such point.
+ *   7. `app_fake_gps_professional` — a phone that says it is moving while many readings in one minute give one single
+ *                           point, about 100 m above the sea wherever it is. The app's own three habits together; the
+ *                           speed is what an honest phone lying still never has.
+ *   8. `one_metre_long_point` — an error of EXACTLY 1 m on a coordinate of more than eight decimals. Honest phones that
+ *                           write long coordinates never claim less than 1.5 m, on some 11,800 visits by 48 people.
+ *   9. `same_point_third_day` — one point, to its last digit, on a third different day with another error. A phone that
+ *                           answers from its memory repeats the error too (one honest rep did, on four days), so a
+ *                           changed error means the phone measured again and could not land on the same digit.
  *
  * 🔴 NEVER LOOSEN A NUMBER HERE WITHOUT REPLAYING IT. Lowering the habit to 3 refuses an honest rep's visit of
- * 15 October 2026; lowering the points to 2 refuses another's hospital round.
+ * 15 October 2026; dropping "another error" from sign 9 refuses another's of 7 December.
  */
 
 import { type LocationReaderAnswer } from "@/lib/phoenix-crm/location-reader-probe";
@@ -41,9 +51,12 @@ export const FAKE_LOCATION_SIGNS = [
   "app_fake_traveler",
   "app_fake_gps",
   "app_gps_emulator",
+  "app_fake_gps_professional",
   "zero_accuracy",
+  "one_metre_long_point",
   "one_metre_habit",
   "repeated_points",
+  "same_point_third_day",
 ] as const;
 export type FakeLocationSign = (typeof FAKE_LOCATION_SIGNS)[number];
 
@@ -59,6 +72,17 @@ export const REPEATED_POINTS_LOOKBACK_DAYS = 45;
  * the area, and that answer is the same every time (eight honest repeats on record, all at 100 m or more).
  */
 export const REPEAT_MAX_ACCURACY_METERS = 50;
+
+/** Different earlier days on which one point was sent, before its next return with another error is refused. */
+export const SAME_POINT_EARLIER_DAYS = 2;
+/**
+ * Two errors closer than this are the same one. A saved error is rounded to a tenth of a metre and the one being judged is
+ * the phone's own, so 8.6 on file and 8.600000381 at the door are one figure and must never read as two.
+ */
+export const SAME_ERROR_METERS = 0.2;
+
+/** More decimals than this and a coordinate is a long one: Android's own location service stops at seven. */
+const LONG_POINT_DECIMALS = 8;
 
 /** One position as the door received it. `accuracyMeters` is the phone's own figure, NOT the stored, rounded one. */
 export type FakeLocationReading = {
@@ -84,7 +108,7 @@ export type EarlierReading = {
 };
 
 /** The fake-location apps whose own figures give them away. */
-export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator";
+export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator" | "fake_gps_professional";
 
 /** FakeTraveler's 0.01 as a phone stores it: a 32-bit figure, handed to the page as 0.009999999776482582. */
 const FAKE_TRAVELER_SPEED = Math.fround(0.01);
@@ -101,13 +125,34 @@ function isThirtyTwoBitPoint(point: { lat: number; lon: number }): boolean {
   return Number(lat.toFixed(7)) !== lat || Number(lon.toFixed(7)) !== lon;
 }
 
-/** The app that made this position up, or null. Every constant an app writes must be there, exactly. */
+/** What Fake GPS Location Professional wrote on 26 Dec 2026, on a test phone and on two reps': 99.2 to 101.7 m, always. */
+const PROFESSIONAL_ALTITUDE = { from: 97, to: 104 };
+/** Fewer readings than this at one point is only a phone that has just woken up. */
+const PROFESSIONAL_MIN_READINGS = 10;
+
+/**
+ * Fake GPS Location Professional holds one point and shakes the rest: the error, the speed and the altitude change with
+ * every reading. 🔴 A SPEED OF 0 IS NOT IT: two reps' phones hold one point at that height and say 0, which a phone
+ * reading its GPS chip directly may also say.
+ */
+function isFakeGpsProfessional(marks: ReadingMarks): boolean {
+  if (marks.points !== 1 || marks.readings === null || marks.readings < PROFESSIONAL_MIN_READINGS) return false;
+  if (marks.heading === null || marks.speed === null || marks.speed <= 0) return false;
+  return marks.altitude !== null && marks.altitude >= PROFESSIONAL_ALTITUDE.from && marks.altitude <= PROFESSIONAL_ALTITUDE.to;
+}
+
+function isLongPoint(point: { lat: number; lon: number }): boolean {
+  return [point.lat, point.lon].some((value) => (String(value).split(".")[1] ?? "").length > LONG_POINT_DECIMALS);
+}
+
+/** The app that made this position up, or null. Every mark an app leaves must be there. */
 export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMarks | null | undefined): FakeApp | null {
   if (isThirtyTwoBitPoint(point)) return "gps_emulator";
   if (!marks) return null;
   if (marks.altitude === 3 && marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED) return "fake_traveler";
   // The version of November leaves the speed out and the one of December writes 0.
   if (marks.accuracy === 1 && marks.altitude === 65 && marks.heading === 0 && (marks.speed === null || marks.speed === 0)) return "fake_gps";
+  if (isFakeGpsProfessional(marks)) return "fake_gps_professional";
   return null;
 }
 
@@ -158,6 +203,7 @@ export function judgeFakeLocation(reading: FakeLocationReading, today: string, e
   const app = fakeAppOf(reading, reading.marks);
   if (app) signs.push(`app_${app}`);
   if (reading.accuracyMeters === 0) signs.push("zero_accuracy");
+  if (reading.accuracyMeters === 1 && isLongPoint(reading)) signs.push("one_metre_long_point");
 
   const past = earlier.filter((entry) => {
     const age = daysBetween(entry.day, today);
@@ -181,6 +227,9 @@ export function judgeFakeLocation(reading: FakeLocationReading, today: string, e
     if (sentBefore.length > 0) {
       const now: EarlierReading = { lat: reading.lat, lon: reading.lon, accuracyMeters: reading.accuracyMeters, day: today, customerId: null, refusedAsFake: false };
       if (pointsSentAgain([...recent, now]) >= REPEATED_POINTS) signs.push("repeated_points");
+      const errors = [...sentBefore, now].map((entry) => entry.accuracyMeters ?? 0);
+      const earlierDays = new Set(sentBefore.map((entry) => entry.day)).size;
+      if (earlierDays >= SAME_POINT_EARLIER_DAYS && Math.max(...errors) - Math.min(...errors) > SAME_ERROR_METERS) signs.push("same_point_third_day");
     }
   }
 

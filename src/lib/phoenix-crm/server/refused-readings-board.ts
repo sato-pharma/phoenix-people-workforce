@@ -28,6 +28,7 @@ import {
   attemptOutcome,
   parseBlockedPermission,
   parseRefusedReason,
+  parseRefusedSubject,
   savedPlaceForTry,
   summariseByRep,
   tryPointOf,
@@ -287,7 +288,7 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
 
   const attempts: RefusedAttempt[] = rows.map((row) => ({
     id: String(row.id),
-    subjectKind: row.subject_kind === "place" ? "place" : "visit",
+    subjectKind: parseRefusedSubject(row.subject_kind),
     // Every reason the table allows, read as itself. A two-way read printed the "too rough" sentence
     // over every `off_listing` row for eight days — see `parseRefusedReason`.
     reason: parseRefusedReason(row.reason),

@@ -74,7 +74,7 @@ function RepSummary({ entry }: { entry: RepRefusalRow }) {
         {entry.attempts} {entry.attempts === 1 ? "refusal" : "refusals"}
         <span className="text-xs text-slate-500">
           {" "}
-          · {entry.places} on a place · {entry.visits} on a visit
+          · {entry.places} on a place · {entry.visits} on a visit{entry.starts > 0 ? ` · ${entry.starts} on starting work` : ""}
         </span>
       </div>
       <div className="text-xs text-slate-500">
@@ -119,7 +119,7 @@ function SentPhoto({ entry, size }: { entry: RefusedAttemptRow; size: string }) 
  * sits in the row's own "What happened" cell: a panel row under every row is a second row per try.
  */
 function TryLocations({ entry }: { entry: RefusedAttemptRow }) {
-  return <TryLocationsMap map={entry.map} savedPlace={entry.savedPlace} tryPoint={entry.tryPoint} />;
+  return <TryLocationsMap map={entry.map} savedPlace={entry.savedPlace} startOfWork={entry.subjectKind === "day_start"} tryPoint={entry.tryPoint} />;
 }
 
 export default async function PhoenixCrmRefusedReadingsPage() {

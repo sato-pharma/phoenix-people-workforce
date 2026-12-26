@@ -173,7 +173,11 @@ the refusal, the visible viewport at its scroll position is drawn with `html-to-
 (signed-in people only, since 23 Oct 2026), and the incident drawer shows it under "What the employee saw". This door covers what
 that one cannot see — a person refused or failed without a crash. Both pictures take ONE capture lock
 (`screen-capture.ts`), so a phone never draws two full-page copies at once, and a draw that stalls on
-an image or font download gives up after 5 seconds and releases it. The wrapper returns the caller's own promise untouched, never
+an image or font download gives up after 30 seconds and releases it (5 until 26 Dec 2026, which dropped most
+phones' pictures: of 750 visits refused for distance in 30 days, 77 left one). Both copy only the styles that
+can change a still picture (`isPictureStyle`: not the app's own `--names`, 454 of the 934 a browser lists), which
+draws the same pixels about three times faster, and leave out whatever carries `data-not-in-pictures`, the
+Christmas snow. The wrapper returns the caller's own promise untouched, never
 retries, never delays it and never throws.
 
 **Never captured.** A hidden tab; any request sent while either picture is being drawn (`html-to-image`
