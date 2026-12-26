@@ -22,11 +22,13 @@ screen is taken and saved in the admin account.
 
    | Try | Told | How |
    | --- | --- | --- |
-   | First | HR | in-app, email, Telegram, phone |
+   | First | HR | Telegram, in-app and phone, then email |
    | Second | HR and the direct manager | the manager: in-app, Telegram, phone |
    | Third and after | HR, the direct manager and the National Sales Manager | the same |
 
-   HR is the Super Admin. After the third, one message a customer a day; every try is still on the report.
+   HR is the Super Admin, and is told at once of EVERY try, however many (owner, 26 December 2026: *"at once a visit is
+   tried to be logged by those apps immediately I receive a Telegram"*): the Telegram leaves first, at any hour, and the
+   email follows it. A manager is told once a customer a day after the third; every try is still on the report.
 4. The refusal is kept in `phoenix_crm_refused_readings` (`fake_location`) with its number, who was told and every detail the
    notice said: who, where, which customer, when, why, the position with a map link, the last normal position before it,
    the phone, the products and the comment.
@@ -48,6 +50,34 @@ cannot be read refuses nobody. A press the phone sends again after its visit was
 
 Not asked: the optional pin a manager puts on a visit of his own, and a pharmacy's pin. Both are records, never what a
 visit is measured against.
+
+## The requests about that customer
+
+Owner, 26 December 2026: *"if any marketing request or direct order have a customer which is used by fake app by rep held
+this marketing request to admin he can release or cancel"*, and *"but of course show why held to admin"*.
+
+- **What holds one.** A visit ruled out for a fake location, or a try Phoenix refused, by any rep, on the customer the
+  request is about. A marketing request is about its customer. A direct order is about the doctor its pharmacy was
+  registered for, the customers linked to that pharmacy, those validated at it, and the customer of the campaign it came
+  from. The same doctor on several lists is one doctor.
+- **When.** As a request enters approval, and at once for those already in approval when a try is refused, a visit is ruled
+  out, or a marketing customer is linked to his CRM record. A request already approved is not touched, and a reversal of an
+  order is never held.
+- **What happens.** Nobody can approve, reject or return it: the database refuses, whoever sends the decision. The request
+  itself does not move. The administrator is told in Phoenix, on Telegram and on the phone, and finds it on **On Hold**
+  (`/admin/approvals/on-hold`) and at the top of the request's own page: who, at which customer, how many visits and tries,
+  and when. Everybody else reads only that it is on hold with the administrator.
+- **Release** puts it back exactly where it was, approvals already given included, and tells whoever holds its current step.
+  It answers for what was on record that day; a new fake location holds it again.
+- **Cancel** ends it and asks for a reason, which only the administrator reads. The requester is told that the administrator
+  cancelled it, never why.
+
+Not covered: a marketing customer nobody has linked to the doctors' list, and an order whose pharmacy is linked to no
+customer. On 26 December 2026 that was 11 of the 26 marketing requests in approval, and all but 16 of the 213 pharmacies
+that had ordered. None of the requests open that day was held.
+
+Code: `src/lib/approvals/fake-location-holds.ts`, `fake-location-hold-decision.ts`; database:
+`20261226054939_fake_location_request_holds.sql`; rule: `.claude/rules/fake-location-holds.md`.
 
 ## The test that led to it
 

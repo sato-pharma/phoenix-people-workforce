@@ -9,6 +9,7 @@ import type { DirectOrderInvoiceContentType, DirectOrderInvoiceSlotCount } from 
 // Type-only, and hold-decision.ts imports type-only from here — a types-only cycle is erased at
 // compile time and has no runtime edge, which is why this does not need a third module.
 import type { DirectOrderAutoLinkRefusal } from "@/lib/direct-orders/hold-decision";
+import type { RequestHold } from "@/lib/approvals/fake-location-hold-words";
 import type { SamePharmacyCrossUseFlag } from "@/lib/direct-orders/same-pharmacy-cross-use";
 import type { DirectOrderCollectionHistoryEntry } from "@/lib/direct-orders/collection-rules";
 
@@ -897,6 +898,11 @@ export type DirectOrderApprovalDetail = {
    * Optional so hand-built details stay valid. See same-pharmacy-cross-use.ts.
    */
   samePharmacyMarketingRequests?: SamePharmacyCrossUseFlag | null;
+  /**
+   * On hold with the administrator (owner, 26 Dec 2026). `reasons` is filled for the Super Admin alone; everybody else
+   * reads that it is on hold and nothing more. Null when it is not. Optional so hand-built details stay valid.
+   */
+  fakeLocationHold?: RequestHold | null;
   /**
    * The distributor invoice saved with THIS order (owner, 2026-09-14: the SFE Manager must clearly see
    * the invoice that was used). Null when the order carries none. Optional so hand-built details stay

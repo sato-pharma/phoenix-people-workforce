@@ -54,7 +54,11 @@ export type DirectOrderWorkflowActionKey =
   // this action did not exist — the Needs You board found them and named a remedy the product could
   // not perform. Super Admin only, and the service refuses outright while the requester can still
   // log in: that guard is the difference between clearing a dead end and deleting someone's work.
-  | "close_orphaned";
+  | "close_orphaned"
+  // Added 2026-12-26 with migration 20261226054939_fake_location_request_holds.sql and its call site
+  // (src/lib/approvals/fake-location-hold-decision.ts). `pending_approval` -> `cancelled`, for the Super Admin alone and
+  // only on an order he holds because a rep used a fake location on its customer.
+  | "cancel_on_hold";
 
 /** Map a request status to the registry status vocabulary (identical here — kept explicit for safety). */
 export function toDirectOrderWorkflowStatus(status: DirectOrderStatus | string | null | undefined): string {

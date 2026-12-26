@@ -5,6 +5,7 @@ import { isAutomatedPayrollFinanceActor } from "@/lib/automated-payroll/permissi
 import { getFinanceAvailability } from "@/lib/automated-payroll/run-service";
 import { FINANCE_DASHBOARD_CACHE_TAG } from "@/lib/dashboard/invalidation";
 import { ownsDirectOrderBookingQueue } from "@/lib/direct-orders/finance-authority";
+import { withoutRequestsOnHold } from "@/lib/finance/requests-on-hold";
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { logError } from "@/lib/observability/log";
@@ -207,7 +208,7 @@ const cachedFinanceCommandCenter = unstable_cache(
       p_trend_months: params.trendMonths,
     });
     if (result.error) throw result.error;
-    return result.data as FinanceCommandCenterData;
+    return withoutRequestsOnHold(result.data as FinanceCommandCenterData, params.actorHrId);
   },
   ["finance-command-center"],
   { revalidate: 300, tags: [FINANCE_DASHBOARD_CACHE_TAG] },
