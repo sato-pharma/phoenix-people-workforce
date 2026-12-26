@@ -33,7 +33,10 @@ import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import {
   canJudgeRepeats,
   FAKE_LOCATION_SIGNS,
+  isLongAndroidPoint,
   judgeFakeLocation,
+  LONG_POINT_ORDINARY_SAVES,
+  LONG_POINT_OTHER_PEOPLE,
   needsOneMetreHistory,
   parseFakeLocationSigns,
   pointKey,
@@ -43,6 +46,7 @@ import {
   type FakeLocationSign,
 } from "@/lib/phoenix-crm/fake-location-rules";
 import { fakeLocationNotice, phoneInWords, type FakeLocationFacts } from "@/lib/phoenix-crm/fake-location-notice";
+import { parseDeviceInstallId } from "@/lib/phoenix-crm/entry-rules";
 import { distanceMeters } from "@/lib/phoenix-crm/geo";
 import { personKey, territoryName, territoryReviewer, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { requestAddress, requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
@@ -176,6 +180,34 @@ export async function fakeLocationSignsOf(senderHrId: string, reading: FakeLocat
   }
 }
 
+/**
+ * Is this position longer than this very phone writes? Two counts, asked only when a long one arrives from Chrome on Android:
+ * the ordinary positions this phone has saved, and how many other people's phones have just begun to write long ones.
+ *
+ * 🔴 THE SECOND COUNT IS THE BRAKE. The length is Google's to change, and the day it does every phone in the field would be
+ * refused at once. Then the visits are saved, the sign stands down for everybody, and the log says so. Unread is "no".
+ */
+async function isLongForThisPhone(capture: Pick<FakeLocationCapture, "raw" | "senderHrId">, reading: FakeLocationReading, now: Date): Promise<boolean> {
+  const install = parseDeviceInstallId(capture.raw.deviceInstallId);
+  if (!install || !isLongAndroidPoint(reading, await requestUserAgent())) return false;
+  try {
+    const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_long_point_facts", { p_install: install, p_hr_id: capture.senderHrId.toUpperCase(), p_at: now.toISOString() });
+    const facts = ((data ?? []) as Row[])[0];
+    const ordinary = numberOrNull(facts?.ordinary_saves);
+    const others = numberOrNull(facts?.other_people);
+    if (error || ordinary === null || others === null) throw new Error(error?.message ?? "no answer");
+    if (ordinary < LONG_POINT_ORDINARY_SAVES) return false;
+    if (others < LONG_POINT_OTHER_PEOPLE) return true;
+    logError("Phoenix CRM long positions come from many phones at once; the sign stands down", {
+      error: new Error(`${others} other people in three days`),
+      labels: { event: "phoenix_crm_long_point_stands_down" },
+    });
+  } catch (error) {
+    logError("Phoenix CRM long position not looked up; judged without it", { error, labels: { event: "phoenix_crm_long_point_unread" } });
+  }
+  return false;
+}
+
 /** Is this visit already on file? Asked only of a capture about to be refused. Unread is "no": the save answers next. */
 async function alreadySaved(visitId: string): Promise<boolean> {
   try {
@@ -200,8 +232,9 @@ export async function readFakeLocationSigns(
   if (capture.isTest) return [];
   const today = cairoBusinessDay(now);
   const photo = capture.photoReading;
+  const reading = readingOf(capture);
   const found = await Promise.all([
-    fakeLocationSignsOf(capture.senderHrId, readingOf(capture), today),
+    isLongForThisPhone(capture, reading, now).then((longForThisPhone) => fakeLocationSignsOf(capture.senderHrId, { ...reading, longForThisPhone }, today)),
     photo ? fakeLocationSignsOf(capture.senderHrId, { ...photo, deviceMocked: null, readerReplaced: null, marks: null }, today) : Promise.resolve([]),
   ]);
   const signs = FAKE_LOCATION_SIGNS.filter((sign) => found.some((each) => each.includes(sign)));

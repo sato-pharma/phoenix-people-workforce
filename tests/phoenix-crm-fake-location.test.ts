@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 import {
   FAKE_LOCATION_SIGNS,
   fakeAppOf,
+  isLongAndroidPoint,
   judgeFakeLocation,
+  LONG_POINT_ORDINARY_SAVES,
+  LONG_POINT_OTHER_PEOPLE,
   ONE_METRE_HABIT,
   parseFakeLocationSigns,
   REPEATED_POINTS,
@@ -26,7 +30,7 @@ import { REFUSAL_ID_HEADER } from "../src/lib/error-monitor/screen-capture-rules
 import { startDay } from "../src/lib/phoenix-crm/server/day-start.ts";
 import { fakeLocationSignsOf, photoReadingOf, readFakeLocationSigns, refuseFakeLocation } from "../src/lib/phoenix-crm/server/fake-location.ts";
 import { stripComments } from "./support/comment-strip.ts";
-import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
+import { rpcCalls, withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A fake location is refused, and the person is told so in Arabic with the app's name in English (owner, 26 Dec 2026).
@@ -221,6 +225,8 @@ function runRules(): void {
   assert.deepEqual(judgeFakeLocation(reading({ lat: longPoint.lat, accuracyMeters: 1 }), TODAY).signs, ["one_metre_long_point"], "one long coordinate of the two is enough");
   for (const honest of [1.5, 0.96, 2, 6.4]) assert.deepEqual(judgeFakeLocation(reading({ ...longPoint, accuracyMeters: honest }), TODAY).signs, [], `an iPhone's or a Huawei's own long point, at ${honest} m`);
   assert.deepEqual(judgeFakeLocation(reading({ lat: 30.46562691, lon: 30.93142591, accuracyMeters: 1 }), TODAY).signs, [], "eight decimals is not a long one");
+  // 🔴 A phone's own seven decimals can arrive with a stray digit in the fifteenth place. Counted, that is a long number.
+  assert.deepEqual(judgeFakeLocation(reading({ lat: 30.044398300000003, accuracyMeters: 1 }), TODAY).signs, [], "and neither is a stray last digit");
 
   // Exactly 1 m on an ordinary coordinate: honest once, never a habit.
   const habit = Array.from({ length: ONE_METRE_HABIT }, (_, index) => earlier({ accuracyMeters: 1, lat: 30 + index / 100, customerId: `c-${index}`, day: `2026-12-${20 - index}` }));
@@ -263,6 +269,97 @@ function runRules(): void {
   assert.match(FAKE_LOCATION_SIGN_TEXT.app_gps_emulator, /GPS Emulator/, "the refusal names the app");
   assert.match(FAKE_LOCATION_SIGN_TEXT.app_fake_gps, /Fake GPS, by ByteRev/);
   for (const sign of FAKE_LOCATION_SIGNS) assert.ok(FAKE_LOCATION_SIGN_TEXT[sign].length > 20, `${sign} is said in words`);
+}
+
+/** What an app that shakes its point sent Chrome on the tablet: figures like a phone's, and a number no phone writes. */
+const SHAKEN = { lat: 28.087429849221664, lon: 30.76204912839721 };
+const SHAKEN_MARKS = marks({ accuracy: 3.208695650100708, altitude: 62.75031638145447, speed: 0, readings: 33, points: 33 });
+const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36";
+
+function runLongPoints(): void {
+  const long = (over: Partial<FakeLocationReading> = {}, agent: string | null = ANDROID_CHROME) => isLongAndroidPoint(reading({ ...SHAKEN, accuracyMeters: 3.2, marks: SHAKEN_MARKS, ...over }), agent);
+  assert.equal(long(), true);
+  assert.equal(long({ lon: DOOR.lon }), true, "one long coordinate of the two is enough");
+  assert.equal(long({}, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"), true, "a phone that asks for the desktop page");
+  for (const [name, over] of Object.entries<Partial<FakeLocationReading>>({
+    "a phone's own seven decimals": DOOR,
+    "seven decimals with a stray last digit, as fourteen honest visits carry": { lat: 30.044398300000003, lon: 31.235712500000002 },
+    "an approximate place, which is long and honest at 2,000 m": { accuracyMeters: 2_000 },
+    "the same at the edge": { accuracyMeters: 1_000 },
+    "a position that carries no error": { accuracyMeters: null },
+    "a position this page never read, as one out of a photo's own file": { marks: null },
+    "a phone app that read the satellites itself, and said so": { deviceMocked: false },
+  })) {
+    assert.equal(long(over), false, `never asked about: ${name}`);
+  }
+  for (const [name, agent] of Object.entries({
+    "an iPhone": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1",
+    "Chrome on an iPhone": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.0.0 Mobile/15E148 Safari/604.1",
+    "a Huawei": "Mozilla/5.0 (Linux; Android 12; HUAWEI ABC) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.5735.196 Mobile Safari/537.36",
+    "a Huawei by its services": "Mozilla/5.0 (Linux; Android 10; K; HMSCore 6.15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 HuaweiBrowser/16.0 Mobile Safari/537.36",
+    "Firefox on Android": "Mozilla/5.0 (Android 14; Mobile; rv:150.0) Gecko/150.0 Firefox/150.0",
+    "a computer": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  })) {
+    assert.equal(long({}, agent), false, `🔴 writes long numbers honestly: ${name}`);
+  }
+  assert.equal(long({}, null), false);
+  // By itself the length says nothing: only a phone that writes ordinary ones is judged by it.
+  const shaken = reading({ ...SHAKEN, accuracyMeters: 3.2, marks: SHAKEN_MARKS });
+  assert.deepEqual(judgeFakeLocation(shaken, TODAY).signs, []);
+  assert.deepEqual(judgeFakeLocation({ ...shaken, longForThisPhone: false }, TODAY).signs, []);
+  assert.deepEqual(judgeFakeLocation({ ...shaken, longForThisPhone: true }, TODAY).signs, ["long_android_point"]);
+  assert.equal(fakeAppName(["long_android_point"]), null, "and no app is named on a guess");
+}
+
+/** The whole door, inside a request that names its browser: which phone is asked about, and what stops the sign. */
+async function runLongPointsAtTheDoor(): Promise<void> {
+  const require = createRequire(import.meta.url);
+  const { workAsyncStorage } = require("next/dist/server/app-render/work-async-storage.external.js");
+  const { workUnitAsyncStorage } = require("next/dist/server/app-render/work-unit-async-storage.external.js");
+  const from = <T>(agent: string, ask: () => T): T =>
+    workAsyncStorage.run({ route: "/api/phoenix-crm/visits" }, () => workUnitAsyncStorage.run({ headers: new Headers({ "user-agent": agent }), phase: "action", type: "request" }, ask));
+  const now = new Date("2026-12-25T11:00:00.000Z");
+  const install = "075ea7f0-1111-4222-8333-444455556666";
+  const press = async (facts: unknown, over: { raw?: Record<string, unknown>; point?: { lat: number; lon: number }; agent?: string; isTest?: boolean } = {}) => {
+    const scene = world();
+    scene.rpc = { phoenix_crm_long_point_facts: () => facts };
+    let signs: string[] = [];
+    const calls = await withPostgrestStandIn(scene, async () => {
+      signs = await from(over.agent ?? ANDROID_CHROME, () =>
+        readFakeLocationSigns(
+          { raw: { accuracyMeters: 3.2, readingMarks: SHAKEN_MARKS, deviceInstallId: install, ...over.raw }, fix: { ...(over.point ?? SHAKEN), deviceMocked: null, readerReplaced: false }, senderHrId: REP.toLowerCase(), isTest: over.isTest ?? false },
+          now,
+        ),
+      );
+    });
+    return { signs, asked: rpcCalls(calls, "phoenix_crm_long_point_facts").map((call) => call.body) };
+  };
+  const answer = (ordinary: number, others: number) => [{ ordinary_saves: ordinary, other_people: others }];
+
+  const caught = await press(answer(84, 1));
+  assert.deepEqual(caught.signs, ["long_android_point"], "🔴 a phone that writes seven decimals and now writes fifteen is refused, however its point shakes");
+  assert.deepEqual(caught.asked, [{ p_install: install, p_hr_id: REP, p_at: now.toISOString() }]);
+  assert.deepEqual((await press(answer(LONG_POINT_ORDINARY_SAVES, LONG_POINT_OTHER_PEOPLE - 1))).signs, ["long_android_point"]);
+  assert.deepEqual((await press(answer(LONG_POINT_ORDINARY_SAVES - 1, 0))).signs, [], "🔴 a phone with no ordinary saves of its own may be one without Google's services");
+  assert.deepEqual((await press(answer(84, LONG_POINT_OTHER_PEOPLE))).signs, [], "🔴 many phones at once is Google's doing, and nobody is refused for it");
+  assert.deepEqual((await press({ status: 500, body: { message: "down" } })).signs, [], "🔴 unread is no: a slow database refuses nobody");
+  assert.deepEqual((await press([])).signs, []);
+
+  for (const [name, over] of Object.entries<Parameters<typeof press>[1] & object>({
+    "an ordinary position": { point: DOOR },
+    "an iPhone": { agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1" },
+    "a page that does not say which browser it is": { raw: { deviceInstallId: null } },
+    "a made-up install": { raw: { deviceInstallId: "1; drop" } },
+    "a test account": { isTest: true },
+  })) {
+    const honest = await press(answer(84, 0), over);
+    assert.deepEqual([honest.signs, honest.asked], [[], []], `and an honest save is not even asked about: ${name}`);
+  }
+  // Every screen that sends a position says which browser it came from, from the one place.
+  assert.match(stripComments(readFileSync("src/components/phoenix-crm/location-reader.ts", "utf8")), /return \{ \.\.\.readerAnswer\(\), deviceInstallId: deviceInstallId\(\) \};/);
+  for (const file of ["src/components/phoenix-crm/use-silent-fix.ts", "src/components/phoenix-crm/place-editor.tsx", "src/components/phoenix-crm/shared-place-screens.tsx"]) {
+    assert.match(stripComments(readFileSync(file, "utf8")), /\.\.\.locationReaderPayload\(\)/, `${file} sends which browser it is`);
+  }
 }
 
 function runMarks(): void {
@@ -685,10 +782,12 @@ function runDoors(): void {
 
 export async function runPhoenixCrmFakeLocationTests(): Promise<void> {
   runRules();
+  runLongPoints();
   runMarks();
   runWords();
   runNotice();
   runDoors();
   await runCount();
+  await runLongPointsAtTheDoor();
   await runRefusal();
 }

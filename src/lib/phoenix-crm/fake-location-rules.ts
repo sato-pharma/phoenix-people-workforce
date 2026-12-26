@@ -41,7 +41,13 @@
  *      `app_fake_gps_turbo`, `app_fake_gps_appanchor`, `app_fake_gps_spoofer` — more apps by the figures fixed in their
  *                           own code (owner, 26 Dec 2026: "Install them all and train yourself on all of them"). Which were
  *                           also read off a phone: the table in the doc.
- *  11. `made_up_figures`  — an app nobody has named yet: five readings or more give one single point at an error under
+ *  11. `long_android_point` — a coordinate finer than seven decimals from Chrome on an Android phone that has saved ordinary
+ *                           ones before (owner, 26 Dec 2026: "until all your gaps regarding this matter is closed"). It is
+ *                           what an app that shakes its point cannot copy: Android's own location service writes seven, an
+ *                           app's position arrives with fourteen or more. Of 22,568 such visits by 75 people, 1,205 are long
+ *                           and every one is from nine people already caught. Asked of the database, and only when a long one
+ *                           arrives (`phoenix_crm_long_point_facts`).
+ *  12. `made_up_figures`  — an app nobody has named yet: five readings or more give one single point at an error under
  *                           50 m, beside a figure nobody measured (`isMadeUp`). Most of the apps tested write that way.
  *
  * 🔴 NEVER LOOSEN A NUMBER HERE WITHOUT REPLAYING IT. Lowering the habit to 3 refuses an honest rep's visit of
@@ -68,6 +74,7 @@ export const FAKE_LOCATION_SIGNS = [
   "app_fake_gps_appanchor",
   "app_fake_gps_spoofer",
   "made_up_figures",
+  "long_android_point",
   "zero_accuracy",
   "one_metre_long_point",
   "one_metre_habit",
@@ -99,6 +106,20 @@ export const SAME_ERROR_METERS = 0.2;
 
 /** More decimals than this and a coordinate is a long one: Android's own location service stops at seven. */
 const LONG_POINT_DECIMALS = 8;
+/** What Android's own location service gives a browser. */
+const ANDROID_DECIMALS = 7;
+/**
+ * 🔴 THE LENGTH IS MEASURED, NEVER COUNTED. A position is seven decimals multiplied out, so an honest one can arrive as
+ * 30.044398300000003: counted, that is fifteen decimals. Fourteen visits of four people carry such a digit.
+ */
+const STRAY_DIGIT = 1e-10;
+
+/** This rough or rougher, a phone set to share only its approximate place writes long numbers honestly (always 2,000 m). */
+export const LONG_POINT_MAX_ACCURACY_METERS = 1_000;
+/** Ordinary positions one phone must have saved before a long one from it means anything. */
+export const LONG_POINT_ORDINARY_SAVES = 3;
+/** When this many OTHER people's phones wrote long in three days, it is Google or the browser that changed, and nobody is refused. */
+export const LONG_POINT_OTHER_PEOPLE = 5;
 
 /** One position as the door received it. `accuracyMeters` is the phone's own figure, NOT the stored, rounded one. */
 export type FakeLocationReading = {
@@ -109,6 +130,8 @@ export type FakeLocationReading = {
   readerReplaced: LocationReaderAnswer["readerReplaced"];
   /** What the phone said beside the position. Null or absent is NOT ASKED: an older page. */
   marks?: ReadingMarks | null;
+  /** True when this same phone writes ordinary positions and this one is longer. Absent is NOT ASKED: nothing is said. */
+  longForThisPhone?: boolean;
 };
 
 /** One earlier reading of the same person: a saved visit, or a capture refused by this rule. */
@@ -221,7 +244,23 @@ function isMadeUp(marks: ReadingMarks): boolean {
 }
 
 function isLongPoint(point: { lat: number; lon: number }): boolean {
-  return [point.lat, point.lon].some((value) => (String(value).split(".")[1] ?? "").length > LONG_POINT_DECIMALS);
+  return isFinerThan(point, LONG_POINT_DECIMALS);
+}
+
+function isFinerThan(point: { lat: number; lon: number }, decimals: number): boolean {
+  return [point.lat, point.lon].some((value) => Math.abs(value - Number(value.toFixed(decimals))) > STRAY_DIGIT);
+}
+
+/**
+ * Is this a position whose length is worth asking about? Chrome on an Android phone, a real reading of this page (the marks
+ * say so: a position read out of a photo file has none), and not a rough one.
+ * 🔴 AN iPHONE, A HUAWEI, FIREFOX AND A COMPUTER WRITE LONG NUMBERS HONESTLY, ALWAYS. A new Huawei may call itself plain
+ * Android, which is why the phone's own earlier saves are asked too.
+ */
+export function isLongAndroidPoint(reading: FakeLocationReading, userAgent: string | null): boolean {
+  if (!userAgent || !/(Android|X11; Linux)/.test(userAgent) || !/Chrome\//.test(userAgent) || /HMSCore|Huawei|Harmony/i.test(userAgent)) return false;
+  if (!reading.marks || reading.deviceMocked !== null || reading.accuracyMeters === null || reading.accuracyMeters >= LONG_POINT_MAX_ACCURACY_METERS) return false;
+  return isFinerThan(reading, ANDROID_DECIMALS);
 }
 
 /** The app that made this position up, or null. Every mark an app leaves must be there. */
@@ -297,6 +336,7 @@ export function judgeFakeLocation(reading: FakeLocationReading, today: string, e
   const app = fakeAppOf(reading, reading.marks);
   if (app) signs.push(`app_${app}`);
   else if (reading.marks && isMadeUp(reading.marks)) signs.push("made_up_figures");
+  if (reading.longForThisPhone === true) signs.push("long_android_point");
   if (reading.accuracyMeters === 0) signs.push("zero_accuracy");
   if (reading.accuracyMeters === 1 && isLongPoint(reading)) signs.push("one_metre_long_point");
 
