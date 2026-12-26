@@ -33,6 +33,7 @@ import { readAccuracyInput, readCoordinateInput } from "@/lib/geo/coordinate-inp
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
@@ -92,6 +93,9 @@ const EVIDENCE_SIGNED_URL_TTL_SECONDS = 60 * 60;
  * territory now has to explain a number, on the record.
  */
 const AREA_PROXIMITY_FLAG_KM = 25;
+
+/** How many claims a list works on at once; each one signs up to three storage links. */
+const VALIDATION_ROWS_AT_ONCE = 12;
 
 export type DirectOrderValidationStatus = "pending" | "approved_new" | "matched_existing" | "rejected";
 
@@ -257,19 +261,16 @@ export function parseDirectOrderEvidencePhotoDataUrl(dataUrl: string): { bytes: 
   return { bytes };
 }
 
+/** Where an area's bricks stand. Empty means "not known", so the distance is not known either. */
+type AreaBrickPoints = ReadonlyArray<{ lat: number; lon: number }>;
+
 /**
- * Resolve how far the capture sits from the requester's own area, using the brick centroids that
- * area's customers map to. Returns null when either side is unknown — an unknown distance must
- * read as unknown on the desk, never as "inside".
+ * The points of every brick an area's customers map to.
+ *
+ * ONE area is up to 4,346 customer rows, read a page at a time, so a list asks this once per AREA and
+ * never once per claim: 190 claims read 536,341 rows for 33 areas, and the photos took minutes.
  */
-export async function resolveAreaProximity(input: {
-  areaCode: string | null;
-  latitude: number | null;
-  longitude: number | null;
-}): Promise<{ distanceKm: number | null; inside: boolean | null }> {
-  if (!input.areaCode || input.latitude == null || input.longitude == null) {
-    return { distanceKm: null, inside: null };
-  }
+async function loadAreaBrickPoints(areaCode: string): Promise<AreaBrickPoints> {
   const supabase = getSupabaseAdmin();
   // EVERY active customer row of the area, page by page, so the set of bricks is the area's whole set.
   // It used to stop at an unordered 500 rows; an area holds more customers than that, and a brick whose
@@ -283,17 +284,17 @@ export async function resolveAreaProximity(input: {
           .from("source_of_sales_customer_map")
           .select("brick_id")
           .eq("active", true)
-          .eq("area_code", input.areaCode)
+          .eq("area_code", areaCode)
           .not("brick_id", "is", null),
       "id",
     );
   } catch {
-    return { distanceKm: null, inside: null };
+    return [];
   }
   const brickIds = Array.from(
     new Set(((bricks ?? []) as Array<{ brick_id: string | null }>).map((r) => r.brick_id).filter(Boolean) as string[]),
   );
-  if (brickIds.length === 0) return { distanceKm: null, inside: null };
+  if (brickIds.length === 0) return [];
 
   const { data: centroids } = await supabase
     .from("geo_locations")
@@ -301,9 +302,30 @@ export async function resolveAreaProximity(input: {
     .eq("source_type", "brick_centroid")
     .eq("geocode_status", "success")
     .in("source_key", brickIds.slice(0, 200));
-  const points = ((centroids ?? []) as Array<{ latitude: number | null; longitude: number | null }>)
+  return ((centroids ?? []) as Array<{ latitude: number | null; longitude: number | null }>)
     .filter((r) => r.latitude != null && r.longitude != null)
     .map((r) => ({ lat: Number(r.latitude), lon: Number(r.longitude) }));
+}
+
+/**
+ * Resolve how far the capture sits from the requester's own area, using the brick centroids that
+ * area's customers map to. Returns null when either side is unknown — an unknown distance must
+ * read as unknown on the desk, never as "inside".
+ *
+ * `areaPoints` is for a caller that lists many captures and holds each area's points already.
+ */
+export async function resolveAreaProximity(
+  input: {
+    areaCode: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  },
+  areaPoints: (areaCode: string) => Promise<AreaBrickPoints> = loadAreaBrickPoints,
+): Promise<{ distanceKm: number | null; inside: boolean | null }> {
+  if (!input.areaCode || input.latitude == null || input.longitude == null) {
+    return { distanceKm: null, inside: null };
+  }
+  const points = await areaPoints(input.areaCode);
   if (points.length === 0) return { distanceKm: null, inside: null };
 
   const here = { lat: Number(input.latitude), lon: Number(input.longitude) };
@@ -1038,10 +1060,14 @@ async function mapValidationRow(
    */
   hasDistributorCode?: boolean,
   /**
-   * The desk resolves both of these for every row in a few queries; the single-row caller passes
-   * nothing and they are resolved here.
+   * The desk resolves these for every row in a few queries; the single-row caller passes nothing and
+   * they are resolved here. `areaPoints: null` is a list that never shows the distance.
    */
-  context?: { invoiceSlotsUsed?: number; upgradesInvoiceValidation?: boolean },
+  context?: {
+    areaPoints?: ((areaCode: string) => Promise<AreaBrickPoints>) | null;
+    invoiceSlotsUsed?: number;
+    upgradesInvoiceValidation?: boolean;
+  },
 ): Promise<DirectOrderValidationRow> {
   const signedLink = async (bucket: string, path: unknown): Promise<string | null> => {
     if (!path) return null;
@@ -1077,11 +1103,16 @@ async function mapValidationRow(
         .eq("pharmacy_id", String(row.pharmacy_id));
       return (count ?? 0) > 0;
     })(),
-    resolveAreaProximity({
-      areaCode: row.requester_area_code ? String(row.requester_area_code) : null,
-      latitude: row.captured_latitude == null ? null : Number(row.captured_latitude),
-      longitude: row.captured_longitude == null ? null : Number(row.captured_longitude),
-    }),
+    context?.areaPoints === null
+      ? { distanceKm: null }
+      : resolveAreaProximity(
+          {
+            areaCode: row.requester_area_code ? String(row.requester_area_code) : null,
+            latitude: row.captured_latitude == null ? null : Number(row.captured_latitude),
+            longitude: row.captured_longitude == null ? null : Number(row.captured_longitude),
+          },
+          context?.areaPoints,
+        ),
   ]);
   const hr = String(row.requested_by_hr_id ?? "");
   return {
@@ -1177,7 +1208,11 @@ export async function countDirectOrderPendingValidations(access: AccessContext):
 /** The Super Admin's validation desk: every pending claim, with its evidence. */
 export async function listDirectOrderPharmacyValidations(
   access: AccessContext,
-  options?: { status?: DirectOrderValidationStatus },
+  options?: {
+    status?: DirectOrderValidationStatus;
+    /** False for a list that never shows `areaDistanceKm`: it comes back null, and no area is read. */
+    areaDistance?: boolean;
+  },
 ): Promise<DirectOrderValidationRow[]> {
   assertValidationDeskAccess(access);
   const supabase = getSupabaseAdmin();
@@ -1278,8 +1313,15 @@ export async function listDirectOrderPharmacyValidations(
   // a pin silences it by itself.
   const venueEvidence = await loadDirectOrderVenueFieldEvidenceBatch(pharmacyIds);
 
-  const out: DirectOrderValidationRow[] = [];
-  for (const row of rows) {
+  // Each area's bricks are read once, whoever asks first; every other claim of that area waits for the
+  // same answer. The claims themselves go a few at a time, in the order they were filed.
+  const pointsByArea = new Map<string, Promise<AreaBrickPoints>>();
+  const areaPoints = (areaCode: string): Promise<AreaBrickPoints> => {
+    const known = pointsByArea.get(areaCode) ?? loadAreaBrickPoints(areaCode);
+    pointsByArea.set(areaCode, known);
+    return known;
+  };
+  return mapWithConcurrency(rows, VALIDATION_ROWS_AT_ONCE, async (row): Promise<DirectOrderValidationRow> => {
     const pharmacy = pharmacyById.get(String(row.pharmacy_id));
     const hr = String(row.requested_by_hr_id ?? "");
     const mapped = await mapValidationRow(
@@ -1289,17 +1331,17 @@ export async function listDirectOrderPharmacyValidations(
       nameByHr.get(hr.toUpperCase()) ?? hr,
       pharmaciesWithCode.has(String(row.pharmacy_id)),
       {
+        areaPoints: options?.areaDistance === false ? null : areaPoints,
         invoiceSlotsUsed: (slotsByRequester.get(canonicalHrIdKey(hr) ?? "") ?? []).length,
         upgradesInvoiceValidation: confirmedByInvoice.has(String(row.pharmacy_id)),
       },
     );
     const evidence = venueEvidence.get(String(row.pharmacy_id));
-    out.push({
+    return {
       ...mapped,
       fieldEvidenceGap: evidence ? directOrderFieldEvidenceGap(evidence) : null,
-    });
-  }
-  return out;
+    };
+  });
 }
 
 /**
