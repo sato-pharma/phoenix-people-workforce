@@ -151,7 +151,7 @@ export async function runYounisTests() {
   assert.equal(december.length, 31);
   assert.equal(younisDays("2028-02", "2028-03-01").length, 29, "a leap February");
   const byIso = new Map(december.map((day) => [day.iso, day]));
-  assert.equal(byIso.get("2026-12-03")?.weekday, "Thu");
+  assert.equal(byIso.get("2026-12-03")?.weekday, "Thursday", "a day is named in full");
   assert.equal(byIso.get("2026-12-03")?.working, false, "Thursday is not a field day");
   assert.equal(byIso.get("2026-12-04")?.working, false, "Friday is not a field day");
   assert.equal(byIso.get("2026-12-05")?.working, true, "Saturday is");

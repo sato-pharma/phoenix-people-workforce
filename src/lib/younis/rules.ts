@@ -70,7 +70,7 @@ export function resolveYounisQuery(raw: { seat?: string | null; month?: string |
   return { ok: true, query: { month, seatId } };
 }
 
-const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** "December 2026" — from the digits, so the server and a browser print the same bytes. */
@@ -111,7 +111,7 @@ export function younisDays(month: string, cairoToday: string, holidays?: CallRat
       day,
       holiday: Boolean(holidays?.has(iso)),
       iso,
-      weekday: WEEKDAY_SHORT[new Date(`${iso}T00:00:00Z`).getUTCDay()] ?? "",
+      weekday: WEEKDAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()] ?? "",
       working: isCallRateWorkingDay(iso, holidays),
     });
   }
