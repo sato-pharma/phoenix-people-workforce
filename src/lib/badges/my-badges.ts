@@ -26,6 +26,13 @@ export type MyBadge = {
 
 type BadgeRow = { achievement: string; id: string; issued_at: string; jwt: string; title: string };
 
+/** What the line on LinkedIn is called. A training goes by its own name; a project says that it was completed. */
+function linkedInName({ achievement, title }: { achievement: BadgeAchievementId; title: string }): string {
+  const { name } = splitBadgeTitle(title);
+  if (achievement === "training-passed") return name;
+  return achievement === "project-completed" ? `${BADGE_ACHIEVEMENTS[achievement].name}: ${name}` : BADGE_ACHIEVEMENTS[achievement].name;
+}
+
 /**
  * LinkedIn's "Add to profile" address. It carries only what the badge's public page already shows, never an
  * HR ID or an email address, and the person presses Save over there themselves.
@@ -34,8 +41,7 @@ export function linkedInAddHref(badge: { achievement: BadgeAchievementId; id: st
   const [year, month] = todayInCairo(new Date(badge.issuedAt)).split("-").map(Number);
   const query = new URLSearchParams({
     startTask: "CERTIFICATION_NAME",
-    // "Training passed" says nothing on a profile; the training's own name does. Its day has a field of its own there.
-    name: badge.achievement === "training-passed" ? splitBadgeTitle(badge.title).name : BADGE_ACHIEVEMENTS[badge.achievement].name,
+    name: linkedInName(badge),
     organizationName: ISSUER_NAME,
     issueYear: String(year),
     issueMonth: String(month),
