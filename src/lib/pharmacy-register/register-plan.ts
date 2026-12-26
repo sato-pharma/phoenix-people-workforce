@@ -10,6 +10,7 @@
  * Pure: no read and no server, React or Next import.
  */
 
+import type { PairWitnesses } from "@/lib/pharmacy-register/pair-witnesses";
 import type { PharmacyGroup, Tie } from "@/lib/pharmacy-register/pharmacy-groups";
 import { shopKey, type RegisterCompany, type SheetShop } from "@/lib/pharmacy-register/sheet-shops";
 import { sheetTitle, sheetWords, wordsMatch } from "@/lib/pharmacy-register/sheet-text";
@@ -27,7 +28,7 @@ export type RegisterCode = {
 };
 export type NewPharmacy = { satoCode: string | null; name: string; brickId: string; codes: RegisterCode[] };
 export type QuestionSide = Omit<RegisterCode, "reason" | "likelihood"> & { title: string };
-export type RegisterQuestion = { pairKey: string; left: QuestionSide; right: QuestionSide; brickId: string; likelihood: number; reason: string };
+export type RegisterQuestion = { pairKey: string; left: QuestionSide; right: QuestionSide; brickId: string; likelihood: number; reason: string } & Partial<PairWitnesses>;
 
 export type StoredPharmacy = { id: string; name: string; brickId: string };
 export type StoredCode = { pharmacyId: string; name: string | null; address: string | null; brickId: string };
@@ -146,8 +147,8 @@ export function planRegister(
   const groupOf = new Map<SheetShop, ReadonlyArray<SheetShop>>();
   for (const { shops } of groups) for (const shop of shops) groupOf.set(shop, shops);
   const sideOf = (shop: SheetShop): QuestionSide => ({ ...codeOf(shop), title: pharmacyTitle(groupOf.get(shop) ?? [shop]) });
-  for (const { left, right, likelihood, reason } of questions) {
-    const [first, second] = [left, right].sort((one, other) => keyOf(one).localeCompare(keyOf(other)));
+  // `groupPharmacies` gives the two sides in the order of their keys, so a pair has one key for ever.
+  for (const { left: first, right: second, likelihood, reason } of questions) {
     plan.questions.push({
       pairKey: `${keyOf(first)}~${keyOf(second)}`,
       left: sideOf(first),

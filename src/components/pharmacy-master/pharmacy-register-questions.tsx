@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
+import { PharmacyRegisterEvidence, PharmacyRegisterMark } from "@/components/pharmacy-master/pharmacy-register-evidence";
 import { FormError } from "@/components/ui/form-kit";
 import { phxButtonApproveClassName, phxButtonDangerClassName } from "@/components/ui/form-tokens";
 import { replyMessage } from "@/lib/http/reply-words";
@@ -55,14 +56,13 @@ function Question({ question, canAnswer }: { question: RegisterQuestionCard; can
     <article className={cn("border border-slate-200 bg-white", adminPanelDepthClassName)}>
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-200 bg-slate-50 px-3 py-2">
         <p className="min-w-0 break-words text-xs font-bold text-slate-700">{[question.brick, question.area, question.region].filter(Boolean).join(" · ")}</p>
-        <p className="text-xs font-semibold text-slate-500">
-          {Math.floor(question.likelihood * 100)}% likely · {question.reason}
-        </p>
+        <PharmacyRegisterMark question={question} />
       </header>
       <div className="grid grid-cols-1 divide-y divide-slate-200 md:grid-cols-2 md:divide-x md:divide-y-0">
         <Side side={question.left} homeBrick={question.brick} />
         <Side side={question.right} homeBrick={question.brick} />
       </div>
+      <PharmacyRegisterEvidence question={question} />
       <footer className="space-y-2 border-t border-slate-200 px-3 py-2.5">
         {said ? (
           <p className="text-sm font-black text-emerald-700" role="status">

@@ -109,8 +109,8 @@ export type PairEvidence = {
   onlyOneOfTheName: boolean;
   /** "ال" on one side of a one-word name and not on the other. */
   articleDiffers: boolean;
-  /** Who tied the two codes before: a person who validated the pharmacy, or a rep's link. */
-  recorded: "person" | "rep" | null;
+  /** Who tied the two codes before: the Drug Authority's own location code, a person who validated the pharmacy, or a rep's link. */
+  recorded: "authority" | "person" | "rep" | null;
   /** Metres between the two on the map, when both are placed. */
   metresApart: number | null;
   /** A person stood at both. */
@@ -160,7 +160,11 @@ const NAME_REASON: Readonly<Record<NameRelation, string>> = {
   family_name: "one name inside the other",
 };
 
+/** A record that stands by itself: the map does not part two codes it holds together. */
+export const isOnRecord = (recorded: PairEvidence["recorded"]): boolean => recorded === "authority" || recorded === "person";
+
 function addressReason(evidence: PairEvidence): string {
+  if (evidence.recorded === "authority") return "one Drug Authority location code";
   if (evidence.recorded === "person") return "recorded by a person";
   if (evidence.address === "same") return evidence.houseNumbers < 0 ? "same street, another house number" : "same address";
   if (evidence.sameVillage) return "same village or street";
@@ -173,7 +177,7 @@ function addressReason(evidence: PairEvidence): string {
 export function judgePair(evidence: PairEvidence): PairJudgement {
   const band = CHANCE_BANDS.findIndex((most) => evidence.bricksElsewhere <= most);
   const chance = CHANCE[evidence.relation][band < 0 ? CHANCE_BANDS.length : band];
-  const person = evidence.recorded === "person";
+  const person = isOnRecord(evidence.recorded);
   const farApart = evidence.metresApart !== null && evidence.metresApart > ONE_PLACE_METRES;
 
   let odds = ((1 - chance) / chance) * addressWeight(evidence) * (evidence.onlyOneOfTheName ? 2.5 : 0.5);
