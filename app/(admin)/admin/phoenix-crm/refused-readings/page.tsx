@@ -119,7 +119,7 @@ function SentPhoto({ entry, size }: { entry: RefusedAttemptRow; size: string }) 
  * sits in the row's own "What happened" cell: a panel row under every row is a second row per try.
  */
 function TryLocations({ entry }: { entry: RefusedAttemptRow }) {
-  return <TryLocationsMap map={entry.map} savedPlace={entry.savedPlace} tryPoint={entry.tryPoint} />;
+  return <TryLocationsMap map={entry.map} savedPlace={entry.savedPlace} startOfWork={entry.subjectKind === "day_start"} tryPoint={entry.tryPoint} />;
 }
 
 export default async function PhoenixCrmRefusedReadingsPage() {
