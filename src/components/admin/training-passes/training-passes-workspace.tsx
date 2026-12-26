@@ -330,7 +330,7 @@ export function TrainingPassesWorkspace({ canAwardProjects, canRecord }: { canAw
                   className={phxFieldClassName}
                   id="pass-search"
                   onChange={(event) => setListSearch(event.target.value)}
-                  placeholder="Person, job title, training or project"
+                  placeholder="Person, training or project"
                   value={listSearch}
                 />
               </FormField>
