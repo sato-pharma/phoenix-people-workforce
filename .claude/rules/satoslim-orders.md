@@ -59,4 +59,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - **Satoslim online orders never enter Monthly Closing** — a Head Office product's own channel; units of another product in an order are never added to Satoslim's.
 <!-- module-memory:rules:end -->
 
-**Memory notes (23):** `.claude/module-notes/satoslim-orders.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (26):** `.claude/module-notes/satoslim-orders.md` — open it before acting on anything this module's notes may cover.

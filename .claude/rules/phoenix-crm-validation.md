@@ -61,4 +61,4 @@ _No module rules yet. Add one here, in the PR that teaches it._
 - 🔴 **"VALIDATE AGAIN" IN THE "NEW FOR YOU" STRIP SHOWS THE PHOTO IT IS ABOUT** (owner, 19 Nov 2026: *"render those validation photos here"*) — the review id is the notice key's FOURTH segment (`validateAgainRecordIdOf`; the attempt instant holds colons), a refused building's notice carries the building's id and shows its door photo (`loadValidateAgainPhotoPaths`), and a path outside `photoReachOf(viewer)` is dropped, because one refused path blanks its whole photo batch. His own picture only — no reading, distance or decider. Module page only (`{ photos: true }`). Pinned by `tests/phoenix-crm-notice-badges.test.ts` §6.
 <!-- module-memory:rules:end -->
 
-**Memory notes (7):** `.claude/module-notes/phoenix-crm-validation.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (9):** `.claude/module-notes/phoenix-crm-validation.md` — open it before acting on anything this module's notes may cover.

@@ -98,4 +98,4 @@ Text extraction and its worker-thread limits, OCR, the rule pass and the model r
 - 🔴 **CV LOOKUP FINDS AN ARABIC NAME HOWEVER IT IS SPELLED: BOTH SIDES ARE FOLDED (أ إ آ ٱ → ا, ى → ي, ة → ه, harakat and tatweel removed) AND SEARCHED BY PGROONGA** (owner, 15 Dec 2026). `foldArabic` (`src/lib/text/arabic-fold.ts`, CAMeL Tools' normalisation) and its SQL twin `public.phx_arabic_fold` are pinned together by `tests/arabic-fold.test.ts`; `ats_search_candidate_names_folded` is a third half that runs only for an Arabic query and fails soft. The fold stays EXECUTE-able by PUBLIC because the index runs it on every write to `ats_candidates`; the search is service role only. On production since 15 Dec 2026 (migration 20261215021605): "احمد" found 4, the old ILIKE 1.
 <!-- module-memory:rules:end -->
 
-**Memory notes (69):** `.claude/module-notes/recruitment.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (73):** `.claude/module-notes/recruitment.md` — open it before acting on anything this module's notes may cover.

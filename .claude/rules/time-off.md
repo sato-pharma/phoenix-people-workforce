@@ -68,4 +68,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE PUNCH-FEED ALARM IS TWO SENDS: IN-APP AND PUSH ON `attendance`, TELEGRAM ON `system` — NEVER EMAIL, ONCE A CAIRO DAY** (13 Nov 2026, audit finding ISS-034). `runAttendanceIngestionAlert` judges a whole missed working day and reads the `attendance_ingestion_alert` switch; `punch-feed-stalled-telegram.ts` then messages each person in that audience. Never fold Telegram into the first notice: module `attendance` has Telegram off and the message is dropped with nothing red. Its event is in `operator-watch-channel-guard.ts`. It stays day-level (first sync of a day ranged 10:12 to 16:17 Cairo) and does not hold deductions, which is a money decision. Account: `docs/observability.md`, "The punch-feed alarm also reaches Telegram". Pinned by `tests/punch-feed-stalled-telegram.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (25):** `.claude/module-notes/time-off.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (26):** `.claude/module-notes/time-off.md` — open it before acting on anything this module's notes may cover.

@@ -68,4 +68,4 @@ The nightly printer (`scripts/field-day/`), how its papers read a day off, the h
 - 🔴 **A 403 FROM `branches/main/protection` IS READ AGAIN FROM `branches/main`, NEVER LEFT AS A SKIP** (2026-11-19). The protection endpoint needs administration rights, which no workflow token can hold, so the daily drift check skipped green on every run. `branches/main` gives the same `required_status_checks.contexts` to any reader, and `protected: false` there is the alarm. `readProtectionContexts()` does this for every caller, and a drift-check run that still cannot read the gate is a finding that reaches Telegram. Pinned by `tests/protection-read-fallback.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (65):** `.claude/module-notes/engineering.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (69):** `.claude/module-notes/engineering.md` — open it before acting on anything this module's notes may cover.

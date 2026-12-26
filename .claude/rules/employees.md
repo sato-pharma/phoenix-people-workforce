@@ -80,4 +80,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **THE TOPBAR EMPLOYEE CARD FINDS EVERYONE WHO WORKS HERE FOR FIVE NAMED SEATS — IN `quickCardPeopleForAccess`, NEVER IN `canSeeEmployee`** (owner, 15 Dec 2026: "whatever she puts in the search only her name appears"): Talent Acquisition, the CEO, the Finance Manager, the SFE Manager and the Financial Advisor (who has no company chart, so the contacts are new to that seat, by the owner's word). `canSeeEmployee` also opens records and edits, which these seats were not given. No leavers, no pay, and no Employee 360 link where the report refuses the viewer. Account: `docs/topbar-desk-tools.md`. Pinned by `tests/employee-quick-card.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (45):** `.claude/module-notes/employees.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (46):** `.claude/module-notes/employees.md` — open it before acting on anything this module's notes may cover.
