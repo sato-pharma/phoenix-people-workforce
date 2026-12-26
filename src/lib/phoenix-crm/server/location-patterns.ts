@@ -83,7 +83,7 @@ export function patternInWords(found: Pick<Found, "pattern" | "saves" | "detail"
       return `${times("time", "times")} the phone gave exactly the same point, to the last digit, at two different customers within 100 minutes, with another claimed error each time. A phone that measures again lands on other digits.`;
     case "two_number_styles": {
       const ordinary = numberOrNull(found.detail.ordinary);
-      return `${times("visit carries", "visits carry")} a position with more than eight decimals${ordinary === null ? "" : `, and ${ordinary} from the same phone ${ordinary === 1 ? "carries" : "carry"} an ordinary one`}. A phone writes its positions one way; a fake-location app writes them its own way.`;
+      return `${times("visit carries", "visits carry")} a position with more than eight decimals${ordinary === null ? "" : `, and ${ordinary} from the same phone ${ordinary === 1 ? "carries" : "carry"} an ordinary one`}. Most phones write their positions one way, and an app that makes them up writes another. A few honest phones do both, so it is a question to ask first.`;
     }
     case "one_phone_two_people":
       return `${times("visit was", "visits were")} saved from the phone ${other || "another person"} uses for their own. It can be a borrowed phone, so it is a question to ask first.`;

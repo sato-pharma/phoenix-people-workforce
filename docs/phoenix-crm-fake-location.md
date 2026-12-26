@@ -254,6 +254,11 @@ person's last 14 days for four patterns:
 | `two_number_styles` | one phone that writes ordinary positions and also ones with more than eight decimals and a whole-number error | people already ruled on |
 | `one_phone_two_people` | a rep's visits saved from the phone another rep uses for their own | the pairs already shown to him |
 
+`two_number_styles` needs whole-number errors on at least 70% of the long positions, and that line stays: two honest phones write
+both ways (AI-0012, long positions that move, 5% whole; AI-0018, a browser that asks the satellites itself, 9 of 16 whole). It
+therefore misses B-136 (58% whole), whose fakes are refused by their own figures instead: on 26 December 2026 all four made-up
+visits were long and held on one point, and all eight real ones were ordinary and moved.
+
 All four together name ten people since 1 October, nobody the audits had not already found.
 
 - **They refuse nothing.** A borrowed phone, or a phone of a rare kind, can explain one. HR alone is told, once for each pattern and
