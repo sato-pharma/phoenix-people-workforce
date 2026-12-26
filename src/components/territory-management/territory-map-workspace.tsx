@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { brickCorrectionHref } from "@/lib/sales/normalizer/brick-area";
+import { BrickBordersStrip } from "@/components/territory-management/brick-borders-strip";
 import { BuildingGrowthCard } from "@/components/territory-management/building-growth-card";
 import { FairShareCard } from "@/components/territory-management/fair-share-card";
 import { TerritoryPreviewLinksPanel } from "@/components/territory-management/preview-links-panel";
@@ -72,6 +73,8 @@ type Props = {
    * only"); with no key, or a key Google refuses, it draws on the free map instead of a blank box.
    */
   browserKey: string | null;
+  /** Seeing and drawing brick borders: the Super Admin on the admin screen, and its route refuses anyone else. */
+  canDrawBorders?: boolean;
   /** Pin editing is Super-Admin only — the server enforces it too, this just hides the affordance. */
   canEditPins: boolean;
   /** Whether this viewer can open the Database Mapping page a finding links to. Computed on the server. */
@@ -149,6 +152,7 @@ type MapsNamespace = GoogleMapsApi & {
 
 export function TerritoryMapWorkspace({
   browserKey,
+  canDrawBorders = false,
   canEditPins,
   canPublishPreview,
   canReviewBricks = false,
@@ -189,6 +193,9 @@ export function TerritoryMapWorkspace({
   const [maps, setMaps] = useState<MapsNamespace | null>(null);
   // Google first; false once Google has refused the key, and the free map is drawn instead.
   const [preferGoogle, setPreferGoogle] = useState(true);
+
+  const [bordersOn, setBordersOn] = useState(false);
+  const mapOnScreen = useCallback(() => mapInstance.current, []);
 
   // ── hexagons: off until pressed; coloured by ONE list at a time, the three counts never added ──
   const [hexagonsOn, setHexagonsOn] = useState(false);
@@ -799,6 +806,16 @@ export function TerritoryMapWorkspace({
               : "Map"}
           </span>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {canDrawBorders ? (
+              <button
+                aria-pressed={bordersOn}
+                className={`border px-3 py-1 text-sm ${bordersOn ? "bg-primary text-primary-foreground border-transparent" : ""}`}
+                onClick={() => setBordersOn((current) => !current)}
+                type="button"
+              >
+                Brick borders
+              </button>
+            ) : null}
             {canSeeHexagons ? (
               <button
                 aria-pressed={hexagonsOn}
@@ -818,6 +835,24 @@ export function TerritoryMapWorkspace({
             </button>
           </div>
         </div>
+        {canDrawBorders && bordersOn ? (
+          <div className="border-b px-3 py-2 text-sm">
+            {selectedAreas.length === 0 ? (
+              <p className="text-muted-foreground">Pick one or more areas to see where their bricks end.</p>
+            ) : maps && loadedKey === `${lineCode}|${selectedAreas.join(",")}` ? (
+              <BrickBordersStrip
+                areaCodes={selectedAreas}
+                colourFor={colourFor}
+                getMap={mapOnScreen}
+                key={`borders-${lineCode}-${selectedAreas.join(",")}`}
+                lineCode={lineCode}
+                maps={maps}
+              />
+            ) : (
+              <LoadingLine className="text-muted-foreground">Loading brick borders</LoadingLine>
+            )}
+          </div>
+        ) : null}
         {canSeeHexagons && hexagonsOn ? (
           <div className="space-y-2 border-b px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">

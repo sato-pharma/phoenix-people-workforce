@@ -8,11 +8,13 @@
  * Phoenix Brick / Area / Region a check-in physically happened in.
  *
  * Reference points are the `brick_centroid` rows in `geo_locations` (one geocoded lat/lon per
- * brick), joined to `source_of_sales_bricks` for the brick's area/region. Nearest-centroid is an
- * approximation of true point-in-polygon: it is exact in dense urban areas where centroids are
- * close together, and degrades with distance, so the resolved distance is ALWAYS returned and
- * surfaced as a confidence label rather than hidden. Two known limitations, deliberately visible
- * instead of silently absorbed:
+ * brick), joined to `source_of_sales_bricks` for the brick's area/region — and, since 26 Dec 2026, a
+ * BORDER for the bricks that have one (`brick_borders`, made from the pharmacies Phoenix knows or drawn
+ * by hand: src/lib/territory-management/brick-border-rules.ts). A point inside a border is in that
+ * brick, at distance 0. Everywhere else the nearest centroid answers: measured that day on 407
+ * pharmacies whose brick is known, it names the right brick 55% of the time and the right area 92%, so
+ * the resolved distance is ALWAYS returned and surfaced as a confidence label rather than hidden. Two
+ * known limitations of the nearest centroid, deliberately visible instead of silently absorbed:
  *   - a few centroids are themselves mis-geocoded (a brick name that resolves to the wrong town),
  *     which can pull nearby check-ins onto the wrong brick — such rows usually show a large
  *     distance, which is why the distance is a first-class output;
@@ -28,6 +30,7 @@ import { unstable_cache } from "next/cache";
 import { getOrLoadShared, sharedReadKey } from "@/lib/cache/shared-read";
 import { brickNamedByAddress } from "@/lib/crm/address-brick-name";
 import { todayInCairo } from "@/lib/date-only";
+import { logWarning } from "@/lib/observability/log";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginated";
@@ -38,12 +41,17 @@ import {
   type BrickHistory,
   type BrickPin,
 } from "@/lib/territory-management/service";
+import { brickWhoseBorderHolds, readBorder, type BrickBorder } from "@/lib/territory-management/brick-border-rules";
 import { singleFlight } from "@/lib/utils/single-flight";
 
 /** One brick with a known geographic centre, ready for distance comparison. */
 type BrickCentroid = {
   areaCode: string | null;
   areaName: string | null;
+  /** Where the brick ends, when it is known. */
+  border?: BrickBorder;
+  /** A person drew this border, so it speaks before one Phoenix worked out. */
+  borderDrawn?: boolean;
   brickId: string;
   brickName: string | null;
   lat: number;
@@ -68,6 +76,7 @@ export type ResolvedBrickPoint = {
   areaName: string | null;
   brickId: string;
   brickName: string | null;
+  /** To the brick's point, or 0 when the coordinate is inside the brick's border. */
   distanceKm: number;
   regionCode: string | null;
   regionName: string | null;
@@ -82,6 +91,7 @@ const REVIEW_KM = 10;
 
 /** Human label for a match distance — the "Confidence / Note" column's value. */
 export function brickMatchConfidence(distanceKm: number): string {
+  if (distanceKm === 0) return "High · inside the brick";
   if (distanceKm <= NEAR_KM) return `High · ${distanceKm.toFixed(1)} km`;
   if (distanceKm <= GOOD_KM) return `Good · ${distanceKm.toFixed(1)} km`;
   if (distanceKm <= REVIEW_KM) return `Review · ${distanceKm.toFixed(1)} km`;
@@ -287,6 +297,53 @@ const loadBrickCentroidsCached = unstable_cache(
  */
 const loadBrickCentroidsShared = singleFlight(() => loadBrickCentroidsCached());
 
+/** One brick's stored border: the hand-drawn one when there is one. */
+type StoredBorder = { border: BrickBorder; brickId: string; drawn: boolean };
+
+/**
+ * Every border, read apart from the centroids so that a failed read costs the borders and never the
+ * brick index: with no borders each point is matched by the nearest centroid, as before they existed.
+ * It throws, like the read above, so a failure is never cached.
+ */
+const loadBrickBordersCached = unstable_cache(
+  async (): Promise<StoredBorder[]> => {
+    const rows = await fetchAllRows<{ brick_id: string; drawn: unknown; worked_out: unknown }>(
+      () => getSupabaseAdmin().from("brick_borders").select("brick_id, worked_out, drawn"),
+      "brick_id",
+    );
+    const borders: StoredBorder[] = [];
+    for (const row of rows) {
+      const drawn = readBorder(row.drawn);
+      const border = drawn ?? readBorder(row.worked_out);
+      if (border) borders.push({ border, brickId: row.brick_id, drawn: drawn !== null });
+    }
+    return borders;
+  },
+  ["crm-brick-borders"],
+  { revalidate: 300, tags: ["sos-reference"] },
+);
+
+const loadBrickBordersShared = singleFlight(() => loadBrickBordersCached());
+
+/** The centroids with each brick's border on it. A border of a brick no longer in force has no centroid to sit on. */
+async function withBorders(centroids: BrickCentroid[]): Promise<BrickCentroid[]> {
+  if (centroids.length === 0) return centroids;
+  try {
+    const borders = new Map((await loadBrickBordersShared()).map((entry) => [entry.brickId, entry]));
+    if (borders.size === 0) return centroids;
+    return centroids.map((centroid) => {
+      const held = borders.get(centroid.brickId);
+      return held ? { ...centroid, border: held.border, borderDrawn: held.drawn } : centroid;
+    });
+  } catch (error) {
+    logWarning("Brick borders could not be read; places are matched by the nearest brick point", {
+      error,
+      labels: { event: "brick_borders_unreadable" },
+    });
+    return centroids;
+  }
+}
+
 /**
  * Every brick that has a geocoded centre, joined to its area/region. Degrades to an empty list on
  * any error (the caller then renders "—"): this is a display overlay, never load-bearing. The catch
@@ -297,7 +354,7 @@ const loadBrickCentroidsShared = singleFlight(() => loadBrickCentroidsCached());
  */
 export async function loadBrickCentroids(): Promise<BrickCentroid[]> {
   try {
-    return await loadBrickCentroidsShared();
+    return await withBorders(await loadBrickCentroidsShared());
   } catch {
     return [];
   }
@@ -418,6 +475,11 @@ export type PreferredTerritory = {
  * of 631 rows and nothing else: 599 already resolved inside their own area, and the 13 whose own area
  * has no brick within the radius keep the nearest brick anywhere, which is the honest answer for a
  * rep genuinely working at the edge of a neighbouring district.
+ *
+ * 🔴 A BORDER ANSWERS BEFORE A CENTROID, AND NEVER TAKES A CAPTURE OUT OF THE REP'S OWN AREA (26 Dec
+ * 2026). A point inside a brick's border is in that brick, at distance 0. When the caller names the
+ * seat's territory, a border of ANOTHER area speaks only where that territory has no brick within the
+ * trust radius — the same bar a neighbouring centroid has always had to clear.
  */
 export function resolveBrickForPoint(
   lat: number | null | undefined,
@@ -448,7 +510,10 @@ export function resolveBrickForPoint(
   // The seat's own area wins only inside the caller's trust radius; outside it the nearest brick
   // anywhere is returned exactly as before, with its own distance, so nothing is fabricated to put a
   // capture back inside a territory it is nowhere near.
-  const [chosen, chosenKm] = own && prefer && ownKm <= prefer.withinKm ? [own, ownKm] : [best, bestKm];
+  const ownIsNear = own !== null && prefer != null && ownKm <= prefer.withinKm;
+  const inside = brickWhoseBorderHolds(lat, lon, centroids);
+  const insideSpeaks = inside !== null && (!ownIsNear || (inside.areaCode !== null && preferred.has(inside.areaCode)));
+  const [chosen, chosenKm]: [BrickCentroid | null, number] = insideSpeaks ? [inside, 0] : ownIsNear ? [own, ownKm] : [best, bestKm];
   if (!chosen) return null;
   return {
     areaCode: chosen.areaCode,
