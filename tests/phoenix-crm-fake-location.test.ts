@@ -279,7 +279,7 @@ async function runRefusal(): Promise<void> {
   assert.match(second.said, /دي تاني محاولة/);
   const third = await press(10, "c-3");
   assert.deepEqual(third.to, ["SA-0001", "DM-0007", "NS-0003"], "🔴 the third to the National Sales Manager as well");
-  assert.match(third.said, /دي المحاولة رقم 3.*مدير المبيعات القومي.*Suspicious/s);
+  assert.match(third.said, /دي المحاولة رقم 3[^]*مدير المبيعات القومي[^]*Suspicious/);
   for (const body of [...second.mail, ...third.mail]) assert.doesNotMatch(body, /dm-0007@|ns-0003@|mr-0412@|sf-0001@/i, "🔴 and never by email to anybody but HR");
   assert.deepEqual(told.tables.phoenix_crm_refused_readings!.map((row) => [row.fake_attempt, row.fake_told_hr_ids]), [[1, []], [2, ["DM-0007"]], [3, ["DM-0007", "NS-0003"]]]);
   assert.ok(told.tables.phoenix_crm_refused_readings!.every((row) => Array.isArray(row.fake_details) && row.fake_details.length > 8), "every detail is kept with its try");
