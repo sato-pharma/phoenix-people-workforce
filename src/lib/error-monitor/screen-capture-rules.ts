@@ -413,3 +413,39 @@ export function createPictureFilter<N extends { parentElement: E | null }, E ext
     return !empty;
   };
 }
+
+/**
+ * WHICH STYLES THE PICTURE COPIES. html-to-image writes the page's whole list of style values onto every
+ * node it copies, and builds the picture out of that text, on the main thread. On 26 Dec 2026 a browser
+ * listed 934 of them: 454 are the app's own `--names`, which the browser has already turned into real
+ * colours and sizes in the other 480, and 110 more either say a physical value again (`inline-size` beside
+ * `width`) or describe movement, scrolling and touch, which a still picture has none of.
+ *
+ * Measured on the reps' visit page at 412x892 on a laptop, 781 nodes, one run after the other: 10.4 seconds
+ * and 21 MB of text with all of them, 3.3 seconds and 6.4 MB without these, and not one of the picture's
+ * 826,884 pixels different. A phone is slower than a laptop, so the draw ran past its limit and the picture
+ * was dropped: of 750 visits refused for their distance in 30 days, 77 left one, and none of the four fake
+ * locations refused that morning did.
+ *
+ * Only what cannot change a still picture is named here, so a style a browser adds later is copied.
+ */
+const NOT_IN_A_STILL_PICTURE: readonly RegExp[] = [
+  /^--/,
+  // Said again by the physical property beside it: width, margin-left, border-top-width, top, …
+  /(^|-)(block|inline)-size$/,
+  /-(block|inline)(-(start|end|color|style|width))*$/,
+  /^border-(start|end)-(start|end)-radius$/,
+  // Movement, scrolling, touch and printing.
+  /^(animation|transition|scroll|overscroll|view-timeline|timeline)-/,
+  /^(cursor|pointer-events|touch-action|user-select|page|orphans|widows|speak|interactivity)$/,
+  /^-webkit-(user-|tap-)/,
+  /^break-/,
+];
+
+/** Does this style belong in the picture? */
+export function isPictureStyle(name: string): boolean {
+  return !NOT_IN_A_STILL_PICTURE.some((skip) => skip.test(name));
+}
+
+/** What a decoration laid over every page carries (the falling snow), so that the picture leaves it out. */
+export const NOT_IN_PICTURES_ATTRIBUTE = "data-not-in-pictures";

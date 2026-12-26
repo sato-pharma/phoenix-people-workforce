@@ -43,11 +43,13 @@ import {
   EMPTY_SCREEN_THROTTLE,
   EMPTY_UPLOAD_PAUSE,
   MAX_REFUSAL_BODY_BYTES,
+  NOT_IN_PICTURES_ATTRIBUTE,
   REFUSAL_ID_HEADER,
   classifyScreenKind,
   createPictureFilter,
   decideScreenThrottle,
   extractRefusalMessage,
+  isPictureStyle,
   isSkippedScreenPath,
   nextUploadPause,
   noAnswerHappenedInSight,
@@ -174,9 +176,15 @@ export async function withCaptureLock<T>(
 
 /**
  * The refusal picture's whole drawing — one draw, or two when the first is too big to send — is given
- * this long under the lock (`withCaptureLock`). A normal draw takes well under a second.
+ * this long under the lock (`withCaptureLock`).
+ *
+ * It was 5 seconds until 26 Dec 2026, and that was the commonest reason a rep's refusal left no picture:
+ * the pictures that did arrive landed 4.6 to 7 seconds after the refusal, up against the limit, and
+ * Android phones all but never made it. The limit only stops WAITING, so the phone did the whole draw and
+ * the result was thrown away. It is there for a download that never ends, so it can be generous: what
+ * keeps the draw short is `pictureStyles`.
  */
-export const REFUSAL_DRAW_TIMEOUT_MS = 5_000;
+export const REFUSAL_DRAW_TIMEOUT_MS = 30_000;
 /** Bumped each time the page goes out of sight, so a request can tell it was hidden while in flight. */
 let hiddenEpoch = 0;
 
@@ -277,10 +285,22 @@ export const SCREEN_MAX_ELEMENTS = 15_000;
  * Shared with the crash picture in capture-screenshot.ts, which had neither guard until 23 Oct 2026.
  */
 export function pictureFilter(): (node: Node) => boolean {
-  return createPictureFilter<Node, Element>(
+  const inView = createPictureFilter<Node, Element>(
     (element) => ({ box: element.getBoundingClientRect(), display: getComputedStyle(element).display }),
     { width: window.innerWidth, height: window.innerHeight },
   );
+  // The falling snow is not what the person was looking at, and each flake was one more download.
+  return (node) => !(node instanceof Element && node.hasAttribute(NOT_IN_PICTURES_ATTRIBUTE)) && inView(node);
+}
+
+/**
+ * The styles both pictures copy: this browser's own list, less what cannot change a still picture
+ * (`isPictureStyle`, screen-capture-rules.ts, with what it saves). Undefined when the browser lists none,
+ * and the library then reads its own.
+ */
+export function pictureStyles(): string[] | undefined {
+  const names = Array.from(getComputedStyle(document.documentElement)).filter(isPictureStyle);
+  return names.length > 0 ? names : undefined;
 }
 
 /** The visible viewport, at the current scroll position, as a JPEG data URL — or null. */
@@ -297,6 +317,7 @@ async function drawViewport(pixelRatio: number, quality: number): Promise<{ data
     filter: pictureFilter(),
     height,
     imagePlaceholder: IMAGE_PLACEHOLDER,
+    includeStyleProperties: pictureStyles(),
     pixelRatio,
     quality,
     // A margin, not a transform, moves the page to the scroll position: a transform would make every

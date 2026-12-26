@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { createPictureFilter, emptiesInPicture, type PictureBox } from "../src/lib/error-monitor/screen-capture-rules.ts";
+import { REFUSAL_DRAW_TIMEOUT_MS } from "../src/lib/error-monitor/screen-capture.ts";
+import {
+  NOT_IN_PICTURES_ATTRIBUTE,
+  createPictureFilter,
+  emptiesInPicture,
+  isPictureStyle,
+  type PictureBox,
+} from "../src/lib/error-monitor/screen-capture-rules.ts";
 
 /**
  * The error screenshot came out BLANK for a person scrolled down a page (System Audit, the first real
@@ -98,5 +105,27 @@ export function runErrorScreenPictureFilterTests() {
     const source = readFileSync(new URL(`../src/lib/error-monitor/${file}`, import.meta.url), "utf8");
     assert.ok(source.includes("filter: pictureFilter(),"), `${file} copies off-screen boxes empty instead of dropping them`);
     assert.ok(!/\bonScreen\b/.test(source), `${file} no longer uses the filter that dropped them`);
+    // 5. And both copy the short list of styles. The whole list is what a phone could not draw in time.
+    assert.ok(source.includes("includeStyleProperties: pictureStyles(),"), `${file} copies only the styles a still picture needs`);
   }
+
+  // 6. The styles left out are the ones that cannot change a still picture, and nothing a page is drawn with.
+  const leftOut = ["--color-zinc-100", "--phx-info-bg", "inline-size", "min-block-size", "margin-inline-start", "border-block-end-color", "inset-inline-end",
+    "border-start-end-radius", "overflow-inline", "animation-name", "transition-duration", "scroll-margin-top", "overscroll-behavior-y", "cursor", "pointer-events",
+    "touch-action", "user-select", "-webkit-user-modify", "break-inside"];
+  for (const name of leftOut) assert.equal(isPictureStyle(name), false, `${name} is left out of the copy`);
+  const copied = ["width", "height", "min-height", "margin-left", "padding-top", "border-top-width", "border-bottom-left-radius", "color", "background-image", "box-shadow",
+    "display", "position", "z-index", "opacity", "transform", "will-change", "contain", "container-type", "clip-path", "mask-image", "filter", "backdrop-filter", "font-family",
+    "font-size", "line-height", "text-align", "text-overflow", "overflow-x", "overflow-wrap", "word-break", "direction", "resize", "flex-grow", "grid-template-columns",
+    "object-fit", "fill", "stroke", "d", "content", "-webkit-line-clamp", "-webkit-text-fill-color", "a-style-no-browser-has-yet"];
+  for (const name of copied) assert.equal(isPictureStyle(name), true, `${name} is copied`);
+
+  // 7. The falling snow is marked for the picture to skip, by the very name the filter reads.
+  const season = readFileSync(new URL("../src/components/layout/season-provider.tsx", import.meta.url), "utf8");
+  assert.match(season, new RegExp(`className="phx-snow"[^>]*\\b${NOT_IN_PICTURES_ATTRIBUTE}=`), "the snow carries the mark");
+  const capture = readFileSync(new URL("../src/lib/error-monitor/screen-capture.ts", import.meta.url), "utf8");
+  assert.match(capture, /hasAttribute\(NOT_IN_PICTURES_ATTRIBUTE\)/, "and the filter both pictures share skips whatever carries it");
+
+  // 8. A slow phone is given time to finish: at 5 seconds its picture was drawn and then thrown away.
+  assert.ok(REFUSAL_DRAW_TIMEOUT_MS >= 20_000, "the refusal picture is waited for, not dropped, on a slow phone");
 }
