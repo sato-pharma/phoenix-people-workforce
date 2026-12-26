@@ -68,6 +68,7 @@ import { loadVisitFlowScreens, preloadVisitFlowScreens, useVisitFlowScreens } fr
 import type { VisitFormPart } from "@/components/phoenix-crm/visit-log-form";
 import type { DayActivityChoice } from "@/components/phoenix-crm/visit-start";
 import { decidersText, logVisitTypeLabel, type LogVisitType } from "@/components/phoenix-crm/visit-type-label";
+import { useOnComputer } from "@/components/phoenix-crm/use-on-computer";
 import { useSentVisitRecording } from "@/components/phoenix-crm/visit-recording-store";
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
 import { isDayActivity, PHOENIX_CRM_DAY_ACTIVITIES } from "@/lib/phoenix-crm/day-activities";
@@ -83,6 +84,7 @@ import { offPlanBlock } from "@/lib/phoenix-crm/offplan-cap-rules";
 import { SIGN_PHOTO_BUTTON, signPhotosAfterVisit, type SignPhotoRequest } from "@/lib/phoenix-crm/sign-photo-request";
 import { outOfListVisitNote, unplannedKindLabel } from "@/lib/phoenix-crm/unplanned-rules";
 import type { DayActivityRow, SavedVisit, VisitCustomerOption, VisitDayView, VisitFormView, VisitRow } from "@/lib/phoenix-crm/view-types";
+import { COMPUTER_VISIT_REFUSED, COMPUTER_VISIT_TITLE } from "@/lib/phoenix-crm/visit-device-rules";
 import { recordingReviewRepLabel } from "@/lib/phoenix-crm/visit-recording-rules";
 import { waitingCustomerIds } from "@/lib/phoenix-crm/visit-outbox";
 import { isManagerSingleVisit, VISIT_WAITING_LINE, type QueuedVisit } from "@/lib/phoenix-crm/visit-resend-rules";
@@ -849,6 +851,7 @@ function AddFlow({
   onSaved,
   onStep,
   onWriteFullName,
+  phoneOnly,
   resource,
   retryOf,
   seatId,
@@ -869,6 +872,8 @@ function AddFlow({
   onStep: (next: AddStep) => void;
   /** A clinic customer with one or two names: open his Change the details screen on the List. */
   onWriteFullName?: (customerId: string) => void;
+  /** On a computer: whatever road led here, no visit is logged from it. The day's tiles stay. */
+  phoneOnly: boolean;
   /** The form's read — the Visits tab's, which starts it before Add visit is pressed (see `formWanted`). */
   resource: CrmResource<VisitFormView>;
   /** The held visit he pressed Log it again on, whose words the form starts from. */
@@ -915,6 +920,20 @@ function AddFlow({
     VisitStart,
   } = flow.screens;
 
+  // 🔴 NO VISIT IS LOGGED FROM A COMPUTER (owner, 26 Dec 2026), so he reads it before he fills anything in, never after it.
+  if (phoneOnly && (step.name !== "start" || canSetDayActivity === false)) {
+    return (
+      <CrmPanel>
+        <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />
+        <CrmBlock>
+          <CrmNote title={COMPUTER_VISIT_TITLE} tone="info">
+            {COMPUTER_VISIT_REFUSED}
+          </CrmNote>
+        </CrmBlock>
+      </CrmPanel>
+    );
+  }
+
   /**
    * One screen of Add visit inside the step form. Steps 1 and 2 take the form's own foot (Back — a tap
    * on a choice is what moves him on); steps 3 and 4 are the visit form, whose bar under his thumb is
@@ -953,15 +972,16 @@ function AddFlow({
         onPlanned={() => onStep({ name: "planned" })}
         onUnplanned={() => onStep({ name: "unplanned" })}
         pharmacyCount={form ? customersFor("pharmacy", form.customers).length : null}
+        phoneOnly={phoneOnly}
         planToday={form ? form.planToday : null}
         plannedCount={form ? customersFor("planned", form.customers).length : null}
         seatId={seatId}
         test={test}
-        visitsOpen={!dayOnly}
+        visitsOpen={!dayOnly && !phoneOnly}
       />
     );
-    // Recording a day has no steps after it, so a regional manager's screen carries no step rail.
-    if (dayOnly) return start;
+    // Recording a day has no steps after it, so a regional manager's screen carries no step rail, nor a computer's.
+    if (dayOnly || phoneOnly) return start;
     return shell(step, start, onClose);
   }
 
@@ -1340,6 +1360,8 @@ export function VisitsTab({
   const [step, setStep] = useState<AddStep | null>(null);
   const [saved, setSaved] = useState<SavedState | null>(null);
   const [signPhoto, setSignPhoto] = useState<SignPhotoStep | null>(null);
+  // A test account logs from anything (test-persona-rules.ts), and the server asks it nothing either.
+  const phoneOnly = useOnComputer() && !test;
   const day = useCrmGet<VisitDayView>(crmUrl("/api/phoenix-crm/visits", { date, seatId, test }), "day");
   const view = day.data;
   // What this phone is holding for this territory (visit-resend-rules.ts), and the one he chose to log again.
@@ -1401,7 +1423,7 @@ export function VisitsTab({
   // A regional manager records his own day here and enters no visit (24 Dec 2026), so the visit form, which would
   // refuse him, is never read for him.
   const dayOnly = view != null && !view.canAdd && view.canSetOwnDayActivity;
-  const formWanted = (step !== null && !dayOnly) || (date === null && (view ? view.canAdd : guessOwn));
+  const formWanted = !phoneOnly && ((step !== null && !dayOnly) || (date === null && (view ? view.canAdd : guessOwn)));
   const form = useCrmGet<VisitFormView>(formWanted ? crmUrl("/api/phoenix-crm/visits/form", { seatId, test }) : null, "form");
 
   // The visit day, learned from the server's own answer rather than from the phone's clock.
@@ -1493,6 +1515,7 @@ export function VisitsTab({
           if (visit.filedAsOwnSingleVisit) onOwnSingleVisitSaved?.();
         }}
         onStep={setStep}
+        phoneOnly={phoneOnly}
         resource={form}
         seatId={seatId}
         step={step}
@@ -1536,11 +1559,14 @@ export function VisitsTab({
     if (form.data) form.reload();
   }
 
+  // On a computer the button opens what is left there, the day's own tiles, and the panel says where a visit is logged.
+  const recordsDay = view?.canSetDayActivity === true || view?.canSetOwnDayActivity === true;
+  const visitsElsewhere = isToday && phoneOnly && view?.canAdd === true;
   const addButton =
-    isToday && (view?.canAdd || dayOnly) ? (
+    isToday && (phoneOnly ? recordsDay : view?.canAdd || dayOnly) ? (
       <CrmButton onClick={openAdd} variant="primary">
         <Plus aria-hidden className="h-4 w-4" />
-        {dayOnly ? "Record my day" : "Add visit"}
+        {dayOnly || phoneOnly ? "Record my day" : "Add visit"}
       </CrmButton>
     ) : null;
 
@@ -1605,6 +1631,14 @@ export function VisitsTab({
           )}
         </CrmBlock>
 
+        {visitsElsewhere ? (
+          <div className="px-4 pt-4 sm:px-5">
+            <CrmNote title={COMPUTER_VISIT_TITLE} tone="info">
+              {COMPUTER_VISIT_REFUSED}
+            </CrmNote>
+          </div>
+        ) : null}
+
         {saved ? (
           <div className="px-4 pt-4 sm:px-5">
             <SavedNote onOpenList={onOpenList} saved={saved} />
@@ -1664,7 +1698,7 @@ export function VisitsTab({
             {visits.length === 0 ? (
               <CrmEmpty
                 action={addButton}
-                message={isToday && view.canAdd ? "Log each visit at the customer — one tap on Log visit." : null}
+                message={isToday && view.canAdd && !phoneOnly ? "Log each visit at the customer — one tap on Log visit." : null}
                 title={isToday ? "No visits yet today" : "No visits this day"}
               />
             ) : (

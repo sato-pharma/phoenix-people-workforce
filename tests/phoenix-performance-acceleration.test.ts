@@ -271,7 +271,7 @@ function testCrmVisitsTabStartsItsReadsTogether() {
   assert.match(visits, /const guessOwn = ownSeat === true && !test;/, "the guess is the rep's own live territory only");
   assert.match(visits, /const ownToday = date === null && \(view \? view\.canSetDayActivity : guessOwn\);/, "RED once the day answers, the server's flag decides, never the guess");
   // A regional manager records his own day here and logs no visit (24 Dec 2026), so the form is never read for him.
-  assert.match(visits, /const formWanted = \(step !== null && !dayOnly\) \|\| \(date === null && \(view \? view\.canAdd : guessOwn\)\);/);
+  assert.match(visits, /const formWanted = !phoneOnly && \(\(step !== null && !dayOnly\) \|\| \(date === null && \(view \? view\.canAdd : guessOwn\)\)\);/);
   // What is DRAWN is still the server's word alone.
   assert.match(visits, /const ownDay = isToday && view\?\.canSetDayActivity === true;/);
   assert.match(visits, /\{ownDay \? \(\s*<>[\s{}]*<CommitmentsPanel commitments=\{commitments\} \/>[\s{}]*<CallPrepPanel prep=\{prep\} \/>/);

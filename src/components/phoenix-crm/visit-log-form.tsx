@@ -61,6 +61,7 @@ import { customerMetaText, monthVisitsText, PENDING_COUNTS_NOTE, PENDING_PILL, p
 import { SignPhotoOnVisit } from "@/components/phoenix-crm/sign-photo-ask";
 import { CrmSpeak, type VoiceNoteValue } from "@/components/phoenix-crm/speak";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
+import { hasTouchScreen } from "@/components/phoenix-crm/use-on-computer";
 import { silentFixPayload, useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
 import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import { crmStepBackClassName, crmStepNextClassName } from "@/components/phoenix-crm/step-form";
@@ -909,7 +910,7 @@ export function VisitLogForm({
     // 🔴 SILENT, and read HERE for the same reason the stopwatch is: `draft` runs where React will
     // not allow an impure call, and reading this one writes to browser storage the first time. It
     // answers null wherever there is no storage to keep it in, and the save is identical either way.
-    const body = { ...next.payload, ...silentFixPayload(fix, savedAt), deviceInstallId: deviceInstallId() };
+    const body = { ...next.payload, ...silentFixPayload(fix, savedAt), deviceInstallId: deviceInstallId(), touchScreen: hasTouchScreen() };
     // 🔴 THE PRESS IS KEPT BEFORE THE REQUEST GOES (owner, 3 Nov 2026), so a reload or a dead battery cannot lose
     // it, and it is the one record that he pressed at all. Not kept, the save behaves as it always did: he is
     // never told a visit is safe on this phone when it is not.

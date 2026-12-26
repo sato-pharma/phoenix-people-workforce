@@ -25,7 +25,7 @@ release: *"I ask you before each goes live"*.
 ## Who is asked
 
 Everybody who holds a rep's territory and is signed in as themselves (`crmLockCovers`), an acting district manager who still
-holds one included. Never a manager without one, the SFE Manager, the CEO, the Super Admin, his View as Seat, or a test account. Three modes: `off`, `named` (a few reps first) and `everyone`.
+holds one included. Never a manager without one, the SFE Manager, the CEO, the Super Admin, his View as Seat, a test account, or anybody on a computer. Three modes: `off`, `named` (a few reps first) and `everyone`.
 
 The **Phoenix Camera** is not asked either (`atTheCamera`): it signs in by itself with no browser to give a finger in, nothing
 it sends is ever refused, and every photo waits for the Super Admin before it becomes a visit.
@@ -85,9 +85,13 @@ the Focus list: 423 `crm_locked`. A new way for a rep to save asks it too.
 
 ## Before it is switched on
 
-**A computer.** In the 14 days before 26 December, 13 of the 85 reps opened Phoenix CRM on a Windows computer as well as on their
-phone, 6 of them on three days or more. With one key each, the computer waits for his answer every time, and saying yes moves the
-key off the phone. Whether a computer may open it for planning is his decision, not made yet.
+**A computer is not asked for a fingerprint.** In the 14 days before 26 December, 13 of the 85 reps opened Phoenix CRM on a Windows
+computer as well as on their phone, 6 of them on three days or more. His word the same evening: *"I cannot submit visits from
+computer. A visit must be submitted from a mobile or tablet."* So on Windows or ChromeOS the list and the plan open and are saved
+as before, and a visit or a validation is refused there with words about the device (`assertCrmOpen`, `COMPUTER_VISIT_REFUSED`).
+A colleague's phone that calls itself a computer therefore reads the list, as today, and saves neither. A Mac or a Linux computer
+is asked like a phone, because that is also what a phone in "Desktop site" calls itself. No visit is logged from a computer whether
+the lock is on or off: `.claude/rules/phoenix-crm-visits.md`.
 
 ## Switching it on
 

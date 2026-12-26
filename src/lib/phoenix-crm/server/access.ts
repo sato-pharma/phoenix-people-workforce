@@ -32,7 +32,7 @@ import { cache } from "react";
 
 import { isSamePerson } from "@/lib/auth/identity-aliases";
 import { canAccess, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
-import { ApiError, forbiddenError, notFoundError } from "@/lib/http/api-errors";
+import { ApiError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { currentCairoDateOnlyIso, formatPhoenixLongDate } from "@/lib/i18n/format";
 import {
   heldManagerSeats,
@@ -57,10 +57,12 @@ import { PRODUCT_MANAGER_PLAN_ROLES, TRAINING_MANAGER_PLAN_ROLES } from "@/lib/p
 import { loadProductManagerRoster, loadTrainingManagerRoster, type ProductManagerPlanner } from "@/lib/phoenix-crm/server/manager-plan-writers";
 import { PHOENIX_CRM_ADMINISTRATOR_HR_ID, type PlanEditStage } from "@/lib/phoenix-crm/plan-edit-rules";
 import { isVisitAskAskableRole } from "@/lib/phoenix-crm/visit-ask-rules";
+import { requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
 import { currentCrmOpening } from "@/lib/phoenix-crm/server/crm-lock-cookie";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import type { PhoenixCrmRequestStage } from "@/lib/phoenix-crm/types";
 import type { UnplannedVisitStage } from "@/lib/phoenix-crm/unplanned-rules";
+import { COMPUTER_VALIDATION_REFUSED, COMPUTER_VISIT_REFUSED, isComputer } from "@/lib/phoenix-crm/visit-device-rules";
 import { loadPhoenixCrmConfig, openLineCodes, type PhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
 
 export type PhoenixCrmViewer = {
@@ -119,7 +121,12 @@ export type PhoenixCrmViewer = {
    * Asked for a fingerprint or a face to open the module (owner, 26 Dec 2026; lock-rules.ts), and when this sign-in last
    * gave it: null is never, in the last day. Absent for everybody who is not asked, and always while the lock is off.
    */
-  crmLock?: { sid: string | null; openedAt: number | null };
+  crmLock?: {
+    sid: string | null;
+    openedAt: number | null;
+    /** On a computer the list and the plan open without it, and nothing a phone must do is saved (visit-device-rules.ts). */
+    onComputer?: boolean;
+  };
 };
 
 const COMPANY_ROLES = new Set<PhoenixRole>(["Super Admin", "CEO", "SFE Manager"]);
@@ -178,7 +185,7 @@ async function buildPhoenixCrmViewerOn(access: AccessContext, hrId: string): Pro
     asThemselves: access.source === "session" && !access.testPersona && !access.seatView && !isSuperAdmin && personKey(access.hrId) === hrId,
   });
   return {
-    ...(asked ? { crmLock: await currentCrmOpening(access.loginId) } : {}),
+    ...(asked ? { crmLock: { ...(await currentCrmOpening(access.loginId)), onComputer: isComputer({ touchScreen: null, userAgent: await requestUserAgent() }) } } : {}),
     access,
     hrId,
     role: access.role,
@@ -378,8 +385,16 @@ export function territoryForView(viewer: PhoenixCrmViewer, seatId: unknown, test
  * 🔴 NOTHING IS SAVED FROM A SIGN-IN THAT NEVER OPENED PHOENIX CRM WITH THE PERSON'S OWN FINGERPRINT OR FACE (owner, 26 Dec
  * 2026: visits saved from colleagues' phones, signed in with the account's own password). It is what makes the locked page
  * more than a screen. Asked by every gate a rep saves through; a manager is never asked, so it never stops one.
+ *
+ * A COMPUTER IS NOT ASKED FOR ONE: it saves the list and the plan as before, and `phoneOnly` is the sentence that refuses what
+ * is done from a phone or tablet alone, a visit and a validation (owner, 26 Dec 2026: "A visit must be submitted from a mobile
+ * or tablet"). So calling itself a computer lets a colleague's phone save no visit.
  */
-export function assertCrmOpen(viewer: PhoenixCrmViewer): void {
+export function assertCrmOpen(viewer: PhoenixCrmViewer, phoneOnly: string | null = null): void {
+  if (viewer.crmLock?.onComputer) {
+    if (phoneOnly) throw validationError(phoneOnly);
+    return;
+  }
   if (viewer.crmLock && viewer.crmLock.openedAt === null) throw new ApiError(423, CRM_LOCKED_CODE, CRM_LOCKED_MESSAGE);
 }
 
@@ -420,7 +435,7 @@ export function territoryForValidation(
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("validate a customer for a rep");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot validate a customer.");
-  assertCrmOpen(viewer);
+  assertCrmOpen(viewer, COMPUTER_VALIDATION_REFUSED);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, validatedAs: "rep" };
   if (isManagerOfTerritory(viewer, seat)) return { seat, isTest, validatedAs: "manager" };
@@ -507,7 +522,7 @@ export function territoryForVisit(
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("enter a rep's visit");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot enter visits.");
-  assertCrmOpen(viewer);
+  assertCrmOpen(viewer, COMPUTER_VISIT_REFUSED);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, enteredAs: "rep" };
   const inScope = viewer.scopeTerritories.some((entry) => entry.seatId === seat.seatId);

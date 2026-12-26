@@ -53,7 +53,8 @@ export async function crmLockForPage(access: AccessContext): Promise<CrmLockOnPa
   // What cannot be read is not locked here: the page asks for the same two itself, and says why it cannot be built.
   if ((config?.lock ?? CRM_LOCK_OFF).mode === "off" || access.source !== "session") return null;
   const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
-  if (!viewer?.crmLock) return null;
+  // A computer is not asked: the list and the plan open on it, and no visit is saved from it (visit-device-rules.ts).
+  if (!viewer?.crmLock || viewer.crmLock.onComputer) return null;
   return { openUntil: crmPagesOpenUntil(viewer.crmLock.openedAt, Date.now()) };
 }
 
@@ -114,7 +115,7 @@ function askingPerson(viewer: PhoenixCrmViewer): Asking {
   const login = viewer.access.loginId?.trim();
   const sid = viewer.crmLock?.sid;
   // Nobody else is ever shown the lock, so nobody else has anything to open.
-  if (!viewer.crmLock || !login || !sid) throw notFoundError("Phoenix CRM is already open for you. Reload the page.");
+  if (!viewer.crmLock || viewer.crmLock.onComputer || !login || !sid) throw notFoundError("Phoenix CRM is already open for you. Reload the page.");
   return { viewer, login, hrId: viewer.hrId.toUpperCase(), sid };
 }
 
