@@ -266,6 +266,23 @@ export function runWordsAreNeverCutTests() {
   assert.doesNotMatch(younis, /\blg:(?:block|inline|hidden)\b/, "Younis: the month's table, its cards and the links into them never ask the window");
   assert.equal(younis.match(/hidden @min-\[960px\]:(?:block|inline)/g)?.length, 2, "the table and its links come in together, at 960px of the sheet's own box");
   assert.equal(younis.match(/[" ]@min-\[960px\]:hidden/g)?.length, 2, "and the cards and theirs go out at the same width");
+  // ── 7. A month or a day is written whole: cut in code it still fits its box, so no measuring finds it (26 Dec 2026) ──
+  // Four letters of a month key are its year, and a slice that is mapped is a list cut short, not a name.
+  const cutInCode = /(?:month|weekday|period|cycle)\w*(?:\([^()]*\)|\[[^[\]]*\]|\.\w+)*\s*\??\.(?:slice|substring|substr)\(0, ?[1235]\)(?!\]?\.map)/i;
+  for (const cut of ["`${monthNames[Number(m) - 1]?.slice(0, 3)} ${y}`", "{day.weekday.slice(0, 2)}", "name: monthName(row.period).slice(0, 3),"]) assert.match(cut, cutInCode);
+  for (const fine of ["Number(month.slice(0, 4))", "comparisonPeriods.slice(0, 5).map((period) => ({", "row.month_key.slice(0, 7)"]) assert.doesNotMatch(fine, cutInCode);
+  const cutNames = files.flatMap((file) =>
+    stripComments(cachedReadFile(file))
+      .split("\n")
+      .flatMap((line, index) => (cutInCode.test(line) ? [`${file}:${index + 1} ${line.trim().slice(0, 120)}`] : [])),
+  );
+  assert.deepEqual(cutNames, [], `a month or a day is cut to its first letters:\n${cutNames.join("\n")}`);
+  // Where a column is narrower than the word, the name stands up it; the sheets' own box, not the table's, shows the second head.
+  for (const file of ["src/components/younis/younis-screen.tsx", "src/components/sales/monthly-upload-checklist.tsx", "src/components/employee-portal/team-calendar-view.tsx"]) assert.match(cachedReadFile(file), /import \{ UPRIGHT_NAME \} from "@\/components\/ui\/upright-name";/, `${file}: a name in a narrow column stands up it`);
+  const checklist = cachedReadFile("src/components/sales/monthly-upload-checklist.tsx");
+  assert.match(checklist, /"hidden @\[48rem\]\/halves:table-header-group"[\s\S]*className="@container\/halves"/, "the second half's head reads the box both halves stand in");
+  assert.match(checklist, /@container\/table[\s\S]*@\[42rem\]\/table:rotate-0 @\[42rem\]\/table:\[writing-mode:horizontal-tb\]/, "and a month lies flat only where its column is wider than September");
+
   const pager = cachedReadFile("src/components/ui/pagination-controls.tsx");
   assert.equal(pager.match(/h-10 w-10[^"]*md:pointer-fine:h-7 md:pointer-fine:w-7/g)?.length, 2, "the page arrows shrink for a mouse only, never under a finger");
 }

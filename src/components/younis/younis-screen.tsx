@@ -1,5 +1,6 @@
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { YounisFilters } from "@/components/younis/younis-filters";
+import { UPRIGHT_NAME } from "@/components/ui/upright-name";
 import { YounisTeamExport } from "@/components/younis/younis-team-export";
 import { YounisTeamTabsBar } from "@/components/younis/younis-team-tabs";
 import { cairoTodayIso } from "@/lib/crm/dates";
@@ -477,9 +478,9 @@ function SheetTable({ report }: { report: YounisReport }) {
           <tr>
             {days.map((day) => (
               <th className="border p-0" key={day.iso}>
-                <span className={`block py-[3px] text-[9.5px] font-normal leading-none ${dayHeadGround(day, today, true)}`} title={day.weekday}>
-                  <span className="@[64rem]:hidden">{day.weekday.slice(0, 1)}</span>
-                  <span className="hidden @[64rem]:inline">{day.weekday.slice(0, 2)}</span>
+                {/* Whole, and written up its column: 31 days share the sheet, about 18px each. */}
+                <span className={`flex h-[54px] items-end justify-center pb-1 text-[9.5px] font-normal leading-none ${dayHeadGround(day, today, true)}`}>
+                  <span className={UPRIGHT_NAME}>{day.weekday}</span>
                 </span>
               </th>
             ))}

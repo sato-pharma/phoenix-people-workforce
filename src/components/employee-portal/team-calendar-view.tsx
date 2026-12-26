@@ -27,6 +27,7 @@ import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-lab
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { UPRIGHT_NAME } from "@/components/ui/upright-name";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const ALL_FILTER = "All";
@@ -67,7 +68,7 @@ type TeamCalendarViewProps = {
 function weekday(dateIso: string) {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
-    weekday: "short",
+    weekday: "long",
   }).format(new Date(`${dateIso}T00:00:00Z`));
 }
 
@@ -305,7 +306,7 @@ function RepMonthRow({
               style={index === 0 && week ? { gridColumnStart: week.startColumn } : undefined}
             >
               <span className="block text-phx-xs leading-tight text-slate-900">{cell.dayNumber}</span>
-              <span>{weekday(cell.dateIso)}</span>
+              <span className={cn(UPRIGHT_NAME, "font-bold sm:rotate-0 sm:[writing-mode:horizontal-tb]")}>{weekday(cell.dateIso)}</span>
             </div>
           ))}
         </div>
@@ -334,17 +335,7 @@ function RepMonthRow({
               key={`${cell.dateIso}-header`}
             >
               <span className="block text-phx-xs leading-tight text-slate-900">{cell.dayNumber}</span>
-              {/* 🔴 MEASURED, not guessed. With `minmax(0, 1fr)` the day CELLS fit at any width —
-                  measured clean down to 560px — but the header row does not, because a three-letter
-                  weekday cannot shrink: it overflowed by 8px at 560, 3px at 700, 1px at 760 and only
-                  reached zero at **800px**. A 31-column month therefore had a real 800px floor
-                  hiding in the header text alone, which a content box at the `lg` breakpoint is not
-                  guaranteed to clear. Two letters measure clean from **600px**, so the abbreviation
-                  shortens between `lg` and `xl` and returns in full above it. Fitting by shortening
-                  a label is the rule's own remedy — never a sideways scroll, and never smaller type
-                  (AGENTS.md §4). */}
-              <span className="xl:hidden">{weekday(cell.dateIso).slice(0, 2)}</span>
-              <span className="hidden xl:inline">{weekday(cell.dateIso)}</span>
+              <span className={cn(UPRIGHT_NAME, "font-bold")}>{weekday(cell.dateIso)}</span>
             </div>
           ))}
         </div>

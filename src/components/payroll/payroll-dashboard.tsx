@@ -611,14 +611,6 @@ function parseMonthInput(value: string) {
     : null;
 }
 
-function shortPayrollPeriodLabel(month: number, year: number) {
-  const monthName =
-    payrollMonths.find((item) => item.value === String(month))?.label.slice(0, 3) ??
-    `M${month}`;
-
-  return `${monthName} ${year}`;
-}
-
 function formatPayrollDate(value: string | null | undefined) {
   return formatDateValue(value);
 }
@@ -3220,7 +3212,6 @@ const retainedLegacyPayrollDashboardArtifacts = [
   otherDeductionFields,
   PayrollMotionStyles,
   parseMonthInput,
-  shortPayrollPeriodLabel,
   buildBreakdown,
   buildSalaryBands,
   buildPeriodDelta,

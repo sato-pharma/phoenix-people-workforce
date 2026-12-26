@@ -173,7 +173,7 @@ function buildScoreTrend(reports: CoachingReportSummaryRow[]) {
     .map(([key, val]) => {
       const avg = round2(val.scores.reduce((s, v) => s + v, 0) / val.scores.length);
       const [y, m] = key.split("-");
-      const label = `${monthNames[Number(m) - 1]?.slice(0, 3)} ${y}`;
+      const label = `${monthNames[Number(m) - 1] ?? m} ${y}`;
       return { avg, count: val.scores.length, label };
     });
 }
@@ -508,7 +508,7 @@ function PeriodFilterPanel({
   const activeCount = [filter.year, filter.quarter, filter.month].filter(Boolean).length;
   const label = useMemo(() => {
     const parts: string[] = [];
-    if (filter.month) parts.push(monthNames[Number(filter.month) - 1]?.slice(0, 3) ?? filter.month);
+    if (filter.month) parts.push(monthNames[Number(filter.month) - 1] ?? filter.month);
     if (filter.quarter) parts.push(`Q${filter.quarter}`);
     if (filter.year) parts.push(filter.year);
     return parts.length ? parts.join(" · ") : "All periods";
@@ -620,6 +620,20 @@ function PeriodFilterPanel({
 
 /* ━━━━━━━━━━━━━━━━━━ Charts ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
+const MONTH_AND_YEAR = /^([A-Z][a-z]+) (\d{4})$/;
+
+/** A month under the trend: its whole name, with the year on the line below. A single session keeps its date on one. */
+function TrendTick({ payload, x, y }: { payload?: { value?: number | string }; x?: number | string; y?: number | string }) {
+  const label = String(payload?.value ?? "");
+  const [, month, year] = MONTH_AND_YEAR.exec(label) ?? [];
+  return (
+    <text fill="#64748B" fontSize={10} textAnchor="middle" x={x} y={y}>
+      <tspan dy="0.9em" x={x}>{month ?? label}</tspan>
+      {year ? <tspan dy="1.2em" x={x}>{year}</tspan> : null}
+    </text>
+  );
+}
+
 function ScoreTrendChart({ data, title }: { data: { avg: number; count: number; label: string }[]; title?: string }) {
   if (data.length < 2) return null;
   return (
@@ -630,7 +644,7 @@ function ScoreTrendChart({ data, title }: { data: { avg: number; count: number; 
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <XAxis axisLine={{ stroke: "#e2e8f0" }} dataKey="label" tick={TrendTick} tickFormatter={(label) => String(label).replace(MONTH_AND_YEAR, "$1")} tickLine={false} />
               <YAxis tick={{ fontSize: 10, fill: "#64748B" }} domain={[0, 100]} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
               <Tooltip contentStyle={{ borderRadius: 0, border: "1px solid #e2e8f0", fontSize: 12 }} formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, "Score"]} />
               <Line type="monotone" dataKey="avg" stroke="#ea580c" strokeWidth={2} dot={{ r: 3, fill: "#ea580c", stroke: "#fff", strokeWidth: 2 }} activeDot={{ r: 5 }} />
