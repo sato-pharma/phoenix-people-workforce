@@ -135,7 +135,7 @@ async function readOpenCodes(onlyId?: string): Promise<OpenCode[]> {
     const pharmacy = pharmacyById.get(String(code.pharmacy_id));
     const name = textOrNull(pharmacy?.display_name);
     if (!pharmacy || !name || pharmacy.active === false || pharmacy.merged_into_pharmacy_id || looksLikeNursery(name)) return [];
-    const doctors = links.filter((link) => link.pharmacy_id === code.pharmacy_id).flatMap((link) => customerById.get(String(link.customer_id)) ?? []);
+    const doctors = links.filter((link) => link.pharmacy_id === code.pharmacy_id).map((link) => customerById.get(String(link.customer_id))).filter((row): row is Row => row !== undefined);
     // A place led to by a code proves nothing about that code.
     const own = isLocationOfAVisit(pharmacy.location_source) ? pointOf(pharmacy) : null;
     return [{
