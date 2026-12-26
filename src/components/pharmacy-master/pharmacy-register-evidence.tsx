@@ -30,11 +30,11 @@ export function PharmacyRegisterChecks({ counts, query }: { counts: RegisterQues
   );
 }
 
-/** What Phoenix makes of one pair: the checker's words and mark, and what the names and addresses say. */
+/** What Phoenix makes of one pair: the checker's mark, and what the names and addresses say. */
 export function PharmacyRegisterMark({ question: { mark, says, likelihood, reason } }: { question: RegisterQuestionCard }) {
   return (
     <p className="min-w-0 break-words text-xs font-semibold text-slate-500">
-      {says && mark !== null ? <span className={cn("font-black", MARK_INK[says])}>{`${CHECKER_WORDS[says]}, ${Math.floor(mark * 100)}%`}</span> : `${Math.floor(likelihood * 100)}% likely`} · {reason}
+      <span className={cn("font-black", says ? MARK_INK[says] : "")}>{Math.floor((mark ?? likelihood) * 100)}% likely one pharmacy</span> · {reason}
     </p>
   );
 }
@@ -80,7 +80,7 @@ export function PharmacyRegisterSources({ sources }: { sources: RegisterWitnessS
   return (
     <details className={cn("border border-slate-200 bg-white", adminPanelDepthClassName)}>
       <summary className="cursor-pointer px-3 py-2.5 text-sm font-black text-slate-900">What speaks about a pair: {sources.length} sources</summary>
-      <p className="border-t border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600">They sort this list and help you read it. None of them links two pharmacies.</p>
+      <p className="border-t border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600">They sort this list and help you read it. Only the last one, the Drug Authority&apos;s own code, can link two pharmacies.</p>
       <table className="hidden w-full table-fixed border-collapse text-left text-xs lg:table">
         <colgroup>
           <col className="w-[24%]" />
