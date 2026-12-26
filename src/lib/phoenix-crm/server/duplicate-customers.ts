@@ -5,6 +5,7 @@ import { mergeRefusalText, planMerge, type MergeCandidate } from "@/lib/phoenix-
 import { distanceMeters, type GeoPoint } from "@/lib/phoenix-crm/geo";
 import { parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { territoryName } from "@/lib/phoenix-crm/scope";
+import { oneGivenNameSpelling } from "@/lib/phoenix-crm/signboard-name-spelling";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
@@ -164,6 +165,13 @@ export const SAME_DOOR_METERS = 100;
  * A doctor's name as the words that carry it: the titles and spellings `normalizeContactName` folds, then
  * "عبد الحافظ" as the one word it is, then a word written twice side by side as once — a rep fills the third
  * name box by repeating the second ("نبيل حسن حسن" for "نبيل حسن").
+ *
+ * 🔴 ONE NAME WRITTEN TWO WAYS IS ONE WORD HERE (owner, 26 Dec 2026): رؤف and رؤوف, داود and داوود, and the closed
+ * list the sign comparison already keeps (شرين and شيرين). It was found by the statistical matcher Splink, tried
+ * over 15,954 customers: of its 18 strongest pairs this was the only sure one the page did not list, and most of the
+ * rest were two different people, many of them relatives in one clinic. So the page learnt the spelling and Splink
+ * was not taken. Read by a person and only at one door; `normalizeContactName`, which the merge script keys on, is
+ * unchanged.
  */
 function doctorNameWords(name: string): string[] {
   const words: string[] = [];
@@ -171,6 +179,7 @@ function doctorNameWords(name: string): string[] {
   for (let index = 0; index < typed.length; index += 1) {
     let word = typed[index]!;
     if (word === "عبد" && index + 1 < typed.length) word += typed[(index += 1)];
+    word = oneGivenNameSpelling(word.replaceAll("ؤ", "و").replaceAll("وو", "و"));
     if (words.at(-1) !== word) words.push(word);
   }
   return words;

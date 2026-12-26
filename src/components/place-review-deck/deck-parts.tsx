@@ -40,7 +40,7 @@ export function DeckStagePhoto({
   return (
     <figure className="flex h-full min-h-0 w-full min-w-0 flex-col">
       <div className="relative min-h-0 flex-1">
-        <CrmPhotoThumb alt={alt} caption={caption ?? alt} className="absolute inset-0 h-full w-full border-0 bg-transparent" path={path} rotatable />
+        <CrmPhotoThumb alt={alt} caption={caption ?? alt} className="absolute inset-0 h-full w-full border-0 bg-transparent" large path={path} rotatable />
         <span className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-5.5rem)] bg-slate-950/80 px-2 py-1 text-phx-2xs font-black uppercase tracking-[0.14em] text-white">
           <span className="break-words">{label}</span>
         </span>

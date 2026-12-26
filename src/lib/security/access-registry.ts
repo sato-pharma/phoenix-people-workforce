@@ -1522,8 +1522,11 @@ export const accessRegistry = [
   // PUT the browser makes to the slot directly (React Native cannot PUT binary to a signed URL). Same
   // gate as upload-slot — it issues the slot itself — so it audits and requires CSRF the same way.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/photos/upload", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
-  // A read sent as a POST (a batch of photo paths does not belong in a URL); it writes nothing.
+  // A read sent as a POST (a batch of photo paths does not belong in a URL); it writes no record, only a light
+  // copy of a photo that has none yet.
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/photos/sign", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: true }),
+  // Where the sign stands in one Place checks photo (owner, 26 Dec 2026): a read sent as a POST, null for a rep or a district manager.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/photos/sign-spot", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: true }),
   // The other photos of a timetable (owner, 25 Nov 2026), on photos/sign's own pattern: a read sent as a POST, writing nothing.
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/photos/timetable-pages", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: true }),
   // The voice note's upload slot: whoever may enter this territory's visits may attach a recording to

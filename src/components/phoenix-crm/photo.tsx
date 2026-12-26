@@ -9,12 +9,16 @@
  * refusal for one territory never blanks another's photos). Every link the server hands out has at
  * least ten minutes left (it reuses its own links until then, so the browser keeps the picture), and
  * is reused here for eight.
+ *
+ * A list draws the LIGHT COPY (640 px, 28 KB on average instead of 337) and the photo itself is fetched when somebody opens it
+ * (owner, 26 Dec 2026; server/small-photos.ts). A photo with no copy yet is drawn as it is.
  */
 
 import { useEffect, useSyncExternalStore } from "react";
 import { ImageOff } from "lucide-react";
 
 import { crmPost } from "@/components/phoenix-crm/api";
+import type { PhotoPart } from "@/components/ui/photo-zoom-to-part";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +29,7 @@ const MISSING_RETRY_MS = 60 * 1000;
 /** A link that fails to load sooner than this after signing is a missing file, not an expired link. */
 const EXPIRED_AFTER_MS = 60 * 1000;
 
-type PhotoState = { status: "loading" } | { status: "ready"; url: string } | { status: "missing" };
+type PhotoState = { status: "loading" } | { status: "ready"; url: string; small: string | null } | { status: "missing" };
 
 const LOADING: PhotoState = { status: "loading" };
 const MISSING: PhotoState = { status: "missing" };
@@ -53,16 +57,16 @@ function territoryGroup(path: string): string {
 }
 
 async function signBatch(paths: string[]) {
-  let urls: Record<string, string> = {};
+  let links: { urls: Record<string, string>; small: Record<string, string> } = { small: {}, urls: {} };
   try {
-    urls = await crmPost<Record<string, string>>("/api/phoenix-crm/photos/sign", { paths }, "urls");
+    links = await crmPost<typeof links>("/api/phoenix-crm/photos/sign", { copies: true, paths }, "links");
   } catch {
-    urls = {};
+    // Every photo of the batch then reads as missing, and is asked for again a minute later.
   }
   const now = Date.now();
   for (const path of paths) {
-    const url = urls[path];
-    entries.set(path, { at: now, inFlight: false, state: url ? { status: "ready", url } : MISSING });
+    const url = links.urls[path];
+    entries.set(path, { at: now, inFlight: false, state: url ? { small: links.small[path] ?? null, status: "ready", url } : MISSING });
   }
   notify();
 }
@@ -108,6 +112,15 @@ function linkFailed(path: string) {
   notify();
 }
 
+/**
+ * The photo itself did not open: its link ran out while the page stood open, since the light copy on the list never
+ * asks again. Signed once more if it is old enough for that; the picture on the list stays either way.
+ */
+function fullPhotoFailed(path: string) {
+  const entry = entries.get(path);
+  if (entry && !entry.inFlight && Date.now() - entry.at >= EXPIRED_AFTER_MS) requestLink(path, true);
+}
+
 function usePhotoLink(path: string | null): PhotoState {
   useEffect(() => {
     if (path) requestLink(path);
@@ -130,6 +143,11 @@ export function prefetchCrmPhotos(paths: ReadonlyArray<string | null>): void {
   }
 }
 
+/** Where the sign stands in an opened Place checks photo; null when there is nowhere to go, or nobody to tell. */
+function findSign(path: string): Promise<PhotoPart | null> {
+  return crmPost<PhotoPart | null>("/api/phoenix-crm/photos/sign-spot", { path }, "spot").catch(() => null);
+}
+
 /**
  * A stored photo as a thumbnail that opens full screen. `path` null (a customer validated before
  * photos, which cannot happen today, or a test row) shows a plain "No photo" tile.
@@ -138,6 +156,7 @@ export function CrmPhotoThumb({
   alt,
   caption,
   className,
+  large,
   lazy,
   missingText,
   path,
@@ -146,6 +165,8 @@ export function CrmPhotoThumb({
   alt: string;
   caption?: string | null;
   className?: string;
+  /** Drawn big enough to be read where it stands (the one-by-one review): the photo itself, never its light copy. */
+  large?: boolean;
   /** For a long list: the picture is fetched when it nears the screen, not when the page opens. */
   lazy?: boolean;
   /**
@@ -170,6 +191,8 @@ export function CrmPhotoThumb({
           alt={alt}
           caption={caption ?? alt}
           className={rotatable ? undefined : "h-full w-full object-cover"}
+          findPart={rotatable && path ? () => findSign(path) : undefined}
+          fullSrc={state.url}
           lazy={lazy}
           rotatable={rotatable}
           onError={() => {
@@ -177,7 +200,13 @@ export function CrmPhotoThumb({
             // still fails is a file that never arrived.
             if (path) linkFailed(path);
           }}
-          src={state.url}
+          onFullError={() => {
+            if (path) fullPhotoFailed(path);
+          }}
+          onOpen={() => {
+            if (path) requestLink(path);
+          }}
+          src={large ? state.url : state.small ?? state.url}
         />
       </span>
     );

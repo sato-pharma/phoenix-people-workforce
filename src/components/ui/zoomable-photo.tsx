@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, Minus, Plus, RotateCcw, RotateCcwSquare, RotateCwSquare, X } from "lucide-react";
+import { Maximize2, Minus, Plus, RotateCcw, RotateCcwSquare, RotateCwSquare, ScanSearch, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -11,6 +11,7 @@ import {
   turnPhoto,
   type QuarterTurns,
 } from "@/components/ui/photo-rotation";
+import { zoomToPart, type PhotoPart } from "@/components/ui/photo-zoom-to-part";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { cn } from "@/lib/utils";
@@ -62,14 +63,21 @@ const NO_OFFSET: Offset = { x: 0, y: 0 };
 function PhotoLightbox({
   alt,
   caption,
+  findPart,
+  fullSrc,
   onClose,
+  onFullError,
   onTurn,
   src,
   turns,
 }: {
   alt: string;
   caption?: string | null;
+  findPart?: () => Promise<PhotoPart | null>;
+  /** The photo itself. While it is on its way, `src` (what the thumbnail already holds) fills the same place. */
+  fullSrc: string;
   onClose: () => void;
+  onFullError?: () => void;
   /** Present only on a turnable photo: the turn is the THUMBNAIL's, so it follows the photo in and out. */
   onTurn?: (direction: "left" | "right") => void;
   src: string;
@@ -79,6 +87,26 @@ function PhotoLightbox({
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState<Offset>(NO_OFFSET);
+
+  // The address that arrived, and the one that did not: a link signed again while this is open is a new
+  // address, so both are compared with the one being shown rather than kept as a yes or a no.
+  const [arrivedSrc, setArrivedSrc] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const waitingForFull = fullSrc !== src && arrivedSrc !== fullSrc;
+  const photoRef = useRef<HTMLImageElement>(null);
+
+  // Asked once, when the photo opens. No answer, or none yet, only means there is no button.
+  const [part, setPart] = useState<PhotoPart | null>(null);
+  const askForPart = useRef(findPart);
+  useEffect(() => {
+    let open = true;
+    void askForPart.current?.().then((found) => {
+      if (open) setPart(found);
+    });
+    return () => {
+      open = false;
+    };
+  }, []);
 
   // Live pointer state is a ref, not state: it changes on every pointermove, and re-rendering the
   // photo on each move makes a pinch stutter on a mid-range Android.
@@ -121,6 +149,22 @@ function PhotoLightbox({
     if (!rect) return NO_OFFSET;
     return { x: clientX - (rect.left + rect.width / 2), y: clientY - (rect.top + rect.height / 2) };
   }, []);
+
+  function goToPart() {
+    const stage = stageRef.current;
+    const photo = photoRef.current;
+    if (!part || !stage || !photo) return;
+    const view = zoomToPart({
+      maxScale: MAX_SCALE,
+      part,
+      photo: { height: photo.offsetHeight, width: photo.offsetWidth },
+      stage: { height: stage.clientHeight, width: stage.clientWidth },
+      turns,
+    });
+    if (!view) return;
+    setScale(view.scale);
+    setOffset(view.offset);
+  }
 
   const zoomByButton = useCallback(
     (direction: 1 | -1) => {
@@ -305,16 +349,30 @@ function PhotoLightbox({
         // The stage is what a turned photo is measured against (see photo-rotation.ts).
         style={onTurn ? TURNABLE_FRAME_STYLE : undefined}
       >
+        {waitingForFull ? (
+          // The light copy, stretched to where the photo will stand, so opening a photo is never a dark screen.
+          <span aria-hidden className="pointer-events-none absolute inset-0 block" style={TURNABLE_FRAME_STYLE}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- as below */}
+            <img alt="" draggable={false} src={src} style={turnedFillStyle(turns)} />
+          </span>
+        ) : null}
         {/* eslint-disable-next-line @next/next/no-img-element -- signed private-bucket URLs and in-memory blobs; see the file header */}
         <img
           alt={alt}
           className={cn(
             "max-h-full max-w-full object-contain",
+            waitingForFull ? "opacity-0" : null,
             scale > MIN_SCALE ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in",
           )}
           draggable={false}
           onDoubleClick={handleDoubleClick}
-          src={src}
+          onError={() => {
+            setFailedSrc(fullSrc);
+            onFullError?.();
+          }}
+          onLoad={() => setArrivedSrc(fullSrc)}
+          ref={photoRef}
+          src={fullSrc}
           style={{
             ...turnedFitLimits(turns),
             // The turn comes LAST, so a pan still moves the photo the way the finger moves.
@@ -325,9 +383,24 @@ function PhotoLightbox({
         />
       </div>
 
-      <p className="shrink-0 border-t border-white/10 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-center text-phx-xs font-semibold text-white/50 sm:px-5 sm:pb-2">
-        Pinch or scroll to zoom · drag to move · double-tap to fit
-      </p>
+      {/* Where a sign may be pointed at, the foot keeps the button's height from the start: the answer comes a moment
+          after the photo, and must not push the photo he is already looking at. */}
+      <div className={cn("shrink-0 border-t border-white/10 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-center text-phx-xs font-semibold text-white/50 sm:px-5 sm:pb-2", findPart ? "flex min-h-16 items-center justify-center" : null)}>
+        {failedSrc === fullSrc ? (
+          "This is the small copy: the photo itself did not load. Close it and open it again."
+        ) : part && !waitingForFull ? (
+          <button
+            className="inline-flex min-h-11 items-center gap-2 border border-orange-400 px-5 py-1.5 text-phx-sm font-black text-orange-200 transition hover:bg-orange-500 hover:text-slate-950"
+            onClick={goToPart}
+            type="button"
+          >
+            <ScanSearch aria-hidden className="h-4 w-4" />
+            Go to the sign
+          </button>
+        ) : (
+          "Pinch or scroll to zoom · drag to move · double-tap to fit"
+        )}
+      </div>
     </div>
   );
 }
@@ -344,9 +417,13 @@ export function ZoomablePhoto({
   ariaHidden,
   caption,
   className,
+  findPart,
+  fullSrc,
   lazy,
   onError,
+  onFullError,
   onLoad,
+  onOpen,
   rotatable,
   src,
 }: {
@@ -356,6 +433,10 @@ export function ZoomablePhoto({
   /** Shown in the overlay's header instead of `alt` when the photo has a real caption. */
   caption?: string | null;
   className?: string;
+  /** Where the thing to look at stands (a clinic's sign): asked when the photo opens, and an answer draws "Go to the sign". */
+  findPart?: () => Promise<PhotoPart | null>;
+  /** The photo itself, when `src` is a light copy of it: fetched only once the photo is opened. */
+  fullSrc?: string;
   /**
    * Hold the thumbnail back until it nears the screen. For a LONG list only: a worklist of a hundred
    * photos would otherwise fetch every one on open — and twice, when a phone card and a desktop row
@@ -363,12 +444,16 @@ export function ZoomablePhoto({
    */
   lazy?: boolean;
   onError?: () => void;
+  /** The photo itself did not arrive (a signed link ran out while the page stood open). */
+  onFullError?: () => void;
   /**
    * Fires on the THUMBNAIL once the browser has the pixels. Threaded through for the one caller
    * that measures the frame it just loaded (outstation evidence: is this photo black?), rather
    * than having that caller drop back to a bare <img> and lose the tap-to-zoom.
    */
   onLoad?: (event: { currentTarget: HTMLImageElement }) => void;
+  /** The photo is being opened: the moment to renew a link that has grown old. */
+  onOpen?: () => void;
   /**
    * Draw ↺ ↻ on the photo and in the full-screen view, a quarter turn each (owner, 2026-10-17: some
    * timetables were photographed sideways). The photo then FILLS its positioned parent, whole, and
@@ -387,6 +472,10 @@ export function ZoomablePhoto({
   // form is a lint error here.
   const mounted = useHydrated();
   const turn = (direction: "left" | "right") => setTurns((current) => turnPhoto(current, direction));
+  const openPhoto = () => {
+    onOpen?.();
+    setOpen(true);
+  };
 
   const image = (
     // eslint-disable-next-line @next/next/no-img-element -- signed private-bucket URLs and in-memory blobs; see the file header
@@ -402,7 +491,7 @@ export function ZoomablePhoto({
         // fire that row's own action.
         event.preventDefault();
         event.stopPropagation();
-        setOpen(true);
+        openPhoto();
       }}
       onError={onError}
       onLoad={onLoad}
@@ -410,7 +499,7 @@ export function ZoomablePhoto({
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
         event.stopPropagation();
-        setOpen(true);
+        openPhoto();
       }}
       role={ariaHidden ? undefined : "button"}
       src={src}
@@ -457,7 +546,10 @@ export function ZoomablePhoto({
           <PhotoLightbox
             alt={alt}
             caption={caption}
+            findPart={findPart}
+            fullSrc={fullSrc ?? src}
             onClose={() => setOpen(false)}
+            onFullError={onFullError}
             onTurn={rotatable ? turn : undefined}
             src={src}
             turns={rotatable ? turns : 0}

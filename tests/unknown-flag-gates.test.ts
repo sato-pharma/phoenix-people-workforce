@@ -173,6 +173,7 @@ const PINNED = [
   "scripts/owner-ops.ts",
   "scripts/phase19-fixture-cleanup-smoke.ts",
   "scripts/phoenix-camera-publish-release.ts",
+  "scripts/phoenix-crm-small-photos.ts",
   "scripts/phoenix-inspect/make-persona-secrets.mjs",
   "scripts/phoenix-inspect/mcp-http.mjs",
   "scripts/phoenix-inspect/mcp-server.mjs",
