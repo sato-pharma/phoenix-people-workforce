@@ -27,6 +27,8 @@ import { getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/emplo
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { buildCaseFileDecisionBar } from "@/lib/marketing-requests/case-file-decision-bar";
+import { ON_HOLD, ON_HOLD_SENTENCE } from "@/lib/approvals/fake-location-hold-words";
+import { loadRequestHold } from "@/lib/approvals/fake-location-holds";
 import { canCancelMarketingRequest } from "@/lib/marketing-requests/cancel";
 import { canReopenRejectedMarketingRequest } from "@/lib/marketing-requests/reopen-rule";
 import { watchedMarketingProductCodes } from "@/lib/marketing-requests/product-watchers";
@@ -744,6 +746,9 @@ export async function getMarketingRequestCaseFile(
     canSeeHoldReason,
   );
 
+  // On hold with the administrator: nobody else answers it, and only he is told why. Never throws.
+  const hold = await loadRequestHold(access, "marketing", requestUuid);
+
   const chainBlock = buildChainBlock(steps, displayRows, viewerHrId);
   const targetPharmacies = pharmaciesResult.state === "ok" ? pharmaciesResult.value : null;
 
@@ -799,12 +804,13 @@ export async function getMarketingRequestCaseFile(
     chain: chainBlock,
     customer: customerResult,
     financeHold,
+    hold,
     generatedAt,
     header: {
       closedAt: request.closedAt,
       decidedAt: request.approvedAt ?? request.rejectedAt ?? request.returnedAt,
       lifecycleStage,
-      lifecycleSentence: describeLifecycleStage({
+      lifecycleSentence: hold ? ON_HOLD_SENTENCE : describeLifecycleStage({
         currentStepName,
         payDate: request.payDate,
         salesDataAsOf: roi.salesDataAsOf,
@@ -827,7 +833,7 @@ export async function getMarketingRequestCaseFile(
         role: requesterRow ? resolveJobFunctionRole(requesterRow.jobTitle) : null,
       },
       status: request.status,
-      statusLabel: marketingRequestStatusLabel({
+      statusLabel: hold ? ON_HOLD : marketingRequestStatusLabel({
         currentStepCode: steps.find((step) => step.status === "current" && !step.isCc)?.stepCode ?? null,
         status: request.status,
       }),
@@ -842,6 +848,7 @@ export async function getMarketingRequestCaseFile(
     viewer: buildViewer(access, viewerHrId, admittedAs, steps, request, {
       canSeeConfidentialProducts,
       canSeeCustomerPii,
+      onHold: hold !== null,
     }),
     warnings,
   };
@@ -1478,7 +1485,7 @@ function buildViewer(
   admittedAs: MarketingCaseFileAdmission[],
   steps: MarketingRequestApprovalStep[],
   request: MarketingRequest,
-  tiers: { canSeeConfidentialProducts: boolean; canSeeCustomerPii: boolean },
+  tiers: { canSeeConfidentialProducts: boolean; canSeeCustomerPii: boolean; onHold: boolean },
 ): MarketingCaseFileViewer {
   // Mirrors postMarketingAdvisoryComment's eligibility rule: a CC reviewer may comment while the
   // gating step their row is attached to is the CURRENT one. Affordance only — that route
@@ -1501,6 +1508,7 @@ function buildViewer(
   const canDecide = Boolean(
     viewerHrId &&
       currentGating &&
+      !tiers.onHold &&
       request.status === "pending_approval" &&
       normalizeHrId(currentGating.assignedHrId) === viewerHrId,
   );
@@ -1510,7 +1518,8 @@ function buildViewer(
     can: {
       // Super Admin + a live, non-terminal request. Read from the domain rule rather than spelled
       // out here, for the same reason as reopen below: a second copy of the rule is where they drift.
-      cancel: canCancelMarketingRequest({ role: access.role, status: request.status }),
+      // While it is on hold the band's own Cancel is the one: two buttons for one act would answer the hold twice.
+      cancel: !tiers.onHold && canCancelMarketingRequest({ role: access.role, status: request.status }),
       comment: canComment,
       decide: canDecide,
       // Mirrors assertMarketingFinanceHoldAccess exactly. Affordance only: the route re-checks it

@@ -379,6 +379,7 @@ function TicketTile({ kind, label, large, name, url }: { kind: TicketTileKind; l
             onLoad={(event) => setFrame(measureImageFrame(event.currentTarget))}
             rotatable
             src={url}
+            straightenable
           />
         </div>
       ) : (

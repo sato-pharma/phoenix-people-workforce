@@ -1928,6 +1928,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/admin/outstation/approvals/history", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/outstation/approvals/amounts", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/admin/outstation/approvals/:requestId", permission: null, guard: "domain-helper" }),
+  // The road through each trip day's own points. The approver's evidence gate, like the photos.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/admin/outstation/approvals/:requestId/roads", permission: null, guard: "domain-helper" }),
   // One case as a PDF of the reviewer screen (owner, 23 Nov 2026). The one-trip read's own gate; the
   // print opens the page as the person who asked, on a session made for it and revoked after.
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/outstation/approvals/:requestId/pdf", permission: null, guard: "domain-helper" }),
@@ -3193,13 +3195,15 @@ export const accessRegistry = [
   // Visit Recording) as badge counts. The domain helper answers zeros to anyone but the Super Admin and asks
   // each count under the deciding page's own gate.
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/crm-queues/pending-count", permission: { resource: "phoenix_crm", action: "read" }, guard: "domain-helper" }),
-  // The owner's seven queue shortcuts (27 Nov 2026). Read-only counts; loadOwnerQueueBadges answers the Super Admin
+  // The owner's own queues: his shortcuts (27 Nov 2026) and On Hold (26 Dec 2026). Read-only counts; loadOwnerQueueBadges answers the Super Admin
   // alone and asks each count under the gate of the page its row opens.
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/owner-queues/pending-count", permission: { resource: "admin", action: "read" }, guard: "domain-helper" }),
   // Tick several leave or excuse requests and Approve all / Reject all. No permission to declare:
   // each request goes through its own decision service (decideVacationRequest asserts leave:approve,
   // decideExcuseRequestAsManager admits only the assigned manager), exactly as the single routes do.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/approvals/bulk-decision", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // Release or cancel a request on hold for a fake location. decideRequestHold admits the Super Admin alone.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/approvals/on-hold/:id", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: ["GET"], pattern: "/api/approvals-hub/employee-context", permission: { resource: "leave", action: "read" } }),
   sessionApi({ methods: ["GET"], pattern: "/api/approvals-hub/hub-data", permission: { resource: "employees", action: "read" } }),
   sessionApi({ methods: ["GET"], pattern: "/api/approvals-hub/managers", permission: { resource: "employees", action: "read" } }),

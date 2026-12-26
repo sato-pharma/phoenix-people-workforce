@@ -2475,6 +2475,7 @@ import { runPgCronHeartbeatsTests } from "./pg-cron-heartbeats.test.ts";
 import { runPhoenixCrmPharmacyCallTests } from "./phoenix-crm-pharmacy-calls.test.ts";
 import { runPhoenixCrmPharmacyVisitLoggedTests } from "./phoenix-crm-pharmacy-visit-logged.test.ts";
 import { runPhoenixCrmFakeLocationTests } from "./phoenix-crm-fake-location.test.ts";
+import { runFakeLocationHoldsTests } from "./fake-location-holds.test.ts";
 import { runPhoenixCrmRefusedReadingsTests } from "./phoenix-crm-refused-readings.test.ts";
 import { runPhoenixCrmSignedOutAnswers401Tests } from "./phoenix-crm-signed-out-answers-401.test.ts";
 import { runBadgeRoutesRefusalIsQuietTests } from "./badge-routes-refusal-is-quiet.test.ts";
@@ -3394,6 +3395,9 @@ import { runOutstationExpenseApprovalsQueueTests } from "./outstation-expense-ap
 import { runOutstationExpenseApprovalsCollapsibleRowsTests } from "./outstation-expense-approvals-collapsible-rows.test.ts";
 import { runOutstationExpenseReviewModelTests } from "./outstation-expense-review-model.test.ts";
 import { runOutstationCrmTripEvidenceTests } from "./outstation-crm-trip-evidence.test.ts";
+import { runOutstationTripDayRoadsTests } from "./outstation-trip-day-roads.test.ts";
+import { runPayrollWorkbookRecheckTests } from "./payroll-workbook-recheck.test.ts";
+import { runStraightenPaperTests } from "./straighten-paper.test.ts";
 import { runOutstationTripDayRouteLineTests } from "./outstation-trip-day-route-line.test.ts";
 import { runOutstationTripDayMeetingsTests } from "./outstation-trip-day-meetings.test.ts";
 import { runMcpSourceTests } from "./mcp-source.test.ts";
@@ -14093,6 +14097,18 @@ await runTest(
   runOutstationTripDayRouteLineTests,
 );
 await runTest(
+  "each trip day's map draws the road through its own points in the order they happened, from one free call a day, for the approver alone, and no amount, check or decision can read it",
+  runOutstationTripDayRoadsTests,
+);
+await runTest(
+  "a saved month's payroll Excel holds the figures that were paid, never formulas that open as other figures, and every formula of the live sheet recalculates to the figure beside it",
+  runPayrollWorkbookRecheckTests,
+);
+await runTest(
+  "Straighten the paper flattens a tilted ticket the right way up on a copy, refuses a photo with no clear paper, and is offered to the approver only",
+  runStraightenPaperTests,
+);
+await runTest(
   "a recorded meeting makes its trip day worked, never \"no field activity\", and never a visit: the live read, the stamp, the morning re-read, the freshness warning, the review screen and the idle-day offer all read it through the one rule",
   runOutstationTripDayMeetingsTests,
 );
@@ -14450,6 +14466,7 @@ await runTest("the fair share of customers: only a border brick crosses, no area
 await runTest("brick borders: a place inside a border is in that brick, a drawn border speaks first, no border takes a capture out of the rep's own area, and with no border nothing changes", runBrickBordersTests);
 await runTest("My map draws its pins as one layer, and a town's AM, PM and pharmacy counts never cover each other", runMyMapPointLayerTests);
 await runTest("Phoenix CRM: a fake location is refused before anything is saved, the person reads which app and what the next try does, each try goes one step higher, and no honest reading is refused", runPhoenixCrmFakeLocationTests);
+await runTest("a marketing request or direct order on hold for a fake location: nobody decides it but the administrator, he alone reads why, he is told once, every queue leaves it out, and the requester never learns the reason", runFakeLocationHoldsTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

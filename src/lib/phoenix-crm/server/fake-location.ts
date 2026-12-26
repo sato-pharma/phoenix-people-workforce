@@ -19,6 +19,7 @@
  * A TEST account is never asked (`entryChecksWaived` at the callers; owner, 13 Dec 2026), and neither is a test entry.
  */
 
+import { tellAdministratorOfHolds } from "@/lib/approvals/fake-location-holds";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { readAccuracyInput } from "@/lib/geo/coordinate-input";
 import { afterResponse } from "@/lib/http/after-response";
@@ -244,6 +245,8 @@ export async function refuseFakeLocation(capture: FakeLocationCapture, read?: Fa
     await afterResponse("phoenix-crm fake location: tell the people above", () =>
       tellThePeopleAbove({ capture, reading, signs, userAgent, today, now, attempt: attempt.number, told, refusalId: filedAs }),
     );
+    // Filing it put this customer's requests in approval on hold (fake_location_request_holds): the administrator is told.
+    await afterResponse("phoenix-crm fake location: requests now on hold", tellAdministratorOfHolds);
   }
   const text = fakeLocationRefusalText({ subjectKind: capture.subjectKind, signs, attempt: attempt.number, direct: audience.direct !== null, national: audience.national !== null });
   // The id goes out with the refusal, so the page's own picture of this screen is filed with it (screen-capture.ts).
@@ -359,8 +362,9 @@ async function keepDetails(refusalId: string, rows: ReadonlyArray<{ label: strin
 /**
  * The notices. HR (the Super Admin) reads every one, in-app, by email, on Telegram and on the phone: the module's one
  * emailed notice, on his own word (phoenix-crm-channel-guard.ts). A manager's copy is in-app, Telegram and the phone,
- * never an email. Every one of the first three tries is told; after those, one a customer a day, so a phone that keeps
- * pressing sends one message and not ten, and every try is on the Suspicious report. Never throws.
+ * never an email. 🔴 HR IS TOLD EVERY TRY, AT ONCE, HOWEVER MANY (owner, 26 Dec 2026: "at once a visit is tried to be
+ * logged by those apps immediately I receive a telegram"). A manager is told each of the first three and then one a
+ * customer a day; every try is on the Suspicious report. Never throws.
  */
 async function tellThePeopleAbove(refusal: Refusal): Promise<void> {
   const { capture, attempt, told, today, refusalId } = refusal;
@@ -373,7 +377,8 @@ async function tellThePeopleAbove(refusal: Refusal): Promise<void> {
     // A customer with no row yet is told apart by the name typed for him, else by the moment of the capture.
     const about = `${capture.subjectKind}:${capture.customerId ?? capture.customerName?.trim() ?? capture.deviceCapturedAt ?? "new"}`;
     // The moment of the tap is in it: two different presses can carry one number, when they land together or the first was not filed.
-    const which = attempt !== null && attempt <= NATIONAL_MANAGER_ATTEMPT ? `attempt-${attempt}:${capture.deviceCapturedAt ?? about}` : `${about}:${today}`;
+    const thisPress = `${attempt === null ? "uncounted" : `attempt-${attempt}`}:${capture.deviceCapturedAt ?? refusalId ?? about}`;
+    const forAManager = attempt !== null && attempt <= NATIONAL_MANAGER_ATTEMPT ? thisPress : `${about}:${today}`;
     const send = async (eventType: "fake_location_refused" | "suspicious_visit", path: string, recipients: string[]) => {
       if (recipients.length === 0) return;
       const notice = eventType === "fake_location_refused" ? forHr : forManagers;
@@ -388,7 +393,7 @@ async function tellThePeopleAbove(refusal: Refusal): Promise<void> {
           message: notice.message,
           // 🔴 NO `subjectHrId`: a notice that names whom it is about lets the email path look up that person's manager
           // to copy (enrichRecipientsWithManagerCc). The person is in the words, for the readers this try goes to.
-          metadata: { aboutHrId: personKey(capture.senderHrId), idempotencyKey: `phoenix_crm:${eventType}:${personKey(capture.senderHrId)}:${which}`, seatId: capture.seat.seatId },
+          metadata: { aboutHrId: personKey(capture.senderHrId), idempotencyKey: `phoenix_crm:${eventType}:${personKey(capture.senderHrId)}:${eventType === "fake_location_refused" ? thisPress : forAManager}`, seatId: capture.seat.seatId },
           module: PHOENIX_CRM_NOTIFICATION_MODULE,
           priority: "high",
           recordId: capture.customerId,

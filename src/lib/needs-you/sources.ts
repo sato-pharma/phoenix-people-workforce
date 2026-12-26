@@ -40,6 +40,7 @@ import {
   orphanedRequestModuleScreens,
   summarizeOrphans,
 } from "@/lib/approvals/orphaned-requests";
+import { countRequestHolds } from "@/lib/approvals/fake-location-holds";
 import { getPayrollAwaitingPublish } from "@/lib/automated-payroll/awaiting-publish";
 import { getUncollectedLeaverDeductions } from "@/lib/deductions/uncollected-leaver-deductions";
 import {
@@ -1527,6 +1528,28 @@ const typedPharmacyCodes: NeedsYouAdapter = {
   },
 };
 
+/**
+ * The requests on hold for a fake location on their customer (owner, 26 Dec 2026). The same count as the On Hold row, and
+ * the Super Admin's alone: nobody else may release or cancel one, and nobody else is told why it waits.
+ */
+const fakeLocationHolds: NeedsYouAdapter = {
+  id: "fake-location-holds",
+  load: async (access) => {
+    const notYours = ownerOnlyQueue(access, "A request on hold is released or cancelled by the Super Admin alone");
+    if (notYours) return notYours;
+    return countItem({
+      id: "fake-location-holds",
+      key: "fake-location-holds:waiting",
+      count: await countRequestHolds(),
+      label: (count) => `${count} ${plural(count, "request is", "requests are")} on hold until you release or cancel ${count === 1 ? "it" : "them"}`,
+      overdue: false,
+      lane: "yours",
+      kind: "approval",
+      note: "A rep used a fake location on the customer. The page says who, where and when.",
+    });
+  },
+};
+
 // ── The vendor accounts (owner, 3 Nov 2026, vendor-accounts-rules.ts) ──
 
 const VENDOR_NOT_YOURS = "A vendor account is the Super Admin's to settle";
@@ -1580,6 +1603,7 @@ export const needsYouAdapters: readonly NeedsYouAdapter[] = [
   deductionDisputes,
   stoppedApprovalEmails,
   typedPharmacyCodes,
+  fakeLocationHolds,
   vendorGithub,
   vendorWhatsApp,
   vendorTelegram,

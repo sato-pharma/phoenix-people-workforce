@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { requestsOnHold } from "@/lib/approvals/fake-location-holds";
 import { isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
 import { isExcuseExcludedRole } from "@/lib/excuses/service";
 import { fetchAllRows } from "@/lib/supabase/paginated";
@@ -47,7 +48,7 @@ async function openParents(supabase: SupabaseClient, table: string, statuses: re
 }
 
 export async function readApproverTally(now: Date, supabase: SupabaseClient = getSupabaseAdmin()): Promise<ApproverTally> {
-  const [leaveParents, excuses, marketingParents, directParents, employees, logins] = await Promise.all([
+  const [leaveParents, excuses, allMarketing, allDirect, employees, logins, heldMarketing, heldDirect] = await Promise.all([
     openParents(supabase, "v2_vacation_requests", LEAVE_OPEN_STATUSES),
     fetchAllRows<ExcuseRow>(
       () => supabase.from("v2_excuse_requests").select("id, status, manager_hr_id, created_at, updated_at").in("status", [...EXCUSE_OPEN_STATUSES]),
@@ -64,7 +65,12 @@ export async function readApproverTally(now: Date, supabase: SupabaseClient = ge
       () => supabase.from("app_auth_users").select("hr_id, role, is_active, is_test_persona"),
       "login_id",
     ),
+    requestsOnHold("marketing"),
+    requestsOnHold("direct_order"),
   ]);
+  // One on hold with the administrator is nobody else's to decide, so nobody is reminded of it.
+  const marketingParents = allMarketing.filter((row) => !heldMarketing.has(row.id));
+  const directParents = allDirect.filter((row) => !heldDirect.has(row.id));
 
   const [leaveSteps, marketingSteps, directSteps] = await Promise.all([
     stepsFor<LeaveStepRow>(

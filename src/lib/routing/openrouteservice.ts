@@ -62,16 +62,32 @@ export function readOpenRoadRoute(payload: unknown): OpenRoadRoute | null {
  * a second failure must leave the claim exactly as Google's failure left it.
  */
 export async function openRouteServiceDrive(origin: LatLng, destination: LatLng): Promise<OpenRoadRoute | null> {
+  return drive([origin, destination]);
+}
+
+/** The service's own ceiling on one route. */
+export const OPENROUTESERVICE_MAX_POINTS = 50;
+/** How far from a road a recorded point may be: a visit is saved inside a building, not on the street. */
+const THROUGH_SNAP_METERS = 1_000;
+
+/**
+ * The driving route through several points IN THE ORDER GIVEN, or null exactly as above. Unlike the
+ * backup route it is only ever drawn: no claim is priced, refused or reviewed on it.
+ */
+export async function openRouteServiceDriveThrough(points: ReadonlyArray<LatLng>): Promise<OpenRoadRoute | null> {
+  if (points.length < 2 || points.length > OPENROUTESERVICE_MAX_POINTS) return null;
+  return drive(points, points.map(() => THROUGH_SNAP_METERS));
+}
+
+async function drive(points: ReadonlyArray<LatLng>, radiuses?: number[]): Promise<OpenRoadRoute | null> {
   const key = getOpenRouteServiceKey();
-  if (!key || !finitePoint(origin) || !finitePoint(destination)) return null;
+  if (!key || !points.every(finitePoint)) return null;
   try {
     const response = await fetch(OPENROUTESERVICE_DIRECTIONS_URL, {
       body: JSON.stringify({
-        coordinates: [
-          [origin.lng, origin.lat],
-          [destination.lng, destination.lat],
-        ],
+        coordinates: points.map((point) => [point.lng, point.lat]),
         instructions: false,
+        ...(radiuses ? { radiuses } : {}),
       }),
       cache: "no-store",
       headers: {

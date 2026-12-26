@@ -1,3 +1,4 @@
+import { requestsOnHold } from "@/lib/approvals/fake-location-holds";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { forbiddenError } from "@/lib/http/api-errors";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
@@ -83,7 +84,9 @@ export async function getMarketingFinanceAgeing(access: AccessContext): Promise<
     return { generatedAtIso, rows: [], totals: summarizeFinanceAgeing([]) };
   }
 
-  const requestIds = distinct(stepRows.map((row) => row.request_id));
+  // One on hold with the administrator is not Finance's to pay (approvals/fake-location-holds.ts).
+  const onHold = await requestsOnHold("marketing");
+  const requestIds = distinct(stepRows.map((row) => row.request_id)).filter((id) => !onHold.has(id));
   const [openedAt, requestRows] = await Promise.all([
     loadMarketingStepOpenedAt(supabase, requestIds),
     readByIn<{

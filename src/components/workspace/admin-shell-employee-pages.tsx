@@ -71,6 +71,7 @@ import {
 import { recordShownIncentive } from "@/lib/incentives/shown-figures-store";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key";
 import { getPortalDeductionLedger } from "@/lib/deductions/portal.ts";
+import { isOnHoldError } from "@/lib/approvals/fake-location-holds";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { hrBundleForRole } from "@/lib/hr/command-center";
 import { currentCairoDateOnlyIso, currentCairoDateParts } from "@/lib/i18n/format";
@@ -665,7 +666,9 @@ export async function WorkspaceMarketingDecisionPage({
     return <WorkspaceUnavailable message="This marketing request decision link is invalid." title="Invalid Decision Link" />;
   }
 
-  const summary = await getMarketingRequestDecisionSummary(requestId, decision, access).catch(async () => {
+  const summary = await getMarketingRequestDecisionSummary(requestId, decision, access).catch(async (error: unknown) => {
+    // On hold with the administrator: the request's own page says so, and this one has nothing to ask him.
+    if (isOnHoldError(error)) redirect(`/marketing-requests/${encodeURIComponent(requestId)}`);
     await auditMarketingDecisionPage({
       access,
       decision,
