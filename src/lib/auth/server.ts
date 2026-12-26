@@ -3,6 +3,7 @@ import { cache } from "react";
 import {
   parseRoleStrict,
   createAccessContext,
+  warmAccessChecks,
   type AccessContext,
   type PhoenixRole,
   type TestPersonaLink,
@@ -818,6 +819,8 @@ const resolveAccessContextFromPageInner = cache(async (): Promise<AccessContext>
   const cookieStore = await cookies();
   const headerStore = await headers();
   const cookieValue = cookieStore.get(phoenixSessionCookieName)?.value;
+  // Beside the sign-in check below, not after it: what the page's first access check will ask for.
+  if (cookieValue) warmAccessChecks();
   // A server action authorises a write here, so it never runs on the session copy (the GET/HEAD rule's
   // page-side twin, session-bundle-cache.ts).
   // A page render may also share a live read already in flight for this session -- the prefetch burst

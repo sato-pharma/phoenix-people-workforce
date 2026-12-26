@@ -200,7 +200,7 @@ export function assertSignedInToChangeCalendar(access: AccessContext): void {
  * District Manager or above. That, and only that, gives the `interviewer` role: a Medical Rep chosen
  * before the rule existed holds nothing, and neither does anyone chosen for no interview.
  */
-async function isChosenInterviewer(access: AccessContext): Promise<boolean> {
+async function isChosenInterviewer(access: AccessContext, self: Promise<InterviewCalendarPerson | null>): Promise<boolean> {
   if (!access.hrId) return false;
   const { data, error } = await recruitmentDb()
     .from(BOOKINGS)
@@ -209,8 +209,7 @@ async function isChosenInterviewer(access: AccessContext): Promise<boolean> {
     .limit(1);
   if (error) throw error;
   if (!data || data.length === 0) return false;
-  const person = (await loadPeople([access.hrId])).get(canonicalHrIdKey(access.hrId) ?? "");
-  return isDistrictManagerOrAbove({ jobTitle: person?.jobTitle ?? null, role: access.role });
+  return isDistrictManagerOrAbove({ jobTitle: (await self)?.jobTitle ?? null, role: access.role });
 }
 
 /**
@@ -248,17 +247,28 @@ export async function resolveInterviewCalendarRole(access: AccessContext): Promi
   const isOwner = isInterviewCalendarOwner(access);
   if (isOwner) return "owner";
   if (!access.hrId) return null;
-  const shared = resolveCalendarRole({ isOwner, shareLevel: shareLevelFor(await loadShareRows(), access.hrId) });
+  const hrId = access.hrId;
+  const wholeCalendar = seesWholeInterviewCalendar(access);
+  // The three reads start together (26 Dec 2026, "speed up portal home"): the sidebar waits for this answer, and
+  // they used to run one after another. What is decided, and in which order, is unchanged. A read that turns out
+  // not to be needed may fail unheard; one that is needed still throws where it is awaited.
+  const shareRows = loadShareRows();
+  const self = wholeCalendar
+    ? Promise.resolve(null)
+    : loadPeople([hrId]).then((people) => people.get(canonicalHrIdKey(hrId) ?? "") ?? null);
+  const chosen = wholeCalendar ? Promise.resolve(false) : isChosenInterviewer(access, self);
+  self.catch(() => undefined);
+  chosen.catch(() => undefined);
+  const shared = resolveCalendarRole({ isOwner, shareLevel: shareLevelFor(await shareRows, hrId) });
   if (shared) return shared;
   // The CEO reads the WHOLE calendar (owner, 2026-09-26) — as a Viewer, above the own-only tier, so
   // mayReadBooking serves him every interview, not only the ones he was chosen for. A share he holds
   // (checked just above) still wins if it is higher; his seat still lets him request an interview.
-  if (seesWholeInterviewCalendar(access)) return "viewer";
-  if (await isChosenInterviewer(access)) return "interviewer";
+  if (wholeCalendar) return "viewer";
+  if (await chosen) return "interviewer";
   // A District Manager or above, or HR, holds the calendar as a requester by their seat — so it shows
   // in their sidebar and they can ask for an interview even before any booking names them.
-  const person = (await loadPeople([access.hrId])).get(canonicalHrIdKey(access.hrId) ?? "") ?? null;
-  return isInterviewRequesterSeat(access, person) ? "requester" : null;
+  return isInterviewRequesterSeat(access, await self) ? "requester" : null;
 }
 
 /**
