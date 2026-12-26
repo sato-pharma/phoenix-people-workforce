@@ -238,7 +238,7 @@ export function HubDetail({
                     <p className="break-words text-slate-500">
                       {closedMonths
                         .filter((month) => (sales?.byMonth[month] ?? 0) > 0)
-                        .map((month) => `${monthLabel(month).slice(0, 3)} ${egp(sales?.byMonth[month] ?? 0)}`)
+                        .map((month) => `${monthLabel(month).split(" ")[0]} ${egp(sales?.byMonth[month] ?? 0)}`)
                         .join(" · ") || "No sales in a closed month"}
                     </p>
                   </div>

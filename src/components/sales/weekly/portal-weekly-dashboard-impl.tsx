@@ -1418,7 +1418,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
                 const done = weeks.filter((w) => uploadedKeys.has(`${dist.code}-${m}-${w}`)).length;
                 return (
                   <div className="flex items-center justify-between gap-2" key={`m-${dist.code}-${m}`}>
-                    <span className="text-phx-xs font-medium text-slate-500">{formatCycleMonth(m).slice(0, 3)}</span>
+                    <span className="text-phx-xs font-medium text-slate-500">{formatCycleMonth(m)}</span>
                     <div className="flex items-center gap-1">
                       {weeks.map((w) => {
                         const uploaded = uploadedKeys.has(`${dist.code}-${m}-${w}`);

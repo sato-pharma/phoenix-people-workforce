@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { UPRIGHT_NAME } from "../src/components/ui/upright-name.ts";
 
 import {
   buildTeamCalendarWeeks,
@@ -157,22 +158,14 @@ export function runTeamCalendarWeeksTests() {
     "the view must not read the browser's clock — todayIso comes from the server in Cairo time",
   );
 
-  // ── The month header's weekday shortens where it must ─────────────────────
-  // MEASURED in the browser against the real compiled stylesheet, not reasoned about: with
-  // `minmax(0, 1fr)` the day CELLS fit at every width down to 560px, but the 31-column HEADER row
-  // overflowed by 8px at 560, 3px at 700, 1px at 760 and only reached zero at **800px** — a real
-  // floor living entirely in a three-letter weekday that cannot shrink. Two letters measure clean
-  // from **600px**. So the abbreviation shortens between lg and xl and comes back in full above it.
-  // Delete either half and the month grid regains a floor a content box may not clear.
-  assert.match(
-    view,
-    /<span className="xl:hidden">\{weekday\(cell\.dateIso\)\.slice\(0, 2\)\}<\/span>/,
-    "between lg and xl the month header's weekday must shorten to two letters — three letters put an " +
-      "800px floor back into a 31-column grid",
-  );
-  assert.match(
-    view,
-    /<span className="hidden xl:inline">\{weekday\(cell\.dateIso\)\}<\/span>/,
-    "and from xl up it returns in full, where there is room for it",
-  );
+  // ── A weekday is whole, and stands up its column ──────────────────────────
+  // Laid flat in 31 columns, three letters gave the month an 800px floor and two gave it 600px (measured), so the name
+  // was cut to "We" between lg and xl. The owner's whole-words rule (25 Dec 2026) ended the cutting: "Wednesday" now
+  // stands up the column, which takes one line of width at any size. Lay it flat again and the floor is back.
+  assert.match(view, /weekday: "long",/, "a day is named in full");
+  assert.doesNotMatch(view, /weekday\(cell\.dateIso\)\.slice/, "and never cut to its first letters");
+  const upright = UPRIGHT_NAME;
+  for (const part of ["rotate-180", "whitespace-nowrap", "[writing-mode:vertical-rl]"]) assert.ok(upright.split(" ").includes(part), `the name stands up its column: ${part}`);
+  assert.match(view, /<span className=\{cn\(UPRIGHT_NAME, "font-bold"\)\}>\{weekday\(cell\.dateIso\)\}<\/span>/, "in the month, at every width");
+  assert.match(view, /className=\{cn\(UPRIGHT_NAME, "font-bold sm:rotate-0 sm:\[writing-mode:horizontal-tb\]"\)\}/, "and in a phone's week; a wider week lies flat");
 }
