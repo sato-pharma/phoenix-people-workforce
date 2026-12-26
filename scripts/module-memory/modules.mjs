@@ -2279,12 +2279,14 @@ const HAND_MODULES = [
       "app/(admin)/admin/training-passes/**",
       "src/components/admin/training-passes/**",
       "scripts/issue-pv-training-badges*",
+      "src/components/badges/**",
+      "tests/my-badges*",
       "tests/*open-badges*",
       "tests/training-badges*",
       "supabase/migrations/*open_badges*",
       "supabase/migrations/*training_passes*",
     ],
-    keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass"],
+    keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass", "add to linkedin", "my badges"],
     tables: ["employee_open_badges", "employee_training_passes"],
   },
   {
@@ -2540,10 +2542,13 @@ const HAND_MODULES = [
       "src/components/employee-portal/portal-command-center.tsx",
       "tests/portal-landing-light-open*",
       "tests/portal-frame-waits*",
+      "public/manifest.json",
+      "public/shortcuts/**",
+      "tests/home-screen-shortcuts*",
       "tests/manager-cards-waits*",
       "tests/support/round-trips.ts",
     ],
-    keywords: ["landing slow", "portal home slow", "speed up portal home", "today tab", "weak signal", "best order", "landing download", "topbar panels"],
+    keywords: ["home screen shortcut", "phoenix icon", "landing slow", "portal home slow", "speed up portal home", "today tab", "weak signal", "best order", "landing download", "topbar panels"],
     tables: [],
   },
   // 🔴 SPLIT 2026-11-18, FOR THE REASON `phoenix-crm-approvals` RECORDS: `portal` measured a 4,026-byte pointer
@@ -3048,6 +3053,21 @@ const HAND_MODULES = [
     ],
     keywords: ["cloudflare r2", "r2 bucket", "off-site copy", "offsite copy", "evidence photos backup", "evidence-offsite-copy"],
     tables: [],
+  },
+  // Its own module from the start (26 Dec 2026), for the reason above: `platform` and `platform-observability`
+  // are both at their margin, and nothing there is read while editing this one watch.
+  {
+    id: "platform-lookalike-domains",
+    title: "Platform — web addresses that look like satopharma.com",
+    scope: "The weekly check that asks which web addresses spelled almost like satopharma.com are registered: the spellings, the name services it asks, the list it remembers and the one notice to the Super Admin.",
+    globs: [
+      "src/lib/security/lookalike-*.ts",
+      "app/api/cron/lookalike-domains/**",
+      "tests/lookalike-domains*",
+      "supabase/migrations/*lookalike_domains*",
+    ],
+    keywords: ["lookalike", "lookalike domain", "lookalike address", "fake satopharma", "typosquat", "domain like satopharma"],
+    tables: ["lookalike_domains"],
   },
   // Its own module from the start (15 Dec 2026): its rule took `platform-observability` to a 4,154-byte
   // pointer against the 4,000-byte margin, and it is read while editing the root layout, not the error log.

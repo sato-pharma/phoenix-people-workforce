@@ -69516,6 +69516,28 @@ ALTER SEQUENCE public.lines_id_seq OWNER TO postgres;
 ALTER SEQUENCE public.lines_id_seq OWNED BY public.lines.id;
 
 --
+-- Name: lookalike_domains; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.lookalike_domains (
+    domain text NOT NULL,
+    registered_on date,
+    mail_since timestamp with time zone,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    told_at timestamp with time zone,
+    CONSTRAINT lookalike_domains_domain_check CHECK (((domain = lower(domain)) AND (domain ~~ '%.%'::text) AND (domain <> 'satopharma.com'::text)))
+);
+
+ALTER TABLE public.lookalike_domains OWNER TO postgres;
+
+--
+-- Name: TABLE lookalike_domains; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.lookalike_domains IS 'Registered web addresses spelled almost like satopharma.com, found by the weekly check (src/lib/security/lookalike-watch.ts). A row says an address exists, never that it is a fraud.';
+
+--
 -- Name: mailbox_monitor_access_log; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -86709,6 +86731,13 @@ ALTER TABLE ONLY public.lines
 
 ALTER TABLE ONLY public.lines
     ADD CONSTRAINT lines_pkey PRIMARY KEY (id);
+
+--
+-- Name: lookalike_domains lookalike_domains_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.lookalike_domains
+    ADD CONSTRAINT lookalike_domains_pkey PRIMARY KEY (domain);
 
 --
 -- Name: mailbox_monitor_access_log mailbox_monitor_access_log_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -108035,6 +108064,12 @@ ALTER TABLE public.job_leases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lines ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: lookalike_domains; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.lookalike_domains ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: mailbox_monitor_access_log; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -110621,6 +110656,12 @@ CREATE POLICY phx_job_leases_service_role ON public.job_leases TO service_role U
 --
 
 CREATE POLICY phx_lines_service_role ON public.lines TO service_role USING ((( SELECT auth.role() AS role) = 'service_role'::text)) WITH CHECK ((( SELECT auth.role() AS role) = 'service_role'::text));
+
+--
+-- Name: lookalike_domains phx_lookalike_domains_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_lookalike_domains_service_role ON public.lookalike_domains TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: market_news phx_market_news_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -120766,6 +120807,12 @@ GRANT ALL ON TABLE public.job_leases TO service_role;
 GRANT ALL ON SEQUENCE public.lines_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.lines_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.lines_id_seq TO service_role;
+
+--
+-- Name: TABLE lookalike_domains; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.lookalike_domains TO service_role;
 
 --
 -- Name: TABLE mailbox_monitor_access_log; Type: ACL; Schema: public; Owner: postgres

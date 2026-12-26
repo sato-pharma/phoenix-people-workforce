@@ -230,7 +230,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |
-| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 10 more |
+| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 12 more |
 | `devices` — Devices and tablet management (Headwind MDM) | `src/lib/devices/**` and 4 more |
 | `devices-positions` — Devices — the tablets' own position agent and the location trail | `src/lib/devices/positions/**` and 4 more |
 
@@ -302,7 +302,7 @@ fold splits off is in its parent's group by itself.
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |
 | `portal-executive-landings` — What the Super Admin's and the CEO's overviews read | `src/lib/ceo/command-center.ts` and 10 more |
 | `portal-manager-boards` — A manager's team boards on the portal home | `src/components/employee-portal/dashboards/**` and 4 more |
-| `portal-landing-speed` — How fast the portal landing opens | `src/components/employee-portal/landing-later.tsx` and 9 more |
+| `portal-landing-speed` — How fast the portal landing opens | `src/components/employee-portal/landing-later.tsx` and 12 more |
 
 ### 18. Email, notifications and Phoenix Support (10)
 
@@ -319,7 +319,7 @@ fold splits off is in its parent's group by itself.
 | `support-bot-owner-desk` — Phoenix Support — the owner's desk (screen, Telegram console, alerts, reminders, stand-in) | `src/lib/support-bot/{admin,all-chats,owner-admin,owner-store,console,digest,draft,handover}.ts` and 4 more |
 | `support-bot-reaching-out` — Phoenix Support — what the bot starts itself (outage notice, reminders, new-joiner pages, weekly report, AI cost) | `src/lib/support-bot/{outage,outreach,outreach-store,report,report-admin,cost,watch,guides-joiner,resend,resend-store,resend-outreach,announcement,announcement-live}.ts` and 7 more |
 
-### 19. Platform and database (14)
+### 19. Platform and database (15)
 
 | Module | Loads when a session touches |
 | --- | --- |
@@ -333,6 +333,7 @@ fold splits off is in its parent's group by itself.
 | `platform-page-files` — Platform — the page files: how small they travel, and one that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 6 more |
 | `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 4 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
+| `platform-lookalike-domains` — Platform — web addresses that look like satopharma.com | `src/lib/security/lookalike-*.ts` and 3 more |
 | `phoenix-record` — The Phoenix record — the look of a PDF report Phoenix issues | `src/lib/pdf/phoenix-record/**` and 2 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |

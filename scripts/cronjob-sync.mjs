@@ -541,6 +541,15 @@ const JOBS = {
     schedule: { hours: [9], minutes: [13], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 60,
   },
+  "lookalike-domains": {
+    title: "Phoenix — lookalike web addresses",
+    path: "/api/cron/lookalike-domains",
+    // 09:29 Cairo on Sunday (owner, 26 Dec 2026): about 180 short questions to a public name service, twelve at
+    // a time, some six seconds in all, and one notice to the Super Admin when an address is new. On wday 0
+    // (Sunday), matching the `29 9 * * 0` in JOB_SCHEDULES and docs/observability.md.
+    schedule: { hours: [9], minutes: [29], mdays: [-1], months: [-1], wdays: [0] },
+    requestTimeout: 300,
+  },
   "job-heartbeat-sweep": {
     title: "Phoenix — job heartbeat sweep",
     path: "/api/cron/job-heartbeat-sweep",
