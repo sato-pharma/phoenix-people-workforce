@@ -225,10 +225,10 @@ async function testTheImageRunsItAndAlwaysStarts(root: string) {
   assert.ok(command, "the image has one start command, as a list");
   const [shell, flag, line] = JSON.parse(command[1]) as string[];
   assert.deepEqual([shell, flag], ["sh", "-c"]);
-  const bound = /^timeout (\d+) node carry-release-files\.mjs; exec node server\.js$/.exec(line);
+  const bound = /^timeout (\d+) node carry-release-files\.mjs; exec node --import \.\/serve-compressed-page-files\.mjs server\.js$/.exec(line);
   assert.ok(
     bound,
-    "🔴 the start command must run the copy under `timeout`, then `; exec node server.js`. `&&` would let a failed copy stop the release; " +
+    "🔴 the start command must run the copy under `timeout`, then `; exec node --import ./serve-compressed-page-files.mjs server.js`. `&&` would let a failed copy stop the release; " +
       `without \`exec\` Railway's stop signal never reaches the server. It reads: ${line}`,
   );
   assert.ok(Number(bound[1]) * 1000 > CARRY_BUDGET_MS + 5_000, "the outer limit leaves the step time to finish by itself");
