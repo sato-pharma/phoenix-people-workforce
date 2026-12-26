@@ -114,6 +114,50 @@ function snowIsLight() {
   for (const [, property] of frames.slice(0, frames.indexOf("\n}\n")).matchAll(/([\w-]+):/g)) assert.ok(["opacity", "transform"].includes(property), `${property} would make the browser paint the page again`);
 }
 
+/** The text of the first `{ … }` block at or after `from`, whatever is nested in it. */
+function blockAt(sheet: string, from: number) {
+  const start = sheet.indexOf("{", from);
+  for (let at = start, depth = 0; at < sheet.length; at += 1) {
+    if (sheet[at] === "{") depth += 1;
+    if (sheet[at] === "}" && (depth -= 1) === 0) return { end: at + 1, text: sheet.slice(start + 1, at) };
+  }
+  return assert.fail("a block that never closes");
+}
+
+/**
+ * Every ticked box stayed orange (owner, 26 Dec 2026: "fix the orange checkboxes on Notification Settings"): the green
+ * was !important OUTSIDE the layers, and an !important inside one (app/globals.css, RULE 1e) always beats it.
+ */
+function ticksAreGreen() {
+  const bare = (path: string) => read(path).replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\("[^"]*"\)/g, (picture) => (/%23ea580c/i.test(picture) ? "ORANGE" : "PICTURE"));
+  const tick = /input[^{};]*\[type="(?:checkbox|radio)"\]/;
+
+  // What the season must answer: every orange the everyday sheet puts on a tick box, a radio or their hover.
+  const everyday = bare("app/globals.css");
+  const oranges: string[] = [];
+  for (const [, selector, body] of everyday.matchAll(/([^{};]*input[^{};]*\[type="(?:checkbox|radio)"\][^{};]*)\{([^{}]*)\}/g)) {
+    for (const [, property, value] of body.matchAll(/([\w-]+):\s*([^;]+);/g)) {
+      if (!/#ea580c|#f97316|ORANGE/i.test(value)) continue;
+      const state = /:(checked|indeterminate|hover)/.exec(selector)?.[1] ?? "always";
+      oranges.push(`${/\[type="checkbox"\], \[type="radio"\]/.test(selector) ? "both" : /"radio"/.test(selector) ? "radio" : "checkbox"} ${state} ${property}`);
+    }
+  }
+  assert.deepEqual(oranges, [
+    "both hover border-color", "checkbox checked border-color", "checkbox checked background-color",
+    "checkbox indeterminate border-color", "checkbox indeterminate background-color",
+    "radio checked border-color", "radio checked background-image",
+  ], "a new orange on a tick box needs its green in season-christmas.css, inside the same layer");
+
+  const sheet = bare("src/styles/season-christmas.css");
+  const layer = blockAt(sheet, sheet.indexOf("@layer components"));
+  assert.ok(sheet.includes("@layer components"), "the green ticks are in the layer the orange ones are drawn in");
+  assert.doesNotMatch(sheet.replace(layer.text, ""), tick, "a tick box coloured outside that layer loses, however !important");
+  assert.match(layer.text, /input:is\(\[type="checkbox"\], \[type="radio"\]\):is\(:checked, :hover:not\(:disabled\)\) \{\s*border-color: var\(--xm-fir\) !important;/);
+  assert.match(layer.text, /input\[type="checkbox"\]:is\(:checked, :indeterminate\) \{\s*border-color: var\(--xm-fir\) !important;\s*background-color: var\(--xm-fir\) !important;/);
+  assert.match(layer.text, /input\[type="radio"\]:checked \{\s*background-image: PICTURE;/, "and a radio's dot is no longer the orange one");
+  assert.match(read("src/styles/season-christmas.css"), /--xm-fir: #17573d;[\s\S]*fill='%2317573d'/, "it is the buttons' own green");
+}
+
 export function runSeasonChristmasTests() {
   endsByItself();
   outsidersSeePhoenixPlain();
@@ -121,5 +165,6 @@ export function runSeasonChristmasTests() {
   wholeColoursOnly();
   picturesAreThere();
   staysReadable();
+  ticksAreGreen();
   snowIsLight();
 }
