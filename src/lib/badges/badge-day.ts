@@ -9,3 +9,9 @@ export function badgeDayLabel(date: string): string | null {
   if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date) return null;
   return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
 }
+
+/** "Field coaching, 12 Dec 2026" as its two facts, so a screen can set the name and the day apart. */
+export function splitBadgeTitle(title: string): { day: string | null; name: string } {
+  const found = /^(.+), (\d{1,2} [A-Z][a-z]{2} \d{4})$/.exec(title);
+  return found ? { day: found[2], name: found[1] } : { day: null, name: title };
+}

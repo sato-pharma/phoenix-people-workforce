@@ -6,7 +6,8 @@ import { todayInCairo } from "@/lib/date-only";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { BADGE_ACHIEVEMENTS, badgeUrls, isBadgeAchievementId, ISSUER_NAME, type BadgeAchievementId } from "./open-badges";
+import { splitBadgeTitle } from "./badge-day";
+import { BADGE_ACHIEVEMENTS, badgeSignature, badgeUrls, isBadgeAchievementId, ISSUER_NAME, type BadgeAchievementId } from "./open-badges";
 
 export type MyBadge = {
   /** What the badge says it is, e.g. "Pharmacovigilance training completed". */
@@ -15,14 +16,15 @@ export type MyBadge = {
   linkedInHref: string;
   /** The badge's public check page. */
   pageHref: string;
-  /** The training or the coaching, with its day. */
+  /** The day of the training or the coaching, "23 Sep 2026"; null when the badge names none. */
+  day: string | null;
+  /** The badge's signature, which its small seal is drawn from. Public: the badge's own page serves it to anyone. */
+  seal: string;
+  /** The training's or the coaching's own name, without its day. */
   title: string;
 };
 
-type BadgeRow = { achievement: string; id: string; issued_at: string; title: string };
-
-/** "Cardiology product training, 14 Dec 2026" without its day: LinkedIn has a date field of its own. */
-const withoutDay = (title: string) => title.replace(/, \d{1,2} [A-Z][a-z]{2} \d{4}$/, "");
+type BadgeRow = { achievement: string; id: string; issued_at: string; jwt: string; title: string };
 
 /**
  * LinkedIn's "Add to profile" address. It carries only what the badge's public page already shows, never an
@@ -32,8 +34,8 @@ export function linkedInAddHref(badge: { achievement: BadgeAchievementId; id: st
   const [year, month] = todayInCairo(new Date(badge.issuedAt)).split("-").map(Number);
   const query = new URLSearchParams({
     startTask: "CERTIFICATION_NAME",
-    // "Training passed" says nothing on a profile; the training's own name does.
-    name: badge.achievement === "training-passed" ? withoutDay(badge.title) : BADGE_ACHIEVEMENTS[badge.achievement].name,
+    // "Training passed" says nothing on a profile; the training's own name does. Its day has a field of its own there.
+    name: badge.achievement === "training-passed" ? splitBadgeTitle(badge.title).name : BADGE_ACHIEVEMENTS[badge.achievement].name,
     organizationName: ISSUER_NAME,
     issueYear: String(year),
     issueMonth: String(month),
@@ -49,7 +51,7 @@ export async function loadMyBadges(hrId: string | null | undefined): Promise<MyB
   if (!id) return [];
   const { data, error } = await getSupabaseAdmin()
     .from("employee_open_badges")
-    .select("id, achievement, title, issued_at")
+    .select("id, achievement, title, issued_at, jwt")
     .eq("hr_id", id)
     .is("revoked_at", null)
     .order("issued_at", { ascending: false })
@@ -58,12 +60,15 @@ export async function loadMyBadges(hrId: string | null | undefined): Promise<MyB
   return ((data ?? []) as BadgeRow[]).flatMap((row) => {
     const { achievement } = row;
     if (!isBadgeAchievementId(achievement)) return [];
+    const { day, name: title } = splitBadgeTitle(row.title);
     return [
       {
+        day,
         linkedInHref: linkedInAddHref({ achievement, id: row.id, issuedAt: row.issued_at, title: row.title }),
         name: BADGE_ACHIEVEMENTS[achievement].name,
         pageHref: `/badges/${row.id}`,
-        title: row.title,
+        seal: badgeSignature(row.jwt),
+        title,
       },
     ];
   });

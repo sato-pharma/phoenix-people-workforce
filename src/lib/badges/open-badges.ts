@@ -160,6 +160,9 @@ export function signCredential(credential: OpenBadgeCredential, key: BadgeKey): 
   return `${signingInput}.${signature}`;
 }
 
+/** The signature a badge ends with: the last of a JWT's three parts. */
+export const badgeSignature = (jwt: string): string => jwt.slice(jwt.lastIndexOf(".") + 1);
+
 export type VerifiedBadge = { ok: true; credential: OpenBadgeCredential } | { ok: false; reason: string };
 
 /**
