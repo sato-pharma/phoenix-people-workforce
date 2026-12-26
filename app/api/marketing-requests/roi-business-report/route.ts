@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { clientSafeErrorMessage, errorMessageOf, isStatementTimeoutError, STATEMENT_TIMEOUT_API_ERROR, toApiError } from "@/lib/http/api-errors";
+import { getMarketingSalesLift } from "@/lib/marketing-requests/roi-lift-service";
 import { getMarketingRoiBusinessOptions, getMarketingRoiBusinessRows, getMarketingRoiCohorts } from "@/lib/marketing-requests/roi-business-report-service";
 
 export const runtime = "nodejs";
@@ -59,6 +60,10 @@ export async function GET(request: Request) {
 
     if (groupBy === "cohorts") {
       return NextResponse.json(await getMarketingRoiCohorts(access));
+    }
+
+    if (groupBy === "lift") {
+      return NextResponse.json(await getMarketingSalesLift(access));
     }
 
     if (groupBy !== "requester" && groupBy !== "customer") {
