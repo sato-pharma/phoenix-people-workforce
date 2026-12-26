@@ -332,7 +332,7 @@ function checkBackgroundRuns() {
   assert.ok(panelsHold > -1 && panelsHold < shell.indexOf('id="vr-panel-ready"'), "🔴 every row's own buttons wait too: the panels sit in a second hold, the Ready lane first");
   assert.ok(shell.indexOf('id="vr-panel-ready"') < shell.indexOf('id="vr-panel-needs"'), "then what is his call");
   assert.ok(shell.lastIndexOf("</fieldset>") > shell.indexOf('id="vr-panel-history"'), "down to the last panel, History");
-  assert.equal((shell.match(/role="tabpanel"/g) ?? []).length, 11, "🔴 eleven panels, and every one of them is in the frame, so none is drawn outside the hold");
+  assert.equal((shell.match(/role="tabpanel"/g) ?? []).length, 12, "🔴 twelve panels, and every one of them is in the frame, so none is drawn outside the hold");
   assert.ok(shell.includes("The tabs, the filters and every other decision wait until it is done."), "and the status line says so");
   for (const control of ["disabled={bulkRunning}\n              onClick={() => setChip(key)}", "<CrmButton disabled={bulkRunning} onClick={() => setOnlyBuilding(null)}", "checked={showRejectedBuildings} disabled={bulkRunning}"]) {
     assert.ok(board.includes(control), `every switch that redraws a list waits too: ${control.split("\n")[0]}`);

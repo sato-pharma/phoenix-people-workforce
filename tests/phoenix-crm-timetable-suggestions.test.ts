@@ -73,13 +73,19 @@ function theRule(): void {
 // ── 2. The hours ────────────────────────────────────────────────────────────────────────────────────
 
 function theHours(): void {
-  const read = hoursFromReading({ half_of_day_written: true, sittings: [{ day: "sat", start: "18:00", end: "20:00" }, { day: "sat", start: "18:00", end: null }, { day: "mon", start: null, end: null }] });
+  const read = hoursFromReading({ half_of_day_written: true, days: [{ day: "sat", sittings: [{ start: "18:00", end: "20:00" }, { start: "18:00", end: null }] }, { day: "mon", sittings: [{ start: null, end: null }] }, { day: "tue", sittings: [] }] });
   assert.deepEqual(read.timings.map((timing) => [timing.weekday, timing.startMinute, timing.endMinute]), [[6, 18 * 60, 20 * 60]], "the same sitting read twice is one");
   assert.deepEqual(read.daysWithoutHour, [1], "a day with no hour is given none");
   assert.match(read.note ?? "", /Monday with no hour/);
 
-  assert.match(hoursFromReading({ half_of_day_written: false, sittings: [{ day: "sun", start: "19:00", end: null }] }).note ?? "", /morning or evening/);
-  assert.deepEqual(hoursFromReading({ half_of_day_written: true, sittings: [{ day: "sun", start: "20:00", end: "18:00" }] }).timings, [], "an end before its start drops the hours whole");
+  assert.match(hoursFromReading({ half_of_day_written: false, days: [{ day: "sun", sittings: [{ start: "19:00", end: null }] }] }).note ?? "", /morning or evening/);
+  assert.deepEqual(hoursFromReading({ half_of_day_written: true, days: [{ day: "sun", sittings: [{ start: "20:00", end: "18:00" }] }] }).timings, [], "an end before its start drops the hours whole");
+  const twice = hoursFromReading({ half_of_day_written: true, days: [{ day: "sat", sittings: [{ start: "11:00", end: "13:00" }, { start: "22:00", end: null }] }] });
+  assert.deepEqual(twice.timings.map((timing) => timing.startMinute), [11 * 60, 22 * 60], "two sittings on one day are both kept");
+  // Two people of one name on one day (27 Dec 2026, a dermatologist at 6 and a surgeon at 6.30): neither hour is chosen for him.
+  const clash = hoursFromReading({ half_of_day_written: true, days: [{ day: "sat", sittings: [{ start: "18:00", end: null }, { start: "18:30", end: null }] }] });
+  assert.deepEqual(clash.timings, []);
+  assert.match(clash.note ?? "", /do not fit together/);
   assert.equal(hoursFromReading(null).note, HOURS_NOT_READ);
   assert.equal(storedSuggestionHours({ timings: "x" }), null, "a row this code cannot use is read again");
 }
