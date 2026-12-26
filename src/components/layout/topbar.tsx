@@ -25,6 +25,9 @@ import { usesAdminChrome } from "@/lib/navigation/active-path";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
 import { personalWorkspaceEntryHref } from "@/lib/workspace/personal-workspace-nav";
 
+const christmasDoorClassName =
+  "hidden h-9 w-9 shrink-0 items-center justify-center rounded text-[#D4DDE8] hover:bg-[#1a1a1a] hover:text-[#F8B56B] sm:inline-flex";
+
 export function Topbar({
   navigationMode = "admin",
   permissionLookup = {},
@@ -162,15 +165,10 @@ export function Topbar({
           >
             <Search className="h-5 w-5" />
           </button>
+          {/* Until 10 January: the person's own Christmas card. A phone has it in the account menu below. */}
+          {isAdminMode ? <ChristmasCardDoor className={christmasDoorClassName} iconOnly /> : null}
           {/* Admin chrome only, which is where the owner asked for it. The panel it opens is a
               portal, not a dropdown — see calculator-widget.tsx for why that matters here. */}
-          {/* Until 10 January: the person's own Christmas card. A phone has it in the account menu below. */}
-          {isAdminMode ? (
-            <ChristmasCardDoor
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded text-[#D4DDE8] hover:bg-[#1a1a1a] hover:text-[#F8B56B] sm:inline-flex"
-              iconOnly
-            />
-          ) : null}
           {isAdminMode ? <CalculatorWidget isAdminMode={isAdminMode} /> : null}
           {/* Beside the calculator, and the same kind of floating panel; this one can be pinned
               open, which is kept in desk-tool.tsx. */}
