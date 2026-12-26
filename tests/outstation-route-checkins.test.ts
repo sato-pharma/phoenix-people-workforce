@@ -164,7 +164,7 @@ export function runOutstationRouteCheckinsTests() {
   assert.ok(!tripFile.includes("map-first") && !deskDays.includes("map-first"), "and offers no second order: a day reads top to bottom, once");
   assert.ok(
     deskDays.indexOf("<DayReading day={day} pins={map.pins} />") > 0 &&
-      deskDays.indexOf("<DayReading day={day} pins={map.pins} />") < deskDays.indexOf("<DeskDayMapBox map={map} routeLine={routeLine} />"),
+      deskDays.indexOf("<DayReading day={day} pins={map.pins} />") < deskDays.indexOf("<DeskDayMapBox credit={credit} map={map} road={road} routeLine={routeLine} />"),
     "HEADLINE: on the desk a day is its facts first, then its map",
   );
   assert.doesNotMatch(tripFile + deskDays, /localStorage/, "screen state only — nothing new is stored in the browser");

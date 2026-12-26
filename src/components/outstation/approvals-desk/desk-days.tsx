@@ -8,12 +8,14 @@ import type { AttachmentsData } from "@/components/outstation/trip-attachments";
 import { CrmNote, CrmPill } from "@/components/phoenix-crm/ui";
 import { formatDateValue, formatNumberValue, formatPhoenixTime } from "@/lib/i18n/format";
 import { type DeskDayMap, deskDayMaps } from "@/lib/outstation/approvals/day-map";
+import type { TripDayRoad } from "@/lib/outstation/approvals/day-roads";
 import type { CrmDayReading, CrmTripReading, CrmWhereabouts } from "@/lib/outstation/crm-trip-evidence";
 import { tripSpan } from "@/lib/outstation/trip-span";
 import { cn } from "@/lib/utils";
 
 import { DeskDayMapBox } from "./desk-day-map";
 import { visitLocationNote } from "./desk-parts";
+import { useDayRoads } from "./use-day-roads";
 
 /**
  * The trip, day by day — Phoenix CRM's reading of each day and that day's own map.
@@ -21,7 +23,8 @@ import { visitLocationNote } from "./desk-parts";
  * For each trip day: what the week plan said, where the visits really were, the activities logged,
  * the Day Start, the night after, a planned ride-along, a visit partner who also claimed a car —
  * then the day on a map. The reading is built in `src/lib/outstation/crm-trip-evidence.ts` and
- * arrives with the trip (one request, desk-reviewer.tsx); nothing is fetched here.
+ * arrives with the trip (one request, desk-reviewer.tsx). Only the road drawn through each day's
+ * points is asked for here, after the trip is on screen (use-day-roads.ts): it is a drawing.
  *
  * A visit's time is when it was SAVED, never an arrival time; distances are straight lines, so a
  * kilometre gap is "needs a look", never "wrong". A day Phoenix CRM could not be read for still
@@ -49,15 +52,18 @@ const NO_DAYS: CrmDayReading[] = [];
 export function DeskDays({
   attachments,
   reading,
+  requestId,
   tripEnd,
   tripStart,
 }: {
   attachments: AttachmentsData | null;
   /** Null when Phoenix CRM held nothing to read for the trip, or could not be read. */
   reading: CrmTripReading | null;
+  requestId: number;
   tripEnd: string;
   tripStart: string;
 }) {
+  const { reading: readingRoads, roads } = useDayRoads(requestId);
   const span = tripSpan(tripStart, tripEnd);
   const dayKeyText = (span.dayKeys.length > 0 ? span.dayKeys : [tripStart.slice(0, 10)]).join(",");
   const days = reading?.days ?? NO_DAYS;
@@ -78,9 +84,24 @@ export function DeskDays({
   return (
     <div className="min-w-0 space-y-3" data-desk-days>
       {reading ? <TripFacts reading={reading} /> : null}
+      {/* The PDF of this page waits for every aria-busy mark to go (case-pdf-plan.ts). */}
+      {readingRoads ? (
+        <span aria-busy="true" className="sr-only">
+          Reading the roads
+        </span>
+      ) : null}
       <ol className="min-w-0 space-y-2">
         {maps.map((map, index) => (
-          <DayBlock day={days.find((day) => day.date === map.date) ?? null} dayCount={maps.length} index={index} key={map.date} map={map} routeLine={routeLine} />
+          <DayBlock
+            credit={roads?.credit ?? null}
+            day={days.find((day) => day.date === map.date) ?? null}
+            dayCount={maps.length}
+            index={index}
+            key={map.date}
+            map={map}
+            road={roads?.days.find((day) => day.date === map.date) ?? null}
+            routeLine={routeLine}
+          />
         ))}
       </ol>
     </div>
@@ -124,7 +145,23 @@ function TripFacts({ reading }: { reading: CrmTripReading }) {
   );
 }
 
-function DayBlock({ day, dayCount, index, map, routeLine }: { day: CrmDayReading | null; dayCount: number; index: number; map: DeskDayMap; routeLine: TripRouteLine | null }) {
+function DayBlock({
+  credit,
+  day,
+  dayCount,
+  index,
+  map,
+  road,
+  routeLine,
+}: {
+  credit: string | null;
+  day: CrmDayReading | null;
+  dayCount: number;
+  index: number;
+  map: DeskDayMap;
+  road: TripDayRoad | null;
+  routeLine: TripRouteLine | null;
+}) {
   const where = day ? WHEREABOUTS[day.whereabouts] : null;
   const tone: Tone = !day || day.beforePhoenix ? "neutral" : day.nothingInCrm ? "warn" : (where?.tone ?? "neutral");
   const headline = !day ? "Phoenix CRM was not read for this day" : day.beforePhoenix ? "Before Phoenix CRM" : day.nothingInCrm ? "Nothing in Phoenix CRM" : where?.label;
@@ -149,7 +186,7 @@ function DayBlock({ day, dayCount, index, map, routeLine }: { day: CrmDayReading
       ) : day ? (
         <DayReading day={day} pins={map.pins} />
       ) : null}
-      <DeskDayMapBox map={map} routeLine={routeLine} />
+      <DeskDayMapBox credit={credit} map={map} road={road} routeLine={routeLine} />
     </li>
   );
 }

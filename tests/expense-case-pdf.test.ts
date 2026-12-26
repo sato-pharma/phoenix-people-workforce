@@ -175,8 +175,8 @@ export function runExpenseCasePdfTests() {
   }
   assert.deepEqual(
     casePdfReads(TRIP),
-    ["/api/admin/outstation/approvals", "/api/admin/outstation/approvals/341", "/api/outstation/visit-workload"],
-    "an open case makes three reads (measured on three cases, 23 Nov 2026), and the list holds no fourth",
+    ["/api/admin/outstation/approvals", "/api/admin/outstation/approvals/341", "/api/admin/outstation/approvals/341/roads", "/api/outstation/visit-workload"],
+    "an open case makes three reads (measured on three cases, 23 Nov 2026) and the roads of its day maps (26 Dec 2026), and the list holds no fifth",
   );
   assert.equal(allowed("HEAD", `${ORIGIN}/api/admin/outstation/approvals/341`), true, "HEAD is a read");
   assert.equal(allowed("POST", MAP_CALL), true, "the map's own viewport call reaches Google");

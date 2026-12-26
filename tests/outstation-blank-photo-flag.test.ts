@@ -181,6 +181,13 @@ export function runOutstationBlankPhotoFlagTests() {
     "ZoomablePhoto must forward onLoad to the real <img>, or the card measures nothing and the "
       + "flag silently never appears",
   );
+  // A signed photo comes from another site. Without this the browser refuses to read its pixels, the
+  // measurement answers "unknown", and no real photo is ever marked (26 Dec 2026).
+  assert.match(
+    zoomable,
+    /crossOrigin=\{onLoad \? "anonymous" : undefined\}/,
+    "HEADLINE: a photo that is measured is asked for in the way the browser lets the page read",
+  );
 
   // ── 🔴 The PDF prints the SAME note, measured by the SAME function ───────────────────────────
   //
