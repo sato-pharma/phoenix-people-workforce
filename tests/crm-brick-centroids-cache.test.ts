@@ -135,7 +135,7 @@ export function runCrmBrickCentroidsCacheTests() {
     );
     assert.match(
       publicRegion,
-      /try\s*\{[\s\S]*return await loadBrickCentroidsShared\(\);[\s\S]*\}\s*catch\s*\{[\s\S]*return \[\];/,
+      /try\s*\{[\s\S]*return await withBorders\(await loadBrickCentroidsShared\(\)\);[\s\S]*\}\s*catch\s*\{[\s\S]*return \[\];/,
       "the public loadBrickCentroids must wrap the (shared) cached call in try/catch and degrade to [] — best-effort overlay, retried next request, never a cached empty",
     );
   }
