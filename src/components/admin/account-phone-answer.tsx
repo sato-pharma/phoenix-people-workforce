@@ -20,16 +20,17 @@ const ANSWERS = [
   { status: "not_own", label: "Not their phone" },
 ] as const;
 
-export function AccountPhoneAnswer({ phoneId, status }: { phoneId: string; status: PhoneStatus }) {
+/** `asked`: this phone waits to open Phoenix CRM. `exempt`: the person opens it without a fingerprint, by his word. */
+export function AccountPhoneAnswer({ asked, exempt, phoneId, status }: { asked: boolean; exempt: boolean; phoneId: string; status: PhoneStatus }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  async function answer(next: (typeof ANSWERS)[number]["status"]) {
+  async function save(send: () => Promise<unknown>) {
     setBusy(true);
     setProblem(null);
     try {
-      await crmPost("/api/admin/phoenix-crm/account-phones", { phoneId, status: next }, "decided");
+      await send();
       router.refresh();
     } catch (error) {
       setProblem(saveFailureMessage(error, "Could not save your answer."));
@@ -38,14 +39,22 @@ export function AccountPhoneAnswer({ phoneId, status }: { phoneId: string; statu
     }
   }
 
+  const answer = (next: (typeof ANSWERS)[number]["status"]) => save(() => crmPost("/api/admin/phoenix-crm/account-phones", { phoneId, status: next }, "decided"));
+  const letIn = (next: boolean) => save(() => crmPost("/api/admin/phoenix-crm/lock-exemption", { exempt: next, phoneId }, "saved"));
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {ANSWERS.filter((entry) => entry.status !== status).map((entry) => (
+        {ANSWERS.filter((entry) => asked || entry.status !== status).map((entry) => (
           <button className={phxButtonGhostClassName} disabled={busy} key={entry.status} onClick={() => void answer(entry.status)} type="button">
             {entry.label}
           </button>
         ))}
+        {asked || exempt ? (
+          <button className={phxButtonGhostClassName} disabled={busy} onClick={() => void letIn(!exempt)} type="button">
+            {exempt ? "Ask for their fingerprint again" : "Let them in without it"}
+          </button>
+        ) : null}
       </div>
       {problem ? <span className={phxFieldMessageClassName}>{problem}</span> : null}
     </div>

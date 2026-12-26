@@ -57655,7 +57655,7 @@ CREATE TABLE public.app_auth_webauthn_challenges (
     login_id text,
     expires_at timestamp with time zone NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT app_auth_webauthn_challenges_purpose_check CHECK ((purpose = ANY (ARRAY['registration'::text, 'authentication'::text])))
+    CONSTRAINT app_auth_webauthn_challenges_purpose_check CHECK ((purpose = ANY (ARRAY['registration'::text, 'authentication'::text, 'crm_lock_setup'::text, 'crm_lock_open'::text])))
 );
 
 ALTER TABLE public.app_auth_webauthn_challenges OWNER TO postgres;
@@ -74575,9 +74575,10 @@ CREATE TABLE public.phoenix_crm_account_phones (
     told_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    lock_asked_at timestamp with time zone,
     CONSTRAINT phoenix_crm_account_phones_decided_check CHECK (((status <> 'not_own'::text) OR (decided_by_hr_id IS NOT NULL))),
     CONSTRAINT phoenix_crm_account_phones_hr_id_check CHECK (((hr_id = upper(hr_id)) AND (hr_id <> ''::text))),
-    CONSTRAINT phoenix_crm_account_phones_source_check CHECK ((source = ANY (ARRAY['history'::text, 'first_phone'::text, 'visit'::text, 'administrator'::text]))),
+    CONSTRAINT phoenix_crm_account_phones_source_check CHECK ((source = ANY (ARRAY['history'::text, 'first_phone'::text, 'visit'::text, 'administrator'::text, 'lock'::text]))),
     CONSTRAINT phoenix_crm_account_phones_status_check CHECK ((status = ANY (ARRAY['own'::text, 'not_own'::text, 'waiting'::text])))
 );
 
@@ -74588,6 +74589,12 @@ ALTER TABLE public.phoenix_crm_account_phones OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.phoenix_crm_account_phones IS 'The phones each account saves its visits from (owner, 26 December 2026). It names a browser install, never a person. The Super Admin alone reads and decides it; the person never learns it exists.';
+
+--
+-- Name: COLUMN phoenix_crm_account_phones.lock_asked_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_account_phones.lock_asked_at IS 'When this phone last asked to open Phoenix CRM for this person. It waits for the administrator until decided_at is later.';
 
 --
 -- Name: phoenix_crm_admin_deletions; Type: TABLE; Schema: public; Owner: postgres
@@ -75591,6 +75598,38 @@ ALTER TABLE public.phoenix_crm_location_patterns OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.phoenix_crm_location_patterns IS 'What several saves of one person say together about where the phone was (owner, 26 December 2026). HR alone reads it, on Suspicious. Evidence for a person to read: it refuses nothing and nobody else is told.';
+
+--
+-- Name: phoenix_crm_lock_keys; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_lock_keys (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    login_id text NOT NULL,
+    hr_id text NOT NULL,
+    credential_id text NOT NULL,
+    public_key text NOT NULL,
+    sign_count bigint DEFAULT 0 NOT NULL,
+    device_bound boolean NOT NULL,
+    install_id text NOT NULL,
+    user_agent text,
+    phone_model text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_used_at timestamp with time zone,
+    times_used integer DEFAULT 0 NOT NULL,
+    revoked_at timestamp with time zone,
+    revoked_reason text,
+    CONSTRAINT phoenix_crm_lock_keys_hr_id_check CHECK (((hr_id = upper(hr_id)) AND (hr_id <> ''::text))),
+    CONSTRAINT phoenix_crm_lock_keys_sign_count_check CHECK ((sign_count >= 0))
+);
+
+ALTER TABLE public.phoenix_crm_lock_keys OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_lock_keys; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_lock_keys IS 'The one fingerprint or face key that opens Phoenix CRM for each rep (owner, 26 December 2026). Holds no fingerprint and no face: the phone keeps the private half. An old key is revoked, never deleted.';
 
 --
 -- Name: phoenix_crm_manager_customers; Type: TABLE; Schema: public; Owner: postgres
@@ -77081,10 +77120,14 @@ CREATE TABLE public.phoenix_crm_settings (
     offplan_weekly_cap integer DEFAULT 8 NOT NULL,
     visit_resend_enabled boolean DEFAULT true NOT NULL,
     camera_daily_cap integer DEFAULT 3 NOT NULL,
+    lock_mode text DEFAULT 'off'::text NOT NULL,
+    lock_named_hr_ids text[] DEFAULT '{}'::text[] NOT NULL,
+    lock_exempt_hr_ids text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT phoenix_crm_settings_am_cap CHECK (((am_daily_cap >= 1) AND (am_daily_cap <= 60))),
     CONSTRAINT phoenix_crm_settings_camera_cap CHECK (((camera_daily_cap >= 1) AND (camera_daily_cap <= 20))),
     CONSTRAINT phoenix_crm_settings_far_apart CHECK (((far_apart_km > (0)::numeric) AND (far_apart_km <= (500)::numeric))),
     CONSTRAINT phoenix_crm_settings_grade_targets_shape CHECK (((jsonb_typeof(grade_targets) = 'object'::text) AND (jsonb_typeof((grade_targets -> 'PM'::text)) = 'object'::text) AND (jsonb_typeof((grade_targets -> 'AM'::text)) = 'object'::text))),
+    CONSTRAINT phoenix_crm_settings_lock_mode_check CHECK ((lock_mode = ANY (ARRAY['off'::text, 'named'::text, 'everyone'::text]))),
     CONSTRAINT phoenix_crm_settings_offplan_daily_cap_check CHECK (((offplan_daily_cap >= 1) AND (offplan_daily_cap <= 20))),
     CONSTRAINT phoenix_crm_settings_offplan_weekly_cap_check CHECK (((offplan_weekly_cap >= 1) AND (offplan_weekly_cap <= 100))),
     CONSTRAINT phoenix_crm_settings_pm_cap CHECK (((pm_daily_cap >= 1) AND (pm_daily_cap <= 60))),
@@ -77119,6 +77162,18 @@ COMMENT ON COLUMN public.phoenix_crm_settings.offplan_weekly_cap IS 'The most DO
 --
 
 COMMENT ON COLUMN public.phoenix_crm_settings.visit_resend_enabled IS 'The visit retry''s off switch. Off, a press behaves as it did before the queue existed and nothing held is sent by itself.';
+
+--
+-- Name: COLUMN phoenix_crm_settings.lock_mode; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_settings.lock_mode IS 'Whether Phoenix CRM opens with a fingerprint or a face: off, named (only lock_named_hr_ids) or everyone who holds a territory.';
+
+--
+-- Name: COLUMN phoenix_crm_settings.lock_exempt_hr_ids; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_settings.lock_exempt_hr_ids IS 'Who opens Phoenix CRM without a fingerprint, each let in by the administrator by name.';
 
 --
 -- Name: phoenix_crm_shared_place_timetable_marks; Type: TABLE; Schema: public; Owner: postgres
@@ -89017,6 +89072,20 @@ ALTER TABLE ONLY public.phoenix_crm_location_patterns
     ADD CONSTRAINT phoenix_crm_location_patterns_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_lock_keys phoenix_crm_lock_keys_credential_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_lock_keys
+    ADD CONSTRAINT phoenix_crm_lock_keys_credential_id_key UNIQUE (credential_id);
+
+--
+-- Name: phoenix_crm_lock_keys phoenix_crm_lock_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_lock_keys
+    ADD CONSTRAINT phoenix_crm_lock_keys_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_manager_customers phoenix_crm_manager_customers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -97544,6 +97613,12 @@ CREATE INDEX phoenix_crm_location_integrity_rep_idx ON public.phoenix_crm_locati
 --
 
 CREATE INDEX phoenix_crm_location_integrity_strong_idx ON public.phoenix_crm_location_integrity USING btree (strong, captured_at DESC);
+
+--
+-- Name: phoenix_crm_lock_keys_one_live_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_lock_keys_one_live_idx ON public.phoenix_crm_lock_keys USING btree (hr_id) WHERE (revoked_at IS NULL);
 
 --
 -- Name: phoenix_crm_manager_customers_fold_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -110562,6 +110637,18 @@ ALTER TABLE public.phoenix_crm_location_patterns ENABLE ROW LEVEL SECURITY;
 CREATE POLICY phoenix_crm_location_patterns_service_role ON public.phoenix_crm_location_patterns TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: phoenix_crm_lock_keys; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_lock_keys ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_lock_keys phoenix_crm_lock_keys_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_lock_keys_service_role ON public.phoenix_crm_lock_keys TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_manager_customers; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -123026,6 +123113,12 @@ GRANT ALL ON TABLE public.phoenix_crm_location_integrity TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_location_patterns TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_lock_keys; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_lock_keys TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_manager_customers; Type: ACL; Schema: public; Owner: postgres

@@ -2,11 +2,13 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
+import { CrmLockedPage, CrmLockWatch } from "@/components/phoenix-crm/crm-lock-watch";
 import { PhoenixCrmModuleChooser } from "@/components/phoenix-crm/module-chooser";
 import { CrmEmpty, CrmNote, CrmPanel } from "@/components/phoenix-crm/ui";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
+import { crmLockForPage } from "@/lib/phoenix-crm/server/crm-lock";
 import { loadPhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/server/unread-notices";
 import type { PhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/notice-badge-rules";
 import { isPhoenixCrmModuleKey, phoenixCrmModulePath } from "@/lib/phoenix-crm/modules";
@@ -75,6 +77,18 @@ export default async function PhoenixCrmPortalPage({
     redirect(`${phoenixCrmModulePath(PHOENIX_CRM_PORTAL_PATH, tab)}${add ? `?add=${add}` : ""}`);
   }
 
+  // A rep opens Phoenix CRM with the phone's own fingerprint or face (owner, 26 Dec 2026). Null for everybody else.
+  const lock = await crmLockForPage(access);
+  if (lock && lock.openUntil === null) {
+    return (
+      <EmployeePortalPageShell badge="CRM" title="Phoenix CRM">
+        <CrmPanel>
+          <CrmLockedPage />
+        </CrmPanel>
+      </EmployeePortalPageShell>
+    );
+  }
+
   // The unread notices ride beside the page load: they only decorate the cards, and a failed read is a
   // card without a pulse (null), never a broken chooser.
   // 🔴 THE UNREAD NOTICES NO LONGER HOLD THE PAGE (2026-10-31, "fix the slowest five pages"). They only decorate it, and
@@ -87,6 +101,7 @@ export default async function PhoenixCrmPortalPage({
   if (load.kind === "ready") {
     return (
       <EmployeePortalPageShell badge="CRM" description={phoenixCrmPageDescription(load.overview)} title="Phoenix CRM">
+        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
         <CrmPanel title="Phoenix CRM">
           {/* The modules are usable while the approval counts, Telegram status and unread markers load. */}
           <Suspense fallback={<PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={load.overview} unread={null} />}>

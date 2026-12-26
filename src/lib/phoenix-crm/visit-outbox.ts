@@ -11,6 +11,7 @@
  */
 
 import { isOwnedByViewer, ownerScopedStorageKey, VISIT_OUTBOX_KEY_BASE } from "@/lib/browser-storage/owner-scoped";
+import { CRM_LOCKED_CODE } from "@/lib/phoenix-crm/lock-rules";
 import {
   answerToRefusal,
   heldWithNoReading,
@@ -143,9 +144,9 @@ function failureOf(error: unknown): SendFailure {
   };
 }
 
-/** Is the signal, or the sign-in, what stopped it? Then nothing is decided: it simply waits for the next pass. */
+/** Is the signal, the sign-in or the fingerprint what stopped it? Then nothing is decided: it simply waits for the next pass. */
 function isStopper(code: string | null): boolean {
-  return code === "offline" || code === "signed_out";
+  return code === "offline" || code === "signed_out" || code === CRM_LOCKED_CODE;
 }
 
 /**

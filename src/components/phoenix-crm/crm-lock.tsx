@@ -1,0 +1,119 @@
+"use client";
+
+/**
+ * The lock itself: one button that opens Phoenix CRM with the phone's own fingerprint or face (owner, 26 Dec 2026; the
+ * rules are in src/lib/phoenix-crm/lock-rules.ts). It stands in place of the page, or over it (crm-lock-watch.tsx).
+ *
+ * 🔴 IT SPEAKS ABOUT THE PHONE, NEVER ABOUT A CHECK: what to press, and who answers when this phone is not the one.
+ */
+
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import { Fingerprint } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { crmPost, messageOf } from "@/components/phoenix-crm/api";
+import { CrmButton } from "@/components/phoenix-crm/crm-button";
+import { deviceInstallId } from "@/lib/phoenix-crm/device-install";
+import type { CrmLockAnswer } from "@/lib/phoenix-crm/server/crm-lock";
+
+const LOCK_PATH = "/api/phoenix-crm/lock";
+type Stage = "ready" | "waiting_for_hr" | "no_number" | "refused";
+
+const ask = (action: "start" | "finish" | "ask", more: Record<string, unknown> = {}) => crmPost<CrmLockAnswer>(LOCK_PATH, { action, installId: deviceInstallId(), ...more }, "lock");
+
+/** The sensor was dismissed, timed out, or this phone does not hold the key. The browser tells the three apart for nobody. */
+const NOT_READ = "It did not open. Press the button and try once more.";
+const sensorSaidNo = (error: unknown): boolean => ["NotAllowedError", "AbortError", "InvalidStateError", "SecurityError", "UnknownError", "NotSupportedError"].includes((error as { name?: string } | null)?.name ?? "");
+
+const WORDS: Record<Stage, { title: string; text: string }> = {
+  ready: {
+    title: "Open Phoenix CRM",
+    text: "Use the fingerprint or the face this phone already knows. Phoenix CRM asks for it every 3 hours. The first time, your phone asks to save it for Phoenix CRM.",
+  },
+  waiting_for_hr: {
+    title: "HR has to approve this phone",
+    text: "Phoenix CRM opens on one phone for each person, and it is not this one yet. HR has your request. When HR approves it, press the button again.",
+  },
+  no_number: {
+    title: "Open Phoenix in an ordinary window",
+    text: "This window keeps nothing, so Phoenix cannot know your phone. Close the private window, open Phoenix as usual and try again.",
+  },
+  refused: {
+    title: "This phone is not approved",
+    text: "Phoenix CRM does not open for you on this phone. Use your own phone, or ask HR.",
+  },
+};
+
+export function CrmLock({ onOpened }: { onOpened: (openedAt: number) => void }) {
+  const [stage, setStage] = useState<Stage>("ready");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [failedOnce, setFailedOnce] = useState(false);
+  const [sensor, setSensor] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const answered = window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.() ?? Promise.resolve(false);
+    void answered.catch(() => false).then((available) => {
+      if (!cancelled) setSensor(Boolean(available));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function settle(answer: CrmLockAnswer) {
+    if (answer.step === "refused") setStage("refused");
+    else if (answer.step === "approval") setStage(answer.asked ? "waiting_for_hr" : "no_number");
+  }
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await work();
+    } catch (error) {
+      setFailedOnce(true);
+      setProblem(sensorSaidNo(error) ? NOT_READ : messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const open = () =>
+    run(async () => {
+      const question = await ask("start");
+      if (question.step !== "setup" && question.step !== "open") return settle(question);
+      const response = question.step === "setup" ? await startRegistration({ optionsJSON: question.options }) : await startAuthentication({ optionsJSON: question.options });
+      const answer = await ask("finish", { response });
+      if (answer.step === "done") onOpened(answer.openedAt);
+    });
+  const askHr = () => run(async () => settle(await ask("ask")));
+
+  const { text, title } = WORDS[stage];
+  const noSensor = stage === "ready" && sensor === false;
+  return (
+    <div className="mx-auto grid max-w-md justify-items-center gap-4 px-4 py-10 text-center" data-crm-lock={stage}>
+      <Fingerprint aria-hidden className="h-14 w-14 text-orange-600" strokeWidth={1.4} />
+      <h2 className="text-balance text-xl font-black text-slate-950">{title}</h2>
+      <p className="text-balance text-sm font-medium leading-6 text-slate-600">
+        {noSensor ? "This browser cannot use the phone's fingerprint or face. Turn on the phone's screen lock, then open Phoenix in Chrome, or in Safari on an iPhone." : text}
+      </p>
+      {problem ? (
+        <p className="border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm font-semibold leading-6 text-rose-800" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      {stage === "refused" ? null : (
+        <CrmButton busy={busy} className="w-full" onClick={() => void open()} variant="primary">
+          {stage === "ready" ? "Open with fingerprint or face" : "Try again"}
+        </CrmButton>
+      )}
+      {stage === "ready" && (failedOnce || noSensor) ? (
+        <CrmButton className="w-full" disabled={busy} onClick={() => void askHr()} variant="secondary">
+          It does not open on this phone
+        </CrmButton>
+      ) : null}
+    </div>
+  );
+}

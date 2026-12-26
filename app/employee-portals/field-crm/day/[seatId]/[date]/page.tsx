@@ -2,10 +2,12 @@ import { notFound, redirect } from "next/navigation";
 
 import { BackToPreviousPage } from "@/components/crm/back-to-previous-page";
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
+import { CrmLockedPage, CrmLockWatch } from "@/components/phoenix-crm/crm-lock-watch";
 import { DayDetailView } from "@/components/phoenix-crm/day-detail-view";
 import { CrmEmpty, CrmPanel } from "@/components/phoenix-crm/ui";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
+import { crmLockForPage } from "@/lib/phoenix-crm/server/crm-lock";
 import { loadPhoenixCrmDayPage } from "@/lib/phoenix-crm/server/day-detail";
 import { PHOENIX_CRM_PORTAL_PATH } from "@/lib/phoenix-crm/server/page";
 
@@ -57,6 +59,17 @@ export default async function PhoenixCrmDayPage({
 
   const access = await resolveAccessContextFromPage();
   if (access.source === "guest") redirect("/login");
+  // A rep opens Phoenix CRM with the phone's own fingerprint or face (owner, 26 Dec 2026). Null for everybody else.
+  const lock = await crmLockForPage(access);
+  if (lock && lock.openUntil === null) {
+    return (
+      <EmployeePortalPageShell badge="CRM" title="The day in full">
+        <CrmPanel>
+          <CrmLockedPage />
+        </CrmPanel>
+      </EmployeePortalPageShell>
+    );
+  }
 
   const query = await searchParams;
   const load = await loadPhoenixCrmDayPage(access, {
@@ -68,6 +81,7 @@ export default async function PhoenixCrmDayPage({
   if (load.kind === "ready") {
     return (
       <EmployeePortalPageShell badge="CRM" description="Phoenix CRM · the day in full" title="The day in full">
+        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
         <BackToPreviousPage fallbackHref={(typeof query.from === "string" && BACK_TO[query.from]) || BACK_TO_DEFAULT} />
         <DayDetailView view={load.view} />
       </EmployeePortalPageShell>

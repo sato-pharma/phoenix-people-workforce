@@ -33,9 +33,19 @@ function Phone({ row }: { row: AccountPhoneRow }) {
 }
 
 function Visits({ row }: { row: AccountPhoneRow }) {
-  if (row.visits.length === 0) return <p className="text-sm text-slate-500">No visit to show.</p>;
+  if (row.visits.length === 0 && !row.asked) return <p className="text-sm text-slate-500">No visit to show.</p>;
   return (
     <div className="space-y-3">
+      {row.asked ? (
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-slate-900">{row.asked}: asked to open Phoenix CRM</p>
+          <p className="text-sm leading-6 text-slate-700">
+            {row.status === "own"
+              ? "It is on their list, and it does not open there. Say it is theirs to move their fingerprint to it, or let them in without one."
+              : "It stays closed for them on this phone until you answer. If you say it is theirs, it becomes the one phone their fingerprint opens it on."}
+          </p>
+        </div>
+      ) : null}
       {row.visits.map((visit) => (
         <div className="space-y-1" key={visit.id}>
           <p className="break-words text-sm font-semibold text-slate-900">
@@ -49,7 +59,17 @@ function Visits({ row }: { row: AccountPhoneRow }) {
   );
 }
 
-const Answer = ({ row }: { row: AccountPhoneRow }) => <AccountPhoneAnswer key={row.status} phoneId={row.id} status={row.status} />;
+const Answer = ({ row }: { row: AccountPhoneRow }) => <AccountPhoneAnswer asked={row.asked !== null} exempt={row.exempt} key={`${row.status}|${row.asked}|${row.exempt}`} phoneId={row.id} status={row.status} />;
+
+function Whose({ row }: { row: AccountPhoneRow }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-sm font-semibold text-slate-900">{STATUS_WORDS[row.status]}</p>
+      {row.holdsKey ? <p className="text-xs leading-5 text-slate-500">Opens Phoenix CRM with their fingerprint.</p> : null}
+      {row.exempt ? <p className="text-xs leading-5 text-slate-500">Opens Phoenix CRM without a fingerprint.</p> : null}
+    </div>
+  );
+}
 
 export function AccountPhonesView({ waiting, answered }: { waiting: readonly AccountPhoneRow[]; answered: readonly AccountPhoneRow[] }) {
   const people = new Set(waiting.map((row) => `${row.person}|${row.territory}`)).size;
@@ -59,9 +79,9 @@ export function AccountPhonesView({ waiting, answered }: { waiting: readonly Acc
         description={
           waiting.length === 0
             ? "None waiting. Phoenix looks at the phone behind every visit, and asks you when it is not on the person's list."
-            : `${waiting.length} ${waiting.length === 1 ? "phone" : "phones"} used with the ${people === 1 ? "sign-in of 1 person" : `sign-ins of ${people} people`}. The visits were saved and count. It can be a new phone or a borrowed one, so ask first. Nobody but you sees it.`
+            : `${waiting.length} ${waiting.length === 1 ? "phone" : "phones"} used with the ${people === 1 ? "sign-in of 1 person" : `sign-ins of ${people} people`}. A visit saved from one counts. It can be a new phone or a borrowed one, so ask first. Nobody but you sees it.`
         }
-        title="Visits from another phone"
+        title="Phones waiting for your answer"
       >
         {waiting.length === 0 ? null : (
           <PagedRows
@@ -69,7 +89,7 @@ export function AccountPhonesView({ waiting, answered }: { waiting: readonly Acc
             cols={[
               { label: "Who", percent: 17 },
               { label: "Phone", percent: 25 },
-              { label: "The latest visits", percent: 38 },
+              { label: "What happened", percent: 38 },
               { label: "Your answer", percent: 20 },
             ]}
             pageSize={10}
@@ -121,7 +141,7 @@ export function AccountPhonesView({ waiting, answered }: { waiting: readonly Acc
                 <div className="space-y-3">
                   <Who row={row} />
                   <Phone row={row} />
-                  <p className="text-sm font-semibold text-slate-900">{STATUS_WORDS[row.status]}</p>
+                  <Whose row={row} />
                   <Answer row={row} />
                 </div>
               ),
@@ -133,7 +153,9 @@ export function AccountPhonesView({ waiting, answered }: { waiting: readonly Acc
                   <td className="px-5 py-4">
                     <Phone row={row} />
                   </td>
-                  <td className="px-5 py-4 text-sm font-semibold text-slate-900">{STATUS_WORDS[row.status]}</td>
+                  <td className="px-5 py-4">
+                    <Whose row={row} />
+                  </td>
                   <td className="px-5 py-4">
                     <Answer row={row} />
                   </td>

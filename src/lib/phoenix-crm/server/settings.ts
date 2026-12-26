@@ -15,6 +15,7 @@ import { ApiError, validationError } from "@/lib/http/api-errors";
 import { logWarning } from "@/lib/observability/log";
 import type { RamadanRange } from "@/lib/phoenix-crm/calendar";
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
+import { readCrmLockSettings, type CrmLockSettings } from "@/lib/phoenix-crm/lock-rules";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { PHOENIX_CRM_DEFAULT_SETTINGS, type PhoenixCrmDoctorListType, type PhoenixCrmGrade, type PhoenixCrmSettings } from "@/lib/phoenix-crm/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -25,6 +26,8 @@ export type PhoenixCrmConfig = {
   settings: PhoenixCrmSettings;
   lineRollout: LineRollout[];
   ramadanOverrides: RamadanRange[];
+  /** Who opens the module with a fingerprint or a face. Absent reads as off. */
+  lock?: CrmLockSettings;
 };
 
 const GRADES: PhoenixCrmGrade[] = ["A", "B", "C"];
@@ -113,7 +116,7 @@ async function readPhoenixCrmConfig(): Promise<PhoenixCrmConfig> {
   const [settingsResult, rolloutResult, ramadanResult] = await Promise.all([
     supabase
       .from("phoenix_crm_settings")
-      .select("pm_daily_cap, am_daily_cap, shared_place_daily_cap, offplan_daily_cap, offplan_weekly_cap, far_apart_km, visit_far_meters, weak_gps_meters, grade_targets, visit_resend_enabled")
+      .select("pm_daily_cap, am_daily_cap, shared_place_daily_cap, offplan_daily_cap, offplan_weekly_cap, far_apart_km, visit_far_meters, weak_gps_meters, grade_targets, visit_resend_enabled, lock_mode, lock_named_hr_ids, lock_exempt_hr_ids")
       .eq("id", 1)
       .maybeSingle(),
     supabase.from("phoenix_crm_line_rollout").select("line_code, opens_on").order("line_code"),
@@ -150,6 +153,7 @@ async function readPhoenixCrmConfig(): Promise<PhoenixCrmConfig> {
 
   return {
     settings,
+    lock: readCrmLockSettings(row ?? {}),
     lineRollout: ((rolloutResult.data ?? []) as Array<Record<string, unknown>>).map((entry) => ({
       lineCode: String(entry.line_code),
       opensOn: typeof entry.opens_on === "string" ? entry.opens_on : null,
@@ -222,6 +226,29 @@ export async function saveVisitResendSwitch(actorHrId: string, enabled: unknown)
   const { error } = await getSupabaseAdmin()
     .from("phoenix_crm_settings")
     .update({ visit_resend_enabled: enabled, updated_at: new Date().toISOString(), updated_by_hr_id: actorHrId })
+    .eq("id", 1);
+  throwIfError(error);
+  forgetPhoenixCrmConfig();
+}
+
+/** The lock as the database holds it this moment, never the 30 s copy: a change is written over what is really there. */
+export async function readCrmLockSettingsNow(): Promise<CrmLockSettings> {
+  const { data, error } = await getSupabaseAdmin().from("phoenix_crm_settings").select("lock_mode, lock_named_hr_ids, lock_exempt_hr_ids").eq("id", 1).maybeSingle();
+  throwIfError(error);
+  return readCrmLockSettings((data as Record<string, unknown> | null) ?? {});
+}
+
+/** Who opens the module with a fingerprint (owner, 26 Dec 2026). Only what is handed over is written. The switch itself is `scripts/phoenix-crm-lock.ts`, on his word. */
+export async function saveCrmLockSettings(actorHrId: string, next: Partial<CrmLockSettings>): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("phoenix_crm_settings")
+    .update({
+      ...(next.mode ? { lock_mode: next.mode } : {}),
+      ...(next.named ? { lock_named_hr_ids: next.named } : {}),
+      ...(next.exempt ? { lock_exempt_hr_ids: next.exempt } : {}),
+      updated_at: new Date().toISOString(),
+      updated_by_hr_id: actorHrId,
+    })
     .eq("id", 1);
   throwIfError(error);
   forgetPhoenixCrmConfig();

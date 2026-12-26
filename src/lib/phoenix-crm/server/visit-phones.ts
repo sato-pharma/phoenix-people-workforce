@@ -23,12 +23,14 @@ import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
+import { lockAskIsOpen } from "@/lib/phoenix-crm/lock-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { ownTerritories, personKey, territoryName, type OrgIndex } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { loadPhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
 import { SUSPICIOUS_VISITS_PATHS } from "@/lib/phoenix-crm/suspicious-paths";
 import {
   firstPhoneList,
@@ -53,11 +55,11 @@ type Row = Record<string, unknown>;
 const HOUR = 3_600_000;
 /** A visit late on a Thursday is looked at again on Saturday morning. */
 const LOOK_BACK_HOURS = 72;
-const PHONE_COLUMNS = "id, hr_id, install_id, status, user_agent, phone_model, first_at, last_at, decided_at, told_at";
+const PHONE_COLUMNS = "id, hr_id, install_id, status, user_agent, phone_model, first_at, last_at, decided_at, told_at, lock_asked_at";
 const VISIT_COLUMNS = "visit_id, hr_id, install_id, at, reason, detail, told_at";
 const LIST_WORDS: Record<string, string> = { AM: "AM", PM: "PM", Pharmacy: "Pharmacies" };
 
-type AccountPhone = KnownPhone & { id: string; hrId: string; firstAt: string; lastAt: string; decidedAt: string | null; toldAt: string | null };
+type AccountPhone = KnownPhone & { id: string; hrId: string; firstAt: string; lastAt: string; decidedAt: string | null; toldAt: string | null; lockAskedAt: string | null };
 type Fact = VisitPhone & { visitId: string; hrId: string; seatId: string | null; customerId: string | null; listType: string | null };
 type KeptVisit = Fact & { reason: OtherPhoneReason; toldAt: string | null };
 
@@ -67,7 +69,7 @@ function toPhone(row: Row): AccountPhone | null {
   const status = PHONE_STATUSES.find((entry) => entry === row.status);
   const [hrId, installId, firstAt, lastAt] = [text(row.hr_id), text(row.install_id), text(row.first_at), text(row.last_at)];
   if (!status || !hrId || !installId || !firstAt || !lastAt) return null;
-  return { id: String(row.id ?? ""), hrId, installId, status, userAgent: text(row.user_agent), model: text(row.phone_model), firstAt, lastAt, decidedAt: text(row.decided_at), toldAt: text(row.told_at) };
+  return { id: String(row.id ?? ""), hrId, installId, status, userAgent: text(row.user_agent), model: text(row.phone_model), firstAt, lastAt, decidedAt: text(row.decided_at), toldAt: text(row.told_at), lockAskedAt: text(row.lock_asked_at) };
 }
 
 function toFact(row: Row): Fact | null {
@@ -241,7 +243,7 @@ async function keepNewPhone(fact: Fact, status: PhoneStatus, now: Date): Promise
       { onConflict: "hr_id,install_id", ignoreDuplicates: true },
     );
   throwIfError(error);
-  return { id: "", hrId: fact.hrId, installId: fact.installId, status, userAgent: fact.userAgent, model: fact.model, firstAt: fact.at, lastAt: fact.at, decidedAt: null, toldAt: null };
+  return { id: "", hrId: fact.hrId, installId: fact.installId, status, userAgent: fact.userAgent, model: fact.model, firstAt: fact.at, lastAt: fact.at, decidedAt: null, toldAt: null, lockAskedAt: null };
 }
 
 // ── The page ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -260,16 +262,27 @@ export type AccountPhoneRow = {
   visits: Array<{ id: string; at: string; customer: string; why: string }>;
   /** How many more there are behind those three. */
   more: number;
+  /** When it asked to open Phoenix CRM, while he has not answered (lock-rules.ts). */
+  asked: string | null;
+  /** The person's one fingerprint is on this phone. */
+  holdsKey: boolean;
+  /** The person opens Phoenix CRM without a fingerprint, by his word. */
+  exempt: boolean;
 };
 
 /** Every phone on file: the ones that wait for his answer first, the latest seen first. His alone, checked here as well as on the page. */
 export async function loadAccountPhones(viewer: PhoenixCrmViewer): Promise<{ waiting: AccountPhoneRow[]; answered: AccountPhoneRow[] }> {
   if (!viewer.isSuperAdmin) throw notFoundError("Not found.");
   const supabase = getSupabaseAdmin();
-  const [phoneRows, visitRows] = await Promise.all([
+  const [phoneRows, visitRows, keys, config] = await Promise.all([
     fetchAllRows<Row>(() => supabase.from("phoenix_crm_account_phones").select(PHONE_COLUMNS).order("last_at", { ascending: false }), "id"),
     fetchAllRows<Row>(() => supabase.from("phoenix_crm_other_phone_visits").select(VISIT_COLUMNS).order("at", { ascending: false }), "visit_id"),
+    supabase.from("phoenix_crm_lock_keys").select("hr_id, install_id").is("revoked_at", null),
+    loadPhoenixCrmConfig(),
   ]);
+  throwIfError(keys.error);
+  const keyOn = new Set(((keys.data ?? []) as Row[]).map((row) => `${String(row.hr_id)}|${String(row.install_id)}`));
+  const exempt = new Set(config.lock?.exempt ?? []);
   const phones = phoneRows.map(toPhone).filter(present);
   if (phones.length === 0) return { waiting: [], answered: [] };
   const keyOf = (entry: { hrId: string; installId: string }) => `${entry.hrId}|${entry.installId}`;
@@ -303,11 +316,17 @@ export async function loadAccountPhones(viewer: PhoenixCrmViewer): Promise<{ wai
         why: otherPhoneInWords(visit.reason, visit, visit.ownerHrId ? nameOf(names, visit.ownerHrId, "") : "", usedAfter(own, visit.at)),
       })),
       more: Math.max(0, visits.length - 3),
+      asked: lockAskIsOpen(phone) ? cairoDateTime12h(phone.lockAskedAt!) : null,
+      holdsKey: keyOn.has(keyOf(phone)),
+      exempt: exempt.has(phone.hrId),
     };
   });
   // A private window leaves a number a visit: the latest three of a person's own say all there is to say.
   const latestOwn = new Set([...ownPhones.values()].flatMap((own) => own.slice(0, 3).map((phone) => phone.id)));
-  return { waiting: rows.filter((row) => row.status === "waiting"), answered: rows.filter((row) => row.status === "not_own" || latestOwn.has(row.id)) };
+  const waits = (row: AccountPhoneRow) => row.status === "waiting" || row.asked !== null;
+  // Someone who cannot open the CRM is waiting for him now; a visit already saved is not.
+  const waiting = [...rows.filter((row) => row.asked !== null), ...rows.filter((row) => row.asked === null && waits(row))];
+  return { waiting, answered: rows.filter((row) => !waits(row) && (row.status === "not_own" || row.holdsKey || latestOwn.has(row.id))) };
 }
 
 /** His answer about one phone. It can be given again the other way at any time, and it changes no visit. */
@@ -323,10 +342,16 @@ export async function decideAccountPhone(viewer: PhoenixCrmViewer, raw: unknown)
     .from("phoenix_crm_account_phones")
     .update({ status, decided_by_hr_id: viewer.hrId.toUpperCase(), decided_at: now, updated_at: now })
     .eq("id", phoneId)
-    .select("id")
+    .select("hr_id, install_id")
     .maybeSingle();
   throwIfError(error);
   if (!data) throw notFoundError("This phone is no longer on the list. Reload the page.");
+  if (status === "not_own") {
+    // The person's own key must not stand on a phone that is not theirs: cleared, its browser would carry a new number.
+    const { hr_id: hrId, install_id: installId } = data as { hr_id: string; install_id: string };
+    const revoked = await getSupabaseAdmin().from("phoenix_crm_lock_keys").update({ revoked_at: now, revoked_reason: "not_their_phone" }).eq("hr_id", hrId).eq("install_id", installId).is("revoked_at", null);
+    throwIfError(revoked.error);
+  }
   return { phoneId, status };
 }
 

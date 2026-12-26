@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { AnnouncedLink } from "@/components/layout/announced-link";
+import { CrmLockedPage, CrmLockWatch } from "@/components/phoenix-crm/crm-lock-watch";
 import { CrmFirstReadProvider } from "@/components/phoenix-crm/first-read";
 import { CrmSupportHelpProvider } from "@/components/phoenix-crm/get-help";
 import { InstantOpenVisits } from "@/components/phoenix-crm/instant-open-visits";
@@ -13,6 +14,7 @@ import { CrmEmpty, CrmPanel } from "@/components/phoenix-crm/ui";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
+import { crmLockForPage } from "@/lib/phoenix-crm/server/crm-lock";
 import { startPhoenixCrmFirstRead } from "@/lib/phoenix-crm/server/first-read";
 import { instantOpenPathFor, instantOpenVisitsFor, visitDayEndsAt } from "@/lib/phoenix-crm/instant-open";
 import { loadPhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/server/unread-notices";
@@ -74,6 +76,17 @@ export default async function PhoenixCrmModulePage({
   }
 
   const label = entry.label;
+  // A rep opens Phoenix CRM with the phone's own fingerprint or face (owner, 26 Dec 2026). Null for everybody else.
+  const lock = await crmLockForPage(access);
+  if (lock && lock.openUntil === null) {
+    return (
+      <EmployeePortalPageShell badge="CRM" title={label}>
+        <CrmPanel>
+          <CrmLockedPage />
+        </CrmPanel>
+      </EmployeePortalPageShell>
+    );
+  }
   // 🔴 THE UNREAD NOTICES NO LONGER HOLD THE PAGE (2026-10-31, "fix the slowest five pages"). They only decorate it, and
   // on every Phoenix CRM open the page waited for whichever of the two reads was slower — usually these. They start beside
   // the page load, are never awaited by it, and fill in under their own Suspense. The read never rejects (a failed read is
@@ -105,6 +118,7 @@ export default async function PhoenixCrmModulePage({
     const help = await helpRead;
     return (
       <EmployeePortalPageShell badge="CRM" description={`Phoenix CRM · ${label}`} title={label}>
+        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
         <div className="grid min-w-0 gap-3">
           {/* The way back, because a separated page carries no bar of the others. */}
           <p className="min-w-0">

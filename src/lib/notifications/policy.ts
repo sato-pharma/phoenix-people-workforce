@@ -283,8 +283,10 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // Several saves of one person say together that a position is false (owner, 26 Dec 2026: "enhance detecting"): to the
   // Super Admin alone, once a pattern, never by email.
   "phoenix_crm.location_pattern": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
-  // A visit saved from a phone that is not on the account's list (owner, 26 Dec 2026): to the Super Admin alone, how often
-  // by what says so (visit-phone-rules.ts), never by email.
+  // A phone that asks to open Phoenix CRM for somebody (owner, 26 Dec 2026), once a day a phone; and a visit saved from a
+  // phone that is not on the account's list, how often by what says so (visit-phone-rules.ts). Both to the Super Admin
+  // alone, never by email.
+  "phoenix_crm.crm_lock_asked": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.visit_other_phone": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
   // The FIRST visit a rep ever submits on Phoenix CRM (owner, 2026-10-03): his district manager, his
   // national sales manager and the SFE Manager, by email — with the owner on the BCC, which

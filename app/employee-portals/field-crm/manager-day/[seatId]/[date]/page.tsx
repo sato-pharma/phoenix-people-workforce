@@ -2,11 +2,13 @@ import { notFound, redirect } from "next/navigation";
 
 import { BackToPreviousPage } from "@/components/crm/back-to-previous-page";
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
+import { CrmLockedPage, CrmLockWatch } from "@/components/phoenix-crm/crm-lock-watch";
 import { ManagerDayLoadFailure } from "@/components/phoenix-crm/manager-day-load-failure";
 import { ManagerDayView } from "@/components/phoenix-crm/manager-day-view";
 import { CrmEmpty, CrmPanel } from "@/components/phoenix-crm/ui";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
+import { crmLockForPage } from "@/lib/phoenix-crm/server/crm-lock";
 import { loadPhoenixCrmManagerDayPage } from "@/lib/phoenix-crm/server/manager-day-detail";
 import { PHOENIX_CRM_PORTAL_PATH } from "@/lib/phoenix-crm/server/page";
 
@@ -38,6 +40,17 @@ export default async function PhoenixCrmManagerDayPage({
 
   const access = await resolveAccessContextFromPage();
   if (access.source === "guest") redirect("/login");
+  // A rep opens Phoenix CRM with the phone's own fingerprint or face (owner, 26 Dec 2026). Null for everybody else.
+  const lock = await crmLockForPage(access);
+  if (lock && lock.openUntil === null) {
+    return (
+      <EmployeePortalPageShell badge="CRM" title="The manager's day in full">
+        <CrmPanel>
+          <CrmLockedPage />
+        </CrmPanel>
+      </EmployeePortalPageShell>
+    );
+  }
 
   const query = await searchParams;
   const load = await loadPhoenixCrmManagerDayPage(access, {
@@ -50,6 +63,7 @@ export default async function PhoenixCrmManagerDayPage({
     return (
       <EmployeePortalPageShell badge="CRM" description="Phoenix CRM · the manager's day in full" title="The manager's day in full">
         {/* "Back" to the page the manager was pressed on (owner, 2026-11-09). */}
+        {lock?.openUntil ? <CrmLockWatch openUntil={lock.openUntil} /> : null}
         <BackToPreviousPage fallbackHref="/employee-portals/team-calendar" />
         <ManagerDayView view={load.view} />
       </EmployeePortalPageShell>
