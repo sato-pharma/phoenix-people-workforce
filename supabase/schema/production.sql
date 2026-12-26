@@ -17012,6 +17012,7 @@ CREATE FUNCTION public.phoenix_crm_report_brick_coverage(p_seat_ids text[], p_fr
       and v.visit_date >= p_from
       and v.visit_date <= p_to
       and (p_include_test or not v.is_test)
+      and not v.left_out_of_kpis
     group by v.customer_id
   ),
   scored as (
@@ -17083,6 +17084,7 @@ CREATE FUNCTION public.phoenix_crm_report_coverage(p_seat_ids text[], p_month_st
       and v.visit_date >= b.month_start
       and v.visit_date < b.next_month
       and (p_include_test or not v.is_test)
+      and not v.left_out_of_kpis
     group by v.customer_id
   ),
   scored as (
@@ -62593,6 +62595,34 @@ COMMENT ON COLUMN public.phoenix_crm_visits.archived_at IS 'A copied visit that 
 COMMENT ON CONSTRAINT phoenix_crm_visits_list_type ON public.phoenix_crm_visits IS 'AM, PM and (2026-10-02) Pharmacy. A pharmacy call needs no plan and no approval, and counts in no rate — only in the Pharmacies figure, which is a plain count.';
 
 --
+-- Name: phoenix_crm_visits_left_out; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_visits_left_out (
+    visit_id uuid NOT NULL,
+    out_of_ranks boolean DEFAULT false NOT NULL,
+    reason text NOT NULL,
+    added_by_hr_id text NOT NULL,
+    added_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_visits_left_out_added_by CHECK (((added_by_hr_id = upper(btrim(added_by_hr_id))) AND ((char_length(added_by_hr_id) >= 1) AND (char_length(added_by_hr_id) <= 40)))),
+    CONSTRAINT phoenix_crm_visits_left_out_reason CHECK (((char_length(btrim(reason)) >= 3) AND (char_length(btrim(reason)) <= 500)))
+);
+
+ALTER TABLE public.phoenix_crm_visits_left_out OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_visits_left_out; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_visits_left_out IS 'Visits the owner ruled out of the KPIs (26 December 2026: visits logged with a fake location before Phoenix refused them). A row takes the visit out of the call rate, coverage, frequency and every figure that asks counts_in_kpi; the visit itself stays, and attendance, deductions, trip evidence and pay do not read this. Written only on his word.';
+
+--
+-- Name: COLUMN phoenix_crm_visits_left_out.out_of_ranks; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_visits_left_out.out_of_ranks IS 'True when Phoenix Ranks leaves the visit out too. Its location flags still cost Field Accuracy.';
+
+--
 -- Name: phoenix_crm_countable_visits; Type: VIEW; Schema: public; Owner: postgres
 --
 
@@ -62648,7 +62678,12 @@ CREATE VIEW public.phoenix_crm_countable_visits WITH (security_invoker='true') A
     v.imported_from_ireports360_at,
     v.ireports360_checkin_id,
     v.ireports360_kpi_counted,
-    v.archived_at
+    v.archived_at,
+    (v.id IN ( SELECT lo.visit_id
+           FROM public.phoenix_crm_visits_left_out lo)) AS left_out_of_kpis,
+    (v.id IN ( SELECT lo.visit_id
+           FROM public.phoenix_crm_visits_left_out lo
+          WHERE lo.out_of_ranks)) AS left_out_of_ranks
    FROM (public.phoenix_crm_visits v
      LEFT JOIN public.phoenix_crm_customers c ON ((c.id = v.customer_id)))
   WHERE (((NOT v.is_unplanned) OR (v.id IN ( SELECT uv.visit_id
@@ -63814,7 +63849,7 @@ UNION ALL
                       WHERE (c.visit_id = p.id)) cv)
             ELSE NULL::text[]
         END AS companion_hr_ids,
-    true AS counts_in_kpi
+    (NOT p.left_out_of_kpis) AS counts_in_kpi
    FROM (((((public.phoenix_crm_countable_visits p
      JOIN public.phoenix_crm_counted_seat_windows() team(seat_id, starts_on, stops_on) ON (((team.seat_id = p.seat_id) AND (p.visit_date >= team.starts_on) AND ((team.stops_on IS NULL) OR (p.visit_date < team.stops_on)))))
      LEFT JOIN public.phoenix_crm_customers customer ON ((customer.id = p.customer_id)))
@@ -73468,7 +73503,12 @@ CREATE VIEW public.phoenix_crm_countable_visits_with_history WITH (security_invo
     v.imported_from_ireports360_at,
     v.ireports360_checkin_id,
     v.ireports360_kpi_counted,
-    v.archived_at
+    v.archived_at,
+    (v.id IN ( SELECT lo.visit_id
+           FROM public.phoenix_crm_visits_left_out lo)) AS left_out_of_kpis,
+    (v.id IN ( SELECT lo.visit_id
+           FROM public.phoenix_crm_visits_left_out lo
+          WHERE lo.out_of_ranks)) AS left_out_of_ranks
    FROM (public.phoenix_crm_visits v
      LEFT JOIN public.phoenix_crm_customers c ON ((c.id = v.customer_id)))
   WHERE (((NOT v.is_unplanned) OR (v.id IN ( SELECT uv.visit_id
@@ -75465,10 +75505,18 @@ CREATE TABLE public.phoenix_crm_refused_readings (
     fake_signs text[],
     user_agent text,
     reading_marks jsonb,
+    fake_attempt integer,
+    fake_told_hr_ids text[],
+    fake_details jsonb,
     CONSTRAINT phoenix_crm_refused_readings_blocked_permission_check CHECK (
 CASE
     WHEN (reason = 'blocked'::text) THEN ((blocked_permission IS NOT NULL) AND (blocked_permission = ANY (ARRAY['location'::text, 'camera'::text])))
     ELSE (blocked_permission IS NULL)
+END),
+    CONSTRAINT phoenix_crm_refused_readings_fake_attempt_check CHECK (
+CASE
+    WHEN (reason = 'fake_location'::text) THEN ((fake_attempt IS NULL) OR (fake_attempt >= 1))
+    ELSE ((fake_attempt IS NULL) AND (fake_told_hr_ids IS NULL) AND (fake_details IS NULL))
 END),
     CONSTRAINT phoenix_crm_refused_readings_fake_signs_check CHECK (
 CASE
@@ -75543,6 +75591,24 @@ COMMENT ON COLUMN public.phoenix_crm_refused_readings.user_agent IS 'The phone a
 --
 
 COMMENT ON COLUMN public.phoenix_crm_refused_readings.reading_marks IS 'For reason fake_location: altitude, heading, speed and the count of readings the phone gave beside the position (src/lib/phoenix-crm/reading-marks.ts).';
+
+--
+-- Name: COLUMN phoenix_crm_refused_readings.fake_attempt; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_refused_readings.fake_attempt IS 'For reason fake_location: which try of this person this is, counted since 26 December 2026 and never started again. Null when it could not be counted, or from before the warning.';
+
+--
+-- Name: COLUMN phoenix_crm_refused_readings.fake_told_hr_ids; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_refused_readings.fake_told_hr_ids IS 'For reason fake_location: the managers told about this try (upper-case HR ids). HR is told about every one and is not listed. The Suspicious report shows a manager only the rows that name them.';
+
+--
+-- Name: COLUMN phoenix_crm_refused_readings.fake_details; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_refused_readings.fake_details IS 'For reason fake_location: every detail the notice said, as [{label, value}], written after the reply has gone.';
 
 --
 -- Name: phoenix_crm_removed_plans; Type: TABLE; Schema: public; Owner: postgres
@@ -81405,6 +81471,7 @@ CREATE TABLE public.user_error_screens (
     bytes integer,
     release text,
     is_test boolean DEFAULT false NOT NULL,
+    refused_reading_id uuid,
     CONSTRAINT user_error_screens_api_path_check CHECK (((api_path IS NULL) OR (char_length(api_path) <= 512))),
     CONSTRAINT user_error_screens_kind_check CHECK ((kind = ANY (ARRAY['error_screen'::text, 'refused_request'::text, 'failed_request'::text]))),
     CONSTRAINT user_error_screens_message_check CHECK (((message IS NULL) OR (char_length(message) <= 1000))),
@@ -81422,6 +81489,12 @@ ALTER TABLE public.user_error_screens OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.user_error_screens IS 'One screenshot per error or block a person met (owner, 23 Oct 2026). Shown as-is to the Super Admin only, on /admin/system-audit; kept 90 days by the nightly System Audit sweep. Files in the private bucket user-error-screens.';
+
+--
+-- Name: COLUMN user_error_screens.refused_reading_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_error_screens.refused_reading_id IS 'The blocked fake location this picture shows, when it is one (owner, 26 December 2026). Such a picture is evidence: the nightly 90-day removal leaves it.';
 
 --
 -- Name: user_module_locks; Type: TABLE; Schema: public; Owner: postgres
@@ -87854,6 +87927,13 @@ ALTER TABLE ONLY public.phoenix_crm_visit_report_views
 
 ALTER TABLE ONLY public.phoenix_crm_visit_resend_log
     ADD CONSTRAINT phoenix_crm_visit_resend_log_pkey PRIMARY KEY (visit_id);
+
+--
+-- Name: phoenix_crm_visits_left_out phoenix_crm_visits_left_out_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_visits_left_out
+    ADD CONSTRAINT phoenix_crm_visits_left_out_pkey PRIMARY KEY (visit_id);
 
 --
 -- Name: phoenix_crm_visits phoenix_crm_visits_one_a_day; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -96348,6 +96428,12 @@ CREATE INDEX phoenix_crm_refused_readings_signboard_idx ON public.phoenix_crm_re
 CREATE INDEX phoenix_crm_refused_readings_timetable_idx ON public.phoenix_crm_refused_readings USING btree (shared_place_id, rep_hr_id, visit_date) WHERE (shared_place_id IS NOT NULL);
 
 --
+-- Name: phoenix_crm_refused_readings_told_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_refused_readings_told_idx ON public.phoenix_crm_refused_readings USING gin (fake_told_hr_ids) WHERE (reason = 'fake_location'::text);
+
+--
 -- Name: phoenix_crm_removed_visits_seat_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -98362,6 +98448,12 @@ CREATE INDEX user_error_screens_created_idx ON public.user_error_screens USING b
 --
 
 CREATE INDEX user_error_screens_person_idx ON public.user_error_screens USING btree (hr_id, created_at DESC);
+
+--
+-- Name: user_error_screens_refused_reading_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX user_error_screens_refused_reading_idx ON public.user_error_screens USING btree (refused_reading_id) WHERE (refused_reading_id IS NOT NULL);
 
 --
 -- Name: user_module_locks_active_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -103303,6 +103395,13 @@ ALTER TABLE ONLY public.phoenix_crm_visits
     ADD CONSTRAINT phoenix_crm_visits_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id);
 
 --
+-- Name: phoenix_crm_visits_left_out phoenix_crm_visits_left_out_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_visits_left_out
+    ADD CONSTRAINT phoenix_crm_visits_left_out_visit_id_fkey FOREIGN KEY (visit_id) REFERENCES public.phoenix_crm_visits(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_visits phoenix_crm_visits_linked_from_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -104092,6 +104191,13 @@ ALTER TABLE ONLY public.user_access_profiles
 
 ALTER TABLE ONLY public.user_access_profiles
     ADD CONSTRAINT user_access_profiles_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: user_error_screens user_error_screens_refused_reading_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.user_error_screens
+    ADD CONSTRAINT user_error_screens_refused_reading_id_fkey FOREIGN KEY (refused_reading_id) REFERENCES public.phoenix_crm_refused_readings(id) ON DELETE SET NULL;
 
 --
 -- Name: v2_excuse_email_tokens v2_excuse_email_tokens_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -109276,6 +109382,12 @@ CREATE POLICY phoenix_crm_visit_resend_log_service_role ON public.phoenix_crm_vi
 --
 
 ALTER TABLE public.phoenix_crm_visits ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_visits_left_out; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_visits_left_out ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: phoenix_crm_visits phoenix_crm_visits_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -118682,6 +118794,12 @@ GRANT ALL ON TABLE public.phoenix_crm_visit_recordings TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_visits TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_visits_left_out; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_visits_left_out TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_countable_visits; Type: ACL; Schema: public; Owner: postgres
