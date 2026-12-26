@@ -128,11 +128,13 @@ import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-i
 import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
 import type { EmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { isEmployeePortalOwnedRoute } from "@/lib/employee-portal/routes";
+import { rememberNavBadgePages } from "@/lib/nav-badge-store";
 import { resolveDeepestActiveHref } from "@/lib/navigation/active-path";
 import type { NewPage } from "@/lib/navigation/module-launches";
 import { HEADER_PANEL_MAX_HEIGHT } from "@/lib/navigation/panel-position";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import {
+  PORTAL_BADGE_SOURCES,
   PORTAL_COLLAPSED_SECTIONS_KEY,
   PORTAL_RECENT_PAGES_KEY,
   availableGoShortcuts,
@@ -2437,6 +2439,12 @@ export function EmployeePortalChrome({
   const wideScreen = useIsWideScreen();
   const sections = useMemo(() => buildEmployeePortalSections(visibility), [visibility]);
   const goShortcuts = useMemo(() => availableGoShortcuts(sections), [sections]);
+  // Pressing a "new items are awaiting your approval" notification opens the queue it is about.
+  useEffect(() => {
+    rememberNavBadgePages(
+      waitingQueues(sections).map((row) => ({ href: row.href, src: row.navBadge ? PORTAL_BADGE_SOURCES[row.navBadge] : null })),
+    );
+  }, [sections]);
   // The `G` of a `G` + letter shortcut, and when it was pressed. A ref, not state: it changes
   // nothing on screen.
   const goPressedAt = useRef<number | null>(null);
