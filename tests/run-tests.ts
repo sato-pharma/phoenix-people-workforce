@@ -3731,6 +3731,7 @@ import { runChristmasCardTests } from "./christmas-card.test.ts";
 import { runSeasonPhotosTests } from "./season-photos.test.ts";
 import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
 import { runWordsAreNeverCutTests } from "./words-are-never-cut.test.ts";
+import { runTopBarMoreButtonTests } from "./top-bar-more-button.test.ts";
 
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -14481,6 +14482,7 @@ await runTest("brick borders: a place inside a border is in that brick, a drawn 
 await runTest("My map draws its pins as one layer, and a town's AM, PM and pharmacy counts never cover each other", runMyMapPointLayerTests);
 await runTest("Phoenix CRM: a fake location is refused before anything is saved, the person reads which app and what the next try does, each try goes one step higher, and no honest reading is refused", runPhoenixCrmFakeLocationTests);
 await runTest("a marketing request or direct order on hold for a fake location: nobody decides it but the administrator, he alone reads why, he is told once, every queue leaves it out, and the requester never learns the reason", runFakeLocationHoldsTests);
+await runTest("the … of the top bar (26 Dec 2026): it carries how many requests wait on the pages behind it, red when one is late, each page in its list carries its own number, and the row leaves room for the button as it is drawn", runTopBarMoreButtonTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

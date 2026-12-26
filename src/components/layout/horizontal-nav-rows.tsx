@@ -99,6 +99,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -108,7 +109,12 @@ import {
 } from "react";
 
 import { isNavItemLockedFor, useLockedModuleKeys } from "@/components/layout/module-lock-context";
-import { ApprovalNavBadge } from "@/components/layout/nav-badge";
+import {
+  ApprovalNavBadge,
+  GroupNavBadge,
+  UnavailableNavBadge,
+  usePendingTotal,
+} from "@/components/layout/nav-badge";
 import { useNavLayoutCommit } from "@/components/layout/nav-layout-commit";
 import { NavRowAddButton } from "@/components/layout/nav-row-add-button";
 import {
@@ -131,6 +137,7 @@ import {
   type PermissionLookup,
 } from "@/lib/navigation/active-path";
 import { getHubCardSections, mergeCatalogueSections } from "@/lib/navigation/hub-card-sections";
+import { morePagesLabel, tabsThatFit } from "@/lib/navigation/nav-row-fit";
 import {
   applyPersonalLayout,
   pinHrefToRow,
@@ -171,10 +178,11 @@ const navRowCollisions: CollisionDetection = (args) => {
 const ROW_GAP = 4;
 
 /**
- * The rendered width of the overflow "»", in px — `p-1.5` around a 14px icon, same box as the "+".
+ * The overflow "…" before it is on screen, in px — `p-1.5` around a 14px icon, same box as the "+".
  *
- * A constant rather than a measurement because it is the one control whose EXISTENCE is the thing
- * being measured for: it cannot be on screen to be measured at the moment the cut is decided.
+ * Only the first guess: its EXISTENCE is the thing being measured for, so it cannot be measured at
+ * the moment the cut is first decided. Once it is drawn `measure()` reads its real width, because
+ * the number it carries makes it wider and an unreserved number would squeeze the last tab.
  */
 const OVERFLOW_BUTTON_WIDTH = 26;
 
@@ -644,17 +652,31 @@ function navRowButtonClass(dark: boolean, lit: boolean): string {
  * still walk the row, and the right-click menu — reachable with the context-menu key — carries the
  * same four moves the pointer can make.
  */
-function SortableNavRowTab(tab: Parameters<typeof NavRowTab>[0]) {
+function SortableNavRowTab({
+  watchWidth,
+  ...tab
+}: Parameters<typeof NavRowTab>[0] & { watchWidth: WidthWatch }) {
   const { isDragging, listeners, setNodeRef, transform, transition } = useSortable({
     id: tab.item.href,
   });
+  const bindSlot = useCallback(
+    (node: HTMLDivElement | null) => {
+      setNodeRef(node);
+      const stop = watchWidth(node);
+      return () => {
+        stop?.();
+        setNodeRef(null);
+      };
+    },
+    [setNodeRef, watchWidth],
+  );
   return (
     <div
       className={cn("relative shrink-0", isDragging && "opacity-40")}
       // What `measure()` below reads to learn this tab's natural width. It sits on the wrapper
       // rather than the link because the wrapper is the flex item, so it is the box that has to fit.
       data-navrow-slot={tab.item.href}
-      ref={setNodeRef}
+      ref={bindSlot}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
@@ -670,6 +692,76 @@ function SortableNavRowTab(tab: Parameters<typeof NavRowTab>[0]) {
   );
 }
 
+type WidthWatch = (node: HTMLElement | null) => (() => void) | undefined;
+
+/**
+ * A ref that re-measures the row whenever the box it is put on changes width.
+ *
+ * A tab and the "…" both grow when their number arrives, and that number is the badge's OWN state:
+ * the row never re-renders for it. Without this the row kept the cut it made before the numbers
+ * came, and the last tab lost its end behind the edge. One observer serves the whole row, and the
+ * ref never changes, so no tab is taken off the drag list and put back when the row's items move.
+ */
+function useWidthWatch(measure: () => void): WidthWatch {
+  const latest = useRef(measure);
+  const observer = useRef<ResizeObserver | null>(null);
+  useEffect(() => {
+    latest.current = measure;
+  }, [measure]);
+  return useCallback((node) => {
+    if (!node) return undefined;
+    observer.current ??= new ResizeObserver(() => latest.current());
+    const watching = observer.current;
+    watching.observe(node);
+    return () => watching.unobserve(node);
+  }, []);
+}
+
+/**
+ * The "…" at the end of a row, carrying what is waiting on the pages behind it.
+ *
+ * A tab on the row wears its own number, so a page that did not fit used to lose it: on 26 Dec 2026
+ * the owner had three leave requests behind this button, two of them late, and it showed three dots.
+ * It reads as the closed group it is, with the same total a folded heading in the side menu draws.
+ */
+function MorePagesButton({
+  activeIsHidden,
+  dark,
+  hidden,
+  onClick,
+  watchWidth,
+}: {
+  activeIsHidden: boolean;
+  dark: boolean;
+  hidden: readonly NavigationSectionItem[];
+  onClick: () => void;
+  watchWidth: WidthWatch;
+}) {
+  const navBadges = hidden.map((entry) => entry.navBadge);
+  const waiting = usePendingTotal(navBadges);
+  const label = morePagesLabel(hidden.length, waiting);
+  return (
+    <button
+      aria-label={label}
+      // Lit when the page you are ON is one of the hidden ones — otherwise the row would show
+      // no active tab at all and read as "you are nowhere".
+      className={cn(navRowButtonClass(dark, activeIsHidden), "gap-1.5")}
+      data-navrow-more=""
+      onClick={onClick}
+      ref={watchWidth}
+      title={label}
+      type="button"
+    >
+      <MoreHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+      <GroupNavBadge dark={dark} navBadges={navBadges} />
+      {/* A number that could not be read is said so, never left looking like an empty queue. */}
+      {waiting.count === 0 && waiting.unavailable ? (
+        <UnavailableNavBadge compact={false} dark={dark} />
+      ) : null}
+    </button>
+  );
+}
+
 /**
  * The ADMIN/HR row: drag to reorder, a right-click menu on every tab, a one-press pin, and an
  * overflow menu for whatever does not fit.
@@ -677,7 +769,7 @@ function SortableNavRowTab(tab: Parameters<typeof NavRowTab>[0]) {
  * ── Why an overflow menu and not the sideways scroll ────────────────────────────────────────────
  * A scroller obeys the owner's no-horizontal-scroll rule for the PAGE, but it still hides tabs
  * behind a gesture with no affordance — on a hidden scrollbar there is nothing on screen saying
- * more exists. The "»" says so, and names them.
+ * more exists. The "…" says so, names them, and carries the number of requests waiting on them.
  *
  * ── How the cut is measured ─────────────────────────────────────────────────────────────────────
  * Widths are recorded per href as tabs render and cached, because a tab moved INTO the menu is no
@@ -743,28 +835,21 @@ function RichNavRow({
     }
     const controls = controlsRef.current?.offsetWidth ?? 0;
     const room = row.clientWidth - (controls > 0 ? controls + ROW_GAP : 0);
-    const fits = (space: number): number => {
-      let used = 0;
-      for (let index = 0; index < items.length; index += 1) {
-        const width = widthsRef.current.get(items[index]!.href);
-        // Never measured — it has not been on screen yet. Showing everything is the safe answer,
-        // because that is what puts it on screen and makes the next pass able to judge it.
-        if (width === undefined) return items.length;
-        used += (index > 0 ? ROW_GAP : 0) + width;
-        if (used > space) return index;
-      }
-      return items.length;
-    };
-    // Two passes: the "»" only costs room when it exists, and whether it exists is what is being
-    // decided. One pass with the button always reserved would hide a tab that actually fits.
-    const loose = fits(room);
-    const cut = loose === items.length ? loose : fits(room - OVERFLOW_BUTTON_WIDTH - ROW_GAP);
+    const cut = tabsThatFit({
+      gap: ROW_GAP,
+      moreWidth:
+        row.querySelector<HTMLElement>("[data-navrow-more]")?.offsetWidth ?? OVERFLOW_BUTTON_WIDTH,
+      room,
+      widths: items.map((entry) => widthsRef.current.get(entry.href)),
+    });
     setMeasured((current) =>
       current && current.signature === signature && current.cut === cut
         ? current
         : { signature, cut },
     );
   }, [items, signature]);
+
+  const watchWidth = useWidthWatch(measure);
 
   const bindRow = useCallback(
     (node: HTMLDivElement | null) => {
@@ -888,6 +973,7 @@ function RichNavRow({
                 key={item.href}
                 locked={isNavItemLockedFor(item, lockedModuleKeys)}
                 onContextMenu={(event) => openMenuFor(item, event)}
+                watchWidth={watchWidth}
               />
             );
           })}
@@ -896,22 +982,19 @@ function RichNavRow({
 
       {overflowed.length > 0 ? (
         <div className="relative shrink-0">
-          <button
-            aria-label={`${overflowed.length} more ${overflowed.length === 1 ? "page" : "pages"} on this row`}
-            // Lit when the page you are ON is one of the hidden ones — otherwise the row would show
-            // no active tab at all and read as "you are nowhere".
-            className={navRowButtonClass(dark, activeIsHidden)}
+          <MorePagesButton
+            activeIsHidden={activeIsHidden}
+            dark={dark}
+            hidden={overflowed}
             onClick={() => setOverflowOpen((was) => !was)}
-            title={`${overflowed.length} more`}
-            type="button"
-          >
-            <MoreHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
+            watchWidth={watchWidth}
+          />
           {overflowOpen ? (
             <NavMenuPanel
               align="right"
               dark={dark}
               items={overflowed.map((item) => ({
+                badge: <ApprovalNavBadge compact={false} dark={dark} navBadge={item.navBadge} />,
                 hint: item.href === activeHref ? "Current" : undefined,
                 icon: isNavItemLockedFor(item, lockedModuleKeys) ? Lock : item.icon,
                 id: item.href,
@@ -929,11 +1012,10 @@ function RichNavRow({
           container on purpose: `overflow-hidden` there would clip the panel it opens.
 
           Its ref is deliberately NOT memoized, which makes it the one thing that re-measures on
-          every render. The ResizeObserver above only answers a change of ROW width; a tab's own
-          width can change under it — an approval badge arriving from the poll, a font settling —
-          and each of those is a render. Safe to run every time because `setMeasured` bails out when
-          the answer has not moved, and safe HERE rather than on the tab container because this box
-          holds no droppable to churn. */}
+          every render: its own controls come and go with the page ("Pin", "Not saved"). A tab or the
+          "…" that changes width WITHOUT a render, because its number arrived, is `watchWidth`'s job.
+          Safe to run every time because `setMeasured` bails out when the answer has not moved, and
+          safe HERE rather than on the tab container because this box holds no droppable to churn. */}
       <div
         className="flex shrink-0 items-center gap-1"
         ref={(node) => {

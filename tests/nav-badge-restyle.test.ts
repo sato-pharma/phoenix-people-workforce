@@ -136,7 +136,8 @@ export function runNavBadgeRestyleTests() {
   );
   const callers = {
     "src/components/layout/sidebar.tsx": 2,
-    "src/components/layout/horizontal-nav-rows.tsx": 1,
+    // The tab on the row, and the same page in the list behind the "…".
+    "src/components/layout/horizontal-nav-rows.tsx": 2,
   };
   for (const [file, expected] of Object.entries(callers)) {
     const source = readSource(file);
