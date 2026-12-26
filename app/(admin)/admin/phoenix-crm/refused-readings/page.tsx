@@ -74,7 +74,7 @@ function RepSummary({ entry }: { entry: RepRefusalRow }) {
         {entry.attempts} {entry.attempts === 1 ? "refusal" : "refusals"}
         <span className="text-xs text-slate-500">
           {" "}
-          · {entry.places} on a place · {entry.visits} on a visit
+          · {entry.places} on a place · {entry.visits} on a visit{entry.starts > 0 ? ` · ${entry.starts} on starting work` : ""}
         </span>
       </div>
       <div className="text-xs text-slate-500">

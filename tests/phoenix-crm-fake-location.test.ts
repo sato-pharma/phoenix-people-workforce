@@ -22,6 +22,7 @@ import { clearTelegramGovernanceCache } from "../src/lib/notifications/telegram-
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { canReadSuspiciousVisits, loadSuspiciousVisits } from "../src/lib/phoenix-crm/server/suspicious-visits.ts";
 import { REFUSAL_ID_HEADER } from "../src/lib/error-monitor/screen-capture-rules.ts";
+import { startDay } from "../src/lib/phoenix-crm/server/day-start.ts";
 import { fakeLocationSignsOf, photoReadingOf, readFakeLocationSigns, refuseFakeLocation } from "../src/lib/phoenix-crm/server/fake-location.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -338,6 +339,44 @@ async function runRefusal(): Promise<void> {
   told.tables.phoenix_crm_refused_readings = [];
   const afterLost = await press(20, "c-2");
   assert.notEqual(afterLost.events[0]!.event_key, first.events[0]!.event_key, "two presses never share one notice");
+
+  // 🔴 "I started working" is refused too (owner, 26 Dec 2026): he reads the app's name, HR gets the Telegram at once,
+  // nothing is saved, and no manager is told that he started.
+  const repViewer = (over: Partial<PhoenixCrmViewer> = {}) =>
+    ({ hrId: REP, isSuperAdmin: false, isTestPersona: false, canCreate: true, org: ORG, visitDay: TODAY, ownTerritories: [ORG.seats.get("SEAT-R")!], waitingTerritories: [], scopeTerritories: [ORG.seats.get("SEAT-R")!], waitingScopeTerritories: [], ...over }) as unknown as PhoenixCrmViewer;
+  const pressStart = async (over: Record<string, unknown>, viewer = repViewer()) => {
+    let said = "";
+    clearTelegramGovernanceCache();
+    const calls = await withPostgrestStandIn(
+      { ...told, rpc: { ...told.rpc, phoenix_crm_start_day: () => ({ created: false, day_start: { started_at: now.toISOString(), planned_am_minute: null } }) } },
+      async () => {
+        await startDay(viewer, { seatId: "SEAT-R", ...DOOR, ...over }).catch((error: unknown) => (said = String((error as Error).message)));
+      },
+      { env },
+    );
+    const events = calls.filter((call) => call.kind === "write" && call.method === "POST" && call.table === "notification_events").map((call) => call.body as Record<string, unknown>);
+    return { calls, events, said, saved: calls.filter((call) => call.rpc === "phoenix_crm_start_day").length };
+  };
+  told.tables.phoenix_crm_refused_readings = [];
+  const fakeStart = { accuracyMeters: 3, readingMarks: FAKE_TRAVELER, deviceCapturedAt: "2026-12-26T06:00:00.000Z" };
+  const started = await pressStart(fakeStart);
+  assert.match(started.said, /^Fake location app: FakeTraveler\nبداية الشغل دي اتمنعت[^]*لو حاولت مرة تانية/, "🔴 he reads which app it is, and what the next try does");
+  assert.equal(started.saved, 0, "🔴 and nothing is saved, so his manager is never told he started");
+  assert.deepEqual(started.events.map((event) => [event.employee_hr_id, event.event_type]), [["SA-0001", "fake_location_refused"]]);
+  const telegram = started.calls.filter((call) => call.kind === "outbound" && call.target.includes("telegram")).map((call) => JSON.stringify(call.body)).join("\n");
+  assert.match(telegram, /I started working[^]*FakeTraveler/, "🔴 the Telegram says what was pressed, and the app");
+  assert.doesNotMatch(telegram, /customer|visit/i, "and speaks of no customer and no visit");
+  assert.deepEqual(told.tables.phoenix_crm_refused_readings!.map((row) => [row.subject_kind, row.customer_id, row.fake_attempt]), [["day_start", null, 1]]);
+  await pressStart({ ...fakeStart, deviceCapturedAt: "2026-12-26T06:10:00.000Z" });
+  assert.deepEqual(told.tables.phoenix_crm_refused_readings!.map((row) => [row.fake_attempt, row.fake_told_hr_ids]), [[1, []], [2, ["DM-0007"]]], "one count with his visits: the second try goes to the direct manager");
+  await withPostgrestStandIn(told, async () => {
+    const [latest] = await loadSuspiciousVisits(as("SA-0001", true));
+    assert.deepEqual([latest!.subject, latest!.customer, latest!.app], ["Start of work", "“I started working”", "FakeTraveler"], "and Suspicious says what it was");
+  });
+  assert.equal((await pressStart({ accuracyMeters: 6.4 })).saved, 1, "an honest press is saved as before");
+  assert.equal((await pressStart(fakeStart, repViewer({ isTestPersona: true }))).saved, 1, "and a test account is never asked");
+  assert.match(stripComments(readFileSync("src/components/phoenix-crm/day-start-button.tsx", "utf8")), /\.\.\.silentFixPayload\(fix, /, "the button sends what the phone said beside the position, which is what names the app");
+  assert.match(stripComments(readFileSync("app/api/phoenix-crm/day-start/route.ts", "utf8")), /startDay\(viewer, body \?\? \{\}\)/, "and the route hands the whole of it over");
 
   // 🔴 An address the rep typed in his comment is words. Only the map address Phoenix writes becomes a link.
   const map = mapLink({ lat: -30.4656269, lon: 30 });

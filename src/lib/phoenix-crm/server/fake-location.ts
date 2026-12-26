@@ -47,6 +47,7 @@ import { distanceMeters } from "@/lib/phoenix-crm/geo";
 import { personKey, territoryName, territoryReviewer, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
 import { parseReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 import { numberOrNull } from "@/lib/phoenix-crm/server/db";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
@@ -64,7 +65,7 @@ const SAME_POINT_BAND = 1e-9;
 const HISTORY_LIMIT = 1_500;
 
 export type FakeLocationCapture = {
-  subjectKind: "visit" | "place";
+  subjectKind: RefusedSubject;
   /** The body the phone sent, for the figure it claimed BEFORE rounding: 0.04 m is not 0. */
   raw: Row;
   fix: { lat: number; lon: number; deviceMocked: boolean | null; readerReplaced?: boolean | null };
@@ -380,8 +381,9 @@ async function tellThePeopleAbove(refusal: Refusal): Promise<void> {
     const forHr = fakeLocationNotice(facts, "hr");
     const forManagers = fakeLocationNotice(facts, "manager");
     if (refusalId) await keepDetails(refusalId, forHr.rows);
-    // A customer with no row yet is told apart by the name typed for him, else by the moment of the capture.
-    const about = `${capture.subjectKind}:${capture.customerId ?? capture.customerName?.trim() ?? capture.deviceCapturedAt ?? "new"}`;
+    // A customer with no row yet is told apart by the name typed for him, else by the moment of the capture. A start of
+    // work has no customer, and is one a day.
+    const about = `${capture.subjectKind}:${capture.customerId ?? capture.customerName?.trim() ?? (capture.subjectKind === "day_start" ? null : capture.deviceCapturedAt) ?? "new"}`;
     // The moment of the tap is in it: two different presses can carry one number, when they land together or the first was not filed.
     const thisPress = `${attempt === null ? "uncounted" : `attempt-${attempt}`}:${capture.deviceCapturedAt ?? refusalId ?? about}`;
     const forAManager = attempt !== null && attempt <= NATIONAL_MANAGER_ATTEMPT ? thisPress : `${about}:${today}`;

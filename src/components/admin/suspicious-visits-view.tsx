@@ -101,7 +101,7 @@ export function SuspiciousVisitsView({ rows }: { rows: readonly SuspiciousVisit[
   const people = new Set(rows.map((row) => `${row.person}|${row.territory}`)).size;
   return (
     <AdminTableShell
-      description={rows.length === 0 ? "No blocked visit to show." : `${rows.length} blocked, by ${people} ${people === 1 ? "person" : "people"}. Newest first. None of them was saved as a visit.`}
+      description={rows.length === 0 ? "No blocked visit to show." : `${rows.length} blocked, by ${people} ${people === 1 ? "person" : "people"}. Newest first. None of them was saved.`}
       title="Blocked for a fake location"
     >
       {rows.length === 0 ? null : (

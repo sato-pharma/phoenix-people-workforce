@@ -7,6 +7,7 @@
  */
 
 import { type FakeLocationSign } from "@/lib/phoenix-crm/fake-location-rules";
+import { type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 
 export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   mock_reported: "The phone itself said this position came from a fake-location app.",
@@ -45,10 +46,11 @@ function latin(name: string): string {
   return `\u2066${name}\u2069`;
 }
 
-/** The two things a person can be refused on. Arabic agrees with each: a visit is feminine, a place masculine. */
+/** The three things a person can be refused on. Arabic agrees with each: a visit is feminine, a place masculine. */
 const SAID_OF = {
   visit: { blocked: "الزيارة دي اتمنعت ومتسجلتش", went: "الزيارة راحت", goes: "هتروح", recorded: "واتسجلت في تقرير", willBeRecorded: "هتتسجل في تقرير", all: "بكل تفاصيلها", again: "وسجل الزيارة من مكانك." },
   place: { blocked: "المكان ده اتمنع ومتسجلش", went: "الموضوع راح", goes: "هيروح", recorded: "واتسجل في تقرير", willBeRecorded: "هيتسجل في تقرير", all: "بكل تفاصيله", again: "وسجل المكان وانت فيه." },
+  day_start: { blocked: "بداية الشغل دي اتمنعت ومتسجلتش", went: "الموضوع راح", goes: "هيروح", recorded: "واتسجل في تقرير", willBeRecorded: "هيتسجل في تقرير", all: "بكل تفاصيله", again: "واضغط زرار بداية الشغل تاني من مكانك." },
 } as const;
 
 /**
@@ -61,7 +63,7 @@ const SAID_OF = {
  * sentence that would have to choose between a man and a woman.
  */
 export function fakeLocationRefusalText(input: {
-  subjectKind: "visit" | "place";
+  subjectKind: RefusedSubject;
   signs: readonly FakeLocationSign[];
   /** Which try this is. Null when the count could not be read: he is told it went to HR, and nothing about a next try. */
   attempt: number | null;

@@ -45,9 +45,18 @@ screen is taken and saved in the admin account.
 A refusal from before 26 December has no number and is never counted, because the person had not been warned. Production held
 none on that day.
 
-It is asked on a visit and on the three doors that fix a place (a customer's, his second, a polyclinic's building): a
-fake place would make every later visit there read as right. On a place the photo's own reading is judged beside the
-pin, because the place is fixed on the photo's. A test account is never refused (13 December 2026). A history that
+It is asked on a visit, on the three doors that fix a place (a customer's, his second, a polyclinic's building) and on
+"I started working": a fake place would make every later visit there read as right.
+
+The start of work was added on his word the same day: *"refuse a fake location on 'I started working' too and also send
+telegram to me and show him the app name he uses"*. Nothing is saved and no manager is told that he started; the rep reads
+the app's name and the same Arabic steps, HR is told at once, and the try counts with his visits, one count a person. The
+button sends what the phone said beside the position, as a visit does, because that is what names the app. Before it went
+in, the rule was replayed on all 2,373 starts since 3 October: 82 would have been refused, from seven people the same
+rule refuses on a visit: six whose visits were ruled out as fake, and one whose positions come back to the last digit on
+other days. Nobody else's would have been.
+
+On a place the photo's own reading is judged beside the pin, because the place is fixed on the photo's. A test account is never refused (13 December 2026). A history that
 cannot be read refuses nobody. A press the phone sends again after its visit was saved is answered with that visit.
 
 Not asked: the optional pin a manager puts on a visit of his own, and a pharmacy's pin. Both are records, never what a
