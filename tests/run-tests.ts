@@ -2482,6 +2482,7 @@ import { runPhoenixCrmPharmacyCallTests } from "./phoenix-crm-pharmacy-calls.tes
 import { runPhoenixCrmPharmacyVisitLoggedTests } from "./phoenix-crm-pharmacy-visit-logged.test.ts";
 import { runPhoenixCrmFakeLocationTests } from "./phoenix-crm-fake-location.test.ts";
 import { runPhoenixCrmLocationPatternsTests } from "./phoenix-crm-location-patterns.test.ts";
+import { runPhoenixCrmVisitPhonesTests } from "./phoenix-crm-visit-phones.test.ts";
 import { runFakeLocationHoldsTests } from "./fake-location-holds.test.ts";
 import { runPhoenixCrmRefusedReadingsTests } from "./phoenix-crm-refused-readings.test.ts";
 import { runPhoenixCrmSignedOutAnswers401Tests } from "./phoenix-crm-signed-out-answers-401.test.ts";
@@ -14500,6 +14501,7 @@ await runTest("brick borders: a place inside a border is in that brick, a drawn 
 await runTest("My map draws its pins as one layer, and a town's AM, PM and pharmacy counts never cover each other", runMyMapPointLayerTests);
 await runTest("Phoenix CRM: a fake location is refused before anything is saved, the person reads which app and what the next try does, each try goes one step higher, and no honest reading is refused", runPhoenixCrmFakeLocationTests);
 await runTest("Phoenix CRM: several saves read together are kept and told to HR once, shown to HR alone, and never cost anybody a visit", runPhoenixCrmLocationPatternsTests);
+await runTest("Phoenix CRM: a visit from a phone that is not on the account's list is a question for the Super Admin alone, and never costs anybody a visit", runPhoenixCrmVisitPhonesTests);
 await runTest("a marketing request or direct order on hold for a fake location: nobody decides it but the administrator, he alone reads why, he is told once, every queue leaves it out, and the requester never learns the reason", runFakeLocationHoldsTests);
 await runTest("the … of the top bar (26 Dec 2026): it carries how many requests wait on the pages behind it, red when one is late, each page in its list carries its own number, and the row leaves room for the button as it is drawn", runTopBarMoreButtonTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
