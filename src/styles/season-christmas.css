@@ -113,12 +113,20 @@
     border-color: var(--xm-fir);
     --tw-ring-color: rgb(23 87 61 / 0.18);
   }
-  html[data-season="christmas"] :is(.admin-shell, .employee-portal-shell)
-    input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate) {
-    border-color: var(--xm-fir) !important;
-  }
-  html[data-season="christmas"] :is(.admin-shell, .employee-portal-shell) input[type="checkbox"]:is(:checked, :indeterminate) {
-    background-color: var(--xm-fir) !important;
+  /* A ticked box is a button's green. 🔴 INSIDE `components`, WHERE app/globals.css (RULE 1e) DRAWS IT: an !important in
+     a layer beats an !important outside every layer, so written outside, these lost and every tick stayed orange
+     (owner, 26 Dec 2026: "fix the orange checkboxes on Notification Settings"). */
+  @layer components {
+    html[data-season="christmas"] :is(.admin-shell, .employee-portal-shell) input:is([type="checkbox"], [type="radio"]):is(:checked, :hover:not(:disabled)) {
+      border-color: var(--xm-fir) !important;
+    }
+    html[data-season="christmas"] :is(.admin-shell, .employee-portal-shell) input[type="checkbox"]:is(:checked, :indeterminate) {
+      border-color: var(--xm-fir) !important;
+      background-color: var(--xm-fir) !important;
+    }
+    html[data-season="christmas"] :is(.admin-shell, .employee-portal-shell) input[type="radio"]:checked {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='4' y='4' width='8' height='8' fill='%2317573d'/%3E%3C/svg%3E");
+    }
   }
   html[data-season="christmas"] :is(.accent-orange-500, .accent-orange-600, .accent-phx-accent) {
     accent-color: var(--xm-fir);
