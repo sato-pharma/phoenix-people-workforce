@@ -5,6 +5,7 @@ import { ChristmasCardDoor } from "@/components/christmas-card/christmas-card-do
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { CHRISTMAS_CARD_COOKIE } from "@/lib/christmas-card/door";
 import { seasonNow } from "@/lib/theme/season";
+import { cn } from "@/lib/utils";
 
 /** One line on the portal's home while the season lasts, until this browser has saved the card. Drawn with the page. */
 export async function ChristmasCardOffer() {
@@ -15,7 +16,7 @@ export async function ChristmasCardOffer() {
         <span className="block font-bold text-slate-950">Your Christmas card is ready</span>
         With your photo in the hat, to send or to print.
       </p>
-      <ChristmasCardDoor className={`${phxButtonAccentClassName} min-h-10`} label="Open my card" />
+      <ChristmasCardDoor className={cn(phxButtonAccentClassName, "min-h-10")} label="Open my card" />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { christmasCardSavedCookie } from "@/lib/christmas-card/door";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { cn } from "@/lib/utils";
 
 type Format = "jpg" | "pdf";
 type Made = { photo: string | null; url: string };
@@ -131,7 +132,7 @@ export function ChristmasCardPanel({ onClose }: { onClose: () => void }) {
           <div className="mt-4 grid grid-cols-2 gap-2 md:mt-auto md:grid-cols-1">
             {!card && problem ? (
               <button
-                className={`${phxButtonAccentClassName} col-span-full min-h-11 justify-center`}
+                className={cn(phxButtonAccentClassName, "col-span-full min-h-11 justify-center")}
                 onClick={() => {
                   setProblem(null);
                   setAttempt((count) => count + 1);
@@ -142,11 +143,11 @@ export function ChristmasCardPanel({ onClose }: { onClose: () => void }) {
               </button>
             ) : (
               <>
-                <button className={`${phxButtonAccentClassName} min-h-11 justify-center`} disabled={!card} onClick={() => card && save(card.url, "jpg")} type="button">
+                <button className={cn(phxButtonAccentClassName, "min-h-11 justify-center")} disabled={!card} onClick={() => card && save(card.url, "jpg")} type="button">
                   <ImageIcon className="h-4 w-4 shrink-0" />
                   Save as JPG
                 </button>
-                <button className={`${phxButtonGhostClassName} min-h-11 justify-center`} disabled={!card || printing} onClick={() => void savePdf()} type="button">
+                <button className={cn(phxButtonGhostClassName, "min-h-11 justify-center")} disabled={!card || printing} onClick={() => void savePdf()} type="button">
                   {printing ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <FileText className="h-4 w-4 shrink-0" />}
                   Save as PDF
                 </button>
