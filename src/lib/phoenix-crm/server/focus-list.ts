@@ -34,6 +34,7 @@ import {
 } from "@/lib/phoenix-crm/focus-list-rules";
 import { seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import {
+  assertCrmOpen,
   canDecideFocus,
   canPushFocus,
   canReturnOwnFocus,
@@ -486,6 +487,7 @@ export async function returnFocusCustomer(viewer: PhoenixCrmViewer, raw: unknown
   if (!seat) throw notFoundError("This territory is not in the organogram. Reload the page.");
   const actedAs = canDecideFocus(viewer, seat, isTest) ? "manager" : canReturnOwnFocus(viewer, seat, isTest) ? "rep" : null;
   if (!actedAs) throw forbiddenError("Only the territory's rep or one of its managers returns a customer to the normal list.");
+  if (actedAs === "rep") assertCrmOpen(viewer);
   const note = typeof body.note === "string" ? body.note.replace(/\s+/g, " ").trim().slice(0, 500) || null : null;
   const now = new Date().toISOString();
   const update = await getSupabaseAdmin()

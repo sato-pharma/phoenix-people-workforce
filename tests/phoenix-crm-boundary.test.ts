@@ -556,6 +556,9 @@ const ROUTE_GATES: RouteGate[] = [
   // notices too — and a mutation that is not REQUIRED in the audit, since it is one flag on rows that
   // are already his and fires on every module visit.
   { route: "notices/seen", method: "POST", action: "read", audit: "mutation", auditRequired: false },
+  // The rep opens Phoenix CRM with the phone's own fingerprint or face (owner, 26 Dec 2026). `read`: it opens only what he
+  // may read already, and the service answers a 404 to anybody who is not asked for one.
+  post("lock", "read"),
   get("settings", "update"),
   post("settings", "update"),
 ];
@@ -1332,6 +1335,10 @@ const LATER_MIGRATIONS = [
   // phoenix_crm_other_phone_visits, three nullable columns and two NEW read-only functions. It writes no row and replaces
   // nothing save_visit depends on.
   "supabase/migrations/20261226194815_phoenix_crm_visit_phones.sql",
+  // Phoenix CRM opens with a fingerprint or a face (owner, 26 Dec 2026): one NEW table, phoenix_crm_lock_keys, four columns
+  // on the settings and the phones' list, and two CHECKs that take more words. It writes no row, and with the lock off,
+  // which is the default, nothing reads it. (20261226210101 adds one column to that table.)
+  "supabase/migrations/20261226203035_phoenix_crm_lock.sql",
 ];
 
 /**
@@ -1447,6 +1454,12 @@ function assertMigrationHygiene(sql: string, path: string) {
     if (what === "not") continue;
     if (what === "constraint") {
       const named = (match[2] ?? "").trim().replace(/^if\s+exists\s+/i, "");
+      // One constraint of the sign-in's (26 Dec 2026): the questions the phone's sensor answers are kept in one table, and
+      // the lock asks two kinds of its own. It may only be put back WIDER, with both of the sign-in's words still in it.
+      if (named === "app_auth_webauthn_challenges_purpose_check") {
+        assert.match(sql, /add constraint app_auth_webauthn_challenges_purpose_check\s+check \(purpose in \('registration', 'authentication', [^)]+\)\);/, `${path}: the sign-in keeps its own two questions`);
+        continue;
+      }
       assert.match(named, /^phoenix_crm_[a-z_0-9]+$/, `${path} drops the constraint ${named} — it only ever replaces its own`);
       continue;
     }

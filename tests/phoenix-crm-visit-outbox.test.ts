@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { stripComments } from "./support/comment-strip.ts";
 
 import { clearSignedOutDrafts, ownerScopedStorageKey, VISIT_OUTBOX_KEY_BASE } from "../src/lib/browser-storage/owner-scoped.ts";
+import { CRM_LOCKED_CODE } from "../src/lib/phoenix-crm/lock-rules.ts";
 import {
   drainVisitOutbox,
   findHeldVisit,
@@ -306,7 +307,8 @@ function checkTheFormKeepsThePressFirst(): void {
   const kept = form.indexOf("holdVisitPress({");
   const sent = form.indexOf("crmPostWithin<SavedVisit>(");
   assert.ok(kept !== -1 && sent > kept, "🔴 the press is on the phone before the request goes, or a reload loses it");
-  const onlyNoSignal = form.indexOf("if (isRetryableFailure(error)) {", sent);
+  // No signal, and since 26 Dec 2026 a Phoenix CRM that is not open: neither says anything about the visit.
+  const onlyNoSignal = form.indexOf("if (isRetryableFailure(error) || errorCodeOf(error) === CRM_LOCKED_CODE) {", sent);
   const waiting = form.indexOf("leaveVisitWaiting(queueOwner, visitId);", sent);
   assert.ok(onlyNoSignal !== -1 && waiting > onlyNoSignal, "🔴 only no signal is held: a refusal on the first press is shown as it always was");
   assert.ok(form.indexOf("forgetHeldVisit(queueOwner, visitId);", sent) > sent, "a save that landed leaves the phone");
@@ -417,15 +419,19 @@ async function checkNoSignal(): Promise<void> {
   assert.equal(dropped.held()[0]?.sendingUntilMs, 0, "free for the next pass");
   assert.equal(dropped.held()[0]?.attempts, 2, "and the attempt is counted");
 
-  // A signed-out phone is the same: the visit waits for him to sign in.
-  const signedOut = harness({
-    entries: [entry()],
-    send: async () => {
-      throw { code: "signed_out", message: "Sign in" };
-    },
-  });
-  assert.equal(await drainVisitOutbox(signedOut.deps), 1, "signing in again sends it");
-  assert.equal(signedOut.held()[0]?.status, "waiting");
+  // A signed-out phone is the same: the visit waits for him to sign in. So is one whose Phoenix CRM is not open: it waits
+  // for his fingerprint (26 Dec 2026, lock-rules.ts), and is never shown as refused.
+  for (const code of ["signed_out", CRM_LOCKED_CODE]) {
+    const stopped = harness({
+      entries: [entry()],
+      send: async () => {
+        throw { code, message: "Sign in", status: 423 };
+      },
+    });
+    assert.equal(await drainVisitOutbox(stopped.deps), 1, `${code}: the next pass sends it`);
+    assert.equal(stopped.held()[0]?.status, "waiting");
+    assert.deepEqual(stopped.reports, [], `${code}: nothing has ended`);
+  }
 
   // The good road.
   const landed = harness({ entries: [entry()] });
