@@ -915,3 +915,19 @@ yourself" and a Reject opens on no reason. The advice kept with the decision is 
 **What it does not do.** It approves nobody and changes no stored verdict, and neither the rep nor a manager's board
 sees it: an older timetable may have changed. A photo of a screen names nobody, as at the door. A name the reader
 misread on every photo is still not found. No photo is read again, so it costs no reading.
+
+## A photo added to the timetable on file is a try — 26 Dec 2026
+
+A building in Nasr City has no timetable. Its board on file was one doctor's own paper, approved by the owner on 22 Dec.
+On 26 Dec the rep came to validate a second doctor there, pressed "Add a photo to this timetable" and photographed his
+paper. `POST /api/phoenix-crm/list/validate` answered 400 seven times between 21:52 and 21:57 Cairo, and
+`phoenix_crm_refused_readings` held no row for any of them.
+
+`scanSeatedTimetable` refused an added photo before the tries were counted, and also refused any seating against the board
+on file unfiled, although this time the rep had taken a photo. So the third try, the one the owner ruled is saved and held
+for him, never came. Replacing the board would have counted, and would have thrown away the first doctor's paper.
+
+Now a photo added to the board on file is filed and counted like any other, under its own path; the third is saved, added
+to the timetable, and held for the Super Admin. A photo refused beside a fresh board, or while another photo already names
+the customer, still spends no try: he leaves it out and saves. A board on file with nothing added is still never his third
+photograph. Pinned by `tests/phoenix-crm-timetable-pages.test.ts` section 8.
