@@ -4,7 +4,7 @@ import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { ApiError } from "../src/lib/http/api-errors.ts";
 import { POST as decisionRoutePost } from "../app/api/vacations/requests/[id]/decision/route.ts";
 import { PATCH as adminEditRoutePatch } from "../app/api/vacations/requests/[id]/route.ts";
-import { decideVacationRequest } from "../src/lib/vacation/service.ts";
+import { decideVacationRequest, resubmitVacationRequest } from "../src/lib/vacation/service.ts";
 import {
   DEV_AUTH_ENV,
   RATE_LIMIT_ALLOWS,
@@ -38,6 +38,7 @@ import {
 //      call commits, so the request moves to approved with its balance in that call.
 //   6. The decision ROUTE answers a lost race 409 with the conflict's own code, and a decision 200.
 //   7. An admin edit form opened before a decision never undoes it (VAC-0930, 25 Dec 2026).
+//   8. A returned request that comes back tells whoever must act, the second time too (26 Dec 2026).
 
 const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
 const MANAGER_STEP = "22222222-2222-4222-8222-222222222222";
@@ -114,6 +115,8 @@ function tables(request: Row = requestRow()): Record<string, Row[]> {
         { from: ["pending_manager"], key: "manager_reject", roles: APPROVERS, to: "rejected" },
         { from: ["pending_hr"], key: "hr_approve", roles: ["Super Admin"], to: "approved" },
         { from: ["pending_hr"], key: "hr_reject", roles: ["Super Admin"], to: "rejected" },
+        { from: ["pending_manager"], key: "manager_return", roles: APPROVERS, to: "returned" },
+        { from: ["pending_hr"], key: "hr_return", roles: ["Super Admin"], to: "returned" },
       ]),
     ],
     v2_vacation_approval_steps: [
@@ -209,8 +212,80 @@ async function runAdminEditKeepsDecisionCases(): Promise<void> {
   assert.equal(undone.row.hr_decision, null);
 }
 
+/**
+ * A request that is returned can pass the same step twice. A stored notice is never sent again under the
+ * same key, so each decision's notice carries its own time; and a third manager is named by his step only.
+ */
+async function runReturnedRequestNoticeCases(): Promise<void> {
+  const signIn = (hrId: string, role: "Medical Rep" | "Regional Manager" | "National Sales Manager" | "Super Admin") =>
+    createAccessContext({ hrId, loginId: hrId.toLowerCase(), role, source: "session" });
+  const employee = signIn("MR-41", "Medical Rep");
+  const step = {
+    first: stepRow(MANAGER_STEP, "direct_manager", 1, "DM-7"),
+    second: stepRow(SECOND_HR_STEP, "manager_of_manager", 2, "RM-8"),
+    third: stepRow("55555555-5555-4555-8555-555555555555", "manager_level_3", 3, "NSM-9"),
+    hr: stepRow(HR_STEP, "hr", 4, "B-10"),
+  };
+  const approved = (row: Row): Row => ({ ...row, status: "approved" });
+  const office = (steps: Row[], overrides: Row = {}): StandIn => ({
+    // Changed dates are checked against the public holidays: an empty calendar answers here.
+    outbound: () => ({ body: { items: [] }, status: 200 }),
+    rpc: { phx_apply_vacation_step_decision: (args, self) => applyStepDecision(self, args) },
+    tables: {
+      ...tables(requestRow({ employee_work_email: null, ...overrides })),
+      app_auth_users: [{ hr_id: "B-10", is_active: true, login_id: "b-10", role: "Super Admin" }],
+      employees: [{ employment_status: "active", full_name: "Stand-in Rep", hire_date: "2024-01-15", hr_id: "MR-41", id: "66666666-6666-4666-8666-666666666666", job_title: "Medical Representative" }],
+      notification_deliveries: [],
+      notification_events: [],
+      v2_vacation_approval_steps: structuredClone(steps),
+    },
+  });
+  const run = (standIn: StandIn, body: () => Promise<unknown>) =>
+    withPostgrestStandIn(standIn, async () => void (await body()), { env: { GOOGLE_CALENDAR_API_KEY: "stand-in-calendar-key-never-sent" } });
+  const times = (standIn: StandIn, type: string, hrId: string) =>
+    standIn.tables.notification_events.filter((event) => event.event_type === type && event.employee_hr_id === hrId).length;
+  const newDates = (day: string) => ({ edits: { endDate: day, startDate: day }, requestId: REQUEST_ID });
+
+  // The manager approves, HR returns it, the dates change, and the manager approves again.
+  const again = office([step.first, step.hr]);
+  await run(again, () => decideVacationRequest(MANAGER, { decision: "approve", requestId: REQUEST_ID }));
+  assert.equal(times(again, "manager_review:approve", "B-10"), 1, "HR is told the manager approved");
+  await run(again, async () => {
+    await decideVacationRequest(signIn("B-10", "Super Admin"), { decision: "return", requestId: REQUEST_ID });
+    await resubmitVacationRequest(employee, newDates("2030-12-02"));
+  });
+  await run(again, () => decideVacationRequest(MANAGER, { decision: "approve", requestId: REQUEST_ID }));
+  assert.equal(times(again, "manager_review:approve", "B-10"), 2, "HEADLINE: HR is told again when the manager approves the new dates");
+
+  // The same on the way to the second manager: his turn comes twice.
+  const chain = office([step.first, step.second, step.hr]);
+  await run(chain, () => decideVacationRequest(MANAGER, { decision: "approve", requestId: REQUEST_ID }));
+  await run(chain, async () => {
+    await decideVacationRequest(signIn("RM-8", "Regional Manager"), { decision: "return", requestId: REQUEST_ID });
+    await resubmitVacationRequest(employee, newDates("2030-12-09"));
+  });
+  await run(chain, () => decideVacationRequest(MANAGER, { decision: "approve", requestId: REQUEST_ID }));
+  assert.equal(times(chain, "next_manager_review", "RM-8"), 2, "the second manager is told each time it is his turn");
+  assert.equal(times(chain, "employee_step_approved", "MR-41"), 2, "and the employee each time it moves on");
+
+  // The third manager returns it, and it comes back to him unchanged.
+  const third = office([approved(step.first), approved(step.second), step.third, step.hr], { manager_decision: "approved", manager_of_manager_hr_id: "RM-8" });
+  await run(third, async () => {
+    await decideVacationRequest(signIn("NSM-9", "National Sales Manager"), { decision: "return", requestId: REQUEST_ID });
+    await resubmitVacationRequest(employee, { requestId: REQUEST_ID });
+  });
+  assert.equal(times(third, "resubmit", "NSM-9"), 1, "HEADLINE: the third manager is told it came back to him");
+
+  // It comes back to the second manager: the third is not told before his turn.
+  const early = office([approved(step.first), step.second, step.third, step.hr], { manager_of_manager_hr_id: "RM-8", status: "returned" });
+  await run(early, () => resubmitVacationRequest(employee, { requestId: REQUEST_ID }));
+  assert.equal(times(early, "resubmit", "RM-8"), 1, "the second manager is told");
+  assert.equal(times(early, "resubmit", "NSM-9"), 0, "the third is not told while the one below him still has it");
+}
+
 export async function runLeaveDecisionBehaviourTests(): Promise<void> {
   await runAdminEditKeepsDecisionCases();
+  await runReturnedRequestNoticeCases();
 
   // ── 1. The manager's approval: the step and the request move in ONE call ───────────────────────
   {

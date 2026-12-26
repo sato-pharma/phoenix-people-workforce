@@ -86,6 +86,7 @@ import {
   resolveActiveStep,
   resolveStageLabel,
   resubmittedLeaveTellsHr,
+  resubmittedLeaveThirdManager,
   shouldIncludeManagerOfManagerStep,
   shouldIncludeThirdManagementStep,
   sickLeaveTurnForViewer,
@@ -2673,6 +2674,8 @@ async function dispatchVacationSubmitted(input: {
 }
 
 async function dispatchVacationManagerReview(input: {
+  // When the manager decided. Changed dates run the chain again, so one request can reach here twice.
+  decidedAt: string;
   decision: VacationDecision;
   directory: EmployeeDirectoryData;
   request: VacationRequestRecord;
@@ -2709,6 +2712,7 @@ async function dispatchVacationManagerReview(input: {
       ...hrRecipients.map((recipient) => recipient.hrId),
     ],
     requestId: input.request.id,
+    round: input.decidedAt,
     subjectHrId: input.request.employeeHrId,
     title: sequential
       ? `${input.request.employeeName}'s vacation request needs HR acknowledgement`
@@ -2756,6 +2760,8 @@ async function dispatchVacationManagerReview(input: {
 }
 
 async function dispatchVacationNextManagerStep(input: {
+  // When the manager before him approved: his turn can come twice on one request (changed dates).
+  decidedAt: string;
   directory: EmployeeDirectoryData;
   nextApproverHrId: string;
   actingManagerHrId: string | null | undefined;
@@ -2790,7 +2796,7 @@ async function dispatchVacationNextManagerStep(input: {
         { label: "Status", value: "Pending your approval" },
         { label: "Action", value: "Review in the Action Center" },
       ],
-      idempotencyKey: `vacation:${input.request.id}:next_manager_review:${input.nextApproverHrId.toUpperCase()}`,
+      idempotencyKey: `vacation:${input.request.id}:next_manager_review:${input.nextApproverHrId.toUpperCase()}:${Date.parse(input.decidedAt)}`,
     },
     module: "vacation",
     priority: "high",
@@ -2814,6 +2820,7 @@ async function dispatchVacationNextManagerStep(input: {
     },
     recipients: [input.request.employeeHrId],
     requestId: input.request.id,
+    round: input.decidedAt,
     subjectHrId: input.request.employeeHrId,
     title: "Your vacation request is progressing",
     type: "employee_step_approved",
@@ -5095,7 +5102,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
       actorLoginId: input.actorLoginId,
       label: "manager_review",
       requestId: updated.id,
-      task: () => dispatchVacationManagerReview({ decision: input.decision, directory, request: updated }),
+      task: () => dispatchVacationManagerReview({ decidedAt: now, decision: input.decision, directory, request: updated }),
     });
   } else if (nextStatus === "pending_manager") {
     // A management step approved but another management step is still pending.
@@ -5112,6 +5119,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
         task: () =>
           dispatchVacationNextManagerStep({
             actingManagerHrId: step.approverHrId,
+            decidedAt: now,
             directory,
             nextApproverHrId: nextManagementStep.approverHrId,
             request: updated,
@@ -5368,7 +5376,7 @@ async function applyVacationDecisionLegacy(input: ApplyVacationDecisionInput) {
       actorLoginId: input.actorLoginId,
       label: "manager_review",
       requestId: updated.id,
-      task: () => dispatchVacationManagerReview({ decision: input.decision, directory, request: updated }),
+      task: () => dispatchVacationManagerReview({ decidedAt: now, decision: input.decision, directory, request: updated }),
     });
   }
 
@@ -5615,9 +5623,10 @@ export async function resubmitVacationRequest(
   const hrReviewerIds = resubmittedLeaveTellsHr({ datesChanged, nextStatus, steps, vacationType: resubmitted.vacationType })
     ? (await getHrRecipients(directory)).map((recipient) => recipient.hrId)
     : [];
+  const thirdManagerHrId = resubmittedLeaveThirdManager({ datesChanged, steps, vacationType: resubmitted.vacationType });
   const reviewerIds = nextStatus === "pending_hr"
     ? hrReviewerIds
-    : [resubmitted.managerHrId, resubmitted.managerOfManagerHrId, ...hrReviewerIds];
+    : [thirdManagerHrId, resubmitted.managerHrId, resubmitted.managerOfManagerHrId, ...hrReviewerIds];
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/admin/approvals/vacation/${encodeURIComponent(resubmitted.id)}`,

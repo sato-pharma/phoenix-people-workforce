@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { resubmittedLeaveTellsHr, sickLeaveTurnForViewer } from "../src/lib/vacation/approval-flow.ts";
+import { resubmittedLeaveTellsHr, resubmittedLeaveThirdManager, sickLeaveTurnForViewer } from "../src/lib/vacation/approval-flow.ts";
 import { evidenceReviewNotice } from "../src/lib/vacation/evidence-review-notice.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -114,6 +114,25 @@ export function runSickLeaveReachesHrApprovalsTests() {
   assert.equal(tellsHr("sick", "approved", true), true, "changed dates reopen HR's step, so HR is told");
   assert.equal(tellsHr("annual", "pending"), false, "an annual leave still on the managers is not HR's turn yet");
   assert.equal(tellsHr("annual", "pending", false, "pending_hr"), true, "an annual leave back at HR tells HR, as before");
+
+  // The third manager is on his step alone, never on the request row, so the step says when to tell him.
+  const tellsThird = (vacationType: "annual" | "sick", second: string, third: string, datesChanged = false) =>
+    resubmittedLeaveThirdManager({
+      datesChanged,
+      steps: [
+        { approverHrId: "DM-7", status: "approved", stepKey: "direct_manager" },
+        { approverHrId: "RM-8", status: second, stepKey: "manager_of_manager" },
+        { approverHrId: "NSM-9", status: third, stepKey: "manager_level_3" },
+        { approverHrId: "B-10", status: "pending", stepKey: "hr" },
+      ],
+      vacationType,
+    });
+  assert.equal(tellsThird("annual", "approved", "pending"), "NSM-9", "both managers below him have approved: it is his turn");
+  assert.equal(tellsThird("annual", "pending", "pending"), null, "an annual leave still with the manager below him is not his yet");
+  assert.equal(tellsThird("annual", "approved", "pending", true), null, "changed dates start again at the first manager");
+  assert.equal(tellsThird("sick", "pending", "pending"), "NSM-9", "a sick leave's approvers decide side by side, so he is told at once");
+  assert.equal(tellsThird("sick", "pending", "approved"), null, "he has already approved these dates");
+  assert.equal(tellsThird("sick", "pending", "approved", true), "NSM-9", "changed dates reopen his step");
 
   const service = stripComments(readFileSync(new URL("../src/lib/vacation/service.ts", import.meta.url), "utf8")).replaceAll("\r\n", "\n");
   const functionBody = (signature: string) => {
