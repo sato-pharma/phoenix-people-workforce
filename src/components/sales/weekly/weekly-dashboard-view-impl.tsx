@@ -1371,7 +1371,7 @@ function ZeroStockTable({
           <div className="break-words text-phx-xs font-bold text-phx-ink-faint">{`Zero sales branches${unitsFor}`}</div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-40 sm:w-48">
+          <div className="min-w-0">
             <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches" />
           </div>
           <div className="text-right">

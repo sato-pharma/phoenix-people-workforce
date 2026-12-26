@@ -250,7 +250,7 @@ export function PortalWeeklyFieldForceView({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Find a rep, area or district"
-                className="w-52 border border-slate-700 bg-slate-800 py-1 pl-7 pr-2 text-xs font-semibold text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none"
+                className="w-72 border border-slate-700 bg-slate-800 py-1 pl-7 pr-2 text-xs font-semibold text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none sm:w-60"
               />
             </label>
             <div className="flex overflow-hidden border border-slate-700">

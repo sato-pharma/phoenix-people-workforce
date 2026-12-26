@@ -80,7 +80,7 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
           </RowCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable className={potentialTableClassName} columns={["17%", "12.6%", "13.5%", "13.5%", "13.4%", "19%", "11%"]}>
+      <CrmTable className={potentialTableClassName} columns={["18%", "12.6%", "13.5%", "13.5%", "13.4%", "18%", "11%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>{first}</th>

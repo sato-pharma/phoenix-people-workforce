@@ -928,6 +928,7 @@ function ChainWatchList({
   return (
     <Card className="overflow-hidden rounded-sm border border-slate-200 bg-white p-0 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
       <PortalResponsiveDataList
+        breakpoint="xl"
         empty={
           <p className="px-4 py-8 text-center text-phx-md font-bold text-slate-500">
             Nothing is in this list right now.
@@ -975,6 +976,7 @@ function ChainWatchList({
         )}
         renderTable={() => (
           <PortalDesktopTable
+            breakpoint="xl"
             cols={
               <colgroup>
                 <col className="w-[10.5%]" />

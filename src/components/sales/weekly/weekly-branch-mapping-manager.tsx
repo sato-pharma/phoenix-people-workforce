@@ -467,8 +467,8 @@ export function WeeklyBranchMappingManager({
         <table className="hidden w-full table-fixed text-sm md:table">
           {isStock ? (
             <colgroup>
-              <col className="w-[21.5%]" />
-              <col className="w-[12%]" />
+              <col className="w-[20%]" />
+              <col className="w-[13.5%]" />
               <col className="w-[7%]" />
               <col className="w-[18.5%]" />
               <col className="w-[19%]" />
@@ -488,7 +488,7 @@ export function WeeklyBranchMappingManager({
           <thead className="bg-[#020617] text-left text-phx-xs font-black uppercase tracking-wide text-white">
             <tr>
               <th className="px-3 py-2">Branch name</th>
-              <th className="px-3 py-2">Code / key</th>
+              <th className="px-2 py-2">Code / key</th>
               {isStock && <th className="px-3 py-2">Col #</th>}
               <th className="px-3 py-2">Region</th>
               <th className="px-3 py-2">Area (optional)</th>
@@ -514,7 +514,7 @@ export function WeeklyBranchMappingManager({
                     </div>
                   ) : null}
                 </td>
-                <td className="break-words px-3 py-2 text-phx-ink-soft">{row.rawBranch}</td>
+                <td className="break-words px-2 py-2 text-phx-ink-soft">{row.rawBranch}</td>
                 {isStock && <td className="px-3 py-2 text-phx-ink-soft">{row.branchColumnIndex ?? "—"}</td>}
                 <td className="px-3 py-2">{regionSelect(row)}</td>
                 <td className="px-3 py-2">{areaSelect(row)}</td>

@@ -53,6 +53,7 @@ import {
 } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, numberOrNull, seatScoped, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { resolvePlaceLocation, territoryOfSeat } from "@/lib/phoenix-crm/server/place-location";
+import { photoReadingOf, refuseFakeLocation } from "@/lib/phoenix-crm/server/fake-location";
 import { refuseReadingsApart } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { followLineTwinCopiesQuietly, shareAcrossLinesQuietly, withdrawValidateAgainNoticeQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
@@ -437,6 +438,24 @@ export async function createSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
     throw validationError(draft.error);
   }
 
+  // 🔴 A FAKE LOCATION IS NEVER A BUILDING'S EITHER (owner, 25 Dec 2026, fake-location-rules.ts): every customer seated
+  // in it is measured against this one point.
+  if (!checksWaived) {
+    await refuseFakeLocation({
+      subjectKind: "place",
+      raw: record(body.sharedPlace),
+      fix: draft.value,
+      photoReading: photoReadingOf(draft.value),
+      isTest,
+      org: viewer.org,
+      seat,
+      senderHrId: viewer.hrId,
+      customerId: null,
+      customerName: draft.value.name,
+      photoPath: draft.value.photoPath,
+      deviceCapturedAt: draft.value.deviceCapturedAt,
+    });
+  }
   // 🔴 A BUILDING IS FIXED FOR EVERY CUSTOMER SEATED IN IT, so its two readings are asked the same question
   // a place's are (owner, 2026-11-11, `refuseReadingsApart`): apart, and it is nobody's door.
   if (!checksWaived) await refuseReadingsApart({ place: draft.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId: null, isTest });

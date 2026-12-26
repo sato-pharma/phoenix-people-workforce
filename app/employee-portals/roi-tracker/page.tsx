@@ -5,7 +5,7 @@ import { RoiTrackerTabs } from "@/components/marketing-requests/roi-tracker-tabs
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import {
-  canUseEmployeePortalMarketingCoverageReport,
+  canOpenEmployeePortalCoverageTab,
   canUseEmployeePortalMarketingRoiTracking,
 } from "@/lib/employee-portal/navigation";
 
@@ -23,8 +23,8 @@ export const dynamic = "force-dynamic";
  * The two tabs have DIFFERENT audiences, so this page admits the UNION and each tab is gated
  * individually inside RoiTrackerTabs:
  *   · ROI      — the 10 marketingRequestRoles (canUseEmployeePortalMarketingRoiTracking).
- *   · Coverage — those 10 PLUS Finance Manager and Financial Advisor
- *                (canUseEmployeePortalMarketingCoverageReport, deliberately broader).
+ *   · Coverage — those 10 PLUS Finance Manager and Financial Advisor, less the Medical Rep
+ *                (canOpenEmployeePortalCoverageTab; hidden from reps by the owner, 2026-12-26).
  * Row visibility stays scoped per viewer inside each component's own service — this page widens
  * nothing.
  *
@@ -57,7 +57,7 @@ export default async function EmployeePortalRoiTrackerPage() {
   }
 
   const canSeeRoi = canUseEmployeePortalMarketingRoiTracking(access.role);
-  const canSeeCoverage = canUseEmployeePortalMarketingCoverageReport(access.role);
+  const canSeeCoverage = canOpenEmployeePortalCoverageTab(access.role);
   if (!canSeeRoi && !canSeeCoverage) {
     redirect("/employee-portals");
   }

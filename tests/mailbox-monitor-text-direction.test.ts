@@ -69,7 +69,7 @@ export function runMailboxMonitorTextDirectionTests() {
   // 4. Both monitor titles — the desktop table cell and the mobile card. A monitor's label is the
   //    employee's own name or a hand-typed label, so either can be Arabic, and the admin shell shows
   //    the table on desktop and cards on mobile (owner rule), meaning a fix to one is only half.
-  const titleSites = [...source.matchAll(/<div className="[^"]*font-semibold text-slate-900"[^>]*>\{monitorTitle\(monitor\)\}/g)];
+  const titleSites = [...source.matchAll(/<div className="[^"]*font-semibold text-slate-900"[^>]*><BreakableCode value=\{monitorTitle\(monitor\)\}/g)];
   assert.equal(titleSites.length, 2, "expected exactly two monitorTitle render sites (desktop table + mobile card)");
   for (const site of titleSites) {
     assert.match(site[0], /dir="auto"/, "both monitorTitle render sites must carry dir=\"auto\", not just the desktop one");

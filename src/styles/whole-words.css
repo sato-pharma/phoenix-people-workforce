@@ -233,6 +233,37 @@
 }
 
 /*
+   BUTTONS THAT SHARE A ROW START FROM THEIR OWN WORDS. Five of them on an employee's card on a phone were 53px each,
+   and "Declined" ran over its own edge. Starting from its words, the last ones take a second line instead.
+*/
+.flex-wrap > .flex-1.whitespace-nowrap:not([class*="basis-"]) {
+  flex-basis: auto;
+}
+
+/*
+   A LABEL OR A BUTTON IN AN ADMIN ROW KEEPS ITS LONGEST WORD. app/globals.css lets every child of an admin row shrink to
+   nothing, so that a long cell never drags the page sideways. A status label is squeezed by it too: beside a long name
+   on a phone, "Connected" read "Connecte / d". A `span` or a `button` stops at its longest word again, and the name
+   beside it wraps. One that names its own `min-w-*` keeps it, and so does one told to share the row on one line
+   (`flex-1 whitespace-nowrap`): its longest "word" is the whole line, which would push it out of its row.
+*/
+.admin-shell :where(.flex, .grid) > :is(span, button):not([class*="min-w-"], .flex-1.whitespace-nowrap) {
+  min-width: auto;
+}
+
+/*
+   A SMALL LABEL BESIDE A NAME GIVES THE LINE A PLACE TO TURN. `{name}<span className="ml-2">{area}</span>` has a gap
+   to the eye and none in the text, so the browser reads "MohamedSohag2" as one word and breaks it wherever the cell
+   ends: a tablet read "Meno / ufia 2". An unseen break before the label (or after one that comes first) sends the whole
+   label to the next line. It takes no width, is not copied, and is not read aloud.
+*/
+:where(span, a, strong, em, b, small, code):where([class*="ml-"], [class*="ms-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="before:"]))::before,
+:where(span, a, strong, em, b, small, code):where([class*="mr-"], [class*="me-"], [class*="mx-"]):where(:not([class*="flex"], [class*="grid"], [class*="block"], [class*="after:"]))::after {
+  content: "\200B";
+  content: "\200B" / "";
+}
+
+/*
    A DROPDOWN SHOWS ITS WHOLE CHOICE. The browser draws a closed dropdown on one line and cuts the rest: on a phone
    "Choose a rep, a manager or a district" read "…or a distric". Drawn by the page instead, the choice takes the lines
    it needs and the box grows with it. The list it opens is still the phone's or the browser's own.

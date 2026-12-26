@@ -69,7 +69,7 @@ export function runAdminFilterFieldsLineUpTests() {
 
   // ── The calendar's search box lines up with the filters beside it ───────────────────────────
   const calendar = read("src/components/hr-calendar/hr-calendar.tsx");
-  const searchInput = calendar.indexOf('placeholder="Name, HR ID, manager"');
+  const searchInput = calendar.indexOf('placeholder="Name or ID"');
   assert.ok(searchInput > 0, "the calendar's search box is still there");
   const searchField = calendar.slice(calendar.lastIndexOf("<label", searchInput), calendar.indexOf("</label>", searchInput));
   assert.doesNotMatch(searchField, /sr-only/, "its heading is on screen, like every filter beside it");

@@ -26,7 +26,7 @@ import type {
 } from "@/lib/attendance/device-user-mapping";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
-import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -214,14 +214,13 @@ function MappingRow({
           ))}
         </SearchableSelect>
         {nonEmployee ? (
-          <input
-            className={cn(phxFieldClassName, "mt-2")}
+          <WrappingInput
+            className="mt-2"
             disabled={!canUpdate || saving}
             maxLength={80}
-            placeholder="Driver, guard, cleaner"
-            type="text"
-            value={nonEmployeeLabel}
             onChange={(event) => setNonEmployeeLabel(event.target.value)}
+            placeholder="Driver, guard, cleaner"
+            value={nonEmployeeLabel}
           />
         ) : null}
       </PortalStackingCell>

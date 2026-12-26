@@ -191,7 +191,7 @@ function ManagerTotalsTable({ rows }: { rows: ManagerTotalRow[] }) {
         <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-xs font-semibold text-phx-ink-soft">
           {table.isFiltered ? `${table.visible} of ${table.total}` : formatNumber(table.total)} managers
         </span>
-        <div className="w-52">
+        <div className="min-w-0">
           <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search manager" />
         </div>
       </div>
@@ -763,7 +763,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
         action={(
           <div className="flex items-center gap-2">
             {batches.length > 0 ? (
-              <div className="w-48">
+              <div className="min-w-0">
                 <TableSearchInput value={sheetTable.query} onChange={sheetTable.setQuery} onClear={sheetTable.clearQuery} placeholder="Filter sheets" />
               </div>
             ) : null}

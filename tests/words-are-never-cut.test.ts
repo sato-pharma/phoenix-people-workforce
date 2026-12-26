@@ -19,7 +19,7 @@ const SHEET = "src/styles/whole-words.css";
 const REM = 16;
 
 /** The narrowest room a row has at each step of the WINDOW: either shell, the menu open, inside one card. */
-const ROOM: Readonly<Record<string, number>> = { sm: 576, md: 704, lg: 618, xl: 873, "2xl": 1120 };
+const ROOM: Readonly<Record<string, number>> = { sm: 576, md: 678, lg: 618, xl: 873, "2xl": 1120 };
 /** The room a ten-letter label in spaced capitals takes with its padding ("ATTENDANCE"). */
 const TILE_PX = 130;
 
@@ -80,8 +80,21 @@ export function tooManyAcross(text: string): string[] {
 /** A phone's one-line box, after its padding and its icon, holds this many letters of a hint. */
 const HINT_LETTERS = 33;
 
-/** The hints written on one-line boxes, with their line; one chosen by a condition too. A multi-line box wraps its own. */
-function hints(source: string): { line: number; text: string }[] {
+/**
+ * The letters a box of a named width shows after its padding (an icon's room included). A phone draws every box at
+ * 16px (app/globals.css), 8.3px a letter; a width named for a wider window only is read at the box's own size.
+ */
+function narrowBox(tag: string): number {
+  const padding = /<TableSearchInput\b/.test(tag) ? 62 : 14 + Number(/(?:^|[\s"'`])pl-(\d+)(?=[\s"'`])/.exec(tag)?.[1] ?? 3) * 4;
+  const small = /(?:^|[\s"'`])text-(?:xs|phx-xs|\[1[0-2]px\])(?=[\s"'`])/.test(tag);
+  const fits = [...tag.matchAll(/(?:^|[\s"'`])((?:sm|md|lg|xl|2xl):)?w-(\d+)(?=[\s"'`])/g)]
+    .filter((m) => Number(m[2]) >= 20)
+    .map((m) => Math.floor((Number(m[2]) * 4 - padding) / (m[1] ? (small ? 6.2 : 7.2) : 8.3)));
+  return Math.min(HINT_LETTERS, ...fits);
+}
+
+/** The hints written on one-line boxes, with their line and the letters the box shows; one chosen by a condition too. A multi-line box wraps its own. */
+function hints(source: string): { line: number; text: string; fits: number }[] {
   return [...source.matchAll(/\bplaceholder=(?=["'{])/g)].flatMap((m) => {
     let at = m.index;
     for (let depth = 0; at >= 0; at -= 1) {
@@ -99,7 +112,16 @@ function hints(source: string): { line: number; text: string }[] {
     }
     if (/^\s*\n?\s*multiline\b/m.test(source.slice(at, start))) return [];
     const line = source.slice(0, m.index).split("\n").length;
-    return [...source.slice(start, end + 1).matchAll(/(["'`])((?:(?!\1)[\s\S])*)\1/g)].map((q) => ({ line, text: q[2].replace(/\$\{[^}]*\}/g, "") }));
+    let close = end + 1;
+    for (let depth = 0; close < source.length; close += 1) {
+      if (source[close] === "{") depth += 1;
+      else if (source[close] === "}") depth -= 1;
+      else if (source[close] === ">" && depth === 0) break;
+    }
+    // A frame of a named width right around the box holds it as its own width would.
+    const frame = /<(?:div|label) className="([^"]*)">\s*$/.exec(source.slice(Math.max(0, at - 160), at))?.[0] ?? "";
+    const fits = narrowBox(frame + source.slice(at, start) + source.slice(end + 1, close));
+    return [...source.slice(start, end + 1).matchAll(/(["'`])((?:(?!\1)[\s\S])*)\1/g)].map((q) => ({ line, fits, text: q[2].replace(/\$\{[^}]*\}/g, "") }));
   });
 }
 
@@ -152,6 +174,7 @@ export function runWordsAreNeverCutTests() {
 
   // The words in a row that wraps, and the browser's own dropdown (both were cut on a phone, 25 Dec 2026).
   assert.match(sheet, /\.flex-wrap > \.flex-1\.min-w-0:not\(\[class\*="basis-"\]\) \{\s*flex-basis: min\(100%, 10rem\);/, "words beside buttons keep 10rem, so the button wraps and not the year");
+  assert.match(sheet, /\.flex-wrap > \.flex-1\.whitespace-nowrap:not\(\[class\*="basis-"\]\) \{\s*flex-basis: auto;/, "buttons that share a row start from their own words, so the last ones wrap");
   const dropdown = sheet.slice(sheet.indexOf("select:is("), sheet.indexOf("@media screen and (width < 80rem)"));
   const block = (query: string) => dropdown.split(`\n${query} {\n`)[1]?.split("\n}\n")[0] ?? "";
   const everyAge = dropdown.slice(0, dropdown.indexOf("\n@supports"));
@@ -166,11 +189,17 @@ export function runWordsAreNeverCutTests() {
   assert.ok(heights.length >= 7, "a dropdown's height becomes its least height");
   for (const height of heights) assert.ok(everyAge.includes(`select${height} {\n  min-height: `), `a ${height} dropdown keeps that height for one line`);
 
+  // An admin row lets every child shrink to nothing; a status label beside a long name read "Connecte / d" (25 Dec 2026).
+  assert.match(sheet, /\n\.admin-shell :where\(\.flex, \.grid\) > :is\(span, button\):not\(\[class\*="min-w-"\], \.flex-1\.whitespace-nowrap\) \{\s*min-width: auto;/, "a label or a button in an admin row keeps its longest word");
+  assert.match(sheet, /:where\(\[class\*="ml-"\][^{]*::before,\n:where\([^{]*::after \{\s*content: "\\200B";/, "a small label set beside a name by a margin alone gives the line a place to turn");
+  assert.match(readFileSync("src/components/ui/sortable-table.tsx", "utf8"), /size=\{Math\.max\(20, placeholder\.length\)\}/, "a table's search box opens as wide as its own hint");
+
   // ── 2. No new row of tiles chooses its columns from the window ───────────────────────────────────────────────
   assert.deepEqual(tooManyAcross("grid grid-cols-2 gap-2 lg:grid-cols-6 xl:grid-cols-12"), ["lg:grid-cols-6", "xl:grid-cols-12"], "the row that cut ATTENDANCE is refused");
   assert.deepEqual(tooManyAcross("grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6"), [], "a row with room is not");
   assert.deepEqual(tooManyAcross("phx-tiles-12 gap-2"), [], "nor is a tile row");
-  assert.deepEqual(hints('<label><input onChange={() => a} placeholder="Name" /></label>\n<textarea placeholder="Why" />'), [{ line: 1, text: "Name" }], "a one-line box's hint is read, a multi-line box's is not");
+  assert.deepEqual(hints('<label><input onChange={() => a} placeholder="Name" /></label>\n<textarea placeholder="Why" />'), [{ line: 1, text: "Name", fits: HINT_LETTERS }], "a one-line box's hint is read, a multi-line box's is not");
+  assert.deepEqual(hints('<input className={cn(box, "w-56")} placeholder="distributor\'s item code or name" />'), [{ line: 1, text: "distributor's item code or name", fits: 23 }], "a box given a width shows only the letters of that width");
   assert.deepEqual(hints('<input placeholder={mine ? "Doctor" : "Rep or doctor"} />').map((hint) => hint.text), ["Doctor", "Rep or doctor"], "a hint chosen by a condition is read both ways");
 
   const files = [...screens("src/components"), ...screens("app")];
@@ -181,8 +210,8 @@ export function runWordsAreNeverCutTests() {
     const source = cachedReadFile(file);
     if (!/grid-cols-|phx-tiles-|break-all|wrapValue|whitespace-nowrap|placeholder=/.test(source)) continue;
     // ── 5. A hint fits its box on a phone: nothing can wrap it ───────────────────────────────────────────────────
-    for (const { line, text } of hints(source)) {
-      if (text.length > HINT_LETTERS) faults.push(`${file}:${line} "${text}" is ${text.length} letters: a phone's box shows ${HINT_LETTERS}, the rest goes in the label`);
+    for (const { line, text, fits } of hints(source)) {
+      if (text.length > fits) faults.push(`${file}:${line} "${text}" is ${text.length} letters: its box shows ${fits}, the rest goes in the label`);
     }
     const strings = classStrings(source);
     const byTheWindow = strings.filter(({ text }) => tooManyAcross(text).length > 0);

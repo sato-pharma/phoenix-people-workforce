@@ -205,7 +205,7 @@ fold splits off is in its parent's group by itself.
 | --- | --- |
 | `phoenix-crm-boards` — Phoenix CRM — the silent detectors and the SFE's boards | `src/lib/phoenix-crm/{behaviour-integrity,duplicate-photos,location-integrity,refused-readings-rules}.ts` and 12 more |
 | `phoenix-crm-integrity-board-screen` — Phoenix CRM — the Location integrity board's screen: the case story, the filters, the export | `src/lib/crm-integrity/integrity-{board-filters,board-rows,case-map,case-story}.ts` and 3 more |
-| `phoenix-crm-refused-readings` — Phoenix CRM — the refusals a capture leaves behind | `src/lib/phoenix-crm/refused-readings-rules.ts` and 26 more |
+| `phoenix-crm-refused-readings` — Phoenix CRM — the refusals a capture leaves behind | `src/lib/phoenix-crm/refused-readings-rules.ts` and 31 more |
 | `phoenix-crm-reports` — Phoenix CRM — the reports, the boards and how every figure is counted | `src/lib/phoenix-crm/{brick-report,daily-plan-report,exceptions,report-guide,report-rules,samples-report,team-calendar}.ts` and 19 more |
 
 ### 10. Field CRM analytics, KPIs and ranks (11)
