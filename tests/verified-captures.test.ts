@@ -119,6 +119,27 @@ async function eachAreaIsReadOnce(): Promise<void> {
   });
 }
 
+/**
+ * The SFE Manager may open this gallery and was shown 1 of its 189 pharmacies, because the list it reuses
+ * is the validation desk's, and that desk holds only what that seat may decide (owner, 26 Dec 2026, "Show all 189").
+ */
+async function theSfeManagerSeesEveryCapture(): Promise<void> {
+  const sfeManager = { hrId: "SFE-1", loginId: "verified-captures-test", role: "SFE Manager", scope: "all" } as unknown as AccessContext;
+  const world = capturesWorld();
+  const byInvoice = world.tables.direct_order_pharmacy_validations.find((row) => row.id === "claim-5");
+  assert.ok(byInvoice);
+  byInvoice.validation_route = "invoice";
+
+  await withPostgrestStandIn(world, async () => {
+    const all = (await listVerifiedDirectOrderCaptures(ADMIN)).map((row) => row.id);
+    assert.equal(all.length, 5);
+    assert.deepEqual((await listVerifiedDirectOrderCaptures(sfeManager)).map((row) => row.id), all, "both readers see the same captures");
+    assert.deepEqual((await listDirectOrderPharmacyValidations(sfeManager)).map((row) => row.id), ["claim-5"], "the desk still holds invoice claims only");
+    const rep = { ...sfeManager, role: "Medical Rep" } as AccessContext;
+    await assert.rejects(listVerifiedDirectOrderCaptures(rep), /cannot open the verified captures gallery/, "and nobody new comes in");
+  });
+}
+
 /** Two tiles to a phone's row left a label 70px, and "PHARMACIES" needs 94: it read "PHARMA / CIES". */
 function noTileCutsItsWord(): void {
   const source = readFileSync(new URL("../src/components/admin/verified-captures-workspace.tsx", import.meta.url), "utf8");
@@ -133,6 +154,7 @@ function noTileCutsItsWord(): void {
 
 export async function runVerifiedCapturesTests() {
   await eachAreaIsReadOnce();
+  await theSfeManagerSeesEveryCapture();
   noTileCutsItsWord();
 
   // ── The gate is the narrowest one there is ─────────────────────────────────

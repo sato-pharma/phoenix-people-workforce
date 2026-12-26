@@ -1210,8 +1210,12 @@ export async function listDirectOrderPharmacyValidations(
   access: AccessContext,
   options?: {
     status?: DirectOrderValidationStatus;
-    /** False for a list that never shows `areaDistanceKm`: it comes back null, and no area is read. */
-    areaDistance?: boolean;
+    /**
+     * The Verified Captures gallery, where nothing is decided: whoever may open it sees every route
+     * (owner, 2026-12-26, "Show all 189"), and `areaDistanceKm` comes back null, because it is never
+     * shown there and working it out reads whole areas.
+     */
+    gallery?: boolean;
   },
 ): Promise<DirectOrderValidationRow[]> {
   assertValidationDeskAccess(access);
@@ -1222,7 +1226,9 @@ export async function listDirectOrderPharmacyValidations(
     .order("requested_at", { ascending: true });
   if (options?.status) query = query.eq("status", options.status);
   // An SFE Manager's desk holds the claims they may decide — invoice claims — and nothing else.
-  if (!canDecideDirectOrderPharmacyValidations(access)) query = query.eq("validation_route", "invoice");
+  if (!options?.gallery) {
+    if (!canDecideDirectOrderPharmacyValidations(access)) query = query.eq("validation_route", "invoice");
+  }
   const { data, error } = await query;
   if (error) throw error;
 
@@ -1331,7 +1337,7 @@ export async function listDirectOrderPharmacyValidations(
       nameByHr.get(hr.toUpperCase()) ?? hr,
       pharmaciesWithCode.has(String(row.pharmacy_id)),
       {
-        areaPoints: options?.areaDistance === false ? null : areaPoints,
+        areaPoints: options?.gallery ? null : areaPoints,
         invoiceSlotsUsed: (slotsByRequester.get(canonicalHrIdKey(hr) ?? "") ?? []).length,
         upgradesInvoiceValidation: confirmedByInvoice.has(String(row.pharmacy_id)),
       },
