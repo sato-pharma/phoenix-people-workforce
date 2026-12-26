@@ -59,7 +59,7 @@ export function AccountPhonesView({ waiting, answered }: { waiting: readonly Acc
         description={
           waiting.length === 0
             ? "None waiting. Phoenix looks at the phone behind every visit, and asks you when it is not on the person's list."
-            : `${waiting.length} ${waiting.length === 1 ? "phone" : "phones"} on the ${people === 1 ? "account of 1 person" : `accounts of ${people} people`}. The visits were saved and count. It can be a new phone or a borrowed one, so ask first. Nobody but you sees it.`
+            : `${waiting.length} ${waiting.length === 1 ? "phone" : "phones"} used with the ${people === 1 ? "sign-in of 1 person" : `sign-ins of ${people} people`}. The visits were saved and count. It can be a new phone or a borrowed one, so ask first. Nobody but you sees it.`
         }
         title="Visits from another phone"
       >

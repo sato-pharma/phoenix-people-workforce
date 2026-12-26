@@ -93,7 +93,7 @@ function runRules(): void {
   assert.equal(gapInWords(iso(0), iso(400)), "at the same second");
   for (const reason of OTHER_PHONE_REASONS) {
     const said = otherPhoneInWords(reason, visit({ other: other(1, false) }), "Test Colleague");
-    assert.match(said, /Another sign-in of this account \(iPhone, Safari 26\) was in use 60 seconds after, on another internet line\./);
+    assert.match(said, /Another sign-in of theirs \(iPhone, Safari 26\) was in use 60 seconds after, on another internet line\./);
     assert.doesNotMatch(said, /\b(cheat|fraud|fake|lied|guilty)\b/i, "it speaks about the phone, never about the person");
   }
   assert.match(otherPhoneInWords("new_number", visit(), ""), /after its browser was cleared/);
@@ -257,7 +257,7 @@ async function runPageAndAnswer(): Promise<void> {
     assert.deepEqual(page.waiting.map((row) => [row.person, row.phone, row.own, row.visits.length, row.more]), [["Test Rep", "Android phone, Chrome 150", "iPhone, Safari 26", 3, 1]]);
     assert.match(page.waiting[0]!.territory, /North 1/);
     assert.equal(page.waiting[0]!.visits[0]!.customer, "\u2068Hospital One\u2069 (AM)");
-    assert.match(page.waiting[0]!.visits[0]!.why, /Another sign-in of this account \(iPhone, Safari 26\)/);
+    assert.match(page.waiting[0]!.visits[0]!.why, /Another sign-in of theirs \(iPhone, Safari 26\)/);
     assert.deepEqual(page.answered.map((row) => [row.status, row.visits.length]), [["own", 0]], "a phone he said is theirs has nothing left to explain");
 
     // A private window: a hundred numbers of their own are three rows.

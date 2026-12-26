@@ -126,14 +126,14 @@ async function tellAdministrator(fact: Fact, reason: OtherPhoneReason, phone: Ac
   const customer = customerNamed(text(customers[0]?.name), fact.listType);
   const seat = fact.seatId ? org.seats.get(fact.seatId) : undefined;
   const lines = [
-    `A visit was saved on ${person}'s account from a phone that is not on their list.`,
+    `A visit was saved with ${person}'s sign-in from a phone that is not on their list.`,
     `Who: ${person}${seat ? `, ${territoryName(seat)}` : ""}`,
     `Customer: ${customer}`,
     `When: ${cairoDateTime12h(fact.at)}, Cairo`,
     `Phone: ${phoneNamed(fact)}`,
     `Why: ${otherPhoneInWords(reason, fact, fact.ownerHrId ? nameOf(names, fact.ownerHrId, "") : "", usedAfter(own, fact.at))}`,
     ...(own.length > 0 ? [`Their own: ${ownPhonesNamed(own)}`] : []),
-    `This phone was first seen on the account ${cairoDateTime12h(phone.firstAt)}.`,
+    `First used with this sign-in: ${cairoDateTime12h(phone.firstAt)}.`,
     "The visit was saved and counts. Nobody else is told. Say on Suspicious whether the phone is theirs.",
   ];
   await createSystemNotificationForRecipients(
@@ -172,13 +172,13 @@ function isNews(reason: OtherPhoneReason, visitTold: boolean, at: string, phoneT
  */
 export async function watchVisitPhones(hrId: string, org: OrgIndex, now: Date = new Date()): Promise<void> {
   try {
-    const account = hrId.toUpperCase();
+    const holder = hrId.toUpperCase();
     const supabase = getSupabaseAdmin();
     // Five minutes ahead: the database's clock and this one are never the same to the millisecond.
-    const facts = await readFacts(account, new Date(now.getTime() - LOOK_BACK_HOURS * HOUR), new Date(now.getTime() + 300_000));
+    const facts = await readFacts(holder, new Date(now.getTime() - LOOK_BACK_HOURS * HOUR), new Date(now.getTime() + 300_000));
     if (facts.length === 0) return;
     const [phones, visits] = await Promise.all([
-      supabase.from("phoenix_crm_account_phones").select(PHONE_COLUMNS).eq("hr_id", account),
+      supabase.from("phoenix_crm_account_phones").select(PHONE_COLUMNS).eq("hr_id", holder),
       supabase.from("phoenix_crm_other_phone_visits").select(VISIT_COLUMNS).in("visit_id", facts.map((fact) => fact.visitId)),
     ]);
     // Unread is not "new": it would tell him again what he was told this morning.
@@ -211,7 +211,7 @@ export async function watchVisitPhones(hrId: string, org: OrgIndex, now: Date = 
       if (!earlier || earlier.reason !== strongest) {
         const { error } = await supabase
           .from("phoenix_crm_other_phone_visits")
-          .upsert({ visit_id: fact.visitId, hr_id: account, install_id: fact.installId, at: fact.at, reason: strongest, detail: detailOf(fact), told_at: visitTold ? earlier!.toldAt : null, updated_at: now.toISOString() }, { onConflict: "visit_id" });
+          .upsert({ visit_id: fact.visitId, hr_id: holder, install_id: fact.installId, at: fact.at, reason: strongest, detail: detailOf(fact), told_at: visitTold ? earlier!.toldAt : null, updated_at: now.toISOString() }, { onConflict: "visit_id" });
         throwIfError(error);
       }
       if (!isNews(strongest, visitTold, fact.at, phone.toldAt)) continue;
@@ -219,13 +219,13 @@ export async function watchVisitPhones(hrId: string, org: OrgIndex, now: Date = 
       // Marked after the message left, so one that failed is sent again by the next save.
       phone.toldAt = now.toISOString();
       await supabase.from("phoenix_crm_other_phone_visits").update({ told_at: phone.toldAt }).eq("visit_id", fact.visitId);
-      await supabase.from("phoenix_crm_account_phones").update({ told_at: phone.toldAt }).eq("hr_id", account).eq("install_id", phone.installId);
+      await supabase.from("phoenix_crm_account_phones").update({ told_at: phone.toldAt }).eq("hr_id", holder).eq("install_id", phone.installId);
     }
 
     // Never the status: he may be answering on the page at this very moment.
     for (const installId of seen) {
       const phone = known.get(installId)!;
-      await supabase.from("phoenix_crm_account_phones").update({ last_at: phone.lastAt, user_agent: phone.userAgent, phone_model: phone.model, updated_at: now.toISOString() }).eq("hr_id", account).eq("install_id", installId);
+      await supabase.from("phoenix_crm_account_phones").update({ last_at: phone.lastAt, user_agent: phone.userAgent, phone_model: phone.model, updated_at: now.toISOString() }).eq("hr_id", holder).eq("install_id", installId);
     }
   } catch (error) {
     logError("Phoenix CRM visit phones not looked at", { error, labels: { event: "phoenix_crm_visit_phones_failed" } });
@@ -332,7 +332,7 @@ export async function decideAccountPhone(viewer: PhoenixCrmViewer, raw: unknown)
 
 // ── The first list ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type FirstList = { accounts: number; phones: Array<PhoneUse & { hrId: string; status: PhoneStatus }>; visits: KeptVisit[]; skipped: number };
+export type FirstList = { people: number; phones: Array<PhoneUse & { hrId: string; status: PhoneStatus }>; visits: KeptVisit[]; skipped: number };
 
 /**
  * The first list, from the visits of the last 30 days: run once by scripts/phoenix-crm-register-phones.ts, before the
@@ -358,11 +358,11 @@ export async function fileFirstPhoneList(options: { apply: boolean; now?: Date }
     }),
     (phone) => phone.hrId,
   );
-  const list: FirstList = { accounts: 0, phones: [], visits: [], skipped: [...byAccount.keys()].filter((hrId) => done.has(hrId)).length };
+  const list: FirstList = { people: 0, phones: [], visits: [], skipped: [...byAccount.keys()].filter((hrId) => done.has(hrId)).length };
   for (const [hrId, phones] of byAccount) {
     if (done.has(hrId)) continue;
     const statuses = firstPhoneList(phones, since.toISOString(), askSince.toISOString());
-    if (statuses.size > 0) list.accounts += 1;
+    if (statuses.size > 0) list.people += 1;
     for (const phone of phones) {
       const status = statuses.get(phone.installId);
       if (status) list.phones.push({ ...phone, status });

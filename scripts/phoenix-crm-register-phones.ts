@@ -27,7 +27,7 @@ const list = await fileFirstPhoneList({ apply });
 const names = await loadPeopleNames([...list.phones.map((phone) => phone.hrId), ...list.visits.map((visit) => visit.ownerHrId)]);
 const waiting = list.phones.filter((phone) => phone.status === "waiting");
 
-console.log(`${apply ? "WRITTEN" : "DRY RUN, nothing written"}: ${list.accounts} accounts, ${list.phones.length - waiting.length} phones taken for their own, ${waiting.length} waiting for his answer on ${new Set(waiting.map((phone) => phone.hrId)).size} accounts, ${list.visits.length} visits beside them. ${list.skipped} accounts left alone.`);
+console.log(`${apply ? "WRITTEN" : "DRY RUN, nothing written"}: ${list.people} accounts, ${list.phones.length - waiting.length} phones taken for their own, ${waiting.length} waiting for his answer on ${new Set(waiting.map((phone) => phone.hrId)).size} accounts, ${list.visits.length} visits beside them. ${list.skipped} accounts left alone.`);
 for (const phone of waiting) {
   const visits = list.visits.filter((visit) => visit.hrId === phone.hrId && visit.installId === phone.installId);
   const own = list.phones.filter((entry) => entry.hrId === phone.hrId && entry.status === "own");

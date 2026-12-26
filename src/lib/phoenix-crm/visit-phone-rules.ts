@@ -151,7 +151,7 @@ export function otherPhoneInUse(visit: Pick<VisitPhone, "at" | "other">): string
   if (!visit.other) return null;
   const device = phoneInWords(visit.other.userAgent);
   const line = visit.other.sameLine === null ? "" : visit.other.sameLine ? ", on the same internet line" : ", on another internet line";
-  return `Another sign-in of this account${device ? ` (${device})` : ""} was in use ${gapInWords(visit.at, visit.other.at)}${line}.`;
+  return `Another sign-in of theirs${device ? ` (${device})` : ""} was in use ${gapInWords(visit.at, visit.other.at)}${line}.`;
 }
 
 const WHY: Record<Exclude<OtherPhoneReason, "another_person" | "elsewhere">, string> = {
@@ -168,7 +168,7 @@ const WHY: Record<Exclude<OtherPhoneReason, "another_person" | "elsewhere">, str
  */
 export function otherPhoneInWords(reason: OtherPhoneReason, visit: Pick<VisitPhone, "at" | "other">, ownerName: string, ownUsedAgain = false): string {
   const inUse = otherPhoneInUse(visit);
-  if (reason === "elsewhere") return inUse ?? "Another sign-in of this account was in use on another internet line.";
+  if (reason === "elsewhere") return inUse ?? "Another sign-in of theirs was in use on another internet line.";
   const why =
     reason === "another_person"
       ? `It is the phone ${ownerName || "another person"} uses for their own visits.`
