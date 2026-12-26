@@ -4,9 +4,11 @@ import { createRequire } from "node:module";
 
 import ts from "typescript";
 
+import { badgeRosette } from "../src/lib/badges/rosette.ts";
 import { splitBadgeTitle } from "../src/lib/badges/badge-day.ts";
 import { linkedInAddHref, loadMyBadges, type MyBadge } from "../src/lib/badges/my-badges.ts";
 import { HOUSE_COLORS } from "../src/lib/hiring-pack/house-identity.ts";
+import { encodeQrText, qrSvgPath } from "../src/lib/qr/qr-code.ts";
 import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
 
 // A person sees their own badges on their own profile page, each with "Add to LinkedIn" (owner, 26 Dec 2026).
@@ -33,6 +35,9 @@ function draw(file: string, name: string, props: unknown): string {
   const shim = (id: string) => {
     if (id === "@/components/ui/card") return { Card: (card: { children?: unknown }) => createElement("section", null, card.children) };
     if (id === "@/lib/hiring-pack/house-identity") return { HOUSE_COLORS };
+    if (id === "@/lib/badges/rosette") return { badgeRosette };
+    if (id === "@/lib/qr/qr-code") return { encodeQrText, qrSvgPath };
+    if (id === "@/components/badges/print-badge-button") return { PrintBadgeButton: () => null };
     if (id === "lucide-react") return { ExternalLink: () => null };
     return realRequire(id);
   };
@@ -109,13 +114,17 @@ export function runBadgeCertificateTests() {
   assert.deepEqual(splitBadgeTitle("PV training, part 2, 25 Feb 2026"), { day: "25 Feb 2026", name: "PV training, part 2" });
   assert.deepEqual(splitBadgeTitle("Field coaching"), { day: null, name: "Field coaching" });
 
-  const props = { achievement: "Pharmacovigilance training completed", criteria: "Attended it.", dayLabel: "Completed", downloadHref: "/d", issued: "15 Dec 2026", recipientName: "Test Person Longname", recordHref: "/r", title: "PV training" };
+  const props = { achievement: "Pharmacovigilance training completed", criteria: "Attended it.", dayLabel: "Completed", downloadHref: "/d", issued: "15 Dec 2026", pageUrl: "https://phoenix.test/badges/1", recipientName: "Test Person Longname", recordHref: "/r", signature: "aaaa", title: "PV training" };
   const sheet = drawSheet("BadgeCertificate", { ...props, day: "25 Feb 2026" });
   for (const said of ["Test Person Longname", "PV training", "25 Feb 2026", "15 Dec 2026", "Genuine", 'href="/d"', 'href="/r"', "sato-pharma-logo-on-light.svg"]) assert.ok(sheet.includes(said), said);
+  assert.ok(sheet.includes(qrSvgPath(encodeQrText("https://phoenix.test/badges/1"), 0)), "the scan code opens this badge and no other");
   assert.ok(!/phoenix|truncate|line-clamp|rounded/i.test(sheet), "a page people outside open: Sato Pharma's own mark, square, and no word cut");
   assert.ok(!drawSheet("BadgeCertificate", { ...props, day: null }).includes(">Completed<"), "a badge that names no day shows no empty day");
+  assert.deepEqual(badgeRosette("aaaa"), badgeRosette("aaaa"), "one badge, one rosette");
+  assert.notDeepEqual(badgeRosette("aaaa"), badgeRosette("aaab"), "another signature, another rosette");
+  assert.ok(badgeRosette("aaab").flatMap((ring) => ring.path.match(/-?\d+\.\d/g) ?? []).every((at) => Math.abs(Number(at)) <= 100), "it never leaves its box");
   const refused = drawSheet("BadgeNotice", { body: "Withdrawn.", title: "This badge was withdrawn", tone: "refused" });
-  assert.ok(!/Genuine|Awarded to|<dl/.test(refused), "a refused badge never wears the certificate");
+  assert.ok(!/Genuine|Awarded to|<dl|<svg/.test(refused), "a refused badge never wears the certificate");
   const page = readFileSync("app/badges/[id]/page.tsx", "utf8");
   assert.ok(page.indexOf("verifyBadgeJwt(badge.jwt") < page.indexOf("<BadgeCertificate"), "the signature is checked before the certificate is drawn");
 }
