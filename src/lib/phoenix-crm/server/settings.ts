@@ -238,7 +238,7 @@ export async function readCrmLockSettingsNow(): Promise<CrmLockSettings> {
   return readCrmLockSettings((data as Record<string, unknown> | null) ?? {});
 }
 
-/** Who opens the module with a fingerprint (owner, 26 Dec 2026). Only what is handed over is written. The switch itself is `scripts/phoenix-crm-lock.ts`, on his word. */
+/** Who opens the module with a fingerprint (owner, 26 Dec 2026). Only what is handed over is written. He moves the switch himself on Settings (`crm-lock-switch.ts`); `scripts/phoenix-crm-lock.ts` moves it on his word. */
 export async function saveCrmLockSettings(actorHrId: string, next: Partial<CrmLockSettings>): Promise<void> {
   const { error } = await getSupabaseAdmin()
     .from("phoenix_crm_settings")
