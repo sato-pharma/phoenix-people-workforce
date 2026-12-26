@@ -49,7 +49,7 @@ const PHOENIX_CRM_SCHEDULE_TIMEOUT_MS = 8_000;
  * median and 6.2 s at p95 — inside the door's 8 s. Never move it back to nano to save money without
  * replaying those photos first.
  */
-const PHOENIX_CRM_SCHEDULE_MODEL = "gpt-5.4-mini";
+export const PHOENIX_CRM_SCHEDULE_MODEL = "gpt-5.4-mini";
 
 /**
  * 🔴 CLAUDE READS THE TIMETABLE FIRST SINCE 2026-10-19 (`preferProvider: "anthropic"`), AND BY NAME.

@@ -7,6 +7,7 @@ import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { phoenixCrmFailure } from "@/lib/phoenix-crm/server/http";
 import { keepPlaceChecksForTheClick, placeChecksHandoffKey } from "@/lib/phoenix-crm/server/place-checks-handoff";
 import { readPlaceChecksWide } from "@/lib/phoenix-crm/server/place-checks-wide-read";
+import { countTimetableSuggestions } from "@/lib/phoenix-crm/server/timetable-suggestions";
 import { readsCompanyPlaceChecks } from "@/lib/phoenix-crm/server/validation-reviews";
 
 export const runtime = "nodejs";
@@ -31,9 +32,10 @@ export async function GET(request: Request) {
     const viewer = await resolvePhoenixCrmViewer(access);
     if (!readsCompanyPlaceChecks(viewer)) throw forbiddenError("Only the Super Admin and the SFE Manager read this.");
     const startedAt = Date.now();
-    const wide = await readPlaceChecksWide(viewer);
+    // The Super Admin's "Named on a timetable" tab counts beside it; null when it could not, never a zero.
+    const [wide, namedOnTimetable] = await Promise.all([readPlaceChecksWide(viewer), countTimetableSuggestions(viewer)]);
     keepPlaceChecksForTheClick(placeChecksHandoffKey(viewer), wide.everything, startedAt);
-    return NextResponse.json({ summary: wide.summary, success: true });
+    return NextResponse.json({ summary: { ...wide.summary, namedOnTimetable }, success: true });
   } catch (error) {
     return phoenixCrmFailure(error, "Could not count the places in use.");
   }
