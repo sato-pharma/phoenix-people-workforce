@@ -39,6 +39,8 @@ export function crmPagesOpenUntil(openedAt: number | null, nowMs: number): numbe
 /** The refusal's code. The screens open the lock on it, and a visit held on the phone waits for it (visit-outbox.ts). */
 export const CRM_LOCKED_CODE = "crm_locked";
 export const CRM_LOCKED_MESSAGE = "Open Phoenix CRM with your fingerprint or face, then try once more.";
+/** Somebody who is not asked any more pressed a lock screen that was still open on their phone: it goes away by itself. */
+export const CRM_LOCK_NOT_ASKED_CODE = "crm_lock_not_asked";
 /** What `api.ts` tells the page when a save met the lock. */
 export const CRM_LOCKED_EVENT = "phx-crm-locked";
 
