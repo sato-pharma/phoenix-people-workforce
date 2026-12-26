@@ -236,6 +236,13 @@ function buildCase(input: {
   };
   return {
     canReply: input.viewer.isReviewer || !decided,
+    dailyLine: {
+      amount: num(row.amount),
+      dates: datesOf(row),
+      daysCount: row.unit === "days" ? num(row.days_count) : null,
+      daysLabel: datesSentence(row),
+      typeLabel: categoryName(row.category),
+    },
     decision: decided
       ? {
           decidedAt: row.decided_at,

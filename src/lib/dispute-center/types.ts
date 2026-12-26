@@ -172,6 +172,16 @@ export type DisputeCase = {
   viewer: { isOwner: boolean; isReviewer: boolean };
   deduction?: DisputeDeductionMoney;
   digest?: DisputeDigestDay;
+  /** A dispute on a released daily deduction: what that line charges (owner, 2026-12-26). */
+  dailyLine?: {
+    amount: number;
+    dates: string[];
+    daysCount: number | null;
+    /** Its days in words, "Thu 3 Dec 2026". */
+    daysLabel: string;
+    /** The deduction's type in words. */
+    typeLabel: string;
+  };
   /** The employee's opening words — the claim, the comment, the dispute reason. */
   opening: DisputeMessage;
   /** Every reply after the opening, oldest first. */

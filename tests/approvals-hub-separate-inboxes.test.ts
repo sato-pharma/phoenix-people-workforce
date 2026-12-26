@@ -348,6 +348,11 @@ export function runApprovalsHubSeparateInboxesTests() {
   );
   assert.match(
     bodyOf(comments, "export async function countOpenDeductionsDisputes(", "src/lib/deductions/comments.ts"),
+    /countMonthDisputesAwaitingHr\(\), countDailyDisputesAwaitingReviewer\(\)/,
+    "the number is the month threads and the released daily disputes together",
+  );
+  assert.match(
+    bodyOf(comments, "async function countMonthDisputesAwaitingHr(", "src/lib/deductions/comments.ts"),
     /isDeductionsDecisionActor/,
     "RED a thread HR already replied to is finished work — the count is the threads whose newest line came from the employee's side",
   );

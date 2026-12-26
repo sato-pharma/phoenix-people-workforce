@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Clock3, PlayCircle, RotateCcw, Search, XCircle } from "lucide-react";
 
@@ -22,6 +23,7 @@ import {
   writeDailyDeductionViewFilters,
   type DailyDeductionViewFilters,
 } from "@/lib/daily-deductions/view-filters.ts";
+import type { DeductionRowDispute } from "@/lib/dispute-center/row-disputes.ts";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import {
   adminChipDepthClassName,
@@ -115,6 +117,8 @@ type ReleasedLine = {
   reason?: string | null;
   releasedAt: string;
   releasedBy: string | null;
+  /** The employee's disputes on this line; empty when nobody disputed it. */
+  disputes?: DeductionRowDispute[];
 };
 
 /** The window a tally was computed over — what a release files the lines under, never the inputs. */
@@ -263,6 +267,8 @@ export function DailyDeductionsWorkspace({
   const [publishing, setPublishing] = useState(false);
   const [active, setActive] = useState<ActivePublication | null>(null);
   const [releasedLines, setReleasedLines] = useState<ReleasedLine[]>([]);
+  // True when the lines loaded but their disputes did not: a line with no mark must not read as undisputed.
+  const [disputesUnavailable, setDisputesUnavailable] = useState(false);
   const [activeLoading, setActiveLoading] = useState(true);
   // A failed read of the released snapshot is NOT "nothing released". Rendering it as the empty state
   // told the owner nothing was out when it might be — and invited him to release it all again.
@@ -290,9 +296,10 @@ export function DailyDeductionsWorkspace({
   function loadActive() {
     setActiveLoading(true);
     setActiveError(null);
-    fetchJson<{ publication: ActivePublication | null; lines?: ReleasedLine[] }>("/api/admin/daily-deductions/active")
+    fetchJson<{ disputesUnavailable?: boolean; publication: ActivePublication | null; lines?: ReleasedLine[] }>("/api/admin/daily-deductions/active")
       .then((payload) => {
         setActive(payload.publication);
+        setDisputesUnavailable(payload.disputesUnavailable === true);
         setReleasedLines(payload.publication ? (payload.lines ?? []) : []);
       })
       .catch((error) => {
@@ -732,6 +739,11 @@ export function DailyDeductionsWorkspace({
                         : `No released deduction matches “${releasedSearch}”.`}
                     </p>
                   ) : null}
+                  {disputesUnavailable ? (
+                    <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                      Which of these were disputed could not be read. Reload the page before you rely on it.
+                    </p>
+                  ) : null}
                   {/* Desktop: fixed-layout, merged columns, no horizontal scroll. */}
                   <div className="hidden md:block">
                     <table className="w-full table-fixed text-left text-sm">
@@ -755,6 +767,7 @@ export function DailyDeductionsWorkspace({
                             <td className="px-3 py-2">
                               <p className="break-words font-semibold text-slate-900">{line.employeeName ?? "Name unavailable"}</p>
                               <p className="text-xs text-slate-500">{dailyDeductionConnectorLabels[line.category]}</p>
+                              <LineDisputes disputes={line.disputes} />
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums text-slate-900">
                               <p className="font-bold">{money(line.amount)}</p>
@@ -794,6 +807,7 @@ export function DailyDeductionsWorkspace({
                           {dailyDeductionConnectorLabels[line.category]} · {plural(line.daysCount, "day")} · {cairoStamp(line.releasedAt)}
                         </p>
                         <DateChips dates={line.dates} />
+                        <LineDisputes disputes={line.disputes} />
                         {canPublish ? (
                           <button
                             className={cn(SMALL_BUTTON_DANGER_GHOST, "w-full")}
@@ -1357,6 +1371,39 @@ function FilterChip({ active, count, label, onClick }: { active: boolean; count:
       {label}
       <span className={cn("tabular-nums", active ? "text-orange-300" : "text-slate-400")}>{count}</span>
     </button>
+  );
+}
+
+// The employee's dispute on a released line, and the way to it (owner, 2026-12-26: "Why I can't find this
+// dispute?"). It reports; the answer is given on the case it opens.
+function LineDisputes({ disputes }: { disputes: DeductionRowDispute[] | undefined }) {
+  if (!disputes || disputes.length === 0) return null;
+  return (
+    <div className="mt-1.5 space-y-1.5">
+      {disputes.map((dispute) => (
+        <div key={dispute.ref}>
+          <span
+            className={cn(
+              "inline-block px-2 py-0.5 text-phx-sm font-black uppercase tracking-[0.08em]",
+              dispute.standing === "accepted"
+                ? "bg-emerald-100 text-emerald-800"
+                : dispute.standing === "open"
+                  ? "bg-orange-100 text-orange-800"
+                  : "bg-red-100 text-red-700",
+            )}
+          >
+            {dispute.label}
+          </span>
+          {dispute.reopenRequested ? <p className="mt-0.5 text-xs font-semibold text-orange-700">The employee asked to reopen it.</p> : null}
+          <Link
+            className="mt-0.5 block text-phx-xs font-black uppercase tracking-[0.08em] text-slate-700 underline underline-offset-2 transition hover:text-orange-600"
+            href={`/admin/disputes?kind=daily&case=${encodeURIComponent(dispute.ref)}`}
+          >
+            Open the dispute
+          </Link>
+        </div>
+      ))}
+    </div>
   );
 }
 
