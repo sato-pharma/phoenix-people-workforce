@@ -23,6 +23,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { alarmGlowRef } from "@/components/layout/alarm-glow";
 import { type NavigationSectionItem } from "@/config/system-navigation";
 import { subscribeNavBadge } from "@/lib/nav-badge-store";
+import { pendingTotal, type PendingSlot } from "@/lib/navigation/nav-row-fit";
 import { cn } from "@/lib/utils";
 
 // ── Pending-count badge for the Action Center nav item ───────────────────────
@@ -281,13 +282,40 @@ export function ApprovalNavBadge({
 }
 
 /**
- * The total of every pending badge inside a CLOSED group — a collapsed section heading or a closed domain
+ * What is waiting on a set of rows the viewer cannot see. It subscribes to the SAME store channels the rows
+ * do (subscribeNavBadge), so it costs no request of its own and can never disagree with the rows it sums.
+ * Each src is counted once even when two rows share it.
+ */
+export function usePendingTotal(navBadges: ReadonlyArray<NavigationSectionItem["navBadge"]>): PendingSlot {
+  const srcs = useMemo(() => {
+    const unique = new Set<string>();
+    for (const kind of navBadges) {
+      const src = navBadgeSrc(kind);
+      if (src) unique.add(src);
+    }
+    return Array.from(unique).sort();
+  }, [navBadges]);
+  const srcKey = srcs.join("|");
+  const [slots, setSlots] = useState<Record<string, PendingSlot>>({});
+  useEffect(() => {
+    const list = srcKey ? srcKey.split("|") : [];
+    const unsubscribers = list.map((src) =>
+      subscribeNavBadge(src, (count, overdue, unavailable) => {
+        setSlots((previous) => ({ ...previous, [src]: { count: count ?? 0, overdue, unavailable } }));
+      }),
+    );
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [srcKey]);
+  return pendingTotal(srcs.map((src) => slots[src]));
+}
+
+/**
+ * The total of every pending badge inside a CLOSED group — a collapsed section heading, a closed domain
  * (owner, 27 Nov 2026: "if I collapse a title and something inside needs approval, I must see it from
- * outside"). Before this a closed group showed nothing, so a number that lived on a row inside it vanished
- * the moment the group was folded.
+ * outside"), or the "…" of a top row, whose hidden tabs are the same thing (26 Dec 2026). Before this a
+ * closed group showed nothing, so a number that lived on a row inside it vanished the moment the group was
+ * folded.
  *
- * It subscribes to the SAME store channels the rows do (subscribeNavBadge), so it costs no request of its
- * own and can never disagree with the rows it sums. Each src is counted once even when two rows share it.
  * Drawn with the row badge's own pill, so the escalation (tinted, then solid red when any part is overdue)
  * reads the same inside and outside the group. Nothing is drawn while the total is zero.
  */
@@ -298,33 +326,7 @@ export function GroupNavBadge({
   dark?: boolean;
   navBadges: ReadonlyArray<NavigationSectionItem["navBadge"]>;
 }): ReactNode {
-  const srcs = useMemo(() => {
-    const unique = new Set<string>();
-    for (const kind of navBadges) {
-      const src = navBadgeSrc(kind);
-      if (src) unique.add(src);
-    }
-    return Array.from(unique).sort();
-  }, [navBadges]);
-  const srcKey = srcs.join("|");
-  const [counts, setCounts] = useState<Record<string, { count: number; overdue: boolean }>>({});
-  useEffect(() => {
-    const list = srcKey ? srcKey.split("|") : [];
-    const unsubscribers = list.map((src) =>
-      subscribeNavBadge(src, (nextCount, nextOverdue) => {
-        setCounts((previous) => ({ ...previous, [src]: { count: nextCount ?? 0, overdue: nextOverdue } }));
-      }),
-    );
-    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [srcKey]);
-  let total = 0;
-  let overdue = false;
-  for (const src of srcs) {
-    const slot = counts[src];
-    if (!slot) continue;
-    total += slot.count;
-    if (slot.count > 0 && slot.overdue) overdue = true;
-  }
+  const { count: total, overdue } = usePendingTotal(navBadges);
   if (total <= 0) return null;
   const label = `${total} pending inside — action required${overdue ? ", overdue" : ""}`;
   return (

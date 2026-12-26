@@ -33,6 +33,8 @@ export type NavMenuItem = {
   disabled?: boolean;
   /** Rendered right-aligned and muted — the keyboard hint, or a row name. */
   hint?: string;
+  /** The page's own waiting number, last on the line — a hidden tab must say what waits on it too. */
+  badge?: ReactNode;
   onSelect: () => void;
 };
 
@@ -136,6 +138,7 @@ export function NavMenuPanel({
                   {entry.hint}
                 </span>
               ) : null}
+              {entry.badge}
             </button>
           );
         })}
