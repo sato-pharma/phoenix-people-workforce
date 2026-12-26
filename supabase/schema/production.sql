@@ -31573,6 +31573,94 @@ ALTER FUNCTION public.phx_decide_expense_claims(p_decisions jsonb) OWNER TO post
 COMMENT ON FUNCTION public.phx_decide_expense_claims(p_decisions jsonb) IS 'Bulk wrapper over phx_decide_expense_claim: N decisions in ONE round trip. A per-row refusal is returned named instead of aborting the batch.';
 
 --
+-- Name: phx_decide_fake_location_hold(uuid, text, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_decide_fake_location_hold(p_hold_id uuid, p_action text, p_actor_hr_id text, p_note text, p_audit jsonb) RETURNS jsonb
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_hold      public.fake_location_request_holds%rowtype;
+  v_status    text;
+  v_customers uuid[];
+  v_now       timestamptz := now();
+begin
+  if p_action is null or p_action not in ('release', 'cancel') then
+    raise exception 'fake_location_hold_action_invalid';
+  end if;
+  if nullif(btrim(p_actor_hr_id), '') is null then
+    raise exception 'fake_location_hold_actor_required';
+  end if;
+
+  select * into v_hold from fake_location_request_holds where id = p_hold_id;
+  if not found then raise exception 'fake_location_hold_not_found'; end if;
+
+  -- The request first, the lock every decision on it takes first; then the hold, read again under it.
+  if v_hold.marketing_request_id is not null then
+    select r.status into v_status from marketing_requests r where r.id = v_hold.marketing_request_id for update;
+  else
+    select o.status into v_status from direct_order_requests o where o.id = v_hold.direct_order_request_id for update;
+  end if;
+  select * into v_hold from fake_location_request_holds where id = p_hold_id for update;
+  if v_hold.outcome is not null then raise exception 'fake_location_hold_closed: %', v_hold.outcome; end if;
+  if v_status is distinct from 'pending_approval' then raise exception 'fake_location_hold_not_in_approval: %', v_status; end if;
+
+  select array_agg(distinct c.customer_id) into v_customers
+    from phx_request_crm_customers(v_hold.marketing_request_id, v_hold.direct_order_request_id) c;
+
+  update fake_location_request_holds
+     set outcome          = case when p_action = 'release' then 'released' else 'cancelled' end,
+         customer_ids     = coalesce(v_customers, customer_ids),
+         told_at          = coalesce(told_at, v_now),
+         decided_at       = v_now,
+         decided_by_hr_id = p_actor_hr_id,
+         decision_note    = nullif(btrim(p_note), '')
+   where id = p_hold_id;
+
+  if p_action = 'cancel' and v_hold.marketing_request_id is not null then
+    -- The marketing module's own cancel: it closes the open steps and writes its own audit row.
+    perform phx_cancel_marketing_request(v_hold.marketing_request_id, 'pending_approval', p_actor_hr_id, v_now, p_audit);
+  else
+    if p_action = 'cancel' then
+      -- The steps stay as they are, like every cancelled order: who approved what stays readable.
+      update direct_order_requests set status = 'cancelled', decided_at = v_now, updated_at = v_now
+       where id = v_hold.direct_order_request_id;
+    end if;
+    insert into audit_logs (actor_login_id, entity_id, entity_type, new_values, old_values, summary)
+    values (
+      coalesce(nullif(p_audit ->> 'actor_login_id', ''), 'system'),
+      coalesce(v_hold.marketing_request_id, v_hold.direct_order_request_id)::text,
+      case when v_hold.marketing_request_id is not null then 'marketing_request' else 'direct_order_request' end,
+      jsonb_build_object('status', case when p_action = 'release' then 'pending_approval' else 'cancelled' end, 'fakeLocationHold', p_action),
+      jsonb_build_object('status', 'pending_approval', 'fakeLocationHold', 'open'),
+      coalesce(p_audit ->> 'summary', 'Fake location hold: ' || p_action)
+    );
+  end if;
+
+  if v_hold.direct_order_request_id is not null then
+    -- The order's timeline is read by its requester: it says who, never why.
+    insert into direct_order_events (request_id, actor_hr_id, event_type, message, metadata)
+    values (
+      v_hold.direct_order_request_id, p_actor_hr_id,
+      case when p_action = 'release' then 'administrator_released' else 'cancelled' end,
+      case when p_action = 'release' then 'Released by the administrator. Back in approval where it was.' else 'Cancelled by the administrator.' end,
+      '{}'::jsonb
+    );
+  end if;
+
+  return jsonb_build_object(
+    'holdId', p_hold_id,
+    'marketingRequestId', v_hold.marketing_request_id,
+    'directOrderRequestId', v_hold.direct_order_request_id,
+    'outcome', case when p_action = 'release' then 'released' else 'cancelled' end
+  );
+end;
+$$;
+
+ALTER FUNCTION public.phx_decide_fake_location_hold(p_hold_id uuid, p_action text, p_actor_hr_id text, p_note text, p_audit jsonb) OWNER TO postgres;
+
+--
 -- Name: phx_decide_marketing_request_step(uuid, uuid, text, text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -33870,6 +33958,140 @@ ALTER FUNCTION public.phx_factory_price(p_product_code text, p_period text) OWNE
 COMMENT ON FUNCTION public.phx_factory_price(p_product_code text, p_period text) IS 'The factory price that values one product in one period ''YYYY-MM''. Reads source_of_sales_product_price_history, falling back to source_of_sales_products.factory_price when no override covers that period. Added 2026-09-28 for the Saginko repricing, which the owner scoped to 1 October onward.';
 
 --
+-- Name: phx_fake_location_facts(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_fake_location_facts(p_customer_ids uuid[]) RETURNS TABLE(customer_id uuid, rep_hr_id text, kind text, happened_on date, recorded_at timestamp with time zone)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select v.customer_id, upper(btrim(coalesce(v.rep_hr_id, v.manager_hr_id, v.entered_by_hr_id))), 'visit'::text, v.visit_date, lo.added_at
+    from phoenix_crm_visits_left_out lo
+    join phoenix_crm_visits v on v.id = lo.visit_id
+   where v.customer_id = any (p_customer_ids) and lo.reason like 'Fake location%' and not v.is_test
+  union all
+  select r.customer_id, upper(btrim(r.rep_hr_id)), 'try', coalesce(r.visit_date, (r.refused_at at time zone 'Africa/Cairo')::date), r.refused_at
+    from phoenix_crm_refused_readings r
+   where r.customer_id = any (p_customer_ids) and r.reason = 'fake_location' and not r.is_test
+$$;
+
+ALTER FUNCTION public.phx_fake_location_facts(p_customer_ids uuid[]) OWNER TO postgres;
+
+--
+-- Name: phx_fake_location_hold_ask(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_fake_location_hold_ask() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  if tg_table_name = 'marketing_requests' then
+    perform phx_hold_for_fake_location(new.id, null);
+  else
+    perform phx_hold_for_fake_location(null, new.id);
+  end if;
+  return null;
+exception when others then
+  raise warning 'fake_location_hold_ask failed for % %: %', tg_table_name, new.id, sqlerrm;
+  return null;
+end;
+$$;
+
+ALTER FUNCTION public.phx_fake_location_hold_ask() OWNER TO postgres;
+
+--
+-- Name: phx_fake_location_hold_end(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_fake_location_hold_end() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  if tg_table_name = 'marketing_requests' then
+    update fake_location_request_holds set outcome = 'ended', decided_at = now() where marketing_request_id = new.id and outcome is null;
+  else
+    update fake_location_request_holds set outcome = 'ended', decided_at = now() where direct_order_request_id = new.id and outcome is null;
+  end if;
+  return null;
+end;
+$$;
+
+ALTER FUNCTION public.phx_fake_location_hold_end() OWNER TO postgres;
+
+--
+-- Name: phx_fake_location_hold_guard(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_fake_location_hold_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_request uuid := case when tg_table_name in ('marketing_requests', 'direct_order_requests') then new.id end;
+begin
+  if v_request is null then v_request := (to_jsonb(new) ->> 'request_id')::uuid; end if;
+  if tg_table_name in ('marketing_requests', 'marketing_request_approval_steps') then
+    perform 1 from fake_location_request_holds h where h.marketing_request_id = v_request and h.outcome is null;
+  else
+    perform 1 from fake_location_request_holds h where h.direct_order_request_id = v_request and h.outcome is null;
+  end if;
+  if found then
+    raise exception 'request_on_hold_with_administrator: request % waits for the administrator', v_request using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phx_fake_location_hold_guard() OWNER TO postgres;
+
+--
+-- Name: phx_fake_location_hold_reasons(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_fake_location_hold_reasons(p_hold_ids uuid[]) RETURNS TABLE(hold_id uuid, customer_id uuid, customer_name text, list_type text, links text[], rep_hr_id text, fake_visits integer, refused_tries integer, first_on date, last_on date)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select h.id, c.id, c.name, c.list_type, who.links, f.rep_hr_id,
+         (count(*) filter (where f.kind = 'visit'))::integer, (count(*) filter (where f.kind = 'try'))::integer,
+         min(f.happened_on), max(f.happened_on)
+    from fake_location_request_holds h
+    cross join lateral (
+      select rc.customer_id, array_agg(distinct rc.link order by rc.link) as links
+        from phx_request_crm_customers(h.marketing_request_id, h.direct_order_request_id) rc
+       group by rc.customer_id
+    ) who
+    join lateral phx_fake_location_facts(array[who.customer_id]) f on true
+    join phoenix_crm_customers c on c.id = who.customer_id
+   where h.id = any (p_hold_ids)
+   group by h.id, c.id, c.name, c.list_type, who.links, f.rep_hr_id
+   order by h.id, max(f.happened_on) desc, c.name, f.rep_hr_id
+$$;
+
+ALTER FUNCTION public.phx_fake_location_hold_reasons(p_hold_ids uuid[]) OWNER TO postgres;
+
+--
+-- Name: phx_fake_location_hold_sweep_after(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_fake_location_hold_sweep_after() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform phx_sweep_fake_location_holds();
+  return null;
+exception when others then
+  raise warning 'fake_location_hold_sweep failed after %: %', tg_table_name, sqlerrm;
+  return null;
+end;
+$$;
+
+ALTER FUNCTION public.phx_fake_location_hold_sweep_after() OWNER TO postgres;
+
+--
 -- Name: phx_finalize_sos_batch(uuid, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -34563,6 +34785,67 @@ ALTER FUNCTION public.phx_hire_into_seat_on_vacancy_filled() OWNER TO postgres;
 --
 
 COMMENT ON FUNCTION public.phx_hire_into_seat_on_vacancy_filled() IS 'Trigger on public.position_vacancies: when a REPLACEMENT vacancy (replacement_for_hr_id set) transitions to status=filled, hires filled_by_hr_id into the departed predecessors last au seat via au.hire_into_seat. No-ops (not an error) for brand-new headcount or a predecessor with no au seat. Never raises - a failure is caught, warned, and written to public.audit_logs so it can never block the vacancy-fill transaction.';
+
+--
+-- Name: phx_hold_for_fake_location(uuid, uuid); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_hold_for_fake_location(p_marketing_request_id uuid, p_direct_order_request_id uuid) RETURNS uuid
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_hold      uuid;
+  v_customers uuid[];
+  v_against   uuid[];
+begin
+  if num_nonnulls(p_marketing_request_id, p_direct_order_request_id) <> 1 then
+    raise exception 'fake_location_hold_one_request: name a marketing request or a direct order, never both';
+  end if;
+
+  select h.id into v_hold from fake_location_request_holds h
+   where h.outcome is null
+     and (h.marketing_request_id = p_marketing_request_id or h.direct_order_request_id = p_direct_order_request_id);
+  if found then return v_hold; end if;
+
+  -- Only a request in approval is held. A reversal undoes an order, so nothing holds it back.
+  if p_marketing_request_id is not null then
+    perform 1 from marketing_requests r where r.id = p_marketing_request_id and r.status = 'pending_approval';
+  else
+    perform 1 from direct_order_requests o
+      where o.id = p_direct_order_request_id and o.status = 'pending_approval' and o.reversal_of_request_id is null;
+  end if;
+  if not found then return null; end if;
+
+  select array_agg(distinct c.customer_id) into v_customers
+    from phx_request_crm_customers(p_marketing_request_id, p_direct_order_request_id) c;
+  if v_customers is null then return null; end if;
+
+  select array_agg(distinct f.customer_id) into v_against
+    from phx_fake_location_facts(v_customers) f
+   where not exists (
+     select 1 from fake_location_request_holds h
+      where h.outcome = 'released'
+        and (h.marketing_request_id = p_marketing_request_id or h.direct_order_request_id = p_direct_order_request_id)
+        and f.customer_id = any (h.customer_ids)
+        and f.recorded_at <= h.decided_at
+   );
+  if v_against is null then return null; end if;
+
+  insert into fake_location_request_holds (marketing_request_id, direct_order_request_id, customer_ids)
+  values (p_marketing_request_id, p_direct_order_request_id, v_against)
+  on conflict do nothing
+  returning id into v_hold;
+  if v_hold is null then
+    select h.id into v_hold from fake_location_request_holds h
+     where h.outcome is null
+       and (h.marketing_request_id = p_marketing_request_id or h.direct_order_request_id = p_direct_order_request_id);
+  end if;
+  return v_hold;
+end;
+$$;
+
+ALTER FUNCTION public.phx_hold_for_fake_location(p_marketing_request_id uuid, p_direct_order_request_id uuid) OWNER TO postgres;
 
 --
 -- Name: phx_hr_clearance_decide(uuid, text, text, text, text, numeric); Type: FUNCTION; Schema: public; Owner: postgres
@@ -45631,6 +45914,59 @@ $$;
 ALTER FUNCTION public.phx_report_it_set_status(p_report_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) OWNER TO postgres;
 
 --
+-- Name: phx_request_crm_customers(uuid, uuid); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_request_crm_customers(p_marketing_request_id uuid, p_direct_order_request_id uuid) RETURNS TABLE(customer_id uuid, link text)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  with named as (
+    select mc.phoenix_crm_customer_id as id, 'customer'::text as link
+      from marketing_requests r
+      join marketing_customers mc on mc.id = r.customer_id
+     where r.id = p_marketing_request_id
+    union
+    select mc.phoenix_crm_customer_id, 'campaign'
+      from direct_order_requests o
+      join marketing_requests r on r.id = o.marketing_request_id
+      join marketing_customers mc on mc.id = r.customer_id
+     where o.id = p_direct_order_request_id
+    union
+    select c.id, 'pharmacy_doctor'
+      from direct_order_requests o
+      join direct_order_pharmacies p on p.id = o.pharmacy_id
+      join phoenix_crm_customers c on c.own_contact_crm_id = p.crm_contact_id or c.reference_contact_crm_id = p.crm_contact_id
+     where o.id = p_direct_order_request_id and p.crm_contact_id is not null
+    union
+    select l.customer_id, 'linked_pharmacy'
+      from direct_order_requests o
+      join phoenix_crm_customer_pharmacy_links l on l.direct_order_pharmacy_id = o.pharmacy_id
+     where o.id = p_direct_order_request_id and l.removed_at is null
+    union
+    select mc.phoenix_crm_customer_id, 'validated_at_pharmacy'
+      from direct_order_requests o
+      join marketing_pharmacy_direct_order_venues v on v.direct_order_pharmacy_id = o.pharmacy_id
+      join marketing_customer_pharmacies cp on cp.pharmacy_id = v.marketing_pharmacy_id and cp.active
+      join marketing_customers mc on mc.id = cp.customer_id
+     where o.id = p_direct_order_request_id
+  ),
+  -- The number a doctor carries on every list he stands on.
+  contacts as (
+    select n.link, a.id, coalesce(a.reference_contact_crm_id, a.own_contact_crm_id) as contact
+      from named n
+      join phoenix_crm_customers a on a.id = n.id
+  )
+  select c.id, c.link from contacts c
+  union
+  select b.id, c.link from contacts c join phoenix_crm_customers b on b.reference_contact_crm_id = c.contact
+  union
+  select b.id, c.link from contacts c join phoenix_crm_customers b on b.own_contact_crm_id = c.contact and b.reference_contact_crm_id is null
+$$;
+
+ALTER FUNCTION public.phx_request_crm_customers(p_marketing_request_id uuid, p_direct_order_request_id uuid) OWNER TO postgres;
+
+--
 -- Name: phx_reserve_late_expenses(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -48625,6 +48961,33 @@ ALTER FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with tim
 COMMENT ON FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone) IS 'Phoenix Support: AI readings between two moments, added up by purpose and model. Service role only.';
 
 --
+-- Name: phx_sweep_fake_location_holds(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_sweep_fake_location_holds() RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_request record;
+  v_held    integer := 0;
+begin
+  for v_request in
+    select r.id as marketing_id, null::uuid as order_id from marketing_requests r where r.status = 'pending_approval'
+    union all
+    select null::uuid, o.id from direct_order_requests o where o.status = 'pending_approval'
+  loop
+    if phx_hold_for_fake_location(v_request.marketing_id, v_request.order_id) is not null then
+      v_held := v_held + 1;
+    end if;
+  end loop;
+  return v_held;
+end;
+$$;
+
+ALTER FUNCTION public.phx_sweep_fake_location_holds() OWNER TO postgres;
+
+--
 -- Name: phx_sync_open_vacancy_managers(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -51209,6 +51572,33 @@ END;
 $$;
 
 ALTER FUNCTION public.phx_weekly_plans_drift_check() OWNER TO postgres;
+
+--
+-- Name: phx_weekly_sales_upload_stamps(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_weekly_sales_upload_stamps() RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select coalesce(jsonb_object_agg(sheet.batch_id, sheet.stamp), '{}'::jsonb)
+  from (
+    select
+      r.batch_id::text as batch_id,
+      count(*)::text || ':' || bit_xor(hashint8extended(r.id, r.xmin::text::bigint))::text as stamp
+    from public.weekly_sales_rows r
+    where r.batch_id is not null
+    group by r.batch_id
+  ) sheet
+$$;
+
+ALTER FUNCTION public.phx_weekly_sales_upload_stamps() OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_weekly_sales_upload_stamps(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_weekly_sales_upload_stamps() IS 'One stamp per weekly sheet: it changes whenever any of the sheet''s rows is added, changed or removed. Read by src/lib/sales/weekly/row-cache.ts.';
 
 --
 -- Name: daily_deductions_lines; Type: TABLE; Schema: public; Owner: postgres
@@ -67418,6 +67808,36 @@ ALTER TABLE public.expense_payroll_links OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.expense_payroll_links IS 'Which claim paid which salary record, for how much. Replaces outstation_expenses.imported_to_payroll_at, which is NULL on all 360 legacy rows and structurally unreachable - the reason every paid employee is still told "Not yet pulled into a payroll batch" (F-04).';
+
+--
+-- Name: fake_location_request_holds; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.fake_location_request_holds (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    marketing_request_id uuid,
+    direct_order_request_id uuid,
+    customer_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    held_at timestamp with time zone DEFAULT now() NOT NULL,
+    told_at timestamp with time zone,
+    outcome text,
+    decided_at timestamp with time zone,
+    decided_by_hr_id text,
+    decision_note text,
+    CONSTRAINT fake_location_request_holds_decided CHECK (((outcome IS NULL) = (decided_at IS NULL))),
+    CONSTRAINT fake_location_request_holds_decider CHECK (((outcome IS NULL) OR (outcome = 'ended'::text) OR (decided_by_hr_id IS NOT NULL))),
+    CONSTRAINT fake_location_request_holds_note CHECK (((decision_note IS NULL) OR (char_length(decision_note) <= 1000))),
+    CONSTRAINT fake_location_request_holds_one_request CHECK ((num_nonnulls(marketing_request_id, direct_order_request_id) = 1)),
+    CONSTRAINT fake_location_request_holds_outcome CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['released'::text, 'cancelled'::text, 'ended'::text]))))
+);
+
+ALTER TABLE public.fake_location_request_holds OWNER TO postgres;
+
+--
+-- Name: TABLE fake_location_request_holds; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.fake_location_request_holds IS 'A marketing request or direct order waiting for the administrator because a rep used a fake-location app on its customer (owner, 26 December 2026). The request itself stays pending_approval with its steps untouched. outcome null = open; released = back where it was; cancelled = the administrator closed the request; ended = the request left approval by another door. The reason is for the Super Admin alone.';
 
 --
 -- Name: field_workforce_compliance_days; Type: TABLE; Schema: public; Owner: postgres
@@ -85815,6 +86235,13 @@ ALTER TABLE ONLY public.expense_payroll_links
     ADD CONSTRAINT expense_payroll_links_pkey PRIMARY KEY (id);
 
 --
+-- Name: fake_location_request_holds fake_location_request_holds_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fake_location_request_holds
+    ADD CONSTRAINT fake_location_request_holds_pkey PRIMARY KEY (id);
+
+--
 -- Name: field_workforce_compliance_days field_workforce_compliance_days_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -93096,6 +93523,36 @@ CREATE INDEX expense_claims_status_idx ON public.expense_claims USING btree (sta
 CREATE INDEX expense_payroll_links_batch_idx ON public.expense_payroll_links USING btree (salary_batch_id);
 
 --
+-- Name: fake_location_request_holds_decided_by_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX fake_location_request_holds_decided_by_idx ON public.fake_location_request_holds USING btree (decided_by_hr_id);
+
+--
+-- Name: fake_location_request_holds_direct_order_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX fake_location_request_holds_direct_order_idx ON public.fake_location_request_holds USING btree (direct_order_request_id);
+
+--
+-- Name: fake_location_request_holds_marketing_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX fake_location_request_holds_marketing_idx ON public.fake_location_request_holds USING btree (marketing_request_id);
+
+--
+-- Name: fake_location_request_holds_open_direct_order; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX fake_location_request_holds_open_direct_order ON public.fake_location_request_holds USING btree (direct_order_request_id) WHERE (outcome IS NULL);
+
+--
+-- Name: fake_location_request_holds_open_marketing; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX fake_location_request_holds_open_marketing ON public.fake_location_request_holds USING btree (marketing_request_id) WHERE (outcome IS NULL);
+
+--
 -- Name: field_workforce_compliance_live_snapshots_computed_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -99390,6 +99847,72 @@ CREATE TRIGGER expense_claims_touch_updated_at BEFORE UPDATE ON public.expense_c
 CREATE TRIGGER expense_imports_touch_updated_at BEFORE UPDATE ON public.expense_imports FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
 
 --
+-- Name: direct_order_requests fake_location_hold_ask; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_ask AFTER INSERT OR UPDATE OF status, pharmacy_id ON public.direct_order_requests FOR EACH ROW WHEN ((new.status = 'pending_approval'::text)) EXECUTE FUNCTION public.phx_fake_location_hold_ask();
+
+--
+-- Name: marketing_requests fake_location_hold_ask; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_ask AFTER INSERT OR UPDATE OF status, customer_id ON public.marketing_requests FOR EACH ROW WHEN ((new.status = 'pending_approval'::text)) EXECUTE FUNCTION public.phx_fake_location_hold_ask();
+
+--
+-- Name: direct_order_requests fake_location_hold_end; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_end AFTER UPDATE OF status ON public.direct_order_requests FOR EACH ROW WHEN (((old.status = 'pending_approval'::text) AND (new.status IS DISTINCT FROM 'pending_approval'::text))) EXECUTE FUNCTION public.phx_fake_location_hold_end();
+
+--
+-- Name: marketing_requests fake_location_hold_end; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_end AFTER UPDATE OF status ON public.marketing_requests FOR EACH ROW WHEN (((old.status = 'pending_approval'::text) AND (new.status IS DISTINCT FROM 'pending_approval'::text))) EXECUTE FUNCTION public.phx_fake_location_hold_end();
+
+--
+-- Name: direct_order_approval_steps fake_location_hold_guard; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_guard BEFORE UPDATE OF status ON public.direct_order_approval_steps FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) AND (new.status = ANY (ARRAY['approved'::text, 'rejected'::text])))) EXECUTE FUNCTION public.phx_fake_location_hold_guard();
+
+--
+-- Name: direct_order_requests fake_location_hold_guard; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_guard BEFORE UPDATE OF status ON public.direct_order_requests FOR EACH ROW WHEN (((old.status = 'pending_approval'::text) AND (new.status = ANY (ARRAY['approved'::text, 'returned'::text])))) EXECUTE FUNCTION public.phx_fake_location_hold_guard();
+
+--
+-- Name: marketing_request_approval_steps fake_location_hold_guard; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_guard BEFORE UPDATE OF status ON public.marketing_request_approval_steps FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) AND (new.status = ANY (ARRAY['approved'::text, 'rejected'::text, 'returned'::text])))) EXECUTE FUNCTION public.phx_fake_location_hold_guard();
+
+--
+-- Name: marketing_requests fake_location_hold_guard; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_guard BEFORE UPDATE OF status ON public.marketing_requests FOR EACH ROW WHEN (((old.status = 'pending_approval'::text) AND (new.status = ANY (ARRAY['approved'::text, 'active'::text, 'returned'::text])))) EXECUTE FUNCTION public.phx_fake_location_hold_guard();
+
+--
+-- Name: marketing_customers fake_location_hold_sweep; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_sweep AFTER UPDATE OF phoenix_crm_customer_id ON public.marketing_customers FOR EACH ROW WHEN (((new.phoenix_crm_customer_id IS NOT NULL) AND (new.phoenix_crm_customer_id IS DISTINCT FROM old.phoenix_crm_customer_id))) EXECUTE FUNCTION public.phx_fake_location_hold_sweep_after();
+
+--
+-- Name: phoenix_crm_refused_readings fake_location_hold_sweep; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_sweep AFTER INSERT ON public.phoenix_crm_refused_readings FOR EACH ROW WHEN (((new.reason = 'fake_location'::text) AND (new.customer_id IS NOT NULL) AND (NOT new.is_test))) EXECUTE FUNCTION public.phx_fake_location_hold_sweep_after();
+
+--
+-- Name: phoenix_crm_visits_left_out fake_location_hold_sweep; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER fake_location_hold_sweep AFTER INSERT ON public.phoenix_crm_visits_left_out FOR EACH STATEMENT EXECUTE FUNCTION public.phx_fake_location_hold_sweep_after();
+
+--
 -- Name: hiring_pack_custom_templates hiring_pack_custom_templates_no_archived_delete; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -102020,6 +102543,27 @@ ALTER TABLE ONLY public.expense_payroll_links
 
 ALTER TABLE ONLY public.expense_payroll_links
     ADD CONSTRAINT expense_payroll_links_salary_batch_id_fkey FOREIGN KEY (salary_batch_id) REFERENCES public.salary_batches(id) ON DELETE RESTRICT;
+
+--
+-- Name: fake_location_request_holds fake_location_request_holds_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fake_location_request_holds
+    ADD CONSTRAINT fake_location_request_holds_decided_by_fkey FOREIGN KEY (decided_by_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
+-- Name: fake_location_request_holds fake_location_request_holds_direct_order_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fake_location_request_holds
+    ADD CONSTRAINT fake_location_request_holds_direct_order_request_id_fkey FOREIGN KEY (direct_order_request_id) REFERENCES public.direct_order_requests(id) ON DELETE CASCADE;
+
+--
+-- Name: fake_location_request_holds fake_location_request_holds_marketing_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fake_location_request_holds
+    ADD CONSTRAINT fake_location_request_holds_marketing_request_id_fkey FOREIGN KEY (marketing_request_id) REFERENCES public.marketing_requests(id) ON DELETE CASCADE;
 
 --
 -- Name: field_workforce_compliance_days field_workforce_compliance_days_import_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -107081,6 +107625,12 @@ ALTER TABLE public.expense_payroll_links ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY expense_payroll_links_service_role_all ON public.expense_payroll_links TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: fake_location_request_holds; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.fake_location_request_holds ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: field_workforce_compliance_days; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -115335,6 +115885,13 @@ REVOKE ALL ON FUNCTION public.phx_decide_expense_claims(p_decisions jsonb) FROM 
 GRANT ALL ON FUNCTION public.phx_decide_expense_claims(p_decisions jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phx_decide_fake_location_hold(p_hold_id uuid, p_action text, p_actor_hr_id text, p_note text, p_audit jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_decide_fake_location_hold(p_hold_id uuid, p_action text, p_actor_hr_id text, p_note text, p_audit jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_decide_fake_location_hold(p_hold_id uuid, p_action text, p_actor_hr_id text, p_note text, p_audit jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phx_decide_marketing_request_step(p_step_id uuid, p_request_id uuid, p_decision text, p_decided_by text, p_decision_note text, p_decided_at timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -115576,6 +116133,48 @@ REVOKE ALL ON FUNCTION public.phx_factory_price(p_product_code text, p_period te
 GRANT ALL ON FUNCTION public.phx_factory_price(p_product_code text, p_period text) TO service_role;
 
 --
+-- Name: FUNCTION phx_fake_location_facts(p_customer_ids uuid[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_fake_location_facts(p_customer_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_fake_location_facts(p_customer_ids uuid[]) TO service_role;
+
+--
+-- Name: FUNCTION phx_fake_location_hold_ask(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_fake_location_hold_ask() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_fake_location_hold_ask() TO service_role;
+
+--
+-- Name: FUNCTION phx_fake_location_hold_end(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_fake_location_hold_end() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_fake_location_hold_end() TO service_role;
+
+--
+-- Name: FUNCTION phx_fake_location_hold_guard(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_fake_location_hold_guard() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_fake_location_hold_guard() TO service_role;
+
+--
+-- Name: FUNCTION phx_fake_location_hold_reasons(p_hold_ids uuid[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_fake_location_hold_reasons(p_hold_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_fake_location_hold_reasons(p_hold_ids uuid[]) TO service_role;
+
+--
+-- Name: FUNCTION phx_fake_location_hold_sweep_after(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_fake_location_hold_sweep_after() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_fake_location_hold_sweep_after() TO service_role;
+
+--
 -- Name: FUNCTION phx_finalize_sos_batch(p_batch_id uuid, p_distributor_code text, p_period text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -115623,6 +116222,13 @@ GRANT ALL ON FUNCTION public.phx_guard_single_open_rep_vacancy() TO service_role
 
 REVOKE ALL ON FUNCTION public.phx_hire_into_seat_on_vacancy_filled() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_hire_into_seat_on_vacancy_filled() TO service_role;
+
+--
+-- Name: FUNCTION phx_hold_for_fake_location(p_marketing_request_id uuid, p_direct_order_request_id uuid); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_hold_for_fake_location(p_marketing_request_id uuid, p_direct_order_request_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_hold_for_fake_location(p_marketing_request_id uuid, p_direct_order_request_id uuid) TO service_role;
 
 --
 -- Name: FUNCTION phx_hr_clearance_decide(p_item_id uuid, p_status text, p_actor text, p_reason text, p_evidence_note text, p_amount_due numeric); Type: ACL; Schema: public; Owner: postgres
@@ -116540,6 +117146,13 @@ REVOKE ALL ON FUNCTION public.phx_report_it_set_status(p_report_id uuid, p_from 
 GRANT ALL ON FUNCTION public.phx_report_it_set_status(p_report_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phx_request_crm_customers(p_marketing_request_id uuid, p_direct_order_request_id uuid); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_request_crm_customers(p_marketing_request_id uuid, p_direct_order_request_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_request_crm_customers(p_marketing_request_id uuid, p_direct_order_request_id uuid) TO service_role;
+
+--
 -- Name: FUNCTION phx_reserve_late_expenses(p_run_id uuid, p_expense_ids uuid[]); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -116877,6 +117490,13 @@ REVOKE ALL ON FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp 
 GRANT ALL ON FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone) TO service_role;
 
 --
+-- Name: FUNCTION phx_sweep_fake_location_holds(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_sweep_fake_location_holds() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_sweep_fake_location_holds() TO service_role;
+
+--
 -- Name: FUNCTION phx_sync_open_vacancy_managers(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -117155,6 +117775,13 @@ GRANT ALL ON FUNCTION public.phx_weekly_plan_submit_details(p_plan_id uuid, p_ex
 
 REVOKE ALL ON FUNCTION public.phx_weekly_plans_drift_check() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_weekly_plans_drift_check() TO service_role;
+
+--
+-- Name: FUNCTION phx_weekly_sales_upload_stamps(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_weekly_sales_upload_stamps() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_weekly_sales_upload_stamps() TO service_role;
 
 --
 -- Name: TABLE daily_deductions_lines; Type: ACL; Schema: public; Owner: postgres
@@ -119822,6 +120449,12 @@ GRANT ALL ON TABLE public.expense_imports TO service_role;
 --
 
 GRANT ALL ON TABLE public.expense_payroll_links TO service_role;
+
+--
+-- Name: TABLE fake_location_request_holds; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.fake_location_request_holds TO service_role;
 
 --
 -- Name: TABLE field_workforce_compliance_days; Type: ACL; Schema: public; Owner: postgres
