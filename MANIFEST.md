@@ -130,6 +130,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/false-location-audit/left-out-of-kpis/ranks-rebuild.mjs` | 390 | `29ec04c529d91a9c` |
 | `scripts/false-location-audit/list.mjs` | 1031 | `7fd685097a1c1720` |
 | `scripts/false-location-audit/logs.mjs` | 2051 | `816065e81f939133` |
+| `scripts/false-location-audit/random-days/sheet.mjs` | 16952 | `60ed86531fc81b55` |
 | `scripts/false-location-audit/sameline.mjs` | 1290 | `5371dc7b3f6ddbb5` |
 | `scripts/false-location-audit/startcheck.mjs` | 2203 | `723ffa0643f4b588` |
 | `scripts/false-location-audit/virtual-phone/avd-setup.sh` | 211 | `ee9b7e572548e828` |
@@ -197,6 +198,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/phx-memory-health.ps1` | 9252 | `42a06c3eb1d87266` |
 | `scripts/portal-frame-waits/faithful-loader.mjs` | 2060 | `e77646a0d1130460` |
 | `scripts/portal-frame-waits/faithful.mjs` | 162 | `854844ee58ee9ffd` |
+| `scripts/portal-frame-waits/live-times.mjs` | 2261 | `2f2e817266d4e86b` |
 | `scripts/portal-home-speed/measure.mjs` | 4373 | `839f2fbb28046402` |
 | `scripts/potential-accuracy/build.mjs` | 18268 | `e552866cbdddf5dd` |
 | `scripts/potential-accuracy/clear-potentials/clear-job.sh` | 5864 | `6ce060b4249dab2a` |
