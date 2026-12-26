@@ -367,24 +367,26 @@ function PhotoLightbox({
       </div>
 
       {straightenable ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-white/10 px-3 py-2 sm:px-5" data-straighten={paper.state}>
-          <button
-            className="inline-flex min-h-10 items-center border border-white/40 px-3 text-sm font-black text-white transition hover:border-orange-400 hover:text-orange-300 disabled:opacity-50"
-            disabled={paper.state === "working"}
-            onClick={() => void togglePaper()}
-            type="button"
-          >
-            {paper.state === "shown" ? "Show the photo as taken" : paper.state === "working" ? "Straightening…" : "Straighten the paper"}
-          </button>
-          <span aria-live="polite" className="min-w-0 break-words text-sm font-semibold text-white/80">
-            {paper.state === "shown"
-              ? "A straightened copy. The photo on file is not changed."
-              : paper.state === "none"
-                ? "The edges of the paper could not be found, so the photo is shown as taken."
-                : paper.state === "failed"
-                  ? "The photo could not be straightened. It is shown as taken."
-                  : null}
-          </span>
+        <div className="shrink-0 border-t border-white/10 px-3 py-2 sm:px-5" data-straighten={paper.state}>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <button
+              className="inline-flex min-h-10 items-center border border-white/40 px-3 text-sm font-black text-white transition hover:border-orange-400 hover:text-orange-300 disabled:opacity-50"
+              disabled={paper.state === "working"}
+              onClick={() => void togglePaper()}
+              type="button"
+            >
+              {paper.state === "shown" ? "Show the photo as taken" : paper.state === "working" ? "Straightening…" : "Straighten the paper"}
+            </button>
+            <span aria-live="polite" className="min-w-0 break-words text-sm font-semibold text-white/80">
+              {paper.state === "shown"
+                ? "A straightened copy. The photo on file is not changed."
+                : paper.state === "none"
+                  ? "The edges of the paper could not be found, so the photo is shown as taken."
+                  : paper.state === "failed"
+                    ? "The photo could not be straightened. It is shown as taken."
+                    : null}
+            </span>
+          </div>
         </div>
       ) : null}
       <p className="shrink-0 border-t border-white/10 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-center text-phx-xs font-semibold text-white/50 sm:px-5 sm:pb-2">
