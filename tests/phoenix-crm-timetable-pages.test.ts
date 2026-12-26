@@ -97,6 +97,14 @@ export async function runPhoenixCrmTimetablePagesTests(): Promise<void> {
     "match",
     "a live photo naming him validates beside a screen photo; the screen photo never validates by itself",
   );
+  // A handwritten page naming him waits for the administrator, unless a printed photo names him too (owner, 27 Dec 2026).
+  const byHand = judged(doctor, board(["أحمد محمود السيد"], { handwritten: true }));
+  assert.equal(byHand.reason, "schedule_handwritten");
+  assert.equal(bestTimetablePageCheck([byHand, judged(doctor, page2)])?.verdict, "match", "a printed photo that names him validates him");
+  for (const beside of [onlyFirst, lost, unreadable, screen]) {
+    const held = scheduleDoorAction(bestTimetablePageCheck([beside, byHand]) as PhoenixCrmScheduleCheck, 0);
+    assert.ok(held.kind === "hold" && held.heldBecause === "timetable_handwritten", `🔴 beside ${beside.reason} the handwritten page still waits, never saved as validated`);
+  }
   assert.equal(scheduleDoorAction(bestTimetablePageCheck([wall, wall]) as PhoenixCrmScheduleCheck, 0).kind, "retake", "no timetable on any photo is still refused");
 
   // 4 ─ The extra photos the phone sends.

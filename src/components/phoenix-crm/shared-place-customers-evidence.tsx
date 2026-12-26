@@ -152,8 +152,8 @@ function Timetable({
       {customer.timetable ? (
         // An approved customer is drawn approved: what the system read is kept as information, never a
         // warning over a decision already taken (owner, 21 Nov 2026: "it kept not approved").
-        <CrmPill tone={seatedTimetablePill(customer, customer.timetable.verdict, TIMETABLE_TEXT).tone}>
-          {seatedTimetablePill(customer, customer.timetable.verdict, TIMETABLE_TEXT).text}
+        <CrmPill tone={seatedTimetablePill(customer, customer.timetable, TIMETABLE_TEXT).tone}>
+          {seatedTimetablePill(customer, customer.timetable, TIMETABLE_TEXT).text}
         </CrmPill>
       ) : (
         <p className="text-xs text-slate-500">The timetable has not been read for this customer yet.</p>

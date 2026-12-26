@@ -60,7 +60,9 @@ export type ScheduleCheckReason =
   | "held_elsewhere"
   /** 🔴 The same two keys the owner approved as refusal reasons, so the record and the pick-list agree. */
   | "schedule_other_name"
-  | "schedule_missing";
+  | "schedule_missing"
+  /** The page names him and is written by hand: a person decides (owner, 27 Dec 2026). */
+  | "schedule_handwritten";
 
 /** How much of the board the reader could read, in its own judgement. */
 export type ScheduleLegibility = "clear" | "partial" | "unreadable";
@@ -96,6 +98,12 @@ export type PhoenixCrmScheduleCheck = {
   legibility?: ScheduleLegibility | null;
   /** What was wrong with the photograph, from the same date. Absent on an older record. */
   problem?: ScheduleProblem | null;
+  /**
+   * The timetable is a page written by hand (owner, 27 Dec 2026). Null is "the reader could not tell".
+   * ABSENT on a record written before that day, and absent is the signal that nobody was ever asked: such a
+   * board is read again before it answers for another customer (`storedBoardReading`).
+   */
+  handwritten?: boolean | null;
   /** On a seating the scanner HELD: how many photographs of this board were tried that day. */
   tries?: number;
   /** How many times the night has read this photograph again after the door got no answer (`scheduleNeedsReread`). */
@@ -159,6 +167,8 @@ export function judgeSchedule(input: {
   /** Absent from a caller that predates the scanner; read as "not asked". */
   legibility?: ScheduleLegibility | null;
   problem?: ScheduleProblem | null;
+  /** Absent from a caller that never asked; kept absent on the record too. */
+  handwritten?: boolean | null;
 }): PhoenixCrmScheduleCheck {
   const legibility = input.legibility ?? null;
   const problem = input.problem ?? null;
@@ -171,6 +181,7 @@ export function judgeSchedule(input: {
     personNames: [...input.personNames],
     problem,
     scheduleText: input.scheduleText,
+    ...(input.handwritten === undefined ? {} : { handwritten: input.handwritten }),
   };
 
   // 🔴 NO TIMETABLE AT ALL, said confidently — a wall, a prescription pad, a shopfront, a pavement. A
@@ -198,11 +209,17 @@ export function judgeSchedule(input: {
     signText: input.scheduleText,
   });
 
-  // Any reading that names him is a match, however much of the rest was legible.
-  if (matches === true) return { ...base, nameScore: score, reason: null, verdict: "match" };
-  // A board that writes first names only names him by his given name, when nobody else on it shares it
-  // (owner, 2026-10-24 — `boardNamesGivenNameAlone` holds the ruling and its limits).
-  if (boardNamesGivenNameAlone(input.customerName, input.personNames)) {
+  // Any reading that names him is a match, however much of the rest was legible. A board that writes first
+  // names only names him by his given name, when nobody else on it shares it (owner, 2026-10-24 —
+  // `boardNamesGivenNameAlone` holds the ruling and its limits).
+  if (matches === true || boardNamesGivenNameAlone(input.customerName, input.personNames)) {
+    // 🔴 A PAGE WRITTEN BY HAND NEVER VALIDATES ANYBODY BY ITSELF (owner, 27 Dec 2026: "any dr name written
+    // by hand written in a plain paper and i did not manual approve reject him", then "Make them wait"). A
+    // rep can write any name on a notebook page: 46 customers on nine lists stood validated on one that
+    // nobody had looked at. A clinic whose own timetable is handwritten waits too — a photo cannot say whose
+    // hand it is. 🔴 `unjudged`, never `no_schedule`: when a building's board is replaced, the settle sends a
+    // customer read as `no_schedule` out of the KPIs, and one already validated keeps his validation here.
+    if (input.handwritten === true) return { ...base, nameScore: score, reason: "schedule_handwritten", verdict: "unjudged" };
     return { ...base, nameScore: score, reason: null, verdict: "match" };
   }
   // 🔴 "NOT ON IT" IS SAID ONLY OF A BOARD THE READER CALLS CLEAR. On a board it could read only in
@@ -247,7 +264,7 @@ export const SCHEDULE_UPLOAD_NOTE =
 export const SCHEDULE_UPLOAD_TOO_EARLY = "Take a live photo of the timetable. Uploading opens after two photos could not be read.";
 
 /** Why the scanner held a seating — the sentence the rep reads is keyed by it. */
-export type ScheduleHeldBecause = "name_not_on_timetable" | "timetable_unreadable" | "timetable_missing" | "timetable_on_a_screen";
+export type ScheduleHeldBecause = "name_not_on_timetable" | "timetable_unreadable" | "timetable_missing" | "timetable_on_a_screen" | "timetable_handwritten";
 
 /** The two refusal reasons the tries are counted under, as `phoenix_crm_refused_readings` stores them. */
 export type ScheduleRetakeReason = "timetable_unreadable" | "timetable_missing";
@@ -267,6 +284,7 @@ export const SCHEDULE_HELD_TEXT: Record<ScheduleHeldBecause, string> = {
   timetable_unreadable: `The timetable could not be read after ${SCHEDULE_MAX_TRIES} tries, so it is held for admin approval.`,
   timetable_missing: `No timetable was found in the photo after ${SCHEDULE_MAX_TRIES} tries, so it is held for admin approval.`,
   timetable_on_a_screen: "The timetable was photographed on a screen, so it is held for admin approval.",
+  timetable_handwritten: "The timetable is written by hand, so it is held for admin approval.",
 };
 
 export function parseScheduleHeldBecause(value: unknown): ScheduleHeldBecause | null {
@@ -317,6 +335,9 @@ export function scheduleDoorAction(check: PhoenixCrmScheduleCheck, earlierTries:
   // `judgeSchedule` still calls it "no timetable", so it never validates by itself: the administrator
   // looks at the screen and decides. No try is spent, because a retake cannot fix it.
   if (check.problem === "on_a_screen") return { kind: "hold", heldBecause: "timetable_on_a_screen", tries: tried + 1 };
+  // 🔴 SO IS A HANDWRITTEN PAGE THAT NAMES HIM (owner, 27 Dec 2026, "Make them wait"): no try is spent and
+  // no retake is asked, because a new photo of the same page is still handwritten.
+  if (check.reason === "schedule_handwritten") return { kind: "hold", heldBecause: "timetable_handwritten", tries: tried + 1 };
   if (check.verdict === "other_name") return { kind: "hold", heldBecause: "name_not_on_timetable", tries: tried + 1 };
   const photoProblem = check.verdict === "no_schedule" || (check.verdict === "unjudged" && check.reason === "unreadable");
   // 🔴 AN UPLOAD NOBODY READ IS NEVER SAVED AS IF IT PASSED. A lost call saves a live photo because the
@@ -468,6 +489,7 @@ export function scheduleHoldRecord(
     croppedFraction: check.croppedFraction,
     legibility: check.legibility ?? null,
     problem: check.problem ?? null,
+    handwritten: check.handwritten ?? null,
     uploaded: check.uploaded === true,
     heldBecause: held?.heldBecause ?? null,
     tries: held?.tries ?? null,
