@@ -180,6 +180,14 @@ async function theList(): Promise<void> {
   assert.deepEqual(await namesListed({ phoenix_crm_customers: [SEATED, { ...WAITING, is_test: true }] }), [], "a test row");
   assert.deepEqual(await namesListed({ phoenix_crm_places: [{ ...seatedPlace, photo_path: "ts/older.jpg" }] }), [], "an older photo of the building");
 
+  // Rejected in this building: he comes back only on a photo taken since (27 Dec 2026, a customer the owner had rejected was offered again).
+  const refusedSeat = place(102, String(WAITING.id), { status: "retired" });
+  const rejection = { id: id(800), place_id: id(102), status: "rejected", decided_at: "2026-12-05T10:00:00+00:00" };
+  const sinceThen = { photo_path: PAGE, first_photo_path: BOARD, shared_place_id: BUILDING, added_at: "2026-12-06T10:00:00+00:00", names: ["د. سامر نبيل فؤاد"], problem: null, reading: {} };
+  assert.deepEqual(await namesListed({ phoenix_crm_places: [seatedPlace, refusedSeat], phoenix_crm_validation_reviews: [rejection] }), [], "rejected here, and no newer photo");
+  assert.deepEqual(await namesListed({ phoenix_crm_places: [seatedPlace, refusedSeat], phoenix_crm_timetable_pages: [sinceThen], phoenix_crm_validation_reviews: [rejection] }), [WAITING.name], "a photo taken since names him");
+  assert.deepEqual(await namesListed({ phoenix_crm_places: [seatedPlace, { ...refusedSeat, shared_place_id: id(901) }], phoenix_crm_validation_reviews: [rejection] }), [WAITING.name], "rejected in another building");
+
   // An added photo that was read speaks for itself; one that was not leaves the photo unsure, and the card shows both.
   const page = (names: string[] | null): Row => ({ photo_path: PAGE, first_photo_path: BOARD, shared_place_id: BUILDING, added_at: "2026-12-02T10:00:00+00:00", names, problem: null, reading: {} });
   const merged = { ...seatedPlace, pages: 2 };

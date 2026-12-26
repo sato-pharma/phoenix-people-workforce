@@ -167,6 +167,22 @@ async function findSuggestions(seatId: string | null): Promise<Found> {
     selectByIds<Row>("phoenix_crm_places", "id, customer_id", "customer_id", ids, (query) => query.eq("status", "active")),
     selectByIds<Row>("phoenix_crm_list_requests", "id, customer_id", "customer_id", ids, (query) => query.eq("kind", "drop").eq("status", "pending")),
   ]);
+  // 🔴 A CUSTOMER REJECTED IN THIS BUILDING STAYS REJECTED: only a photo taken since may name him again.
+  const plannedKeys = new Set(planned.map((row) => row.key));
+  const tried = new Map(
+    places.map((place) => [String(place.id), suggestionKey(String(place.customer_id), String(place.shared_place_id))] as const).filter(([, key]) => plannedKeys.has(key)),
+  );
+  const rejectedAt = new Map<string, string>();
+  for (const review of await selectByIds<Row>("phoenix_crm_validation_reviews", "id, place_id, decided_at", "place_id", [...tried.keys()], (query) => query.eq("status", "rejected"))) {
+    const key = tried.get(String(review.place_id));
+    const at = textOrNull(review.decided_at);
+    if (key && at && Date.parse(at) > Date.parse(rejectedAt.get(key) ?? "1970-01-01")) rejectedAt.set(key, at);
+  }
+  const alreadyRejected = (row: TimetableSuggestion): boolean => {
+    const at = rejectedAt.get(row.key);
+    const taken = takenAt.get(row.photoPath);
+    return at !== undefined && !(taken && Date.parse(taken) > Date.parse(at));
+  };
   const elsewhere = new Set([...own, ...drops].map((row) => String(row.customer_id)));
   return {
     addedPhotos,
@@ -174,7 +190,7 @@ async function findSuggestions(seatId: string | null): Promise<Found> {
     customers: new Map(waiting.map((row) => [String(row.id), row])),
     dismissed: dismissed.size,
     kept: keptByKey,
-    suggestions: planned.filter((row) => !elsewhere.has(row.customerId)),
+    suggestions: planned.filter((row) => !elsewhere.has(row.customerId) && !alreadyRejected(row)),
     takenAt,
   };
 }
