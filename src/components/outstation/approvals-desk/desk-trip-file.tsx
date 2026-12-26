@@ -264,7 +264,7 @@ export function DeskTripFile({
             <>
               <Sheet name="days" title="The trip, day by day">
                 {file.crm && !file.crm.reading ? <p className="mb-2 text-sm text-slate-600">Phoenix CRM holds no employee or no dates to read this trip against, so only the photos and stops are drawn.</p> : null}
-                <DeskDays attachments={file.attachments} reading={file.crm?.reading ?? null} tripEnd={claim.tripEnd} tripStart={claim.tripStart} />
+                <DeskDays attachments={file.attachments} reading={file.crm?.reading ?? null} requestId={requestId} tripEnd={claim.tripEnd} tripStart={claim.tripStart} />
               </Sheet>
               {oldRecord ? (
                 <Sheet name="old-record" title="Before Phoenix CRM: the old system's record">

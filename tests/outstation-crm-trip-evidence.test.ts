@@ -261,7 +261,7 @@ export function runOutstationCrmTripEvidenceTests() {
   assert.match(tripRoute, /let includeEvidence = false;[\s\S]{0,400}includeEvidence = true;/, "which the route grants, never the page");
   const tripFile = readFileSync("src/components/outstation/approvals-desk/desk-trip-file.tsx", "utf8");
   assert.ok(
-    tripFile.includes("<DeskDays attachments={file.attachments} reading={file.crm?.reading ?? null} tripEnd={claim.tripEnd} tripStart={claim.tripStart} />"),
+    tripFile.includes("<DeskDays attachments={file.attachments} reading={file.crm?.reading ?? null} requestId={requestId} tripEnd={claim.tripEnd} tripStart={claim.tripStart} />"),
     "HEADLINE: Phoenix CRM is part of what the reviewer reads, day by day",
   );
   assert.ok(

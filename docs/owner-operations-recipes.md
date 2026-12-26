@@ -2102,6 +2102,21 @@ node scripts/outage-standby.mjs ship <pr>       # only on his own words; add --w
   normal deploy of `main` removes the change. If its checks never started (`startup_failure`), push an
   empty commit to start them.
 
+### Check a payroll Excel a second time ("check the December payroll file", "is the payroll sheet right?")
+
+Not a job of the runner above: it reads one Excel file, writes nothing and opens no connection.
+
+- **What it does:** recalculates every formula with an engine that has nothing to do with Phoenix (`formulas`, free) and
+  lists each cell that does not come back to the figure saved beside it. About a minute a month.
+- **Get the file:** Payroll, "Ready payroll" (the live month, or a saved month from its own page).
+- **Run it** from a throwaway Python folder, never the repo's:
+  `python -m venv <folder>`, `<folder>/Scripts/python -m pip install formulas openpyxl`, then
+  `<folder>/Scripts/python scripts/check-payroll-workbook.py <file.xlsx>`. Exit 0 every formula agrees, 1 a cell differs,
+  2 not checked in full (never a pass). `--show` prints the amounts: they are salaries, so not in a shared place.
+- 🔴 **A difference is reported to him, never corrected in the file.** The saved month is the truth; the formula is the suspect.
+- First done 26 Dec 2026: December live, 1,158 of 1,158 agree. The saved October and November files did not (85 cells in
+  November), so a saved month now holds figures, not formulas.
+
 ## Monthly closing
 
 ### Make the closing film of a month ("make the December film", "build the monthly closing film")
