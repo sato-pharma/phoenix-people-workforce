@@ -259,6 +259,12 @@ const ROUTE_GATES: RouteGate[] = [
   // `canReviewLineLookalikes` refuses everyone but the Super Admin before a row is read.
   get("validation-reviews/line-lookalikes"),
   post("validation-reviews/line-lookalikes", "approve"),
+  // The waiting customers their own building's timetable names (owner, 2026-12-27, "Build it"): `read` to open
+  // the list, `approve` to ask for a name's hours and to answer; `canDecideSharedPlaces` refuses everyone but
+  // the Super Admin before a row is read.
+  get("validation-reviews/timetable-suggestions"),
+  post("validation-reviews/timetable-suggestions", "approve"),
+  post("validation-reviews/timetable-suggestions/hours", "approve"),
   // The part of Place checks that waits for the click (owner, 2026-11-14, "Load lists on demand"): every
   // place in use and every decision older than 14 days. `approve` at the route — it is the deciders' own
   // board — and `canDecideValidationReviews` refuses everyone else before a row is read.

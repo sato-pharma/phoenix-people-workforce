@@ -77466,6 +77466,32 @@ ALTER TABLE public.phoenix_crm_timetable_pages OWNER TO postgres;
 COMMENT ON TABLE public.phoenix_crm_timetable_pages IS 'Pages 2-5 of a polyclinic timetable photographed in several photos (owner, 25 Nov 2026). Page 1 is phoenix_crm_shared_places.schedule_photo_path; rows are keyed on it. Written only by phoenix_crm_add_timetable_pages.';
 
 --
+-- Name: phoenix_crm_timetable_suggestions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_timetable_suggestions (
+    customer_id uuid NOT NULL,
+    shared_place_id uuid NOT NULL,
+    hours_photo_path text,
+    hours jsonb,
+    hours_read_at timestamp with time zone,
+    dismissed_at timestamp with time zone,
+    dismissed_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_timetable_suggestions_dismissed_chk CHECK (((dismissed_at IS NULL) = (dismissed_by_hr_id IS NULL))),
+    CONSTRAINT phoenix_crm_timetable_suggestions_hours_chk CHECK ((((hours IS NULL) = (hours_photo_path IS NULL)) AND ((hours IS NULL) = (hours_read_at IS NULL)) AND ((hours IS NULL) OR (jsonb_typeof(hours) = 'object'::text))))
+);
+
+ALTER TABLE public.phoenix_crm_timetable_suggestions OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_timetable_suggestions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_timetable_suggestions IS 'Phoenix CRM: a waiting customer named on his own building''s timetable (owner, 27 Dec 2026). The hours read off the photo for that name, and the Super Admin''s "Not him". It validates nobody, and no rep or manager reads it.';
+
+--
 -- Name: phoenix_crm_unplanned_visit_events; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -89486,6 +89512,13 @@ ALTER TABLE ONLY public.phoenix_crm_timetable_pages
     ADD CONSTRAINT phoenix_crm_timetable_pages_pkey PRIMARY KEY (photo_path);
 
 --
+-- Name: phoenix_crm_timetable_suggestions phoenix_crm_timetable_suggestions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_timetable_suggestions
+    ADD CONSTRAINT phoenix_crm_timetable_suggestions_pkey PRIMARY KEY (customer_id, shared_place_id);
+
+--
 -- Name: phoenix_crm_unplanned_visit_events phoenix_crm_unplanned_visit_events_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -98195,6 +98228,12 @@ CREATE INDEX phoenix_crm_time_anchors_person_idx ON public.phoenix_crm_time_anch
 CREATE INDEX phoenix_crm_timetable_pages_shared_place_idx ON public.phoenix_crm_timetable_pages USING btree (shared_place_id);
 
 --
+-- Name: phoenix_crm_timetable_suggestions_shared_place_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_timetable_suggestions_shared_place_idx ON public.phoenix_crm_timetable_suggestions USING btree (shared_place_id);
+
+--
 -- Name: phoenix_crm_unplanned_visit_events_visit_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -105133,6 +105172,20 @@ ALTER TABLE ONLY public.phoenix_crm_timetable_pages
     ADD CONSTRAINT phoenix_crm_timetable_pages_shared_place_id_fkey FOREIGN KEY (shared_place_id) REFERENCES public.phoenix_crm_shared_places(id);
 
 --
+-- Name: phoenix_crm_timetable_suggestions phoenix_crm_timetable_suggestions_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_timetable_suggestions
+    ADD CONSTRAINT phoenix_crm_timetable_suggestions_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE CASCADE;
+
+--
+-- Name: phoenix_crm_timetable_suggestions phoenix_crm_timetable_suggestions_shared_place_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_timetable_suggestions
+    ADD CONSTRAINT phoenix_crm_timetable_suggestions_shared_place_id_fkey FOREIGN KEY (shared_place_id) REFERENCES public.phoenix_crm_shared_places(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_unplanned_visit_events phoenix_crm_unplanned_visit_events_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -111149,6 +111202,18 @@ ALTER TABLE public.phoenix_crm_timetable_pages ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY phoenix_crm_timetable_pages_service_role ON public.phoenix_crm_timetable_pages TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: phoenix_crm_timetable_suggestions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_timetable_suggestions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_timetable_suggestions phoenix_crm_timetable_suggestions_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_timetable_suggestions_service_role ON public.phoenix_crm_timetable_suggestions TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: phoenix_crm_unplanned_visit_events; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -123417,6 +123482,12 @@ GRANT ALL ON TABLE public.phoenix_crm_time_anchors TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_timetable_pages TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_timetable_suggestions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_timetable_suggestions TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_unplanned_visit_events; Type: ACL; Schema: public; Owner: postgres

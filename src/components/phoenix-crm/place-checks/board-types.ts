@@ -35,6 +35,8 @@ import type { PlaceReviewDeckInput } from "@/lib/place-review-deck/slides";
  *                   first opened (owner, 2026-10-26, "Build the check");
  * - `lineLookalikes` — the same customer on another rep's list, same area, another line, written another
  *                   way — the Super Admin confirms each pair, his alone (owner, 2026-11-16);
+ * - `namedOnTimetable` — customers still waiting whom their own building's timetable already names; the Super
+ *                   Admin validates each one, his alone (owner, 2026-12-27, "Build it");
  * - `scorecard`   — each rep's captures, and how often his decisions matched the system's advice. It
  *                   headed the company board until the rebuild; a district manager's board still opens
  *                   with it;
@@ -50,6 +52,7 @@ export type PlaceCheckView =
   | "samePlace"
   | "sameCustomer"
   | "lineLookalikes"
+  | "namedOnTimetable"
   | "scorecard"
   | `slot:${string}`;
 

@@ -2427,6 +2427,7 @@ import { runPhoenixCrmAdminPhotoTests } from "./phoenix-crm-admin-photo.test.ts"
 import { runPhoenixCrmFieldCameraSealTests } from "./phoenix-crm-field-camera-seal.test.ts";
 import { runPhoenixCrmCameraItemsTests } from "./phoenix-crm-camera-items.test.ts";
 import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.test.ts";
+import { runPhoenixCrmTimetableSuggestionsTests } from "./phoenix-crm-timetable-suggestions.test.ts";
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
 import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
@@ -9717,6 +9718,10 @@ await runTest(
 await runTest(
   "Phoenix CRM lists the same customer on another line, written differently, for the Super Admin to confirm (owner, 2026-11-16: \"same customer diff rep same area diff line\", then \"Fix rule + review list\" — nothing is validated without that confirmation): a one-word slip, the words reordered or a middle name left out are one name, never محمد / محمود or two common given names; a waiting row and a validated row on another line of its area are listed Certain on the same phone or old-CRM contact and Very likely on the name, only where the three-lines rule did not pair them — never a clinic doctor without three names, a speciality against it, the same line, another area, a pharmacy, two kinds of facility, a copy as the source's place or a pair answered Not the same; a rep holding the customer twice is flagged; and the confirmation re-checks every guard and keeps the other line's validator",
   runPhoenixCrmLineLookalikesTests,
+);
+await runTest(
+  "Place checks lists the waiting customers their own building's timetable names, to the Super Admin alone, and only his press validates",
+  runPhoenixCrmTimetableSuggestionsTests,
 );
 
 await runTest(
