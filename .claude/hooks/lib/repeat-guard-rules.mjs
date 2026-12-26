@@ -44,10 +44,52 @@ export function singleFileRead(command, cwd) {
 }
 
 /** Quoted strings and heredoc bodies blanked, so a word inside a message or an echo is never read as a command. */
+function withoutHeredocs(command) {
+  return String(command || '').replace(/<<-?\s*(['"]?)([A-Za-z_]\w*)\1[\s\S]*?^[ \t]*\2[ \t]*$/gm, ' ');
+}
 function codeOnly(command) {
-  return String(command || '')
-    .replace(/<<-?\s*(['"]?)([A-Za-z_]\w*)\1[\s\S]*?^[ \t]*\2[ \t]*$/gm, ' ')
+  return withoutHeredocs(command)
     .replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""');
+}
+
+const FILLER = /^(?:cd|echo|printf|date|sleep|true|export|set|break|done|do|then|else|fi|for|while|until|if|exit)\b|^\[|^(?:export\s+)?\w+=\S*(?:\s+\w+=\S*)*$/;
+const TEXT_TOOL = /^(?:tail|head|cat|grep|egrep|cut|sort|uniq|wc|tr|awk|sed|ls|jq|tee|Get-Content|Select-Object|Select-String)\b/;
+
+/**
+ * Whether `command` does nothing but look: every part prints, waits, sets a variable, filters text or
+ * matches `look`. A look inside a command that does other work costs no step of its own, so refusing
+ * it would throw that work away to save nothing (221 of 315 R1 refusals, 88 of 177 R2, 19-26 Dec 2026).
+ */
+export function onlyLooks(command, look) {
+  // A quoted path stays a path: reading another file is work of its own.
+  const paths = String(command || '').replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, (q) => (/[\\/][\w.-]|\.\w{1,5}.$/.test(q) ? 'a/b' : q));
+  const code = codeOnly(paths).replace(/\d?>&\d|\d?>>?\s*\/dev\/null/g, ' ');
+  return code
+    .split(/&&|\|\||[;|\n&(){}]|\$\(/)
+    .map((part) => part.trim().replace(/^(?:(?:do|then|else|if|while|until|!)\s+)+/, '').replace(/^timeout\s+\d+\w?\s+/, ''))
+    .filter(Boolean)
+    .every((part) => FILLER.test(part) || look.test(part) || (TEXT_TOOL.test(part) && !/[\w)"]\.(?!output\b)[a-z]{1,5}\b|\w\/\w/i.test(part)));
+}
+
+/** R1: the command only looks at background output. The path is blanked first: it is what is being looked at. */
+export function onlyPollsOutput(command) {
+  return onlyLooks(String(command || '').replace(/"[^"\n]*[\\/]tasks[\\/]\w+\.output"|'[^'\n]*[\\/]tasks[\\/]\w+\.output'|[^\s"';&|]*[\\/]tasks[\\/]\w+\.output/g, 'TASK'), /^TASK$/);
+}
+
+/** R2: the command only asks GitHub. */
+export function onlyAsksGitHub(command) {
+  return onlyLooks(command, /^(?:\w+=\S*\s+)*(?:timeout\s+\d+\s+)?gh\s/);
+}
+
+/** R2: after one of these the PR's checks start over, so the next read is not a repeat. */
+export function restartsChecks(command) {
+  return /\bgit\s+(?:-C\s+\S+\s+)?push\b|\bgh\s+(?:run\s+rerun|pr\s+(?:create|reopen|ready|update-branch))\b/.test(codeOnly(command));
+}
+
+/** R4: the long TypeScript line, typed as a command of this repository (not a search for it, not the spare's). */
+export function longTsLine(command) {
+  const cmd = String(command || '');
+  return /\bnode\b[^\n]*--import[= ]\S*register-alias-loader/.test(withoutHeredocs(cmd)) && !/office-rule-unlock|\bgrep\b[^|;\n]*register-alias-loader|\bssh\b|--cpu-prof|--test-/.test(cmd);
 }
 
 /** R5: the command is one of the get-my-bearings git reads `scripts/orient.mjs` answers at once. */
@@ -74,6 +116,13 @@ export function handWrittenInboxLine(command) {
 
 /** R6 refuses a foreground wait of this many seconds or more. */
 export const WAIT_LIMIT_SECONDS = 30;
+/**
+ * And this many in several plain waits: one of WAIT_COUNTS_FROM seconds or more adds to those of the last
+ * WAIT_WINDOW_SECONDS. A loop is judged alone, because it may stop early. A limit on one command alone taught sessions to wait 25 to 29 s again and again
+ * (115 of the 287 long waits R6 let through, 19-26 Dec 2026).
+ */
+export const WAIT_COUNTS_FROM = 10;
+export const WAIT_WINDOW_SECONDS = 300;
 
 const SECONDS = { '': 1, s: 1, m: 60, h: 3600 };
 
@@ -96,14 +145,40 @@ function forIterations(header) {
  * R6: a foreground wait the session would sit through — `{ seconds, loop }` — or null. A `while` or
  * `until` loop that sleeps is unbounded; a `for` loop counts its iterations; plain sleeps add up.
  */
-export function foregroundWait(command, powershell = false) {
+export function foregroundWait(command, powershell = false, limit = WAIT_LIMIT_SECONDS) {
+  // A wait handed to another shell in quotes holds the session just the same.
+  const inner = [...withoutHeredocs(command).matchAll(/(?:^|[;&|\n({]|\b(?:do|then|else|timeout\s+\d+)\s)\s*(bash|sh|ssh|powershell(?:\.exe)?|pwsh)\s[^\n;|&"']*?(?:"((?:\\.|[^"\\])*)"|'([^']*)')/g)];
+  for (const [, shell, a, b] of powershell ? [] : inner) {
+    const wait = foregroundWait(a ?? b, /^p/.test(shell), limit);
+    if (wait) return wait;
+  }
   const code = codeOnly(command);
   if (powershell) {
-    const sleeps = [...code.matchAll(/\b(?:Start-Sleep|sleep)\s+(?:-(?:Seconds|s)\s+)?(\d+(?:\.\d+)?)\b|\bStart-Sleep\s+-(?:Milliseconds|m)\s+(\d+)/gi)];
-    if (!sleeps.length) return null;
-    if (/\b(?:while|until|do|for|foreach)\b/i.test(code)) return { seconds: Infinity, loop: true };
-    const seconds = sleeps.reduce((sum, m) => sum + (m[1] ? +m[1] : +m[2] / 1000), 0);
-    return seconds >= WAIT_LIMIT_SECONDS ? { seconds, loop: false } : null;
+    const sleepsIn = (text) =>
+      [...text.matchAll(/\b(?:Start-Sleep|sleep)\s+(?:-(?:Seconds|s)\s+)?(\d+(?:\.\d+)?)\b|\bStart-Sleep\s+-(?:Milliseconds|m)\s+(\d+)/gi)].reduce(
+        (sum, m) => sum + (m[1] ? +m[1] : +m[2] / 1000),
+        0,
+      );
+    // Only a wait INSIDE the loop's own braces is repeated: `1..254 | % { … }; Start-Sleep 4` waits 4 s.
+    const loop = code.match(/\b(?:while|until|for|foreach)\b\s*\(|\d\s*\.\.\s*\d+\s*\)?\s*\|/i);
+    const open = loop ? code.indexOf('{', loop.index) : -1;
+    if (open >= 0) {
+      let depth = 0;
+      let close = open;
+      for (; close < code.length; close++) {
+        if (code[close] === '{') depth++;
+        else if (code[close] === '}' && --depth === 0) break;
+      }
+      const inside = sleepsIn(code.slice(open, close));
+      if (inside) {
+        const range = code.slice(loop.index, open).match(/(\d+)\s*\.\.\s*(\d+)/) ?? loop[0].match(/(\d+)\s*\.\.\s*(\d+)/);
+        const times = range ? Math.abs(+range[2] - +range[1]) + 1 : +(code.slice(loop.index, open).match(/-lt\s+(\d+)/i)?.[1] ?? Infinity);
+        const total = inside * times + sleepsIn(code.slice(0, open)) + sleepsIn(code.slice(close));
+        return total >= limit ? { seconds: total, loop: true } : null;
+      }
+    }
+    const seconds = sleepsIn(code);
+    return seconds >= limit ? { seconds, loop: false } : null;
   }
   const SLEEP = /(?:^|[;&|\n({]|\bdo|\bthen|\belse)\s*sleep\s+(\d+(?:\.\d+)?)([smh]?)\b/g;
   const loopRe = /\b(while|until|for)\b([\s\S]*?)\bdo\b([\s\S]*?)\bdone\b/g;
@@ -118,7 +193,7 @@ export function foregroundWait(command, powershell = false) {
     rest = rest.replace(m[0], ' ');
   }
   total += [...rest.matchAll(SLEEP)].reduce((sum, s) => sum + +s[1] * SECONDS[s[2]], 0);
-  return total >= WAIT_LIMIT_SECONDS ? { seconds: total, loop } : null;
+  return total >= limit ? { seconds: total, loop } : null;
 }
 
 /**

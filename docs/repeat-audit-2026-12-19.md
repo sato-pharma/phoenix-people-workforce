@@ -99,6 +99,16 @@ a copy of the old one, so `weekly.mjs`'s own totals read about a third too high.
 | 15 | A merge refused because one GitHub read failed | 73 refusals (C21 56, C22 17) in 37 sessions on 46 PRs; the same merge was sent again every time | `lib/gh-retry.mjs`: a read that FAILED is asked up to three times, inside 25 s from the first read, because a hook that runs past its 90 s lets the merge through. An answer is never asked again, so red, running and missing checks refuse as before, and so does a read that never answers. The refusal now carries gh's own error, which "Command failed: gh pr view …" had hidden. |
 | 16 | A script written by hand to put a note's line in the `MEMORY.md` inbox | 96 in 58 sessions | `node scripts/module-memory/note-line.mjs <note>.md "<title>" ["<what to know>"]`: today's Cairo date, newest first, one line per note, 200 characters at most, a lock because several sessions write the file. `repeat-guard` R8 refuses the hand-written one once a session. |
 
+**The four that were not holding.** The owner's word, the same day: "fix the four repeats that are not
+holding". Each was read case by case from the week's own commands, and the new rules replayed over them.
+
+| Repeat | Why it did not hold | Fix |
+| --- | --- | --- |
+| R1, a running job's output read again (315 refusals) | 221 were a look inside a command that did other work, so the refusal threw the work away to save nothing | Only a command that does nothing but look is refused: 68 of the 315 in the replay. The refusal carries the job's last line. A job whose output ends `[exited with code N]` is over and passes, even before its notice arrives. |
+| R2, the same PR's checks again (177) | 88 did other work too; 95 came within five calls of a merge, because the `ship` skill asked for one more read | The same test: 46 of the 177. A push, a re-run or a new PR starts the count again. `ship` now says to read once: the merge reads every check itself (C21). |
+| R4, the long TypeScript line (965 typed) | `run-ts.mjs` could not run a test, a line of code or one more loader, and the pointer refused nothing | `run-ts.mjs tests/<name>.test.ts` runs the test and prints PASS or FAIL (a file that exports no test fails), `-e '<code>'` and `--import` work, and R4 is refused once a session. Two skills that taught the long line teach the short one. |
+| R6, waiting in the foreground | A 30 s limit on one command taught sessions to wait 25 to 29 s again and again (115 of the 287 that got through); a wait in quotes for `ssh` or another shell was not read; and no other folder had the rule | Waits of 10 s or more add up over five minutes; quoted waits are read; `~/.claude/hooks/repeat-guard-elsewhere.mjs` runs R1, R2 and R6 for every other folder. In the replay: 564 more waits refused, about 13 hours of them. |
+
 R7 and R8 refuse once rather than point, because the two pointers did not hold: the long TypeScript line was
 typed 965 times that week after R4, and `git status --short` ran 3,164 times against 34 runs of `orient.mjs`.
 
