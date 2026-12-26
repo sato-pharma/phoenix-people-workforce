@@ -7,7 +7,7 @@ import { isoCBOR } from "@simplewebauthn/server/helpers";
 import type { AccessContext } from "../src/lib/auth/permissions.ts";
 import { phoenixCrmChannels } from "../src/lib/notifications/phoenix-crm-channel-guard.ts";
 import { clearTelegramGovernanceCache } from "../src/lib/notifications/telegram-governance.ts";
-import { CRM_LOCKED_CODE, CRM_LOCK_OFF, CRM_LOCK_PAGES_MS, CRM_LOCK_SAVES_MS, crmLockCovers, crmLockPhonesAllowed, crmPagesOpenUntil, iphoneSavingSteps, lockAskIsOpen, lockStep, readCrmLockSettings, type LockKey, type LockPhone } from "../src/lib/phoenix-crm/lock-rules.ts";
+import { CRM_LOCKED_CODE, CRM_LOCK_NOT_ASKED_CODE, CRM_LOCK_OFF, CRM_LOCK_PAGES_MS, CRM_LOCK_SAVES_MS, crmLockCovers, crmLockPhonesAllowed, crmPagesOpenUntil, iphoneSavingSteps, lockAskIsOpen, lockStep, readCrmLockSettings, type LockKey, type LockPhone } from "../src/lib/phoenix-crm/lock-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { resolvePhoenixCrmViewer, territoryForFocusPush, territoryForRepWrite, territoryForValidation, territoryForVisit, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { createSessionToken } from "../src/lib/auth/session-token.ts";
@@ -433,7 +433,8 @@ async function runFirstKeyAndAsking(): Promise<void> {
   // 🔴 Nobody who is not asked has anything to open, and another address is never asked at all.
   const scene = world([phoneRow(OWN)]);
   const quiet = await inWorld(scene, async () => {
-    await assert.rejects(() => startCrmOpening(viewerOf({ crmLock: undefined }), pressFrom({ installId: OWN, userAgent: IPHONE }), { installId: OWN }), /already open/);
+    await assert.rejects(() => startCrmOpening(viewerOf({ crmLock: undefined }), pressFrom({ installId: OWN, userAgent: IPHONE }), { installId: OWN }), (error: { code?: string; message?: string; status?: number }) => error.code === CRM_LOCK_NOT_ASKED_CODE && error.status === 404 && /already open/.test(error.message ?? ""), "🔴 the code the open screen goes away on");
+    await assert.rejects(() => startCrmOpening(viewerOf({ crmLock: { sid: null, openedAt: null } }), pressFrom({ installId: OWN, userAgent: IPHONE }), { installId: OWN }), (error: { code?: string }) => error.code === "crm_lock_no_sign_in", "still asked: never told it is open, or the screen would come back for ever");
     const elsewhere = new Request("https://elsewhere.example.net/api/phoenix-crm/lock", { headers: { origin: "https://elsewhere.example.net" }, method: "POST" });
     await assert.rejects(() => startCrmOpening(viewerOf(), elsewhere, { installId: OWN }), /company's own address/);
   });
@@ -504,7 +505,11 @@ function runWiring(): void {
   // Where there is no signal the lock steps aside, and a visit it stopped is kept on the phone as with no signal.
   const watch = code("src/components/phoenix-crm/crm-lock-watch.tsx");
   assert.match(watch, /navigator\.onLine !== false && serverNow\(\) >= until\) setLocked\(true\)/, "🔴 the server's clock, never the phone's own");
-  assert.match(watch, /<CrmLock onNoSignal=\{noSignal\} onOpened=\{opened\} \/>/);
+  assert.match(watch, /<CrmLock onNoSignal=\{noSignal\} onNotAsked=\{notAsked\} onOpened=\{opened\} \/>/);
+  // Taken off the lock while its screen was open: over a page it goes and leaves what was typed, in place of one it asks for the page.
+  assert.match(watch, /const notAsked = useCallback\(\(\) => \{\s*setUntil\(null\);\s*setLocked\(false\);\s*\}, \[\]\);/, "🔴 never a refresh here: a page asked for again loses what was typed");
+  assert.match(watch, /onNotAsked=\{\(\) => router\.refresh\(\)\}/);
+  assert.match(watch, /visibilityState === "visible" && navigator\.onLine !== false\) router\.refresh\(\);\s*\};\s*document\.addEventListener\("visibilitychange", back\);/, "🔴 the locked page looks again when they come back to it");
   assert.match(code("src/components/phoenix-crm/visit-log-form.tsx"), /if \(isRetryableFailure\(error\) \|\| errorCodeOf\(error\) === CRM_LOCKED_CODE\) \{\s*leaveVisitWaiting\(queueOwner, visitId\);/, "🔴 a visit is never lost to the lock");
   // The answer to a good opening is the only place that writes the cookie.
   const route = code("app/api/phoenix-crm/lock/route.ts");
@@ -524,6 +529,7 @@ function runWiring(): void {
   assert.match(rule, /create unique index if not exists \w+ on public\.phoenix_crm_lock_keys \(hr_id, slot\) where revoked_at is null;/);
   // A phone that never opens says why in its own words, and an iPhone that could not save the key is told what to turn on.
   const lock = code("src/components/phoenix-crm/crm-lock.tsx");
+  assert.match(lock, /if \(errorCodeOf\(error\) === CRM_LOCK_NOT_ASKED_CODE\) return onNotAsked\(\);\s*setFailedOnce\(true\);/, "🔴 the screen of somebody who is not asked goes away, it never prints a refusal");
   assert.equal((lock.match(/\{ said: said\.current \}/g) ?? []).length, 2);
   assert.match(lock, /const steps = making\.current \? iphoneSavingSteps\(navigator\.userAgent\) : null;\s*setProblem\(steps \? \{ steps, text: NOT_SAVED_ON_IPHONE \} : \{ text: NOT_READ \}\);/, "🔴 the steps are for saving the key, never for answering with it");
   assert.match(lock, /problem\.steps\.map\(\(step\) => \(\s*<li key=\{step\}>\{step\}<\/li>/);

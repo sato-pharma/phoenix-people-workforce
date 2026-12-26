@@ -26,7 +26,7 @@ import { phoenixCrmChannels } from "@/lib/notifications/phoenix-crm-channel-guar
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
-import { CRM_LOCK_OFF, crmLockPhonesAllowed, crmPagesOpenUntil, lockAskIsOpen, lockStep, type CrmLockAnswer, type LockPhone } from "@/lib/phoenix-crm/lock-rules";
+import { CRM_LOCK_NOT_ASKED_CODE, CRM_LOCK_OFF, crmLockPhonesAllowed, crmPagesOpenUntil, lockAskIsOpen, lockStep, type CrmLockAnswer, type LockPhone } from "@/lib/phoenix-crm/lock-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { ownTerritories, personKey, territoryName } from "@/lib/phoenix-crm/scope";
 import { resolvePhoenixCrmViewer, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
@@ -113,8 +113,10 @@ type Standing = Awaited<ReturnType<typeof whereItStands>>;
 function askingPerson(viewer: PhoenixCrmViewer): Asking {
   const login = viewer.access.loginId?.trim();
   const sid = viewer.crmLock?.sid;
-  // Nobody else is ever shown the lock, so nobody else has anything to open.
-  if (!viewer.crmLock || viewer.crmLock.onComputer || !login || !sid) throw notFoundError("Phoenix CRM is already open for you. Reload the page.");
+  // Taken off the lock while its screen was open on their phone. The screen goes by itself on this code; one from before that
+  // reads the words, and Phoenix opened from its icon has no reload to press.
+  if (!viewer.crmLock || viewer.crmLock.onComputer) throw new ApiError(404, CRM_LOCK_NOT_ASKED_CODE, "Phoenix CRM is already open for you. Close Phoenix and open it again.");
+  if (!login || !sid) throw new ApiError(409, "crm_lock_no_sign_in", "Sign out of Phoenix, sign in again, then press the button once more.");
   return { viewer, login, hrId: viewer.hrId.toUpperCase(), sid };
 }
 

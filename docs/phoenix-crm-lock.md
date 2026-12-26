@@ -39,6 +39,11 @@ it sends is ever refused, and every photo waits for the Super Admin before it be
 | Another phone | "HR has to approve this phone", and HR has the question |
 | A phone he said is not theirs | "This phone is not approved" |
 | A phone that cannot do it | the second button, "It does not open on this phone", which asks HR |
+| Taken off the lock while its screen is open | the page itself: the screen goes when they come back to it, or at the next press (`crm_lock_not_asked`) |
+
+Until 27 December 2026 that screen stayed. Phoenix opened from its icon keeps a page for hours and has nothing to reload it, so a rep he had
+taken off met the old screen 17 minutes later, pressed it seven times, read "already open for you, reload the page", and reported being blocked.
+Over an open page the lock only comes off and never asks for the page again, because what was typed is under it.
 
 It is his own exception to "adding any step to the rep's day needs his word first", and it speaks about the phone, never about
 a suspicion.

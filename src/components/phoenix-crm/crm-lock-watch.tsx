@@ -51,11 +51,23 @@ function learnClock(openedAt: number): void {
   }
 }
 
-/** In place of a page: once it is open, the same address is asked for again and the page comes back in its place. */
+/**
+ * In place of a page: once it is open, the same address is asked for again and the page comes back in its place. It is asked
+ * for again whenever they return to it too, because Phoenix opened from its icon keeps this screen for hours with nothing to
+ * reload it: a rep he took off the lock met it still there, and pressed it seven times (27 Dec 2026).
+ */
 export function CrmLockedPage() {
   const router = useRouter();
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === "visible" && navigator.onLine !== false) router.refresh();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [router]);
   return (
     <CrmLockInPlace
+      onNotAsked={() => router.refresh()}
       onOpened={(openedAt) => {
         learnClock(openedAt);
         router.refresh();
@@ -103,11 +115,16 @@ export function CrmLockWatch({ openUntil }: { openUntil: number | null }) {
     setLocked(false);
   }, []);
   const noSignal = useCallback(() => setLocked(false), []);
+  // Never by asking for the page again: what was typed is under this.
+  const notAsked = useCallback(() => {
+    setUntil(null);
+    setLocked(false);
+  }, []);
 
   if (!locked) return null;
   return createPortal(
     <div aria-label="Open Phoenix CRM" aria-modal="true" className="fixed inset-0 z-[300] flex items-center justify-center overflow-y-auto bg-white" role="dialog">
-      <CrmLock onNoSignal={noSignal} onOpened={opened} />
+      <CrmLock onNoSignal={noSignal} onNotAsked={notAsked} onOpened={opened} />
     </div>,
     document.body,
   );

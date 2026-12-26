@@ -11,10 +11,10 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { crmPostWithin, isRetryableFailure, messageOf } from "@/components/phoenix-crm/api";
+import { crmPostWithin, errorCodeOf, isRetryableFailure, messageOf } from "@/components/phoenix-crm/api";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
 import { deviceInstallId } from "@/lib/phoenix-crm/device-install";
-import { iphoneSavingSteps, type CrmLockAnswer } from "@/lib/phoenix-crm/lock-rules";
+import { CRM_LOCK_NOT_ASKED_CODE, iphoneSavingSteps, type CrmLockAnswer } from "@/lib/phoenix-crm/lock-rules";
 
 const LOCK_PATH = "/api/phoenix-crm/lock";
 type Stage = "ready" | "waiting_for_hr" | "no_number" | "refused";
@@ -48,8 +48,11 @@ const WORDS: Record<Stage, { title: string; text: string }> = {
   },
 };
 
-/** `onNoSignal`: there is a page under the lock, and it is given back until the next time, because opening needs a signal and a visit does not. */
-export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onOpened: (openedAt: number) => void }) {
+/**
+ * `onNoSignal`: there is a page under the lock, and it is given back until the next time, because opening needs a signal and a visit does not.
+ * `onNotAsked`: the Super Admin took this person off the lock while this screen was open, so it has nothing to ask and goes away.
+ */
+export function CrmLock({ onNoSignal, onNotAsked, onOpened }: { onNoSignal?: () => void; onNotAsked: () => void; onOpened: (openedAt: number) => void }) {
   const [stage, setStage] = useState<Stage>("ready");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; steps?: string[] } | null>(null);
@@ -82,6 +85,7 @@ export function CrmLock({ onNoSignal, onOpened }: { onNoSignal?: () => void; onO
       await work();
     } catch (error) {
       if (onNoSignal && isRetryableFailure(error)) return onNoSignal();
+      if (errorCodeOf(error) === CRM_LOCK_NOT_ASKED_CODE) return onNotAsked();
       setFailedOnce(true);
       if (!sensorSaidNo(error)) return setProblem({ text: messageOf(error) });
       said.current = `${making.current ? "making" : "answering"}: ${(error as Error).name}: ${(error as Error).message}`.slice(0, 300);
