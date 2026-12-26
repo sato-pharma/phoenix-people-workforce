@@ -344,13 +344,26 @@ export async function runPhoenixOfficialLogoTests() {
     "the portal's folded menu draws the owner's wings, the same picture as the top bar",
   );
 
+  // Every notification, on a computer and on a phone: his fire-crested head, the fire whole ("Change the
+  // icon", 26 Dec 2026). It was the ringed emblem until then.
+  const notice = settings.match(/\bnotificationIcon:\s*"(\/brand\/[^"?]+\.png)\?v=[\w-]+"/)?.[1];
+  assert.ok(notice, "system-settings.ts names the notifications' picture with a ?v=, or a phone keeps the old one");
+  await sameTabMark("the notification icon", `public${notice}`, WHITE);
+  await sameTabMark("the notification icon", `public${notice}`, INK);
+  await isClearAround("the notification icon", `public${notice}`);
+  await fillsItsIcon("the notification icon", `public${notice}`, WHITE);
+  const raising = textFilesUnder("src").filter((file) => /\bnew Notification\(/.test(readFileSync(file, "utf8")));
+  assert.ok(raising.length >= 2, `only ${raising.length} file raises a desktop notification: this check can no longer see them`);
+  for (const file of raising) {
+    const source = readFileSync(file, "utf8");
+    assert.equal(
+      source.split("icon: systemAssets.notificationIcon").length,
+      source.split("new Notification(").length,
+      `${file} raises a notification without the owner's fire-crested head`,
+    );
+  }
+
   // Everywhere the mark leaves the app.
-  await sameMark("the desktop notification icon", "public/brand/phoenix-notification-icon.png", WHITE);
-  assert.match(
-    readFileSync("src/lib/nav-badge-store.ts", "utf8"),
-    /icon:\s*"\/brand\/phoenix-notification-icon\.png"/,
-    "the Action Center desktop notification draws the notification icon — the favicon is 64px at most and blurs at notification size",
-  );
   await sameMark("the HR email signature", "public/assets/branding/phoenix-hr-email-signature.png", WHITE);
   await sameMark("the small HR email signature", "public/assets/branding/phoenix-hr-signature-small.png", WHITE);
   await sameMark("the camera evidence watermark", "public/brand/phoenix-camera-watermark.png", WHITE);

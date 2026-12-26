@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { systemAssets } from "@/config/system-settings";
 import {
   newMailAlertText,
   newUnreadSince,
@@ -29,7 +30,6 @@ import type { PersonalMailboxAlertItem, PersonalMailboxInboxStatus } from "@/lib
  */
 
 const BASELINE_STORAGE_KEY = "phx.personalMailbox.alertBaseline";
-const NOTIFICATION_ICON = "/brand/phoenix-notification-icon.png";
 /** The first check waits this long after the page loads, so it never competes with the page itself. */
 const FIRST_CHECK_DELAY_MS = 3_000;
 /** Coming back to the tab re-checks at once when the last check is older than this. */
@@ -125,7 +125,7 @@ export function usePersonalMailboxAlerts({
       // The pop-up is enough while Phoenix is the window in front; otherwise the desktop is told too.
       if (!("Notification" in window) || Notification.permission !== "granted") return;
       if (document.visibilityState === "visible" && document.hasFocus()) return;
-      const notification = new Notification(text.title, { body: text.body, icon: NOTIFICATION_ICON, tag: "phx-personal-mail" });
+      const notification = new Notification(text.title, { body: text.body, icon: systemAssets.notificationIcon, tag: "phx-personal-mail" });
       notification.onclick = () => {
         window.focus();
         if (canOpen) open();
