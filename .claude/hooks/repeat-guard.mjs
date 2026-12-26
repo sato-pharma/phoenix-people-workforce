@@ -5,37 +5,61 @@
 //   R1 a SECOND read of a background task's output (`…/tasks/<id>.output`) before that task has
 //      ended — 906 re-reads in two weeks. The harness notifies the session when a task ends (the
 //      transcript then holds `<task-id><id></task-id>`), so a re-read before that is a poll. The
-//      first read, and every read after the notification, pass. PHX_POLL_OK=1 stands it down.
+//      first read, and every read after the notification, pass. PHX_POLL_OK=1 stands it down. So do a
+//      read of a job whose output says it exited, and a look inside a command that does other work.
 //   R2 reading the SAME PR's checks or run again within CI_REPOLL_SECONDS — 1,504 repeat CI reads —
 //      and any foreground `gh pr checks --watch` / `gh run watch`. Run remote-check once in the
 //      background and act on its notification. Logs (`--log`, `--log-failed`) and merges pass.
-//      PHX_POLL_OK=1 stands it down.
+//      PHX_POLL_OK=1 stands it down. A push or a re-run starts the count again, and a look inside a
+//      command that does other work passes.
 //   R3 a shell command that only reads ONE source file (`cat F`, `sed -n 'a,bp' F`, `head`/`tail`,
 //      `Get-Content F`) — 1,043 of them, and 120 of the 124 "file has not been read yet" Edit
 //      refusals came right after one. The Read tool takes the same range and lets Edit work. Logs,
 //      task output and data files pass. PHX_SHELL_READ_OK=1 stands it down.
-//   R4 the long `--experimental-strip-types … register-alias-loader` line (1,022 runs) is never
-//      refused; once a session it adds a pointer to `node scripts/run-ts.mjs`.
+//   R4 the long `--experimental-strip-types … register-alias-loader` line (1,022 runs) is refused
+//      once a session, naming `node scripts/run-ts.mjs`, which runs a file, a test or a line of code. It
+//      was a pointer until 26 Dec 2026, and the line was typed 965 times in the week after.
 //   R5 the get-my-bearings git reads (`git status`, `git branch --show-current`, `git worktree
 //      list`, `git log -1`: 3,159 calls in 183 sessions) are never refused; once a session the first
 //      one adds a pointer to `node scripts/orient.mjs`, which answers all of them and main's distance.
 //   R6 a FOREGROUND wait of WAIT_LIMIT_SECONDS or more: a `sleep`/`Start-Sleep` that long, a `for`
 //      loop whose sleeps add up to it, or any `while`/`until` loop that sleeps (681 sleeps, 281 of
 //      them loops, 4-19 Dec). Background it and act on the notification, or use the Monitor tool.
-//      A background command passes. PHX_WAIT_OK=1 stands it down.
+//      A background command passes. PHX_WAIT_OK=1 stands it down. Waits of WAIT_COUNTS_FROM seconds or
+//      more add up over five minutes, so 27 s twice is refused like 54 s once.
 //   R7 a hand-written script that parses saved chats (643 in 140 sessions, 19-26 Dec) and
 //   R8 one that writes a line into the memory index's inbox (96 in 58 sessions) are each refused ONCE
 //      a session, with the command that does it: `scripts/chat-search.mjs` and
 //      `scripts/module-memory/note-line.mjs`. A pointer alone did not hold (R4, R5). The same command
 //      sent again passes, for the odd job neither one covers.
 //
+// With the argument `elsewhere` it answers R1, R2 and R6 for sessions outside this repository, which had
+// none of them: ~/.claude/hooks/repeat-guard-elsewhere.mjs runs it so (314 waits, 9.5 hours, 19-26 Dec).
+//
 // Only fs: no process, no network (tests/hook-hot-path.test.ts). Fails open on every error.
 // Pinned by tests/repeat-guards.test.ts.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CI_REPOLL_SECONDS, WAIT_LIMIT_SECONDS, bearingsCommand, ciReadKey, foregroundWait, handParsedChat, handWrittenInboxLine, singleFileRead } from './lib/repeat-guard-rules.mjs';
+import {
+  CI_REPOLL_SECONDS,
+  WAIT_COUNTS_FROM,
+  WAIT_LIMIT_SECONDS,
+  WAIT_WINDOW_SECONDS,
+  bearingsCommand,
+  ciReadKey,
+  foregroundWait,
+  handParsedChat,
+  handWrittenInboxLine,
+  longTsLine,
+  onlyAsksGitHub,
+  onlyPollsOutput,
+  restartsChecks,
+  singleFileRead,
+  windowsPath,
+} from './lib/repeat-guard-rules.mjs';
 
+const ELSEWHERE = process.argv[2] === 'elsewhere';
 const HOME = process.env.USERPROFILE || os.homedir();
 const STATE_DIR = path.join(HOME, '.claude', 'relay', 'state');
 
@@ -60,6 +84,23 @@ function writeState(file, state) {
     fs.writeFileSync(file, JSON.stringify(state));
   } catch {
     /* fails open */
+  }
+}
+
+/** The end of a background task's output file: `{ over, last }`, its last line and whether it says it exited. */
+function outputEnd(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const { size } = fs.fstatSync(fd);
+    const buf = Buffer.alloc(Math.min(size, 2000));
+    fs.readSync(fd, buf, 0, buf.length, size - buf.length);
+    const text = buf.toString('utf8').trimEnd();
+    return { over: /\[exited with code -?\d+\]$/.test(text), last: text.split('\n').pop().trim().slice(0, 200) };
+  } catch {
+    return { over: false, last: '' };
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
   }
 }
 
@@ -99,20 +140,28 @@ try {
   const pollOk = process.env.PHX_POLL_OK === '1' || /\bPHX_POLL_OK=1\b/.test(command);
 
   // R1 — a re-read of a background task's output before the task has ended.
-  const ids =
-    tool === 'Read'
-      ? [...String(ti.file_path || '').matchAll(/[\\/]tasks[\\/](\w+)\.output$/g)].map((m) => m[1])
-      : background
-        ? []
-        : [...command.matchAll(/[\\/]tasks[\\/](\w+)\.output\b/g)].map((m) => m[1]);
+  const PATH = /(?:"([^"\n]*)|'([^'\n]*)|([^\s"';&|=]*))[\\/]tasks[\\/](\w+)\.output\b/g;
+  const files = new Map();
+  if (tool === 'Read' || !background) {
+    for (const m of String(tool === 'Read' ? `"${ti.file_path || ''}"` : command).matchAll(PATH)) {
+      files.set(m[4], `${windowsPath(m[1] ?? m[2] ?? m[3], '')}/tasks/${m[4]}.output`);
+    }
+  }
+  const ids = [...files.keys()];
   if (ids.length && !pollOk) {
     const state = readState(stateFile);
-    const running = ids.filter((id) => state.outputs.includes(id) && !taskEnded(input?.transcript_path, id));
+    const again = ids.filter((id) => state.outputs.includes(id));
+    const running = again.length && (tool === 'Read' || onlyPollsOutput(command))
+      ? again.filter((id) => !outputEnd(files.get(id)).over && !taskEnded(input?.transcript_path, id))
+      : [];
     if (running.length) {
+      const last = outputEnd(files.get(running[0])).last;
       deny(
         `R1 — background task ${running.join(', ')} has not ended: this session has read its output already and ` +
           'no end notification for it has arrived. The harness tells this session the moment it ends, so ' +
-          'reading again now is a poll. Do other work, or end the turn saying what is running.\n\n' +
+          'reading again now is a poll. Do other work, or end the turn saying what is running.' +
+          (last ? ` Its last line now: ${last}` : '') +
+          '\n\n' +
           'If the owner asked to look at it now: ' +
           (tool === 'Read' ? 'read it through Bash as `PHX_POLL_OK=1 tail -40 <file>`.' : standDown('PHX_POLL_OK')),
       );
@@ -124,10 +173,16 @@ try {
   // R2 — the same PR's checks again within CI_REPOLL_SECONDS, or a blocking watch.
   if ((tool === 'Bash' || ps) && !background && !pollOk) {
     const key = ciReadKey(command);
+    const waitForIt = ELSEWHERE
+      ? 'Run `gh pr checks <number> --watch` once with run_in_background and act on its notification. '
+      : 'Run `node scripts/remote-check.mjs all` once with run_in_background and act on its notification (exit 0 pass, 1 fail, 2-9 no verdict). ';
+    if (restartsChecks(command)) {
+      const state = readState(stateFile);
+      if (Object.keys(state.ci || {}).length) writeState(stateFile, { ...state, ci: {} });
+    }
     if (key === 'watch') {
       deny(
-        'R2 — a foreground CI watch is refused: it holds this session until CI ends. Run ' +
-          '`node scripts/remote-check.mjs all` with run_in_background and act on its notification. ' +
+        `R2 — a foreground CI watch is refused: it holds this session until CI ends. ${waitForIt}` +
           standDown('PHX_POLL_OK'),
       );
     }
@@ -135,11 +190,11 @@ try {
       const state = readState(stateFile);
       const last = state.ci?.[key];
       const now = Date.now();
-      if (last && now - last < CI_REPOLL_SECONDS * 1000) {
+      if (last && now - last < CI_REPOLL_SECONDS * 1000 && onlyAsksGitHub(command)) {
         deny(
           `R2 — this session read ${key.replace(':', ' ')}'s checks ${Math.round((now - last) / 1000)} s ago; CI does not ` +
-            `move that fast. Run \`node scripts/remote-check.mjs all\` once with run_in_background and act on its ` +
-            `notification (exit 0 pass, 1 fail, 2-9 no verdict). ` +
+            `move that fast. About to merge? Then merge: the merge reads the checks itself and refuses a PR ` +
+            `that is not green. Still waiting? ${waitForIt}` +
             standDown('PHX_POLL_OK'),
         );
       }
@@ -150,9 +205,16 @@ try {
 
   // R6 — a foreground wait the session would sit through.
   if ((tool === 'Bash' || ps) && !background && process.env.PHX_WAIT_OK !== '1' && !/\bPHX_WAIT_OK=1\b/.test(command)) {
-    const wait = foregroundWait(command, ps);
-    if (wait) {
-      const what = wait.loop
+    const wait = foregroundWait(command, ps, WAIT_COUNTS_FROM);
+    const now = Date.now();
+    const state = wait ? readState(stateFile) : null;
+    const before = (state?.waits || []).filter((w) => now - w.at < WAIT_WINDOW_SECONDS * 1000);
+    const total = !wait ? 0 : wait.loop ? wait.seconds : before.reduce((sum, w) => sum + w.seconds, wait.seconds);
+    if (wait && !wait.loop && total < WAIT_LIMIT_SECONDS) writeState(stateFile, { ...state, waits: [...before, { at: now, seconds: wait.seconds }] });
+    if (total >= WAIT_LIMIT_SECONDS) {
+      const what = wait.seconds < WAIT_LIMIT_SECONDS
+        ? `${wait.seconds} s, ${total} s with the waits of the last ${WAIT_WINDOW_SECONDS / 60} minutes`
+        : wait.loop
         ? wait.seconds === Infinity
           ? 'a loop that sleeps until something changes'
           : `a loop that sleeps ${wait.seconds} s in all`
@@ -165,6 +227,8 @@ try {
       );
     }
   }
+
+  if (ELSEWHERE) process.exit(0); // the rules below are about this repository's own files and commands
 
   // R3 — a shell read of one source file: the Read tool does the same and lets Edit work afterwards.
   if ((tool === 'Bash' || ps) && !background && process.env.PHX_SHELL_READ_OK !== '1' && !/\bPHX_SHELL_READ_OK=1\b/.test(command)) {
@@ -189,7 +253,7 @@ try {
     }
   }
 
-  // R7 and R8 — a script written by hand for a job one command does: refused once a session, then let through.
+  // R4, R7 and R8 — a line or a script written by hand for a job one command does: refused once a session, then let through.
   if (tool === 'Bash' || ps) {
     const refuseOnce = (flag, reason) => {
       const state = readState(stateFile);
@@ -197,6 +261,15 @@ try {
       writeState(stateFile, { ...state, [flag]: true });
       deny(`${reason} This is said once a session: if that command cannot answer it, send yours again.`);
     };
+    if (longTsLine(command)) {
+      refuseOnce(
+        'tsRefused',
+        'R4 — this repo has a short form of that line, with the same flags and loader and node\'s warnings silenced: ' +
+          '`node scripts/run-ts.mjs [--env] <file.ts> [args]` for a file anywhere, `node scripts/run-ts.mjs tests/<name>.test.ts` ' +
+          'to run a test and print PASS or FAIL, `node scripts/run-ts.mjs -e \'<code>\'` for a line of code with `@/…` imports. ' +
+          '--env adds .env.local (PRODUCTION), --import <file.mjs> one more loader.',
+      );
+    }
     if (handParsedChat(command)) {
       refuseOnce(
         'chatRefused',
@@ -216,19 +289,8 @@ try {
     }
   }
 
-  // R4 and R5 — pointers, never refusals, each once a session; printed together as ONE answer.
+  // R5 — a pointer, never a refusal, once a session.
   const pointers = [];
-  if ((tool === 'Bash' || ps) && /--experimental-strip-types\b/.test(command) && /register-alias-loader/.test(command)) {
-    const state = readState(stateFile);
-    if (!state.tsHinted) {
-      state.tsHinted = true;
-      writeState(stateFile, state);
-      pointers.push(
-        'R4 — this repo has a short form of that line: `node scripts/run-ts.mjs [--env] <file.ts> [args]` ' +
-          '(the same flags and loader, --env adds .env.local, node\'s warnings already silenced, so no grep -v).',
-      );
-    }
-  }
   if ((tool === 'Bash' || ps) && !background && bearingsCommand(command)) {
     const state = readState(stateFile);
     if (!state.orientHinted) {

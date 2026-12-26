@@ -30,6 +30,14 @@
 //                      R8 one that writes the memory index's inbox line (96 in 58), each refused once a session
 //   scripts/chat-search.mjs, scripts/module-memory/note-line.mjs   the two commands they name
 //
+// The same day, the four that were not holding (replayed over that week's own commands):
+//
+//   R1, R2   a look inside a command that does other work passes; so does a job whose output says it exited,
+//            and a PR just pushed to
+//   R4       refused once a session, and scripts/run-ts.mjs runs a test, a line of code, one more loader
+//   R6       waits of 10 s or more add up over five minutes, and a wait in quotes for another shell counts
+//   elsewhere   R1, R2 and R6 alone, for sessions outside this repository
+//
 // Each hook runs as a subprocess, the way hook-dispatch runs it, with USERPROFILE pointed at a temp
 // folder so its state never touches the real ~/.claude. The allow half matters as much as the deny
 // half: a first read, a read after the end notification, several files in one command, a log file, a
@@ -148,12 +156,12 @@ function repeatGuardTests(home: string): void {
   assert.equal(ps.decision, "deny");
   assert.match(ps.reason, /offset 1, limit 25\. [\s\S]*\$env:PHX_SHELL_READ_OK=1;/);
 
-  // R4 — a pointer, never a refusal, once a session.
+  // R4 — refused once a session, then let through.
   const long = "node --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs scripts/x.ts";
   const first = bash(long);
-  assert.equal(first.decision, "allow");
-  assert.match(first.context, /^R4 — .*node scripts\/run-ts\.mjs/);
-  assert.equal(bash(long).context, "", "the pointer is given once a session");
+  assert.equal(first.decision, "deny");
+  assert.match(first.reason, /^R4 — .*node scripts\/run-ts\.mjs/);
+  assert.equal(bash(long).decision, "allow", "said once a session");
 }
 
 function schemaAnswerTests(home: string): void {
@@ -487,6 +495,105 @@ function noteLineTests(home: string): void {
   assert.ok(!existsSync(`${index}.lock`), "the lock is let go");
 }
 
+// ── The four that were not holding (26 Dec 2026) ───────────────────────────────────────────────
+
+function notHoldingTests(home: string): void {
+  const transcript = join(home, "nh.jsonl");
+  writeFileSync(transcript, '{"type":"user"}\n');
+  let session = 0;
+  const fresh = (args: string[] = []) => {
+    const id = `s-nh-${++session}`;
+    return (command: string, tool = "Bash", extra: Record<string, unknown> = {}) =>
+      runHook("repeat-guard.mjs", home, { tool_name: tool, session_id: id, cwd: resolve("."), transcript_path: transcript, tool_input: { command, ...extra } }, args);
+  };
+
+  // R1 — a pure look is refused with the job's last line; a look that rides along, and a finished job, pass.
+  const tasks = join(home, "tasks").replace(/\\/g, "/");
+  mkdirSync(tasks);
+  const out = `${tasks}/bz77.output`;
+  writeFileSync(out, "line one\nstill building 4 of 9\n");
+  let call = fresh();
+  assert.equal(call(`tail -5 "${out}"`).decision, "allow");
+  for (const look of [`tail -5 "${out}" | cut -c1-200`, `sleep 2; cat "${out}"`, `T="${out}"; grep -c x "$T"; echo "done"`, `cd "F:/x y" && tail -3 "${out}" 2>/dev/null`]) {
+    const refused = call(look);
+    assert.equal(refused.decision, "deny", `only a look: ${look}`);
+    assert.match(refused.reason, /Its last line now: still building 4 of 9/);
+  }
+  for (const work of [`tail -5 "${out}"; git push`, `cat "${out}"; sed -n 1,9p src/lib/utils.ts lib/utils.ts`, `tail -2 "${out}"; curl -s localhost:3000`, `tail -5 "${out}"; cat "F:/x y/notes.md"`]) {
+    assert.equal(call(work).decision, "allow", `it does other work too: ${work}`);
+  }
+  writeFileSync(out, "all built\n\n[exited with code 1]\n");
+  assert.equal(call(`tail -5 "${out}"`).decision, "allow", "the job is over, whether or not its notice has arrived");
+
+  // R2 — the same, and a push starts the count again.
+  call = fresh();
+  assert.equal(call("gh pr checks 71").decision, "allow");
+  const again = call("cd /f; R=a/b; gh pr view 71 --json state; gh pr checks 71 | cut -f1-3");
+  assert.equal(again.decision, "deny");
+  assert.match(again.reason, /About to merge\? Then merge/);
+  assert.equal(call("gh pr checks 71; git status --short; node scripts/orient.mjs").decision, "allow", "it does other work too");
+  assert.equal(call("git push -q").decision, "allow");
+  assert.equal(call("gh pr checks 71").decision, "allow", "new checks after a push");
+  assert.equal(call("gh pr checks 71").decision, "deny");
+
+  // R6 — waits add up; a loop is judged alone; another shell's wait counts; text in a heredoc does not.
+  call = fresh();
+  assert.equal(call("sleep 27").decision, "allow");
+  const second = call("sleep 27");
+  assert.equal(second.decision, "deny", "27 s twice is 54 s");
+  assert.match(second.reason, /27 s, 54 s with the waits of the last 5 minutes/);
+  assert.equal(call("sleep 5").decision, "allow", "a short wait never counts");
+  assert.equal(call("sleep 27", "Bash", { run_in_background: true }).decision, "allow");
+  assert.equal(fresh()("sleep 27").decision, "allow", "another session's waits are its own");
+  call = fresh();
+  for (let i = 0; i < 3; i++) assert.equal(call("for i in 1 2 3 4 5; do test -f x && break; sleep 5; done").decision, "allow", "a loop may stop early");
+  for (const held of ["ssh phoenix-spare 'sleep 45; date'", 'bash -c "sleep 40"', 'powershell -NoProfile -Command "Start-Sleep 60"', 'timeout 90 ssh -n h "for i in 1 2 3 4; do sleep 10; done"']) {
+    assert.equal(fresh()(held).decision, "deny", `it holds this session: ${held}`);
+  }
+  for (const [command, tool] of [
+    ["cat > w.sh <<'E'\nssh h 'sleep 600'\nE", "Bash"],
+    ['git commit -m "ssh h then sleep 90"', "Bash"],
+    ["$t=1..254 | % { $_ }; Start-Sleep 4; $t | ForEach-Object { $_ }", "PowerShell"],
+    ["for ($i=0; $i -lt 5; $i++) { Start-Sleep 1 }", "PowerShell"],
+  ]) {
+    assert.equal(fresh()(command, tool).decision, "allow", command);
+  }
+  assert.equal(fresh()("foreach ($i in 1..9) { Start-Sleep 5 }", "PowerShell").decision, "deny");
+
+  // elsewhere — R1, R2 and R6 only, and no command of this repository's named.
+  call = fresh(["elsewhere"]);
+  assert.equal(call("sleep 60").decision, "deny");
+  assert.equal(call("gh pr checks 5 --repo a/b").decision, "allow");
+  assert.doesNotMatch(call("gh pr checks 5 --repo a/b").reason, /remote-check/);
+  assert.equal(call("cat src/lib/utils.ts").decision, "allow");
+  assert.equal(call("git status").context, "");
+}
+
+function runTsTests(home: string): void {
+  const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/run-ts.mjs", ...args], { encoding: "utf8" });
+  const good = join(home, "good.test.ts");
+  const bad = join(home, "bad.test.ts");
+  const empty = join(home, "empty.test.ts");
+  writeFileSync(good, "export function runGoodTests(): void {}\nsetInterval(() => {}, 1000);\n");
+  writeFileSync(bad, 'export async function runBadTests(): Promise<void> { throw new Error("it broke"); }\n');
+  writeFileSync(empty, "export const nothing = 1;\n");
+  const passed = run(good);
+  assert.equal(passed.status, 0, passed.stderr);
+  assert.match(passed.stdout, /^PASS good\.test\.ts \(runGoodTests\)/);
+  const mixed = run(bad, good);
+  assert.equal(mixed.status, 1, "one failure fails the run");
+  assert.match(mixed.stdout, /^FAIL bad\.test\.ts[\s\S]*^PASS good\.test\.ts/m, "and the others still run");
+  assert.match(mixed.stderr, /it broke/);
+  assert.equal(run(empty).status, 1, "a file that tests nothing never passes");
+  assert.equal(run(good, "--loud").status, 2);
+
+  const code = run("-e", 'const { cn } = await import("@/lib/utils"); console.log(typeof cn, process.argv.slice(1).join())', "a", "b");
+  assert.equal(code.stdout.trim(), "function a,b", code.stderr);
+  const loader = join(home, "first.mjs");
+  writeFileSync(loader, "globalThis.first = 1;\n");
+  assert.equal(run("--import", loader, "-e", "console.log(globalThis.first)").stdout.trim(), "1");
+}
+
 export async function runRepeatGuardsTests(): Promise<void> {
   const home = mkdtempSync(join(tmpdir(), "repeat-guards-"));
   mkdirSync(join(home, ".claude", "relay", "state"), { recursive: true });
@@ -501,6 +608,8 @@ export async function runRepeatGuardsTests(): Promise<void> {
     chatSearchTests(home);
     await linesWithTests(home);
     noteLineTests(home);
+    notHoldingTests(home);
+    runTsTests(home);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

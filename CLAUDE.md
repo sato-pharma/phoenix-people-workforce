@@ -29,7 +29,7 @@ From the repo root; inside a worktree use `node scripts/…`, never pnpm (AGENTS
 | A production table's real columns, no database call | `node scripts/columns.mjs <table> [table …]` (`--like <word>` lists tables) |
 | Search the saved chats, his words, answers, commands and results (`--session <id>` alone lists what he typed there) | `node scripts/chat-search.mjs "<words>" [--days 7] [--only you]` |
 | Put a new memory note's line in the `MEMORY.md` inbox | `node scripts/module-memory/note-line.mjs <note>.md "<title>" ["<what to know>"]` |
-| Run a `.ts` file (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` |
+| Run a `.ts` file, one test, or a line of code (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` · `… tests/<name>.test.ts` · `… -e '<code>'` |
 
 🔴 **The PR's own CI is the verdict** — `ci.yml` runs `validate` and `checks` (the two required names) on GitHub-hosted
 runners. Commit, push, open the PR; run `remote-check` once with `run_in_background: true` and act on the

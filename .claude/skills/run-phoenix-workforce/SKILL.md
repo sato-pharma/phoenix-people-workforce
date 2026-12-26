@@ -122,12 +122,11 @@ If the pane is hidden (`tabs_context` says so), ask him to show it before you go
 Most PRs change `src/lib/<domain>/`. Import and call it with the test suite's loader:
 
 ```bash
-node --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs --input-type=module -e 'const m = await import("@/lib/auth/landing"); console.log(m.resolveLandingPathForRole("HR Operations"), m.resolveLandingPathForRole("Medical Rep"));'
+node scripts/run-ts.mjs -e 'const m = await import("@/lib/auth/landing"); console.log(m.resolveLandingPathForRole("HR Operations"), m.resolveLandingPathForRole("Medical Rep"));'
 ```
 
-prints `/hr/admin/hr-command-center /employee-portals` (plus harmless
-`MODULE_TYPELESS_PACKAGE_JSON` warnings). Add `--env-file-if-exists=.env.local` only if the code
-reads the database — that is production.
+prints `/hr/admin/hr-command-center /employee-portals`. Put `--env` before `-e` only if the code reads the
+database — that is production. `node scripts/run-ts.mjs tests/<name>.test.ts` runs one test.
 
 ## Tests and typecheck
 
