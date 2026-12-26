@@ -75620,8 +75620,10 @@ CREATE TABLE public.phoenix_crm_lock_keys (
     revoked_at timestamp with time zone,
     revoked_reason text,
     opened_sid text,
+    slot smallint DEFAULT 1 NOT NULL,
     CONSTRAINT phoenix_crm_lock_keys_hr_id_check CHECK (((hr_id = upper(hr_id)) AND (hr_id <> ''::text))),
-    CONSTRAINT phoenix_crm_lock_keys_sign_count_check CHECK ((sign_count >= 0))
+    CONSTRAINT phoenix_crm_lock_keys_sign_count_check CHECK ((sign_count >= 0)),
+    CONSTRAINT phoenix_crm_lock_keys_slot_check CHECK ((slot = ANY (ARRAY[1, 2])))
 );
 
 ALTER TABLE public.phoenix_crm_lock_keys OWNER TO postgres;
@@ -75637,6 +75639,12 @@ COMMENT ON TABLE public.phoenix_crm_lock_keys IS 'The one fingerprint or face ke
 --
 
 COMMENT ON COLUMN public.phoenix_crm_lock_keys.opened_sid IS 'The sign-in that last opened Phoenix CRM with this key. It ends with the key when the administrator says the phone is not theirs.';
+
+--
+-- Name: COLUMN phoenix_crm_lock_keys.slot; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_lock_keys.slot IS 'Place 1, or place 2 for a person allowed a fingerprint on two phones (phoenix_crm_settings.lock_two_phones_hr_ids).';
 
 --
 -- Name: phoenix_crm_manager_customers; Type: TABLE; Schema: public; Owner: postgres
@@ -77130,6 +77138,7 @@ CREATE TABLE public.phoenix_crm_settings (
     lock_mode text DEFAULT 'off'::text NOT NULL,
     lock_named_hr_ids text[] DEFAULT '{}'::text[] NOT NULL,
     lock_exempt_hr_ids text[] DEFAULT '{}'::text[] NOT NULL,
+    lock_two_phones_hr_ids text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT phoenix_crm_settings_am_cap CHECK (((am_daily_cap >= 1) AND (am_daily_cap <= 60))),
     CONSTRAINT phoenix_crm_settings_camera_cap CHECK (((camera_daily_cap >= 1) AND (camera_daily_cap <= 20))),
     CONSTRAINT phoenix_crm_settings_far_apart CHECK (((far_apart_km > (0)::numeric) AND (far_apart_km <= (500)::numeric))),
@@ -77181,6 +77190,12 @@ COMMENT ON COLUMN public.phoenix_crm_settings.lock_mode IS 'Whether Phoenix CRM 
 --
 
 COMMENT ON COLUMN public.phoenix_crm_settings.lock_exempt_hr_ids IS 'Who opens Phoenix CRM without a fingerprint, each let in by the administrator by name.';
+
+--
+-- Name: COLUMN phoenix_crm_settings.lock_two_phones_hr_ids; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_settings.lock_two_phones_hr_ids IS 'Who may hold a fingerprint on each of two phones, each named by the administrator. Everybody else holds one.';
 
 --
 -- Name: phoenix_crm_shared_place_timetable_marks; Type: TABLE; Schema: public; Owner: postgres
@@ -97622,10 +97637,10 @@ CREATE INDEX phoenix_crm_location_integrity_rep_idx ON public.phoenix_crm_locati
 CREATE INDEX phoenix_crm_location_integrity_strong_idx ON public.phoenix_crm_location_integrity USING btree (strong, captured_at DESC);
 
 --
--- Name: phoenix_crm_lock_keys_one_live_idx; Type: INDEX; Schema: public; Owner: postgres
+-- Name: phoenix_crm_lock_keys_one_live_per_slot_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
-CREATE UNIQUE INDEX phoenix_crm_lock_keys_one_live_idx ON public.phoenix_crm_lock_keys USING btree (hr_id) WHERE (revoked_at IS NULL);
+CREATE UNIQUE INDEX phoenix_crm_lock_keys_one_live_per_slot_idx ON public.phoenix_crm_lock_keys USING btree (hr_id, slot) WHERE (revoked_at IS NULL);
 
 --
 -- Name: phoenix_crm_manager_customers_fold_idx; Type: INDEX; Schema: public; Owner: postgres
