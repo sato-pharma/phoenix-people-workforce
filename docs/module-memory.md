@@ -319,7 +319,7 @@ fold splits off is in its parent's group by itself.
 | `support-bot-owner-desk` — Phoenix Support — the owner's desk (screen, Telegram console, alerts, reminders, stand-in) | `src/lib/support-bot/{admin,all-chats,owner-admin,owner-store,console,digest,draft,handover}.ts` and 4 more |
 | `support-bot-reaching-out` — Phoenix Support — what the bot starts itself (outage notice, reminders, new-joiner pages, weekly report, AI cost) | `src/lib/support-bot/{outage,outreach,outreach-store,report,report-admin,cost,watch,guides-joiner,resend,resend-store,resend-outreach,announcement,announcement-live}.ts` and 7 more |
 
-### 19. Platform and database (14)
+### 19. Platform and database (15)
 
 | Module | Loads when a session touches |
 | --- | --- |
@@ -333,6 +333,7 @@ fold splits off is in its parent's group by itself.
 | `platform-page-files` — Platform — the page files: how small they travel, and one that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 6 more |
 | `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 4 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
+| `platform-lookalike-domains` — Platform — web addresses that look like satopharma.com | `src/lib/security/lookalike-*.ts` and 3 more |
 | `phoenix-record` — The Phoenix record — the look of a PDF report Phoenix issues | `src/lib/pdf/phoenix-record/**` and 2 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
@@ -364,12 +365,6 @@ fold splits off is in its parent's group by itself.
 | `sessions-machine` — Sessions — the laptop, the spare laptop and Windows | `scripts/setup-spare-laptop-windows.ps1` and 1 more |
 | `sessions-memory` — Sessions — the memory system: module memory, the index and the cloud mirror | `scripts/module-memory/**` and 3 more |
 | `sessions-parallel` — Sessions — parallel sessions sharing one checkout | `.claude/hooks/{primary-write-guard,session-lock}.mjs` and 0 more |
-
-### 22. Not in a group yet (1)
-
-| Module | Loads when a session touches |
-| --- | --- |
-| `platform-lookalike-domains` — Platform — web addresses that look like satopharma.com | `src/lib/security/lookalike-*.ts` and 3 more |
 <!-- module-memory:directory-table:end -->
 
 ## The notes file
