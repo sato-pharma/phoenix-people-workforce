@@ -3657,7 +3657,7 @@ import { runOpenBadgesTests } from "./open-badges.test.ts";
 import { runTrainingBadgesTests } from "./training-badges.test.ts";
 import { runHomeScreenShortcutsTests } from "./home-screen-shortcuts.test.ts";
 import { runLookalikeNamesTests, runLookalikeWatchTests, runLookalikeWiringTests } from "./lookalike-domains.test.ts";
-import { runMyBadgesLinkedInTests, runMyBadgesReadTests } from "./my-badges.test.ts";
+import { runBadgeCertificateTests, runMyBadgesLinkedInTests, runMyBadgesReadTests } from "./my-badges.test.ts";
 import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-filter.test.ts";
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
@@ -14446,6 +14446,7 @@ await runTest("lookalike addresses: a new one, or one that starts to receive ema
 await runTest("lookalike addresses: the weekly job is guarded, scheduled and declared", runLookalikeWiringTests);
 await runTest("a person's own badges (26 Dec 2026): Add to LinkedIn carries the public page's facts and nothing else", runMyBadgesLinkedInTests);
 await runTest("a person's own badges: their own, newest first, never a withdrawn one; a failed read says so", runMyBadgesReadTests);
+await runTest("a badge's public page (26 Dec 2026): Sato Pharma's own sheet, drawn only after the signature checks", runBadgeCertificateTests);
 await runTest("the Phoenix icon's shortcuts (26 Dec 2026): My visits and Submit expense open real pages, with real pictures", runHomeScreenShortcutsTests);
 await runTest("the mailbox watch (24 Dec 2026) reads the whole Turbify list or nothing, and presses only the next-page button", runMailboxListReaderTests);
 await runTest("the mailbox watch: everybody who works here is watched, a joiner after 14 days, a leaver never", runMailboxWatchWhoTests);

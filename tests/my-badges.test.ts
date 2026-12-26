@@ -4,7 +4,9 @@ import { createRequire } from "node:module";
 
 import ts from "typescript";
 
+import { splitBadgeTitle } from "../src/lib/badges/badge-day.ts";
 import { linkedInAddHref, loadMyBadges, type MyBadge } from "../src/lib/badges/my-badges.ts";
+import { HOUSE_COLORS } from "../src/lib/hiring-pack/house-identity.ts";
 import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
 
 // A person sees their own badges on their own profile page, each with "Add to LinkedIn" (owner, 26 Dec 2026).
@@ -19,23 +21,27 @@ const row = (id: string, change: Row = {}): Row => ({
   ...change,
 });
 
-/** The real card, drawn by React. The runner loads no .tsx file, so its text is compiled here. */
-function drawCard(badges: MyBadge[] | null): string {
+/** The real component, drawn by React. The runner loads no .tsx file, so its text is compiled here. */
+function draw(file: string, name: string, props: unknown): string {
   const realRequire = createRequire(import.meta.url);
   const { createElement } = realRequire("react") as { createElement: (type: unknown, props: unknown, ...children: unknown[]) => unknown };
   const { renderToStaticMarkup } = realRequire("react-dom/server") as { renderToStaticMarkup: (node: unknown) => string };
-  const { outputText } = ts.transpileModule(readFileSync("src/components/badges/my-badges-card.tsx", "utf8"), {
+  const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
-  const exported = {} as { MyBadgesCard: unknown };
-  const shim = (name: string) => {
-    if (name === "@/components/ui/card") return { Card: (props: { children?: unknown }) => createElement("section", null, props.children) };
-    if (name === "lucide-react") return { Award: () => null, ExternalLink: () => null };
-    return realRequire(name);
+  const exported: Record<string, unknown> = {};
+  const shim = (id: string) => {
+    if (id === "@/components/ui/card") return { Card: (card: { children?: unknown }) => createElement("section", null, card.children) };
+    if (id === "@/lib/hiring-pack/house-identity") return { HOUSE_COLORS };
+    if (id === "lucide-react") return { ExternalLink: () => null };
+    return realRequire(id);
   };
   new Function("require", "exports", outputText)(shim, exported);
-  return renderToStaticMarkup(createElement(exported.MyBadgesCard, { badges }));
+  return renderToStaticMarkup(createElement(exported[name], props));
 }
+
+const drawCard = (badges: MyBadge[] | null) => draw("src/components/badges/my-badges-card.tsx", "MyBadgesCard", { badges });
+const drawSheet = (name: "BadgeCertificate" | "BadgeNotice", props: unknown) => draw("src/components/badges/badge-certificate.tsx", name, props);
 
 export function runMyBadgesLinkedInTests() {
   const badge = { achievement: "pv-training-completed" as const, id: "11111111-2222-4333-8444-555555555555", issuedAt: "2026-12-31T22:30:00Z", title: "PV training & more, 25 Feb 2026" };
@@ -74,7 +80,9 @@ export async function runMyBadgesReadTests() {
     assert.equal(seen.length, asked, "a login with no employee behind it reads nothing");
     assert.ok(seen.every((entry) => entry.kind === "read"), "looking changes nothing");
 
+    assert.deepEqual(mine[0], { ...mine[0], day: "16 Dec 2026", title: "Field coaching" }, "the name and the day are two facts");
     const html = drawCard(mine);
+    assert.ok(html.indexOf("Field coaching") < html.indexOf("Coaching completed"), "the training's own name leads, so two badges of one kind read apart");
     assert.equal(html.match(/Add to LinkedIn/g)?.length, 2);
     assert.match(html, /href="\/badges\/new"[^>]*target="_blank"/);
     assert.match(html, /Adding a badge is your choice/, "they are told what others will see before they press");
@@ -94,4 +102,20 @@ export async function runMyBadgesReadTests() {
   assert.match(admin, /\.eq\("login_id", access\.loginId\)/);
   assert.match(admin, /loadMyBadges\(profile\?\.hrId\)/);
   assert.match(admin, /<MyBadgesCard badges=\{badges\}/);
+}
+
+/** The badge's public page (owner, 26 Dec 2026: "premium polish its design"): the company's sheet, whole words, no HR ID. */
+export function runBadgeCertificateTests() {
+  assert.deepEqual(splitBadgeTitle("PV training, part 2, 25 Feb 2026"), { day: "25 Feb 2026", name: "PV training, part 2" });
+  assert.deepEqual(splitBadgeTitle("Field coaching"), { day: null, name: "Field coaching" });
+
+  const props = { achievement: "Pharmacovigilance training completed", criteria: "Attended it.", dayLabel: "Completed", downloadHref: "/d", issued: "15 Dec 2026", recipientName: "Test Person Longname", recordHref: "/r", title: "PV training" };
+  const sheet = drawSheet("BadgeCertificate", { ...props, day: "25 Feb 2026" });
+  for (const said of ["Test Person Longname", "PV training", "25 Feb 2026", "15 Dec 2026", "Genuine", 'href="/d"', 'href="/r"', "sato-pharma-logo-on-light.svg"]) assert.ok(sheet.includes(said), said);
+  assert.ok(!/phoenix|truncate|line-clamp|rounded/i.test(sheet), "a page people outside open: Sato Pharma's own mark, square, and no word cut");
+  assert.ok(!drawSheet("BadgeCertificate", { ...props, day: null }).includes(">Completed<"), "a badge that names no day shows no empty day");
+  const refused = drawSheet("BadgeNotice", { body: "Withdrawn.", title: "This badge was withdrawn", tone: "refused" });
+  assert.ok(!/Genuine|Awarded to|<dl/.test(refused), "a refused badge never wears the certificate");
+  const page = readFileSync("app/badges/[id]/page.tsx", "utf8");
+  assert.ok(page.indexOf("verifyBadgeJwt(badge.jwt") < page.indexOf("<BadgeCertificate"), "the signature is checked before the certificate is drawn");
 }
