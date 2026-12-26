@@ -102,11 +102,11 @@ export default function PortalTour({ firstName, onClose }: { firstName: string; 
       {box ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed border-2 border-[#F05A1A] shadow-[0_0_0_200vmax_rgba(15,23,42,0.58)]"
+          className="pointer-events-none fixed border-2 border-[#F05A1A] shadow-[0_0_0_200vmax_rgba(0,0,0,0.6)]"
           style={{ height: box.height, left: box.left, top: box.top, width: box.width }}
         />
       ) : (
-        <div aria-hidden="true" className="fixed inset-0 bg-slate-900/60" />
+        <div aria-hidden="true" className="fixed inset-0 bg-black/60" />
       )}
       <div
         className={`fixed w-[min(340px,calc(100vw-24px))] border border-slate-200 bg-white p-4 text-slate-900 ${adminPanelDepthClassName}`}
