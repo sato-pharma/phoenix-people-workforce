@@ -139,6 +139,32 @@ export function lockStep<K extends LockKey>(input: {
   return bound.length > 0 ? { step: "open", keys: bound } : { step: "approval" };
 }
 
+/**
+ * What an iPhone needs before it can save the key, step by step in its own menu names, or null for any other phone.
+ *
+ * An iPhone keeps the key in an app that keeps passkeys. With none switched on it opens its own Settings instead of asking for
+ * the finger, and the page is left to say why. The first iPhone that tried (26 Dec 2026) had Google alone in its list:
+ * Apple's Passwords was not on it at all, and seventeen presses said nothing about it.
+ */
+export function iphoneSavingSteps(userAgent: string): string[] | null {
+  if (!/iPhone|iPad/.test(userAgent)) return null;
+  const again = "Close Phoenix, open it again and press the button. If the iPhone asks where to save, choose";
+  // The Passwords app arrived with iOS 18. Before it the same switch sat under another name.
+  if (Number(/ OS (\d+)_/.exec(userAgent)?.[1] ?? 18) < 18) {
+    return [
+      "Open Settings, then Passwords, then Password Options, and turn on iCloud Passwords & Keychain.",
+      "In Settings press your name, then iCloud, then Passwords and Keychain, and turn on Sync this iPhone.",
+      `${again} iCloud Passwords & Keychain.`,
+    ];
+  }
+  return [
+    "Open Settings, then General, then AutoFill & Passwords, and turn on Passwords.",
+    "If Passwords is not in that list, install Apple's Passwords app from the App Store, open it once, and look again.",
+    "In Settings press your name, then iCloud, then Passwords, and turn on Sync this iPhone.",
+    `${again} Passwords.`,
+  ];
+}
+
 /** What `/api/phoenix-crm/lock` answers the screen. */
 export type CrmLockAnswer =
   | { step: "setup"; options: PublicKeyCredentialCreationOptionsJSON }

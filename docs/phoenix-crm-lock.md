@@ -78,11 +78,17 @@ node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts --two-phones nobody --
 ## A phone that never opens
 
 A browser tells the page almost nothing about why. Since 26 December 2026 the phone's own words go to the server's log with the next press
-(`phoenix_crm_lock_no_answer`: making or answering, and the browser's error), and an iPhone that did not save the key is told on the screen
-to turn on Settings, name, iCloud, Passwords, Sync this iPhone. The first iPhone pressed 14 times in 8 minutes that evening and left no trace of why.
+(`phoenix_crm_lock_no_answer`: making or answering, and the browser's error).
 
-An iPhone is also asked for its key exactly as the sign-in asks (`residentKey: "required"`), because five iPhones had saved one that way. Whether
-that, or passwords kept out of iCloud, was the reason is not proven: read the log after the next iPhone.
+**An iPhone with no app to keep the key never asks for a finger.** It opens its own Settings, and the page is left to say why. The first
+iPhone pressed 17 times on 26 December 2026. Its page was out of sight for 3 to 22 seconds after almost every press (`activity_events` closes
+a page view the moment the page is hidden), and a picture of the screen it was sent to showed why: Settings, General, AutoFill & Passwords,
+with Google alone under "AutoFill from". Apple's own Passwords was not in the list. The screen therefore names every switch, in the iPhone's own menu names
+(`iphoneSavingSteps`): Passwords on, installed from the App Store if it is missing, then Sync this iPhone. That these steps are enough is not
+proven yet: no iPhone has opened the lock.
+
+An iPhone is also asked for its key exactly as the sign-in asks (`residentKey: "required"`), because five iPhones had saved one that way. It was
+not the reason: the same iPhone was asked that way at 23:31 and still went to Settings.
 
 ## What refuses a save
 
