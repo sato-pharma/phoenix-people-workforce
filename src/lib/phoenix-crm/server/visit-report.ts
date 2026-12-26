@@ -741,12 +741,21 @@ export async function loadVisitReport(viewer: PhoenixCrmViewer, input: LoadVisit
     // (owner, 2026-11-10), and the tiles count only what the KPIs count. One small read for the whole period.
     visits.length > 0 ? loadUncountedFarVisitHolds({ from: period.from, to: period.to }) : Promise.resolve(new Map<string, FarVisitHoldStatus>()),
     // The visits the owner ruled out of the KPIs (26 Dec 2026): still listed, in no tile.
-    // A short list, read whole: asking it by visit would be a request for every hundred visits of a long report.
+    // Asked of the countable view for the period: by visit it would be a request for every hundred visits of a long report.
     visits.length > 0
-      ? fetchAllRowsKeyset<Row>(() => getSupabaseAdmin().from("phoenix_crm_visits_left_out").select("visit_id"), { cursorColumn: "visit_id", cursorOf: (row) => idOf(row.visit_id) })
+      ? fetchAllRowsKeyset<Row>(
+          () =>
+            getSupabaseAdmin()
+              .from("phoenix_crm_countable_visits_with_history")
+              .select("id")
+              .eq("left_out_of_kpis", true)
+              .gte("visit_date", period.from)
+              .lte("visit_date", period.to),
+          { cursorColumn: "id", cursorOf: (row) => idOf(row.id) },
+        )
       : Promise.resolve<Row[]>([]),
   ]);
-  const leftOut = new Set(leftOutRows.map((row) => String(row.visit_id)));
+  const leftOut = new Set(leftOutRows.map((row) => String(row.id)));
 
   // ── The day around the visit ──
   let planItems: Row[] = [];
