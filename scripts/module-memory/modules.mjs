@@ -1763,8 +1763,12 @@ const HAND_MODULES = [
       "app/api/marketing-requests/pharmacy-code-recheck/**",
       "src/components/employee-portal/marketing-pharmacy-code-recheck-panel*",
       "tests/marketing-pharmacy-code-recheck*",
+      "src/lib/marketing-requests/code-suggestion*",
+      "app/api/marketing-requests/pharmacy-code-suggestions/**",
+      "src/components/employee-portal/marketing-pharmacy-code-suggestions-panel*",
+      "tests/marketing-code-suggestions*",
     ],
-    keywords: ["pharmacy code sync", "pharmacy code re-check", "master re-check", "pharmacy-code sync", "hidden vendor", "not found code", "code resolver", "marketing_pharmacy_distributor_codes"],
+    keywords: ["typed pharmacy code", "code suggestion", "pharmacy code sync", "pharmacy code re-check", "master re-check", "pharmacy-code sync", "hidden vendor", "not found code", "code resolver", "marketing_pharmacy_distributor_codes"],
     tables: ["marketing_pharmacy_distributor_codes"],
   },
   // The Super Admin's edit of a customer on file (owner, 2026-11-25), its own module because

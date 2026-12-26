@@ -278,7 +278,7 @@ fold splits off is in its parent's group by itself.
 | `marketing-customer-edit` — Editing a marketing customer on file, and find-before-create on Save Validation | `src/lib/marketing-requests/customer-edit*` and 4 more |
 | `marketing-functions` — Monthly Marketing Functions and the Marketing Field Visit Feedback | `src/lib/marketing-functions/**` and 4 more |
 | `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies,potential-pharmacies,pharmacy-search,pharmacy-code-recognition}*` and 5 more |
-| `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 7 more |
+| `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 11 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
 | `pharmacy-register` — Pharmacy register — one pharmacy across every distributor, and its Sato code | `src/lib/pharmacy-register/**` and 6 more |
 

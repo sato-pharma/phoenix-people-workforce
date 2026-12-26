@@ -106,7 +106,7 @@ export function planMasterRecheck(codes: readonly RecheckCodeRow[], matches: rea
   return plan;
 }
 
-function cairoDate(now: Date): string {
+export function cairoDate(now: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(now);
 }
 
@@ -320,7 +320,7 @@ async function readListedCode(supabase: RecheckClient, codeId: string): Promise<
   return awaiting[0];
 }
 
-async function actorName(supabase: RecheckClient, access: AccessContext): Promise<string> {
+export async function actorName(supabase: RecheckClient, access: AccessContext): Promise<string> {
   // AccessContext.hrId is the lowercase comparison key; the employee row is stored as "B-10", so an
   // .eq on the raw key finds nothing and the note read "by Super Admin" (14 Nov 2026).
   const hrId = hrIdForStorage(access.hrId);

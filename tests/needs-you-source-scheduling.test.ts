@@ -55,6 +55,8 @@ const HEAVY_BY_MEASUREMENT: readonly NeedsYouSourceId[] = [
   "action-inbox",
   "closing-publication-drift",
   "office-allocation-drift",
+  // 26 Dec 2026: 2,748 ms alone against production.
+  "typed-pharmacy-codes",
 ];
 
 type Trace = {
@@ -277,7 +279,7 @@ export async function runNeedsYouSourceSchedulingTests() {
       [...HEAVY_BY_MEASUREMENT].sort(),
       "The set of sources declared `cost: \"heavy\"` has changed. Measured alone against " +
         "production 2026-10-09: closing-publication-drift 5,516 ms, action-inbox 5,119 ms, " +
-        "office-allocation-drift 4,640 ms, and every other source under 1,100 ms. A source that " +
+        "office-allocation-drift 4,640 ms, typed-pharmacy-codes 2,748 ms (26 Dec 2026), and every other source under 1,100 ms. A source that " +
         "costs seconds and does NOT declare it joins the light lane and inflates the other three " +
         "sources in that lane as well as itself; a light source that declares it needlessly " +
         "serialises itself behind the heavy ones and adds wall time to the whole page. Re-measure " +
