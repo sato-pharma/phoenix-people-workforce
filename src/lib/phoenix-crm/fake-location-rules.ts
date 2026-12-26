@@ -37,6 +37,9 @@
  *   9. `same_point_third_day` — one point, to its last digit, on a third different day with another error. A phone that
  *                           answers from its memory repeats the error too (one honest rep did, on four days), so a
  *                           changed error means the phone measured again and could not land on the same digit.
+ *  10. `app_vpna`, `app_location_changer`, `app_fake_gps_joystick` — three more apps by their own fixed figures, read out of
+ *                           each app's code and, for the first two, off a test phone as well (owner, 26 Dec 2026: "Install
+ *                           them all and train yourself on all of them").
  *
  * 🔴 NEVER LOOSEN A NUMBER HERE WITHOUT REPLAYING IT. Lowering the habit to 3 refuses an honest rep's visit of
  * 15 October 2026; dropping "another error" from sign 9 refuses another's of 7 December.
@@ -52,6 +55,9 @@ export const FAKE_LOCATION_SIGNS = [
   "app_fake_gps",
   "app_gps_emulator",
   "app_fake_gps_professional",
+  "app_vpna",
+  "app_location_changer",
+  "app_fake_gps_joystick",
   "zero_accuracy",
   "one_metre_long_point",
   "one_metre_habit",
@@ -108,7 +114,7 @@ export type EarlierReading = {
 };
 
 /** The fake-location apps whose own figures give them away. */
-export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator" | "fake_gps_professional";
+export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator" | "fake_gps_professional" | "vpna" | "location_changer" | "fake_gps_joystick";
 
 /** FakeTraveler's 0.01 as a phone stores it: a 32-bit figure, handed to the page as 0.009999999776482582. */
 const FAKE_TRAVELER_SPEED = Math.fround(0.01);
@@ -141,6 +147,20 @@ function isFakeGpsProfessional(marks: ReadingMarks): boolean {
   return marks.altitude !== null && marks.altitude >= PROFESSIONAL_ALTITUDE.from && marks.altitude <= PROFESSIONAL_ALTITUDE.to;
 }
 
+/** Location Changer's 10 km an hour, turned into metres a second and kept as a 32-bit figure: 2.777777671813965. */
+const LOCATION_CHANGER_SPEED = Math.fround(10 / 3.6);
+/** Fake GPS and Joystick: 5 metres a second on every position, whatever error and height it makes up beside it. */
+const JOYSTICK_SPEED = 5;
+const JOYSTICK_MIN_READINGS = 5;
+
+/**
+ * 🔴 5 IS A FIGURE A REAL PHONE CAN SAY, so it is judged only where no real phone can: five or more readings in one minute
+ * at 18 km an hour, on one single point, facing nowhere.
+ */
+function isFakeGpsJoystick(marks: ReadingMarks): boolean {
+  return marks.speed === JOYSTICK_SPEED && marks.heading === null && marks.points === 1 && marks.readings !== null && marks.readings >= JOYSTICK_MIN_READINGS;
+}
+
 function isLongPoint(point: { lat: number; lon: number }): boolean {
   return [point.lat, point.lon].some((value) => (String(value).split(".")[1] ?? "").length > LONG_POINT_DECIMALS);
 }
@@ -153,6 +173,9 @@ export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMar
   // The version of November leaves the speed out and the one of December writes 0.
   if (marks.accuracy === 1 && marks.altitude === 65 && marks.heading === 0 && (marks.speed === null || marks.speed === 0)) return "fake_gps";
   if (isFakeGpsProfessional(marks)) return "fake_gps_professional";
+  if (marks.accuracy === 2 && marks.altitude === 55 && marks.heading === 1) return "vpna";
+  if (marks.speed !== null && Math.fround(marks.speed) === LOCATION_CHANGER_SPEED && marks.heading === null) return "location_changer";
+  if (isFakeGpsJoystick(marks)) return "fake_gps_joystick";
   return null;
 }
 

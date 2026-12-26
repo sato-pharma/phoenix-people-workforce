@@ -45,7 +45,8 @@ import {
 import { fakeLocationNotice, phoneInWords, type FakeLocationFacts } from "@/lib/phoenix-crm/fake-location-notice";
 import { distanceMeters } from "@/lib/phoenix-crm/geo";
 import { personKey, territoryName, territoryReviewer, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
-import { requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
+import { requestAddress, requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
+import { isOwnHomeLine } from "@/lib/phoenix-crm/server/location-patterns";
 import { parseReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 import { type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 import { numberOrNull } from "@/lib/phoenix-crm/server/db";
@@ -217,8 +218,9 @@ export async function refuseFakeLocation(capture: FakeLocationCapture, read?: Fa
   const reading = readingOf(capture);
   const signs = read ?? (await readFakeLocationSigns(capture, now));
   if (signs.length === 0) return;
-  const [userAgent, attempt, audience] = await Promise.all([
+  const [userAgent, networkAddress, attempt, audience] = await Promise.all([
     requestUserAgent(),
+    requestAddress(),
     readFakeLocationAttempt(
       capture.senderHrId,
       { lat: reading.lat, lon: reading.lon, deviceCapturedAt: capture.deviceCapturedAt ?? null },
@@ -244,13 +246,14 @@ export async function refuseFakeLocation(capture: FakeLocationCapture, read?: Fa
       deviceMocked: reading.deviceMocked,
       readingMarks: reading.marks ?? null,
       userAgent,
+      networkAddress,
       attempt: attempt.number,
       toldHrIds: told,
       now,
     });
     const filedAs = refusalId;
     await afterResponse("phoenix-crm fake location: tell the people above", () =>
-      tellThePeopleAbove({ capture, reading, signs, userAgent, today, now, attempt: attempt.number, told, refusalId: filedAs }),
+      tellThePeopleAbove({ capture, reading, signs, userAgent, networkAddress, today, now, attempt: attempt.number, told, refusalId: filedAs }),
     );
     // Filing it put this customer's requests in approval on hold (fake_location_request_holds): the administrator is told.
     await afterResponse("phoenix-crm fake location: requests now on hold", tellAdministratorOfHolds);
@@ -308,6 +311,7 @@ type Refusal = {
   reading: FakeLocationReading;
   signs: readonly FakeLocationSign[];
   userAgent: string | null;
+  networkAddress: string | null;
   today: string;
   now: Date;
   attempt: number | null;
@@ -317,17 +321,19 @@ type Refusal = {
 };
 
 /** Everything the notice states, each piece left out rather than guessed when it cannot be read. */
-async function gatherFacts({ capture, reading, signs, userAgent, now, attempt, told }: Refusal): Promise<FakeLocationFacts> {
+async function gatherFacts({ capture, reading, signs, userAgent, networkAddress, now, attempt, told }: Refusal): Promise<FakeLocationFacts> {
   const supabase = getSupabaseAdmin();
   const manager = territoryReviewer(capture.org, capture.seat.seatId)?.hrId ?? null;
   const companions = (capture.visit?.companionHrIds ?? []).filter((hrId): hrId is string => Boolean(hrId));
-  const [names, customer, places, lastOrdinary] = await Promise.all([
+  const [names, customer, places, lastOrdinary, fromHome] = await Promise.all([
     loadPeopleNames([capture.senderHrId, ...(manager ? [manager] : []), ...companions, ...told]),
     capture.customerId ? supabase.from("phoenix_crm_customers").select("name, list_type").eq("id", capture.customerId).maybeSingle() : Promise.resolve({ data: null }),
     capture.customerId
       ? supabase.from("phoenix_crm_places").select("lat, lon").eq("customer_id", capture.customerId).eq("status", "active").eq("is_test", false)
       : Promise.resolve({ data: [] }),
     lastOrdinaryReading(capture.senderHrId, reading, now).catch(() => null),
+    // A try kept without signal arrives from wherever the phone is later, so its address says nothing about the press.
+    networkAddress && (capture.queuedSeconds ?? 0) <= 120 ? isOwnHomeLine(capture.senderHrId, networkAddress) : false,
   ]);
   const row = (customer.data ?? null) as Row | null;
   const metres = ((places.data ?? []) as Row[])
@@ -352,6 +358,7 @@ async function gatherFacts({ capture, reading, signs, userAgent, now, attempt, t
     marks: reading.marks ?? null,
     metresFromPlace: metres.length > 0 ? Math.round(Math.min(...metres)) : null,
     phone: phoneInWords(userAgent),
+    fromHome,
     lastOrdinary,
     attempt: attempt === null ? null : attemptInWords(attempt),
     app: fakeAppName(signs),

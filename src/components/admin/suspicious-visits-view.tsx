@@ -15,7 +15,7 @@ import { splitMapLinks } from "@/lib/phoenix-crm/fake-location-notice";
 import type { SuspiciousVisit } from "@/lib/phoenix-crm/server/suspicious-visits";
 
 /** A detail in words, its map address as a link that says what it opens. */
-function Said({ value }: { value: string }): ReactNode {
+export function Said({ value }: { value: string }): ReactNode {
   return splitMapLinks(value).map((part, index) =>
     part.isMap ? (
       <a className="font-semibold text-sky-700 underline" href={part.text} key={index} rel="noreferrer" target="_blank">

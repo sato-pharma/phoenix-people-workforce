@@ -247,6 +247,8 @@ export type FakeLocationRefusalInput = {
   /** What the phone said beside the position (reading-marks.ts). */
   readingMarks: ReadingMarks | null;
   userAgent: string | null;
+  /** The internet address the try came from, read by the server (capture-provenance.ts). */
+  networkAddress: string | null;
   /** Which try of theirs this is (fake-location-attempts.ts); null when it could not be counted. */
   attempt: number | null;
   /** The managers told about it. The Suspicious report shows each manager only the rows that name them. */
@@ -275,6 +277,7 @@ export async function recordFakeLocationRefusal(input: FakeLocationRefusalInput)
         fake_signs: [...input.signs],
         reading_marks: input.readingMarks,
         user_agent: input.userAgent,
+        network_address: input.networkAddress,
         seat_id: input.seatId,
         rep_hr_id: input.senderHrId.toUpperCase(),
         customer_id: input.customerId,

@@ -2,10 +2,12 @@ import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 
 import { AdminPageHero } from "@/components/admin/admin-design-system";
+import { LocationPatternsView } from "@/components/admin/location-patterns-view";
 import { SuspiciousVisitsView } from "@/components/admin/suspicious-visits-view";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { loadLocationPatterns } from "@/lib/phoenix-crm/server/location-patterns";
 import { loadSuspiciousVisits } from "@/lib/phoenix-crm/server/suspicious-visits";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,8 @@ export const dynamic = "force-dynamic";
 /**
  * Suspicious (owner, 26 Dec 2026): every visit and validation Phoenix blocked for a fake location, for HR. The managers'
  * copy, each with the tries that were sent to them, is `/employee-portals/suspicious`.
+ *
+ * Below them stand the patterns, what several saves of one person say together. They are HR's alone and refuse nothing.
  *
  * 🔴 HR's page is the Super Admin's alone: the SFE Manager opens the admin shell too and is not one of the three he named.
  */
@@ -22,7 +26,7 @@ export default async function PhoenixCrmSuspiciousPage() {
   const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
   if (!viewer?.isSuperAdmin) redirect("/admin");
 
-  const rows = await loadSuspiciousVisits(viewer);
+  const [rows, patterns] = await Promise.all([loadSuspiciousVisits(viewer), loadLocationPatterns(viewer)]);
 
   return (
     <div className="space-y-5">
@@ -33,6 +37,7 @@ export default async function PhoenixCrmSuspiciousPage() {
         title="Suspicious"
       />
       <SuspiciousVisitsView rows={rows} />
+      <LocationPatternsView rows={patterns} />
     </div>
   );
 }

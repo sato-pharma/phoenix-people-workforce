@@ -523,7 +523,7 @@ function runNotice(): void {
   const facts: FakeLocationFacts = {
     subjectKind: "visit", person: "Test Rep", territory: "North 1 · Anti Infective", manager: "Test Manager", customer: "Doctor One", customerList: "PM", visitKind: "single",
     companions: [], products: ["Product A"], comment: "A word", at: "25 Dec 2026, 1:00 PM", ...DOOR, accuracyMeters: 3.9000000953674316, marks: FAKE_TRAVELER, metresFromPlace: 0,
-    phone: "Android phone, Chrome 143", lastOrdinary: { at: "25 Dec 2026, 12:00 PM", minutesBefore: 60, metresAway: 43_700, lat: 30.1, lon: 31.1 }, attempt: "Second attempt", app: "FakeTraveler", toldManagers: ["Test Manager"], reasons: [FAKE_LOCATION_SIGN_TEXT.app_fake_traveler],
+    phone: "Android phone, Chrome 143", fromHome: false, lastOrdinary: { at: "25 Dec 2026, 12:00 PM", minutesBefore: 60, metresAway: 43_700, lat: 30.1, lon: 31.1 }, attempt: "Second attempt", app: "FakeTraveler", toldManagers: ["Test Manager"], reasons: [FAKE_LOCATION_SIGN_TEXT.app_fake_traveler],
   };
   const notice = fakeLocationNotice(facts, "hr");
   for (const said of ["Test Rep", "Doctor One (PM)", "Test Manager", "1:00 PM", "FakeTraveler", "43.7 km away", "Second attempt", "Claimed error 3.9 m", "Android phone, Chrome 143", "Product A", "A word", "https://www.google.com/maps?q=30.4656269,30.9314259"]) {

@@ -16,6 +16,9 @@ export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
   app_fake_gps: "The app is Fake GPS, by ByteRev: the error, altitude and heading are the exact figures it puts on every position it makes up.",
   app_gps_emulator: "The app is GPS Emulator: both coordinates are written in a number format that, of the apps tested, only this one uses. A real phone never sends it.",
   app_fake_gps_professional: "The app is Fake GPS Location Professional: the phone says it is moving, at about 100 metres above the sea, while every reading gives one single point. That is how this app writes a position; a real phone that moves gives a new point each time.",
+  app_vpna: "The app is VPNa: the error, altitude and heading are the exact figures it puts on every position it makes up.",
+  app_location_changer: "The app is Location Changer: it puts a speed of exactly 10 kilometres an hour, with no direction, on every position it makes up.",
+  app_fake_gps_joystick: "The app is Fake GPS and Joystick: it says the phone moves at exactly 5 metres a second while every reading gives one single point. A real phone that moves gives a new point each time.",
   zero_accuracy: "The phone claimed an error of exactly 0 metres. A real phone never does; a fake-location app does.",
   one_metre_long_point: "The phone claimed an error of exactly 1 metre on a position with more than eight decimals. An app writes the two together; no real phone that writes positions this long has ever claimed less than 1.5 metres.",
   one_metre_habit: "The phone claims an error of exactly 1 metre again and again, at different customers. A real phone's error changes every time.",
@@ -29,6 +32,9 @@ const APP_NAMES: Partial<Record<FakeLocationSign, string>> = {
   app_fake_gps: "Fake GPS",
   app_gps_emulator: "GPS Emulator",
   app_fake_gps_professional: "Fake GPS Location Professional",
+  app_vpna: "VPNa",
+  app_location_changer: "Location Changer",
+  app_fake_gps_joystick: "Fake GPS and Joystick",
 };
 
 /** The app behind these signs, or null when they prove an app and not which. Never a guess. */

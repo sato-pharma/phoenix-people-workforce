@@ -31,6 +31,8 @@ export type FakeLocationFacts = {
   marks: ReadingMarks | null;
   metresFromPlace: number | null;
   phone: string | null;
+  /** The try came through the internet line this person signs in from at night. */
+  fromHome: boolean;
   lastOrdinary: { at: string; minutesBefore: number; metresAway: number; lat: number; lon: number } | null;
   /** "Second attempt", or null when it could not be counted. */
   attempt: string | null;
@@ -45,9 +47,10 @@ export type FakeLocationNotice = { title: string; summary: string; message: stri
 
 /**
  * 🔴 WHO THE PERSON SAID WAS WITH HIM IS HR'S ALONE (owner, 26 Dec 2026: only the Super Admin sees whether the rep said a
- * manager was with him). A manager's notice and a manager's copy of the Suspicious report never carry these two rows.
+ * manager was with him), and so is where he lives: the home line. A manager's notice and a manager's copy of the Suspicious
+ * report never carry these rows.
  */
-export const HR_ONLY_DETAILS: ReadonlySet<string> = new Set(["Visit type", "Said to be with"]);
+export const HR_ONLY_DETAILS: ReadonlySet<string> = new Set(["Visit type", "Said to be with", "Internet line"]);
 
 const VISIT_KINDS: Record<string, string> = { single: "Single", double: "Double", chain: "Chain", product_manager: "With a product manager" };
 
@@ -133,6 +136,7 @@ export function fakeLocationNotice(facts: FakeLocationFacts, reader: "hr" | "man
       : null,
   );
   add("Phone", facts.phone);
+  add("Internet line", facts.fromHome ? "The home line this person signs in from at night. The phone was at home when it sent this." : null);
   add("Products", facts.products.join(", ") || null);
   add("Comment written", facts.comment);
   add("Told", ["HR", ...facts.toldManagers].join(", "));
