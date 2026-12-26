@@ -319,3 +319,77 @@ export function validateMedicalRepOtherExpenseInput(
     notes,
   };
 }
+
+// ─── What the form still needs ──────────────────────────────────────────────────────────────────
+//
+// Owner, 2026-12-27: "show what is missing beside the grey Submit Expense button". A rep with no
+// photos and an empty note saw a grey button and no reason. The button is DERIVED from these lists —
+// it is live exactly when the list is empty — so a new requirement can only be added here, and the
+// screen can never grey the button without naming why. Each entry wears its field's own label.
+
+export type MedicalRepTravelingFormState = {
+  /** The permission and a home address on file; every trip starts from it. */
+  canSubmit: boolean;
+  fare: "loading" | "none" | "priced" | "refused";
+  noTicket: boolean;
+  notes: string;
+  photos: ReadonlyArray<{ contentType: string }>;
+  ticketTotal: number;
+  toLocation: string;
+  tripEndDate: string;
+  tripStartDate: string;
+};
+
+/** What a Traveling claim still needs before it can be sent, in the form's own order; empty = ready. */
+export function medicalRepTravelingMissing(form: MedicalRepTravelingFormState): string[] {
+  const missing: string[] = [];
+  if (!form.canSubmit) missing.push("Your home address (contact HR)");
+
+  const photoProblem = medicalRepPhotoProblem(form.photos, { noTicket: form.noTicket });
+  if (photoProblem) {
+    const more = MEDICAL_REP_MIN_PHOTOS - form.photos.length;
+    missing.push(
+      more <= 0 || form.noTicket
+        ? photoProblem
+        : form.photos.length === 0
+          ? `${more} photos`
+          : `${more} more ${more === 1 ? "photo" : "photos"}`,
+    );
+  }
+
+  if (!form.tripStartDate) missing.push("From Date");
+  if (!form.tripEndDate) missing.push("To Date");
+  else if (form.tripStartDate && form.tripEndDate < form.tripStartDate) missing.push("A To Date on or after the From Date");
+
+  if (!form.noTicket && !(form.ticketTotal > 0)) missing.push("Ticket amount");
+  if (!text(form.toLocation)) missing.push("Destination");
+  else if (form.noTicket && !(form.ticketTotal > 0)) {
+    missing.push(form.fare === "loading" ? "Train fare (being worked out)" : "Train fare");
+  }
+  if (!text(form.notes)) missing.push("Note");
+  return missing;
+}
+
+export type MedicalRepOtherFormState = {
+  amount: number;
+  /** The permission alone: an invoice travels nowhere. */
+  canSubmit: boolean;
+  expenseDate: string;
+  files: ReadonlyArray<{ contentType: string; size: number }>;
+  notes: string;
+  /** Cairo's calendar day, YYYY-MM-DD. */
+  today: string;
+};
+
+/** What an Other claim still needs before it can be sent, in the form's own order; empty = ready. */
+export function medicalRepOtherMissing(form: MedicalRepOtherFormState): string[] {
+  const missing: string[] = [];
+  if (!form.canSubmit) missing.push("Permission to submit (contact HR)");
+  if (!form.expenseDate) missing.push("Date");
+  else if (form.expenseDate > form.today) missing.push("A date that is today or earlier");
+  if (!(form.amount > 0)) missing.push("Invoice amount");
+  const fileProblem = medicalRepOtherFileProblem(form.files);
+  if (fileProblem) missing.push(form.files.length === 0 ? "Invoice (PDF or photo)" : fileProblem);
+  if (!text(form.notes)) missing.push("Comment");
+  return missing;
+}
