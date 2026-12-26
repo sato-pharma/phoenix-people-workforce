@@ -4481,8 +4481,8 @@ export async function getMedicalRepPortalData(
       extraCostOfLiving: fixedSalary.extraCostOfLiving,
     },
     sales: {
-      // Resolved at the top of this function from the viewer's own auth row, so an explicit
-      // sales_scope_override is honoured here exactly as every other consumer honours it.
+      // The ROLE's scope, resolved at the top of this function. A per-account sales_scope_override never
+      // reaches it (resolvePortalCurrentUser, 26 Dec 2026); the sales engine reads that setting for itself.
       viewerSalesScope: salesScope,
       achievementPercent: Number.isFinite(achievementPercent) ? achievementPercent : 0,
       currentMonthLabel: latestTrend ? toPeriodLabel(latestTrend.period) : "No period",
