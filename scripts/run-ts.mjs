@@ -4,7 +4,12 @@
 //   node scripts/run-ts.mjs scripts/owner-ops.ts --dry-run          same as the long form below
 //   node scripts/run-ts.mjs --env scripts/owner-ops.ts              also loads .env.local (PRODUCTION)
 //
-// The long form it replaces, typed 1,022 times in 87 sessions in the two weeks to 19 Dec 2026, 190 of
+//   node scripts/run-ts.mjs tests/kpi-rules.test.ts [more …]        runs the test(s) in the file, PASS or FAIL
+//   node scripts/run-ts.mjs [--env] -e '<code>' [args]              a line of code, `@/…` imports and await allowed
+//   node scripts/run-ts.mjs --import <file.mjs> <file.ts> [args]    one more loader before the file
+//
+// A test, a line of code and one more loader are here since 26 Dec 2026: without them the long form was still
+// typed 965 times in a week. The long form it replaces, typed 1,022 times in 87 sessions in the two weeks to 19 Dec 2026, 190 of
 // them piped through `grep -v ExperimentalWarning`:
 //   node --experimental-strip-types --experimental-specifier-resolution=node \
 //     --import ./tests/register-alias-loader.mjs [--env-file=.env.local] <file.ts> [args]
@@ -28,12 +33,22 @@ export function nodeArgs(argv, root = ROOT) {
     '--import',
     pathToFileURL(path.join(root, 'tests', 'register-alias-loader.mjs')).href,
   ];
-  if (args[0] === '--env') {
+  for (let flag; (flag = args[0]) === '--env' || flag === '--import'; ) {
     args.shift();
-    flags.push(`--env-file=${path.join(root, '.env.local')}`);
+    if (flag === '--env') flags.push(`--env-file=${path.join(root, '.env.local')}`);
+    else if (args[0]) flags.push('--import', /^file:/.test(args[0]) ? args.shift() : pathToFileURL(path.resolve(args.shift())).href);
+  }
+  if (args[0] === '-e' && args[1]) {
+    const [, code, ...rest] = args;
+    return [...flags, '--input-type=module', '-e', code, ...(rest.length ? ['--', ...rest] : [])];
   }
   if (!args[0] || args[0].startsWith('-')) {
-    throw new Error('usage: node scripts/run-ts.mjs [--env] <file.ts> [args …]');
+    throw new Error("usage: node scripts/run-ts.mjs [--env] [--import <file.mjs>] <file.ts> [args …] | <file.test.ts …> | -e '<code>' [args …]");
+  }
+  if (/\.test\.tsx?$/.test(args[0])) {
+    const other = args.find((a) => !/\.test\.tsx?$/.test(a));
+    if (other) throw new Error(`run-ts: a test file takes no arguments, only more test files; not "${other}"`);
+    return [...flags, path.join(root, 'scripts', 'lib', 'run-one-test.mjs'), ...args.map((f) => path.resolve(f))];
   }
   const [file, ...rest] = args;
   return [...flags, path.resolve(file), ...rest];
