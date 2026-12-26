@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Star, Trophy } from "lucide-react";
 
-import type { EarlyBirdsWinnerRecord } from "@/lib/early-birds/service";
+import type { EarlyBirdStar } from "@/lib/early-birds/service";
 import { formatHireDate } from "./early-birds-format";
 
 // The compact stars card for a landing page.
@@ -42,7 +42,7 @@ import { formatHireDate } from "./early-birds-format";
 // for the columns and `@sm:` for the header. 768px is the measured floor at which three names
 // still read on two lines. Do not put an `sm:` prefix back on this card — it cannot see the rail.
 
-function StarColumn({ star }: { star: EarlyBirdsWinnerRecord }) {
+function StarColumn({ star }: { star: EarlyBirdStar }) {
   return (
     <div className="flex flex-1 items-center gap-3 px-4 py-4 @3xl:px-5">
       {star.isNational && (
@@ -76,7 +76,7 @@ export function EarlyBirdOfTheFortnightCard({
   stars,
   href = "/employee-portals/early-birds",
 }: {
-  stars: EarlyBirdsWinnerRecord[];
+  stars: EarlyBirdStar[];
   href?: string;
 }) {
   if (stars.length === 0) return null;

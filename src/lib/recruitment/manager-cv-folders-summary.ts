@@ -3,10 +3,12 @@
 // The owner, 2026-10-16: "make for every manager a small row in their overview holding folders of
 // the cvs". The row is a prompt, not a list of CVs: it names the folders that hold something, says
 // how many of those CVs are still unopened, and counts the empty ones. The pure counting is
-// `summarizeManagerFolders`; this file is only the two reads it needs.
+// `summarizeManagerFolders`; this file is only the reads it needs, and they leave together (26 Dec 2026,
+// "speed up manager cards"): the organogram, his sends, the CVs themselves and his opens were asked for one
+// after another, four waits for one small row, and the CVs were never printed.
 
 import { listCandidateViews } from "@/lib/recruitment/candidate-views";
-import { listDistrictBoardsForManager } from "@/lib/recruitment/district-manager-folders-db";
+import { listManagerFolderCounts } from "@/lib/recruitment/district-manager-folders-db";
 import {
   isSendUnseen,
   summarizeManagerFolders,
@@ -21,20 +23,23 @@ export async function loadManagerCvFolderSummary(
   managerHrId: string | null | undefined,
 ): Promise<ManagerFolderSummary | null> {
   if (!String(managerHrId ?? "").trim()) return null;
-  const boards = await listDistrictBoardsForManager(managerHrId);
+  const viewsRead = listCandidateViews(managerHrId);
+  // Awaited only when a folder holds a CV; until then a failure must not surface unhandled.
+  viewsRead.catch(() => undefined);
+  const boards = await listManagerFolderCounts(managerHrId);
   if (boards.length === 0) return null;
 
-  const sentAtById = new Map<string, string | null | undefined>();
+  const sentAtById = new Map<string, string>();
   for (const board of boards) {
     for (const folder of board.folders) {
       for (const candidate of folder.candidates) {
-        sentAtById.set(candidate.id, candidate.managerNotified?.sentAt);
+        sentAtById.set(candidate.id, candidate.sentAt);
       }
     }
   }
   if (sentAtById.size === 0) return summarizeManagerFolders(boards, () => false);
 
-  const views = await listCandidateViews(managerHrId);
+  const views = await viewsRead;
   return summarizeManagerFolders(boards, (candidateId) =>
     isSendUnseen(sentAtById.get(candidateId), views[candidateId]?.lastSeenAt),
   );

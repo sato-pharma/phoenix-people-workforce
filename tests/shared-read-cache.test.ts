@@ -92,6 +92,18 @@ export async function runSharedReadCacheTests() {
     assert.equal((await getOrLoadShared("long", "k", load, longer, now)).cache, "miss", "RED and an hour is an hour");
   }
 
+  // ── (1c) One memory for the whole server: the start-up read, a route and a page, each with its own copy of the module ──
+  {
+    _resetSharedReadCache();
+    const atStartUp = (await import(`../src/lib/cache/shared-read.ts?bundle=instrumentation-${Date.now()}`)) as typeof import("../src/lib/cache/shared-read.ts");
+    assert.notEqual(atStartUp.getOrLoadShared, getOrLoadShared, "the two really are two copies of the module");
+    const load = async () => [{ id: 1 }];
+    await atStartUp.getOrLoadShared("t", "k", load, LIMITS);
+    assert.equal((await getOrLoadShared("t", "k", load, LIMITS)).cache, "hit", "RED what was read at start-up is what a page finds");
+    atStartUp.bumpSharedReadGeneration("t", "a write made in a route");
+    assert.equal((await getOrLoadShared("t", "k", load, LIMITS)).cache, "miss", "RED and a write made in a route drops the copy a page reads");
+  }
+
   // ── (2) Two viewers missing at once share ONE load ────────────────────────────
   {
     _resetSharedReadCache();

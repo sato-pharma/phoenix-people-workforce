@@ -382,6 +382,37 @@ the directory, as he always did. The calendar's three reads start together. No a
 **Not changed.** A directory older than 90 s is still loaded whole before the frame can go (about 1.3 s). On a working
 morning it is always in memory: it was read 719 times in 4 h 42 min.
 
+### The managers' three slow cards (26 Dec 2026, "speed up manager cards")
+
+**What production read**, the `home.card.*` timers of 40 managers' opens, 26 Dec 09:50 to 14:50 Cairo:
+
+| Card | Middle | Worst |
+| --- | --- | --- |
+| Double visits | 3,553 ms | 18.6 s |
+| Early Birds | 2,706 ms | 9.5 s |
+| CV folders | 1,682 ms | 7.3 s |
+
+**Why they were slow.** Each asked its questions one after another, although most needed nobody's answer. The folders
+asked for the seats, his sends, every CV in them and his opens; the Early Birds for the fortnights, the winners, their
+employee rows and the areas; the double visits for the roster, its people's days and the visits.
+
+**What changed.**
+
+- **CV folders:** the seats, his sends and his opens leave together (`listManagerFolderCounts`). The card prints counts, so
+  the CVs are not read at all.
+- **Early Birds:** one read brings the winners of the two newest closed fortnights with their employee row on a join.
+- **Double visits:** the days are picked out of the shared copy. Its own account: `docs/crm-double-visit-focus-read.md`,
+  "The days are picked, not searched for".
+
+| From the laptop, production data, read only, old and new alternating | Waits in a row | Middle time, 23 managers | Middle time, 22 others |
+| --- | --- | --- | --- |
+| Double visits | 3 to 1 | 1,480 to 811 ms | 1,463 to 839 ms |
+| CV folders | 4 to 1 | 354 to 216 ms | 319 to 250 ms |
+| Early Birds (the same card for everybody, one read each) | 4 to 1 | 1,129 to 307 ms | 1,261 to 707 ms |
+| The answers, 45 managers, every manager role | | identical | identical |
+
+The live gain is read from the same timers. `tests/manager-cards-waits.test.ts` counts the waits and fails when one comes back.
+
 ### The rep's KPI tile, again (30 Nov 2026, "speed up the field KPIs card on the portal home")
 
 **What production read**, the `home.card.field_kpis` timer, 29 to 30 Nov: a median of 2.5 s and a worst of 25 s.
