@@ -218,6 +218,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/reports.ts": 3,
     "src/lib/phoenix-crm/server/team-calendar.ts": 4,
     "src/lib/phoenix-crm/server/team.ts": 1,
+    // The "Named on a timetable" card (owner, 2026-12-27) shows the Super Admin how many visits a customer had at the building.
+    // It informs and judges nobody, so a copied visit counts on purpose.
+    "src/lib/phoenix-crm/server/timetable-suggestions.ts": 1,
     "src/lib/phoenix-crm/server/unplanned.ts": 2,
     // Which visits a manager joined inside a window (25 Dec 2026): it finds ids and judges nothing, and the Team Calendar it
     // serves counts the history on purpose, so the copied visits stay in.

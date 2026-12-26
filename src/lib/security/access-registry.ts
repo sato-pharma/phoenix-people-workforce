@@ -1354,6 +1354,11 @@ export const accessRegistry = [
   // Super Admin alone reads and answers it (`canReviewLineLookalikes` in the service); "Same customer" validates.
   sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/validation-reviews/line-lookalikes", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/validation-reviews/line-lookalikes", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
+  // The waiting customers their own building's timetable names (owner, 2026-12-27, "Build it"): the Super Admin
+  // alone reads the list, asks for one name's hours and answers it (`canDecideSharedPlaces` in the service).
+  sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/validation-reviews/timetable-suggestions", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/validation-reviews/timetable-suggestions", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/validation-reviews/timetable-suggestions/hours", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
   // Approving a place AFTER it was rejected (owner, 2026-10-03). The same gate and the same decider.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/validation-reviews/restore", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
   // The Master List (owner, 2026-10-26): the Super Admin confirms a profile or picks its photo. `update` at the

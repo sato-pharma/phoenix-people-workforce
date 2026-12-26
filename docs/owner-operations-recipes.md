@@ -806,6 +806,8 @@ without irritating the usage."*
 
 ### Validate waiting doctors from a building's timetable
 
+- **On screen since 27 Dec 2026:** Place checks, tab "Named on a timetable": it finds them by itself, reads the hours, and
+  his Validate does the steps below. The runner is for a doctor that tab does not list.
 - **Run:** `owner-ops.ts seat-in-building --seat <territory seat id> --building <shared place id> --customers <id,id,…> --reason "<why, 10 to 500 characters>"`
 - **What it calls:** `seatWaitingCustomersInVenue` in `src/lib/phoenix-crm/server/place-move.ts` (Super Admin only), which
   calls `phoenix_crm_seat_waiting_customers_in_venue`. It seats each customer at the building's own point, with the

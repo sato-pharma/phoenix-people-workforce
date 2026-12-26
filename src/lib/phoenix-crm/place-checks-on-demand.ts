@@ -288,6 +288,8 @@ export type PlaceChecksSummary = {
   decisionFigures: PlaceChecksDecisionFigures;
   /** Whether a read these figures were counted from stopped at its ceiling. */
   capped: PlaceChecksCapped;
+  /** The number on "Named on a timetable", added by the figures' route for the Super Admin. Null: not counted. */
+  namedOnTimetable?: number | null;
 };
 
 /**

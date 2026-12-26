@@ -92,9 +92,9 @@ function checkTheFiguresRoute() {
     'assertPermission(access, "phoenix_crm", "approve")',
     "if (!readsCompanyPlaceChecks(viewer)) throw forbiddenError(",
     "const startedAt = Date.now();",
-    "const wide = await readPlaceChecksWide(viewer);",
+    "const [wide, namedOnTimetable] = await Promise.all([readPlaceChecksWide(viewer), countTimetableSuggestions(viewer)]);",
     "keepPlaceChecksForTheClick(placeChecksHandoffKey(viewer), wide.everything, startedAt);",
-    "return NextResponse.json({ summary: wide.summary, success: true });",
+    "return NextResponse.json({ summary: { ...wide.summary, namedOnTimetable }, success: true });",
   ].map((line) => handler.indexOf(line));
   assert.ok(order.every((at) => at > 0), "every step of the route is there");
   assert.deepEqual(order, [...order].sort((left, right) => left - right), "🔴 `approve`, then the board's reader, both before a row is read; the clock is read BEFORE the read starts; the rows are kept, and only the figures are sent");

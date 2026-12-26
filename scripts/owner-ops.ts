@@ -81,7 +81,7 @@
 //                 The facts read off those papers (Arabic name, insurance number, nationality, address,
 //                 birthplace, education, the labour registration certificate), only the fields named; the
 //                 Employee Master ones ride the same whole-record save (hiringFactsEmployeeMutation).
-//   seat-in-building seatWaitingCustomersInVenue     (the Super Admin's door; no screen calls it yet)
+//   seat-in-building seatWaitingCustomersInVenue     (the Super Admin's door; Place checks' "Named on a timetable" calls it)
 //                 Customers still waiting, with hours and no place, are seated in an approved building
 //                 at its own point; the building's timetable is then read for each, and only the ones it
 //                 NAMES are validated (phoenix_crm_settle_venue_timetable). It never validates by itself.
