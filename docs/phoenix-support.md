@@ -1021,7 +1021,7 @@ in all. Each was written from the screens a person really sees, and its quoted n
 
 | File | Pages |
 | --- | --- |
-| `guides-everyday.ts` | Request a two-hour excuse · Your own record (Employee 360) · Your business card · Your email signature · Ask HR for help (Request Support) · Your fingerprint attendance |
+| `guides-everyday.ts` | Request a two-hour excuse · Your own record (Employee 360) · Your business card · Your email signature · Your Sato email on your phone (26 Dec 2026) · Ask HR for help (Request Support) · Your fingerprint attendance |
 | `guides-performance.ts` | Sales vs Target · Monthly Closing · KPIs · Phoenix Ranks · My Milestones · Weekly Sales · Team Performance |
 | `guides-fieldwork.ts` | My map · Daily Forecast · Weekly / Monthly Plan (read only, plans are made in Phoenix CRM) · Marketing Requests · Direct Orders · Double visit requests |
 | `guides-manager.ts` | Excuse Approvals · Plan Approvals · Other Approvals · Probation feedback · Vacancies · My Candidates · Interview Calendar |
@@ -1035,6 +1035,20 @@ keeps room for 20 saved answers beside the pages.
   and location are checked, which a rep must never be told.
 - **The incentive.** Its figures are money, which the bot never puts in a chat.
 - **Team Expenses.** It is not in the portal menu (`showTeamExpensesTab` is off).
+
+**The page about apps that are not ours** (`email_on_phone`, 26 Dec 2026: "Write the page"). How to put a Sato mailbox
+on a phone. No Phoenix screen shows those steps, so they are Turbify's own help pages, read that day; nobody has walked
+them on a real phone yet.
+
+- The Yahoo Mail app comes first. It takes the mailbox's own password, so there is no app password to outlive a change of
+  password. iPhone Mail, Gmail, Outlook and Android's Email app come second, with the app password and the two servers.
+- Another company's buttons carry no quotation marks, because the page test can only check a name one of our files
+  prints. The two server names are quoted and the ports are pinned: both must equal what `src/lib/personal-mailbox/rules.ts`
+  signs in with. The outgoing one is the trap: Yahoo's consumer server takes a Sato sign-in, then refuses every email.
+- It asks people to leave the app passwords already there: one of them may be what connects "My email" in Phoenix.
+- Measured on the label step's own model with 18 questions, asked twice: the eight about email on a phone went from 0 of
+  16 to 16 of 16 (without the page, some were sent the email signature page), and the ten that belong to other pages
+  stayed 20 of 20.
 
 **Worded around the forbidden words:** a screen name that holds one is described, never quoted. Examples: Marketing
 Requests' third tab, "Probation Tracker", "Approval tracker" and the plan's return box. The Arabic says تخفيض for a
