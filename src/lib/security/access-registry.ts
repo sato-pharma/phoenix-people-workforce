@@ -1309,6 +1309,9 @@ export const accessRegistry = [
   // `update` — the SFE Manager reads this board and may download the part of it he reads, which is
   // what `loadIntegrityBoard` hands back for him and nothing more. A GET, so no CSRF.
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/phoenix-crm/integrity/export", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
+  // His answer about a phone a visit was saved from, on Suspicious (owner, 26 Dec 2026): `update` at the route and the
+  // Super Admin alone in the service (a 404 for anybody else). Under `/api/admin/` for the same reason as the settle.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/phoenix-crm/account-phones", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   // The open cases, for the one-by-one review on Place checks (owner, 2026-10-18). `read`, and the board's
   // own loader underneath: the same audience, the same narrowing and the same 404 as the board page. A
   // read that changes nothing, so no audit row and no CSRF.

@@ -7147,6 +7147,36 @@ ALTER FUNCTION public.note_database_restart() OWNER TO postgres;
 COMMENT ON FUNCTION public.note_database_restart() IS 'Records the live pg_postmaster_start_time() and reports whether it moved since the last call. Called every 15 minutes by the job-heartbeat sweep; service_role only.';
 
 --
+-- Name: phoenix_crm_account_phone_use(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_account_phone_use(p_hr_id text DEFAULT NULL::text) RETURNS TABLE(hr_id text, install_id text, visits integer, days integer, first_at timestamp with time zone, last_at timestamp with time zone, user_agent text, phone_model text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select upper(v.entered_by_hr_id), p.device_install_id, count(*)::integer, count(distinct p.visit_date)::integer,
+         min(v.captured_at), max(v.captured_at),
+         (array_agg(p.user_agent order by v.captured_at desc))[1],
+         (array_agg(p.phone_model order by v.captured_at desc) filter (where p.phone_model is not null))[1]
+  from phoenix_crm_visits v
+  join phoenix_crm_visit_capture_provenance p on p.visit_id = v.id
+  where (p_hr_id is null or v.entered_by_hr_id in (p_hr_id, upper(p_hr_id), lower(p_hr_id)))
+    and not v.is_test
+    and v.linked_from_visit_id is null
+    and v.imported_from_ireports360_at is null
+    and p.device_install_id is not null
+  group by upper(v.entered_by_hr_id), p.device_install_id
+$$;
+
+ALTER FUNCTION public.phoenix_crm_account_phone_use(p_hr_id text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_account_phone_use(p_hr_id text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_account_phone_use(p_hr_id text) IS 'How much each phone of an account was used: visits, days, first and last. Read-only; read by src/lib/phoenix-crm/server/visit-phones.ts.';
+
+--
 -- Name: phoenix_crm_add_pharmacy(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -23669,6 +23699,90 @@ CREATE FUNCTION public.phoenix_crm_visit_companion_ids(p_visit_id uuid) RETURNS 
 $$;
 
 ALTER FUNCTION public.phoenix_crm_visit_companion_ids(p_visit_id uuid) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_visit_phone_facts(text, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_visit_phone_facts(p_hr_id text DEFAULT NULL::text, p_from timestamp with time zone DEFAULT (now() - '36:00:00'::interval), p_to timestamp with time zone DEFAULT now()) RETURNS TABLE(visit_id uuid, hr_id text, at timestamp with time zone, seat_id text, customer_id uuid, list_type text, install_id text, user_agent text, phone_model text, numbers_14d integer, steady_14d integer, owner_hr_id text, other_at timestamp with time zone, other_user_agent text, other_same_line boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with saved as (
+    select v.id, upper(v.entered_by_hr_id) as who, v.captured_at, v.seat_id, v.customer_id, v.list_type,
+           p.device_install_id, p.user_agent, p.phone_model, p.network_address, p.session_id, s.created_at as signed_in_at
+    from phoenix_crm_visits v
+    join phoenix_crm_visit_capture_provenance p on p.visit_id = v.id
+    left join app_sessions s on s.id = p.session_id
+    where v.captured_at >= p_from
+      and v.captured_at <= p_to
+      and (p_hr_id is null or v.entered_by_hr_id in (p_hr_id, upper(p_hr_id), lower(p_hr_id)))
+      and not v.is_test
+      and v.archived_at is null
+      and v.linked_from_visit_id is null
+      and v.imported_from_ireports360_at is null
+      and p.device_install_id is not null
+  )
+  select saved.id, saved.who, saved.captured_at, saved.seat_id, saved.customer_id, saved.list_type,
+         saved.device_install_id, saved.user_agent, saved.phone_model,
+         coalesce(used.numbers, 0)::integer, coalesce(used.steady, 0)::integer,
+         owner.hr_id, other.created_at, other.user_agent, other.same_line
+  from saved
+  -- How many numbers the account's phones carried in the 14 days before, and how many of them lasted three days: a
+  -- private window answers with a new number every time and none of them lasts.
+  left join lateral (
+    select count(*) as numbers, count(*) filter (where each.days >= 3) as steady
+    from (
+      select q.device_install_id, count(distinct q.visit_date) as days
+      from phoenix_crm_visits w
+      join phoenix_crm_visit_capture_provenance q on q.visit_id = w.id
+      where w.entered_by_hr_id in (saved.who, lower(saved.who))
+        and w.captured_at >= saved.captured_at - interval '14 days'
+        and w.captured_at < saved.captured_at
+        and not w.is_test
+        and w.imported_from_ireports360_at is null
+        and q.device_install_id is not null
+      group by q.device_install_id
+    ) each
+  ) used on true
+  left join lateral (
+    select a.hr_id
+    from phoenix_crm_account_phones a
+    where a.install_id = saved.device_install_id and a.status = 'own' and a.hr_id <> saved.who
+    order by a.last_at desc
+    limit 1
+  ) owner on true
+  -- Two sign-ins alive together are two browsers: signing in again on the same one ends the sign-in before it.
+  left join lateral (
+    select e.created_at, e.user_agent,
+           case when e.network_address is null or saved.network_address is null then null
+                else e.network_address = saved.network_address end as same_line
+    from activity_events e
+    left join app_sessions t on t.id = e.session_id
+    where e.hr_id in (saved.who, lower(saved.who))
+      and e.created_at between saved.captured_at - interval '15 minutes' and saved.captured_at + interval '15 minutes'
+      and e.session_id is not null
+      and case
+            when saved.session_id is null or saved.signed_in_at is null or t.created_at is null
+              then e.user_agent is distinct from saved.user_agent
+            else e.session_id <> saved.session_id
+              and (
+                (t.created_at <= saved.signed_in_at and e.created_at >= saved.signed_in_at)
+                or (t.created_at > saved.signed_in_at and saved.captured_at >= t.created_at)
+              )
+          end
+    order by abs(extract(epoch from e.created_at - saved.captured_at)), e.id
+    limit 1
+  ) other on true
+$$;
+
+ALTER FUNCTION public.phoenix_crm_visit_phone_facts(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_visit_phone_facts(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_visit_phone_facts(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) IS 'Each visit with the phone that sent it, whose phone that is known to be, and whether another phone of the same account was in use within 15 minutes. Read-only; read by src/lib/phoenix-crm/server/visit-phones.ts.';
 
 --
 -- Name: phoenix_crm_visits_old_system_far_archive(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -57208,6 +57322,7 @@ CREATE TABLE public.activity_events (
     user_agent text,
     entered_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    network_address text,
     CONSTRAINT activity_events_duration_ms_check CHECK ((duration_ms >= 0)),
     CONSTRAINT activity_events_event_type_check CHECK ((event_type = 'page_view'::text))
 )
@@ -57220,6 +57335,12 @@ ALTER TABLE public.activity_events OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.activity_events IS 'Lightweight in-app navigation/dwell events feeding the Admin Activity Control Center. Module-level usage only (no keystrokes/contents). Server-only; never exposed to browser roles. Retention is enforced by the daily scheduled cleanup.';
+
+--
+-- Name: COLUMN activity_events.network_address; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.activity_events.network_address IS 'The internet address this page view was reported from, read by the server from the request. Null before 27 December 2026.';
 
 --
 -- Name: admin_cleanup_events; Type: TABLE; Schema: public; Owner: postgres
@@ -74436,6 +74557,39 @@ COMMENT ON TABLE public.pharmacy_search_discoveries IS 'Pharmacies found via Goo
 COMMENT ON COLUMN public.pharmacy_search_discoveries.snap_distance_km IS 'Straight-line km from the Google coordinate to the centroid of brick_id. Small (<1km) is as good as a mapping; large (>5km) is a hint only. Null when no brick was within 25km.';
 
 --
+-- Name: phoenix_crm_account_phones; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_account_phones (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    install_id text NOT NULL,
+    status text NOT NULL,
+    source text NOT NULL,
+    user_agent text,
+    phone_model text,
+    first_at timestamp with time zone NOT NULL,
+    last_at timestamp with time zone NOT NULL,
+    decided_by_hr_id text,
+    decided_at timestamp with time zone,
+    told_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_account_phones_decided_check CHECK (((status <> 'not_own'::text) OR (decided_by_hr_id IS NOT NULL))),
+    CONSTRAINT phoenix_crm_account_phones_hr_id_check CHECK (((hr_id = upper(hr_id)) AND (hr_id <> ''::text))),
+    CONSTRAINT phoenix_crm_account_phones_source_check CHECK ((source = ANY (ARRAY['history'::text, 'first_phone'::text, 'visit'::text, 'administrator'::text]))),
+    CONSTRAINT phoenix_crm_account_phones_status_check CHECK ((status = ANY (ARRAY['own'::text, 'not_own'::text, 'waiting'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_account_phones OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_account_phones; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_account_phones IS 'The phones each account saves its visits from (owner, 26 December 2026). It names a browser install, never a person. The Super Admin alone reads and decides it; the person never learns it exists.';
+
+--
 -- Name: phoenix_crm_admin_deletions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -76114,6 +76268,31 @@ COMMENT ON COLUMN public.phoenix_crm_offplan_exemptions.shared_place_id IS 'Owne
 COMMENT ON COLUMN public.phoenix_crm_offplan_exemptions.ended_by_hr_id IS 'Who ended the row from the Polyclinic Caps page. Null on a row ended by a migration or by hand.';
 
 --
+-- Name: phoenix_crm_other_phone_visits; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_other_phone_visits (
+    visit_id uuid NOT NULL,
+    hr_id text NOT NULL,
+    install_id text NOT NULL,
+    at timestamp with time zone NOT NULL,
+    reason text NOT NULL,
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    told_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_other_phone_visits_reason_check CHECK ((reason = ANY (ARRAY['not_own'::text, 'another_person'::text, 'elsewhere'::text, 'another_make'::text, 'another_model'::text, 'older_system'::text, 'new_number'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_other_phone_visits OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_other_phone_visits; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_other_phone_visits IS 'Visits saved from a phone that is not on the account''s own list (owner, 26 December 2026). Evidence for a person to read: it refuses nothing, counts in nothing, and the Super Admin alone is told.';
+
+--
 -- Name: phoenix_crm_pharmacy_codes; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -77377,6 +77556,8 @@ CREATE TABLE public.phoenix_crm_visit_capture_provenance (
     queued_seconds integer,
     reading_marks jsonb,
     network_address text,
+    session_id uuid,
+    phone_model text,
     CONSTRAINT phoenix_crm_visit_capture_provenance_fix_age_seconds_check CHECK (((fix_age_seconds IS NULL) OR (fix_age_seconds >= 0))),
     CONSTRAINT phoenix_crm_visit_capture_provenance_queued_seconds_check CHECK (((queued_seconds IS NULL) OR ((queued_seconds >= 1) AND (queued_seconds <= 7200))))
 );
@@ -77418,6 +77599,18 @@ COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.reading_marks IS '
 --
 
 COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.network_address IS 'The internet address this save arrived from, read by the server from the request, never from the phone. Null before 26 December 2026.';
+
+--
+-- Name: COLUMN phoenix_crm_visit_capture_provenance.session_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.session_id IS 'The sign-in this visit was saved from (app_sessions.id), read by the server from the session cookie. Null before 27 December 2026.';
+
+--
+-- Name: COLUMN phoenix_crm_visit_capture_provenance.phone_model; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_visit_capture_provenance.phone_model IS 'The exact phone model an Android browser names when the server asks for it (Sec-CH-UA-Model). Null on an iPhone, which never says.';
 
 --
 -- Name: phoenix_crm_visit_comment_readings; Type: TABLE; Schema: public; Owner: postgres
@@ -88565,6 +88758,20 @@ ALTER TABLE ONLY public.pharmacy_search_discoveries
     ADD CONSTRAINT pharmacy_search_discoveries_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_account_phones phoenix_crm_account_phones_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_account_phones
+    ADD CONSTRAINT phoenix_crm_account_phones_key UNIQUE (hr_id, install_id);
+
+--
+-- Name: phoenix_crm_account_phones phoenix_crm_account_phones_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_account_phones
+    ADD CONSTRAINT phoenix_crm_account_phones_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_admin_deletions phoenix_crm_admin_deletions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -88913,6 +89120,13 @@ ALTER TABLE ONLY public.phoenix_crm_monthly_plans
 
 ALTER TABLE ONLY public.phoenix_crm_offplan_exemptions
     ADD CONSTRAINT phoenix_crm_offplan_exemptions_pkey PRIMARY KEY (id);
+
+--
+-- Name: phoenix_crm_other_phone_visits phoenix_crm_other_phone_visits_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_other_phone_visits
+    ADD CONSTRAINT phoenix_crm_other_phone_visits_pkey PRIMARY KEY (visit_id);
 
 --
 -- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_one_per_code; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -97008,6 +97222,12 @@ CREATE INDEX pharmacy_search_discoveries_brick_idx ON public.pharmacy_search_dis
 CREATE INDEX pharmacy_search_discoveries_created_idx ON public.pharmacy_search_discoveries USING btree (created_at DESC);
 
 --
+-- Name: phoenix_crm_account_phones_install_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_account_phones_install_idx ON public.phoenix_crm_account_phones USING btree (install_id);
+
+--
 -- Name: phoenix_crm_admin_deletions_subject_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -97576,6 +97796,12 @@ CREATE UNIQUE INDEX phoenix_crm_offplan_exemptions_one_per_venue ON public.phoen
 --
 
 CREATE INDEX phoenix_crm_offplan_exemptions_seat_idx ON public.phoenix_crm_offplan_exemptions USING btree (seat_id) WHERE (ended_at IS NULL);
+
+--
+-- Name: phoenix_crm_other_phone_visits_phone_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_other_phone_visits_phone_idx ON public.phoenix_crm_other_phone_visits USING btree (hr_id, install_id, at DESC);
 
 --
 -- Name: phoenix_crm_pharmacy_codes_code_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -104635,6 +104861,13 @@ ALTER TABLE ONLY public.phoenix_crm_monthly_plan_events
     ADD CONSTRAINT phoenix_crm_monthly_plan_events_monthly_plan_id_fkey FOREIGN KEY (monthly_plan_id) REFERENCES public.phoenix_crm_monthly_plans(id);
 
 --
+-- Name: phoenix_crm_other_phone_visits phoenix_crm_other_phone_visits_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_other_phone_visits
+    ADD CONSTRAINT phoenix_crm_other_phone_visits_visit_id_fkey FOREIGN KEY (visit_id) REFERENCES public.phoenix_crm_visits(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_crm_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -109981,6 +110214,18 @@ ALTER TABLE public.pharmacy_search_discoveries ENABLE ROW LEVEL SECURITY;
 CREATE POLICY pharmacy_search_discoveries_service_role ON public.pharmacy_search_discoveries TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: phoenix_crm_account_phones; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_account_phones ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_account_phones phoenix_crm_account_phones_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_account_phones_service_role ON public.phoenix_crm_account_phones TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_admin_deletions; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -110465,6 +110710,18 @@ ALTER TABLE public.phoenix_crm_offplan_exemptions ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY phoenix_crm_offplan_exemptions_service_role ON public.phoenix_crm_offplan_exemptions TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: phoenix_crm_other_phone_visits; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_other_phone_visits ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_other_phone_visits phoenix_crm_other_phone_visits_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_other_phone_visits_service_role ON public.phoenix_crm_other_phone_visits TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: phoenix_crm_pharmacy_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -114567,6 +114824,13 @@ REVOKE ALL ON FUNCTION public.note_database_restart() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.note_database_restart() TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_account_phone_use(p_hr_id text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_account_phone_use(p_hr_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_account_phone_use(p_hr_id text) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_add_pharmacy(p jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -115871,6 +116135,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_venue_cap_set(p_seats text[], p_shared_
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_visit_companion_ids(p_visit_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_visit_companion_ids(p_visit_id uuid) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_visit_phone_facts(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_visit_phone_facts(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_visit_phone_facts(p_hr_id text, p_from timestamp with time zone, p_to timestamp with time zone) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_visits_old_system_far_archive(); Type: ACL; Schema: public; Owner: postgres
@@ -122589,6 +122860,12 @@ GRANT ALL ON SEQUENCE public.pharmacy_register_sato_code_seq TO service_role;
 GRANT ALL ON TABLE public.pharmacy_search_discoveries TO service_role;
 
 --
+-- Name: TABLE phoenix_crm_account_phones; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_account_phones TO service_role;
+
+--
 -- Name: TABLE phoenix_crm_admin_deletions; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -122839,6 +123116,12 @@ GRANT ALL ON TABLE public.phoenix_crm_monthly_plans TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_offplan_exemptions TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_other_phone_visits; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_other_phone_visits TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_pharmacy_codes; Type: ACL; Schema: public; Owner: postgres

@@ -202,7 +202,7 @@ async function runSaves(): Promise<void> {
 
   // The visit's own save: the address first, then the look, because the look reads the row just filed.
   const visits = stripComments(readFileSync("src/lib/phoenix-crm/server/visits.ts", "utf8"));
-  assert.match(visits, /await recordCaptureProvenance\(\{[^]*?\}\);\s*if \(!isTest && !viewer\.isSuperAdmin\) await watchLocationPatterns\(viewer\.hrId\);/);
+  assert.match(visits, /await recordCaptureProvenance\(\{[^]*?\}\);\s*if \(!isTest && !viewer\.isSuperAdmin\) \{\s*await watchLocationPatterns\(viewer\.hrId\);/);
   const provenance = stripComments(readFileSync("src/lib/phoenix-crm/server/capture-provenance.ts", "utf8"));
   assert.match(provenance, /return clientAddress\(\{ headers: await headers\(\) \}\)/, "🔴 the edge's own answer, never a header the caller can write");
   assert.match(provenance, /network_address: await requestAddress\(\)/);

@@ -25,18 +25,22 @@
  *     a patched build could of course lie about either. That is why neither refuses anything and why
  *     neither is ever the only evidence: the fix's own coordinates, its accuracy and the server's
  *     receipt are all on the visit already.
- *   · `app_revision`, `user_agent` and `network_address` are read on the SERVER, from the running build and from the
- *     request's own headers, so a patched client cannot report them falsely at all. The address is what lets two visits
- *     far apart be seen to come from one home line (server/location-patterns.ts).
+ *   · `app_revision`, `user_agent`, `phone_model`, `network_address` and `session_id` are read on the SERVER, from the
+ *     running build and from the request's own headers and sign-in, never from the body. The address is what lets two
+ *     visits far apart be seen to come from one home line (server/location-patterns.ts); the sign-in and the model are
+ *     what let a visit from a colleague's phone be told from one after a cleared browser (server/visit-phones.ts).
  *
  * 🔴 NOT A DEVICE SCAN. No package list, no APK inspection, no handset serial — the owner forbids a
  * package or APK scan by name. An install id is a random value a browser keeps in its own storage and
- * clears with its site data.
+ * clears with its site data, and the model is the one word an Android browser answers when the server asks for it
+ * (`Accept-CH` in next.config.ts; his word, 26 Dec 2026: "exact phone model"). An iPhone never answers.
  */
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 
+import { phoenixSessionCookieName, verifySessionToken } from "@/lib/auth/session-token";
 import { getDeployRevision } from "@/lib/observability/deploy-identity";
+import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 import { clientAddress } from "@/lib/security/client-address";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -101,6 +105,32 @@ export async function requestAddress(): Promise<string | null> {
   }
 }
 
+/** "SM-A155F" out of the header's own quotes, or null: an iPhone never sends it, and a computer sends it empty. */
+export function phoneModelOf(header: string | null): string | null {
+  const model = (header ?? "").replace(/^"|"$/g, "").replace(/\\(.)/g, "$1").trim().slice(0, 60);
+  return model || null;
+}
+
+/** The exact model the browser named, or null. Never throws, for the same reason. */
+export async function requestPhoneModel(): Promise<string | null> {
+  try {
+    return phoneModelOf((await headers()).get("sec-ch-ua-model"));
+  } catch {
+    return null;
+  }
+}
+
+/** The sign-in the request came from, as the signed cookie says, or null. Never throws, for the same reason. */
+export async function requestSessionId(): Promise<string | null> {
+  try {
+    const sid = verifySessionToken((await cookies()).get(phoenixSessionCookieName)?.value)?.sid ?? null;
+    // The column is a uuid: any other shape would lose the whole row, not this one fact.
+    return isUuid(sid) ? sid : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Files one visit's capture provenance. Answers nothing, and swallows everything it can produce.
  *
@@ -124,7 +154,9 @@ export async function recordCaptureProvenance(input: CaptureProvenanceInput): Pr
           device_install_id: input.deviceInstallId,
           app_revision: getDeployRevision(),
           user_agent: await requestUserAgent(),
+          phone_model: await requestPhoneModel(),
           network_address: await requestAddress(),
+          session_id: await requestSessionId(),
           reading_marks: input.readingMarks,
           is_test: input.isTest,
         },

@@ -1328,6 +1328,10 @@ const LATER_MIGRATIONS = [
   // The length of a phone's own number (owner, 26 Dec 2026): three NEW read-only functions, three more names in that table's
   // CHECK, and the last replacer of phoenix_crm_find_location_patterns. It writes no row and touches nothing save_visit reads.
   "supabase/migrations/20261226184317_phoenix_crm_long_points.sql",
+  // Whose phone a visit came from (owner, 26 Dec 2026): two NEW tables, phoenix_crm_account_phones and
+  // phoenix_crm_other_phone_visits, three nullable columns and two NEW read-only functions. It writes no row and replaces
+  // nothing save_visit depends on.
+  "supabase/migrations/20261226194815_phoenix_crm_visit_phones.sql",
 ];
 
 /**
