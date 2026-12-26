@@ -1,37 +1,35 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { BadgeSeal } from "@/components/badges/badge-seal";
 import { PrintBadgeButton } from "@/components/badges/print-badge-button";
-import { badgeRosette } from "@/lib/badges/rosette";
+import { ISSUER_NAME } from "@/lib/badges/open-badges";
 import { HOUSE_COLORS } from "@/lib/hiring-pack/house-identity";
 import { encodeQrText, qrSvgPath } from "@/lib/qr/qr-code";
 
 /**
- * The sheet a badge's public page is drawn on (owner, 26 Dec 2026: "premium polish its design", then "premium
- * polish godmode more"). A page people outside Sato Pharma open, so it wears the company's own document colours and
- * marks, never Phoenix's pictures. Everything on it is line and type, as an engraver would print it: the frame with
- * its small type, the Arabic mark as a watermark, the turned band, and a rosette drawn from the badge's signature.
+ * The sheet a badge's public page is drawn on (owner, 26 Dec 2026: "premium polish its design", then "more godmode
+ * premium polish classy"). A page people outside Sato Pharma open, so it wears the company's own document colours and
+ * marks, never Phoenix's pictures. White paper lying on the house's night navy; line and type only, as an engraver
+ * prints; and one metal, flat gold, for the seal, the turned band and the corners. Everything stands on one axis.
  */
 
 const INK = {
   "--badge-body": HOUSE_COLORS.body,
   "--badge-deep": HOUSE_COLORS.deep,
-  "--badge-hair": HOUSE_COLORS.hair,
   "--badge-muted": HOUSE_COLORS.muted,
 } as CSSProperties;
 
-const LABEL = "text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--badge-muted)]";
+const LABEL = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[color:var(--badge-muted)]";
 const LINK =
-  "inline-flex min-h-11 items-center text-[13px] font-semibold text-[color:var(--badge-deep)] underline decoration-[color:var(--badge-hair)] underline-offset-4 hover:decoration-[color:var(--badge-deep)]";
-
-const RING_INKS = [HOUSE_COLORS.deep, HOUSE_COLORS.blue, HOUSE_COLORS.light];
+  "inline-flex min-h-11 items-center text-[13px] font-semibold text-[#f1f4f8] underline decoration-[#4f5d70] underline-offset-[6px] hover:decoration-[#c9a45c]";
 
 function Sheet({ children, foot, wide = false }: { children: ReactNode; foot?: ReactNode; wide?: boolean }) {
   return (
-    <main className="phx-badge-page flex min-h-dvh flex-col items-center justify-center px-3 py-6 sm:px-6 sm:py-10" style={INK}>
-      <article className={`phx-badge-frame w-full bg-white ${wide ? "max-w-[1040px]" : "max-w-[640px]"}`}>
-        <div className="relative isolate flex h-full flex-col items-center justify-center px-4 py-9 text-center sm:px-12 sm:py-11">
+    <main className="phx-badge-page flex min-h-dvh flex-col items-center justify-center px-3 py-6 sm:px-8 sm:py-10" style={INK}>
+      <article className={`phx-badge-frame w-full bg-white ${wide ? "max-w-[1080px]" : "max-w-[640px]"}`}>
+        <div className="phx-badge-paper relative isolate flex h-full flex-col items-center justify-center px-4 py-10 text-center sm:px-14 sm:py-12">
           {/* eslint-disable-next-line @next/next/no-img-element -- a small local vector, nothing to resize */}
-          <img alt="Sato Pharma" className="h-14 w-auto sm:h-16" src="/brand/sato-pharma-logo-on-light.svg" />
+          <img alt="Sato Pharma" className="h-14 w-auto sm:h-[60px]" src="/brand/sato-pharma-logo-on-light.svg" />
           {children}
         </div>
       </article>
@@ -40,39 +38,44 @@ function Sheet({ children, foot, wide = false }: { children: ReactNode; foot?: R
   );
 }
 
-/** The house's turned band, drawn as a line of its own so that paper prints it sharp. */
+/** The house's turned band in gold, drawn as a line of its own so that paper prints it sharp. */
 function TurnedBand() {
-  const wave = (first: number) => `M0 5Q6 ${first} 12 5${"T".concat(Array.from({ length: 17 }, (_, index) => `${24 + index * 12} 5`).join("T"))}`;
+  const wave = (first: number) => `M0 5Q6 ${first} 12 5${"T".concat(Array.from({ length: 13 }, (_, index) => `${24 + index * 12} 5`).join("T"))}`;
   return (
-    <svg aria-hidden className="mt-4 h-2.5 w-[216px]" fill="none" stroke={HOUSE_COLORS.deep} viewBox="0 0 216 10">
+    <svg aria-hidden className="mt-5 h-2.5 w-[168px]" fill="none" stroke="var(--badge-gold)" viewBox="0 0 168 10">
       <path d={wave(-2)} />
       <path d={wave(12)} />
     </svg>
   );
 }
 
-function Rosette({ signature }: { signature: string }) {
+/** One date over its line and its word, the way a certificate carries a signature. */
+function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <svg aria-hidden className="h-[136px] w-[136px]" fill="none" viewBox="-100 -100 200 200">
-      {badgeRosette(signature).map((ring, index) => (
-        <g key={index} stroke={RING_INKS[index]} strokeLinejoin="round" strokeWidth={0.5}>
-          {Array.from({ length: ring.copies }, (_, copy) => (
-            <path d={ring.path} key={copy} transform={copy ? `rotate(${(copy * ring.step).toFixed(3)})` : undefined} />
-          ))}
-        </g>
-      ))}
-      <path d="M-11 1l7.5 7.5L11.5-8" stroke={HOUSE_COLORS.deep} strokeWidth={3} />
-    </svg>
+    <div className="flex w-full max-w-[200px] flex-col-reverse items-center">
+      <dt className={`mt-2.5 ${LABEL}`}>{label}</dt>
+      <dd className="phx-badge-serif w-full border-b border-[color:var(--badge-gold)] pb-2 text-[17px] leading-6 text-[color:var(--badge-body)] sm:text-[19px]">{value}</dd>
+    </div>
   );
 }
 
-/** The white sheet around it is its quiet zone, so it stands flush with the words under it. */
-function ScanCode({ url }: { url: string }) {
-  const code = encodeQrText(url);
+/** On paper only: a screen already has the page open, a printed sheet needs the way back to it. */
+function PaperProof({ pageUrl }: { pageUrl: string }) {
+  const code = encodeQrText(pageUrl);
+  const cut = pageUrl.lastIndexOf("/") + 1;
   return (
-    <svg aria-label="Scan to open this badge's page" className="h-[92px] w-[92px]" role="img" shapeRendering="crispEdges" viewBox={`0 0 ${code.size} ${code.size}`}>
-      <path d={qrSvgPath(code, 0)} fill={HOUSE_COLORS.ink} />
-    </svg>
+    <div className="phx-badge-proof hidden text-left text-[9px] leading-[14px] text-[color:var(--badge-muted)]">
+      <p>
+        Signed as an Open Badges 3.0 credential. Check it at
+        <br />
+        {pageUrl.slice(0, cut).replace("https://", "")}
+        <br />
+        {pageUrl.slice(cut)}
+      </p>
+      <svg aria-hidden className="h-[68px] w-[68px]" shapeRendering="crispEdges" viewBox={`0 0 ${code.size} ${code.size}`}>
+        <path d={qrSvgPath(code, 0)} fill={HOUSE_COLORS.deep} />
+      </svg>
+    </div>
   );
 }
 
@@ -87,26 +90,29 @@ export type BadgeCertificateProps = {
   dayLabel: string;
   downloadHref: string;
   issued: string;
-  /** The badge's own public address, for the scan code. */
+  /** The badge's own public address, for the code on the printed sheet. */
   pageUrl: string;
   recipientName: string;
   recordHref: string;
-  /** The badge's signature: the rosette is drawn from it. */
+  /** The badge's signature: the seal is drawn from it. */
   signature: string;
   /** The training's or the coaching's own name, without its day. */
   title: string;
 };
 
 export function BadgeCertificate(props: BadgeCertificateProps) {
-  const facts = [...(props.day ? [[props.dayLabel, props.day]] : []), ["Issued", props.issued]];
+  // Two lines at the foot, one each side of the seal. A badge that names no day says who issued it instead.
+  const [left, right] = props.day
+    ? [{ label: props.dayLabel, value: props.day }, { label: "Issued", value: props.issued }]
+    : [{ label: "Issued", value: props.issued }, { label: "Issued by", value: ISSUER_NAME }];
   return (
     <Sheet
       foot={
-        <div className="mt-5 flex w-full max-w-[720px] flex-col items-center gap-1 text-center print:hidden">
-          <p className="max-w-[560px] text-balance text-[13px] leading-5 text-[color:var(--badge-muted)]">
-            Signed by Sato Pharma as an Open Badges 3.0 credential. The signature was checked when this page opened, and the rosette is drawn from it.
+        <div className="mt-6 flex w-full max-w-[720px] flex-col items-center gap-1 text-center print:hidden">
+          <p className="max-w-[520px] text-balance text-[13px] leading-5 text-[#a9b6c4]">
+            Signed by Sato Pharma as an Open Badges 3.0 credential. The signature was checked when this page opened, and the gold seal is drawn from it.
           </p>
-          <div className="flex flex-wrap justify-center gap-x-4 sm:gap-x-6">
+          <div className="flex flex-wrap justify-center gap-x-4 sm:gap-x-7">
             <PrintBadgeButton className={LINK} />
             <a className={LINK} href={props.downloadHref}>
               Download the badge
@@ -121,35 +127,27 @@ export function BadgeCertificate(props: BadgeCertificateProps) {
     >
       {/* The company's Arabic mark, whole, behind everything and never read as a second logo. */}
       {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture, nothing to resize */}
-      <img alt="" aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[86%] max-w-[560px] -translate-x-1/2 -translate-y-1/2 opacity-[0.05]" src="/brand/sato-pharma-arabic-on-light.png" />
-      <p className={`mt-7 ${LABEL}`}>Awarded to</p>
+      <img alt="" aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[86%] max-w-[600px] -translate-x-1/2 -translate-y-1/2 opacity-[0.04]" src="/brand/sato-pharma-arabic-on-light.png" />
+      <p className={`mt-8 ${LABEL}`}>Awarded to</p>
       {/* The script face the company's certificates set a name in. It wraps between names, never inside one. */}
-      <p className="mt-2 text-balance text-[32px] leading-[1.2] text-[color:var(--badge-deep)] sm:text-[52px]" style={{ fontFamily: '"Pinyon Script", cursive' }}>
+      <p className="mt-2 text-balance text-[32px] leading-[1.2] text-[color:var(--badge-deep)] sm:text-[58px] sm:leading-[1.15]" style={{ fontFamily: '"Pinyon Script", cursive' }}>
         {props.recipientName}
       </p>
       <TurnedBand />
-      <h1 className="mt-5 text-balance text-[21px] font-semibold leading-7 text-[color:var(--badge-body)] sm:text-[25px] sm:leading-8">{props.achievement}</h1>
-      <p className="mt-1.5 max-w-[560px] text-balance text-[15px] leading-6 text-[color:var(--badge-body)]">{props.title}</p>
+      <h1 className="phx-badge-serif mt-5 text-balance text-[25px] leading-[1.25] text-[color:var(--badge-body)] sm:text-[33px]">{props.achievement}</h1>
+      <p className="mt-2 max-w-[600px] text-balance text-[15px] leading-6 text-[color:var(--badge-body)] sm:text-[16px]">{props.title}</p>
       <p className="mt-1.5 max-w-[560px] text-balance text-[13px] leading-5 text-[color:var(--badge-muted)]">{props.criteria}</p>
-      <div className="mt-7 grid w-full grid-cols-1 items-center gap-6 sm:grid-cols-[1fr_auto_1fr]">
-        <dl className="order-2 flex flex-col sm:order-1 sm:gap-4 sm:text-left">
-          {facts.map(([label, value]) => (
-            <div className="flex items-baseline justify-between gap-4 border-t border-[color:var(--badge-hair)] py-3 last:border-b sm:block sm:border-t-0 sm:py-0 sm:last:border-b-0" key={label}>
-              <dt className={LABEL}>{label}</dt>
-              <dd className="text-[15px] font-semibold tabular-nums text-[color:var(--badge-body)] sm:mt-1">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="order-1 flex flex-col items-center gap-2 sm:order-2">
-          <Rosette signature={props.signature} />
-          <p className={LABEL}>Genuine signature</p>
+      <dl className="mt-8 grid w-full grid-cols-2 items-end justify-items-center gap-x-5 gap-y-7 sm:grid-cols-[1fr_auto_1fr] sm:gap-x-10">
+        <Fact {...left} />
+        <div className="order-first col-span-2 flex flex-col items-center sm:order-none sm:col-span-1">
+          <dt className={`order-2 mt-2.5 ${LABEL}`}>Genuine signature</dt>
+          <dd>
+            <BadgeSeal className="h-[148px] w-[148px]" seed={props.signature} />
+          </dd>
         </div>
-        {/* No code on a phone: the page is already open in the hand that would scan it. */}
-        <div className="order-3 hidden flex-col items-end gap-2 sm:flex">
-          <ScanCode url={props.pageUrl} />
-          <p className={LABEL}>Scan to check</p>
-        </div>
-      </div>
+        <Fact {...right} />
+      </dl>
+      <PaperProof pageUrl={props.pageUrl} />
     </Sheet>
   );
 }
@@ -158,7 +156,7 @@ export function BadgeCertificate(props: BadgeCertificateProps) {
 export function BadgeNotice({ body, title, tone }: { body: string; title: string; tone: "refused" | "unsure" }) {
   return (
     <Sheet>
-      <h1 className={`mt-9 text-balance text-[21px] font-semibold leading-7 sm:text-[24px] sm:leading-8 ${tone === "refused" ? "text-rose-800" : "text-amber-800"}`}>{title}</h1>
+      <h1 className={`phx-badge-serif mt-9 text-balance text-[25px] leading-[1.25] sm:text-[30px] ${tone === "refused" ? "text-rose-800" : "text-amber-800"}`}>{title}</h1>
       <p className="mt-3 max-w-[480px] text-pretty text-[15px] leading-6 text-[color:var(--badge-body)]">{body}</p>
     </Sheet>
   );

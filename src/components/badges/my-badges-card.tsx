@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 
+import { BadgeSeal } from "@/components/badges/badge-seal";
 import { Card } from "@/components/ui/card";
 import type { MyBadge } from "@/lib/badges/my-badges";
 
@@ -22,10 +23,13 @@ export function MyBadgesCard({ badges, className = "" }: { badges: MyBadge[] | n
           <ul className="divide-y divide-slate-100">
             {badges.map((badge) => (
               <li className="flex flex-col gap-3 py-4 md:flex-row md:items-center" key={badge.pageHref}>
-                <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 items-center gap-4">
+                  <BadgeSeal className="h-11 w-11" seed={badge.seal} small />
+                  <div className="min-w-0">
                   {/* The training's own name leads: two badges of one kind read apart at a glance. */}
                   <p className="break-words text-sm font-semibold text-slate-900">{badge.title}</p>
-                  <p className="mt-1 break-words text-xs text-slate-600">{badge.day ? `${badge.name}, ${badge.day}` : badge.name}</p>
+                  <p className="mt-1 break-words text-xs text-slate-600">{badge.day ? `${badge.name}, ${badge.day.replaceAll(" ", "\u00a0")}` : badge.name}</p>
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                   <a

@@ -7,7 +7,7 @@ import { hrIdForStorage } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { splitBadgeTitle } from "./badge-day";
-import { BADGE_ACHIEVEMENTS, badgeUrls, isBadgeAchievementId, ISSUER_NAME, type BadgeAchievementId } from "./open-badges";
+import { BADGE_ACHIEVEMENTS, badgeSignature, badgeUrls, isBadgeAchievementId, ISSUER_NAME, type BadgeAchievementId } from "./open-badges";
 
 export type MyBadge = {
   /** What the badge says it is, e.g. "Pharmacovigilance training completed". */
@@ -18,11 +18,13 @@ export type MyBadge = {
   pageHref: string;
   /** The day of the training or the coaching, "23 Sep 2026"; null when the badge names none. */
   day: string | null;
+  /** The badge's signature, which its small seal is drawn from. Public: the badge's own page serves it to anyone. */
+  seal: string;
   /** The training's or the coaching's own name, without its day. */
   title: string;
 };
 
-type BadgeRow = { achievement: string; id: string; issued_at: string; title: string };
+type BadgeRow = { achievement: string; id: string; issued_at: string; jwt: string; title: string };
 
 /**
  * LinkedIn's "Add to profile" address. It carries only what the badge's public page already shows, never an
@@ -49,7 +51,7 @@ export async function loadMyBadges(hrId: string | null | undefined): Promise<MyB
   if (!id) return [];
   const { data, error } = await getSupabaseAdmin()
     .from("employee_open_badges")
-    .select("id, achievement, title, issued_at")
+    .select("id, achievement, title, issued_at, jwt")
     .eq("hr_id", id)
     .is("revoked_at", null)
     .order("issued_at", { ascending: false })
@@ -65,6 +67,7 @@ export async function loadMyBadges(hrId: string | null | undefined): Promise<MyB
         linkedInHref: linkedInAddHref({ achievement, id: row.id, issuedAt: row.issued_at, title: row.title }),
         name: BADGE_ACHIEVEMENTS[achievement].name,
         pageHref: `/badges/${row.id}`,
+        seal: badgeSignature(row.jwt),
         title,
       },
     ];

@@ -5,7 +5,7 @@ import { BadgeCertificate, BadgeNotice } from "@/components/badges/badge-certifi
 import { systemDeployment } from "@/config/system-settings";
 import { splitBadgeTitle } from "@/lib/badges/badge-day";
 import { loadPublicBadge } from "@/lib/badges/issue";
-import { BADGE_ACHIEVEMENTS, badgeSigningKey, badgeUrls, verifyBadgeJwt } from "@/lib/badges/open-badges";
+import { BADGE_ACHIEVEMENTS, badgeSignature, badgeSigningKey, badgeUrls, verifyBadgeJwt } from "@/lib/badges/open-badges";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +47,7 @@ export default async function BadgeCheckPage({ params }: { params: Promise<{ id:
       pageUrl={badgeUrls(systemDeployment.productionUrl).credential(badge.id)}
       recipientName={badge.recipientName}
       recordHref={`/api/public/badges/${badge.id}`}
-      signature={badge.jwt.slice(badge.jwt.lastIndexOf(".") + 1)}
+      signature={badgeSignature(badge.jwt)}
       title={name}
     />
   );
