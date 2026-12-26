@@ -116,11 +116,13 @@ export function ChristmasCardPanel({ onClose }: { onClose: () => void }) {
               <X className="h-5 w-5" />
             </button>
           </div>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600 md:mt-2">
-            {card?.photo === "none"
-              ? "Phoenix has no photo of you yet, so the phoenix stands in for you. Add yours in My Profile and open the card again."
-              : "Save it and send it, or print it as a photograph, 10 by 15 cm."}
-          </p>
+          {!card && problem ? null : (
+            <p className="mt-1 text-sm leading-relaxed text-slate-600 md:mt-2">
+              {card?.photo === "none"
+                ? "Phoenix has no photo of you yet, so the phoenix stands in for you. Add yours in My Profile and open the card again."
+                : "Save it and send it, or print it as a photograph, 10 by 15 cm."}
+            </p>
+          )}
           {problem ? (
             <p className="mt-3 text-sm font-semibold text-rose-700" role="alert">
               {problem}
