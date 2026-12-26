@@ -170,8 +170,9 @@ export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMar
   if (isThirtyTwoBitPoint(point)) return "gps_emulator";
   if (!marks) return null;
   if (marks.altitude === 3 && marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED) return "fake_traveler";
-  // The version of November leaves the speed out and the one of December writes 0.
-  if (marks.accuracy === 1 && marks.altitude === 65 && marks.heading === 0 && (marks.speed === null || marks.speed === 0)) return "fake_gps";
+  // The version of November leaves the speed out and the one of December writes 0. A rep's phone sent it on 26 Dec 2026 with
+  // no heading either; of 282 visits with these figures on record, no honest one stood at exactly 65 m.
+  if (marks.accuracy === 1 && marks.altitude === 65 && (marks.heading === null || marks.heading === 0) && (marks.speed === null || marks.speed === 0)) return "fake_gps";
   if (isFakeGpsProfessional(marks)) return "fake_gps_professional";
   if (marks.accuracy === 2 && marks.altitude === 55 && marks.heading === 1) return "vpna";
   if (marks.speed !== null && Math.fround(marks.speed) === LOCATION_CHANGER_SPEED && marks.heading === null) return "location_changer";

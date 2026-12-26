@@ -62,6 +62,10 @@ const LEXA = marks({ accuracy: 3.9000000953674316, altitude: 42.60353469848633, 
 const JOYSTICK = marks({ accuracy: 3.208695650100708, altitude: 62.75031638145447, speed: 0, readings: 33, points: 33 });
 const FLY_GPS = marks({ accuracy: 1, altitude: 0, heading: 0, readings: 60, points: 1 });
 const FAKE_GPS_PRO = marks({ accuracy: 5.352762222290039, altitude: 99.24969834279342, heading: 299.9407958984375, speed: 0.03223934397101402, readings: 23, points: 1 });
+/** Read on 26 Dec 2026: VPNa's from its own code, Location Changer's off the test phone, Joystick's from its code. */
+const VPNA = marks({ accuracy: 2, altitude: 55, heading: 1, readings: 20, points: 1 });
+const LOCATION_CHANGER = marks({ accuracy: 1, altitude: 0, speed: 2.777777671813965, readings: 8, points: 1 });
+const FAKE_GPS_JOYSTICK = marks({ accuracy: 7.31, altitude: 41.2, speed: 5, readings: 12, points: 1 });
 const MOCK_LOCATIONS = marks({ accuracy: 6, altitude: 119, heading: 1, speed: 0, readings: 30, points: 10 });
 const OWN_GPS = marks({ accuracy: 5, altitude: 20, speed: 0, readings: 11, points: 1 });
 
@@ -109,8 +113,17 @@ function runRules(): void {
     "Mock Locations, until honest phones are counted": MOCK_LOCATIONS,
     "a phone lying still at 65 m, with a real error": marks({ accuracy: 4.2, altitude: 65, heading: 0, speed: 0 }),
     "a phone at 1 m and another height": marks({ accuracy: 1, altitude: 64.8, heading: 0, speed: 0 }),
-    "a phone at 1 m and 65 m that says no heading": marks({ accuracy: 1, altitude: 65, speed: 0 }),
     "a phone at 1 m and 65 m, walking": marks({ accuracy: 1, altitude: 65, heading: 0, speed: 1.3 }),
+    "a phone at 1 m and 65 m, facing somewhere": marks({ accuracy: 1, altitude: 65, heading: 212, speed: 0 }),
+    "a phone at 2 m and 55 m that says no heading": { ...VPNA, heading: null },
+    "the same height and heading with a real error": { ...VPNA, accuracy: 2.4 },
+    "the same error and heading a metre higher": { ...VPNA, altitude: 56 },
+    "a car near 10 km an hour": { ...LOCATION_CHANGER, speed: 2.78 },
+    "a car at exactly 10 km an hour that says where it is heading": { ...LOCATION_CHANGER, heading: 143.2 },
+    "a car at 5 metres a second, whose point moves": { ...FAKE_GPS_JOYSTICK, points: 12 },
+    "a car at 5 metres a second that has only just been asked": { ...FAKE_GPS_JOYSTICK, readings: 4 },
+    "a car near 5 metres a second": { ...FAKE_GPS_JOYSTICK, speed: 5.02 },
+    "a car at 5 metres a second that says where it is heading": { ...FAKE_GPS_JOYSTICK, heading: 88 },
   })) {
     assert.equal(fakeAppOf(DOOR, near), null, `never refused on these marks alone: ${name}`);
   }
@@ -120,6 +133,15 @@ function runRules(): void {
   for (const seen of [FAKE_GPS_PRO, marks({ accuracy: 5.99, altitude: 101.7, heading: 1, speed: 0.91, readings: 225, points: 1 })]) {
     assert.deepEqual(judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs, ["app_fake_gps_professional"]);
   }
+
+  // 🔴 Three more apps by their own figures, on the first try (owner, 26 Dec 2026: "Install them all and train yourself on all of them").
+  for (const [seen, sign, name] of [[VPNA, "app_vpna", "VPNa"], [LOCATION_CHANGER, "app_location_changer", "Location Changer"], [FAKE_GPS_JOYSTICK, "app_fake_gps_joystick", "Fake GPS and Joystick"]] as const) {
+    const signs = judgeFakeLocation(reading({ accuracyMeters: seen.accuracy, marks: seen }), TODAY).signs;
+    assert.deepEqual(signs, [sign]);
+    assert.equal(fakeAppName(signs), name, "and the refusal names it");
+  }
+  assert.equal(fakeAppOf(DOOR, { ...LOCATION_CHANGER, accuracy: 6, altitude: 30, points: 3 }), "location_changer", "whatever error and height its user set");
+  assert.equal(fakeAppOf(DOOR, marks({ accuracy: 1, altitude: 65, readings: 4, points: 1 })), "fake_gps", "as a rep's phone sent it that morning, with no heading and no speed");
 
   // 🔴 Exactly 1 m on a long coordinate, on the first reading. Each half alone is honest.
   const longPoint = { lat: 28.0940569571789, lon: 30.7535061612725 };
