@@ -5,7 +5,7 @@ import { PotentialRanges } from "@/components/phoenix-crm/potential-ranges";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { canReadPotentialRanges, loadPotentialRanges, POTENTIAL_RANGES_PATHS } from "@/lib/phoenix-crm/server/potential-ranges";
+import { canReadPotentialRanges, loadPotentialRangeNotVisited, loadPotentialRanges, POTENTIAL_RANGES_PATHS } from "@/lib/phoenix-crm/server/potential-ranges";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,11 +23,13 @@ export default async function PotentialSummaryPortalPage() {
   const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
   if (!viewer || !canReadPotentialRanges(viewer)) redirect("/employee-portals");
 
+  // Started beside the table and never waited for: the page draws, and who was not visited arrives after.
+  const notVisited = loadPotentialRangeNotVisited(viewer);
   const page = await loadPotentialRanges(viewer);
 
   return (
     <EmployeePortalPageShell badge="CRM" title="Potential summary">
-      <PotentialRanges basePath={POTENTIAL_RANGES_PATHS.portal} page={page} />
+      <PotentialRanges basePath={POTENTIAL_RANGES_PATHS.portal} notVisited={notVisited} page={page} />
     </EmployeePortalPageShell>
   );
 }

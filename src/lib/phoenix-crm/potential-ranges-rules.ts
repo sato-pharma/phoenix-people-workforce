@@ -12,8 +12,10 @@
  * nobody on it counted apart, and a saved zero is FILLED. "0" is the rep's own answer; a customer with nothing saved is
  * in no range, and is said beside the rep's name.
  *
- * Pure — no read and no server import — because the screens read it.
+ * Pure — no read and no server import — because the screens read it, and the Excel file is written from the same answers.
  */
+
+import { foldedWordsMatch } from "@/lib/phoenix-crm/name-fold";
 
 /** His ranges, "0, then 0 to 3, 3 to 8, 8 to 15, above 15". A potential is a whole number, so each one is in one range alone. */
 export const POTENTIAL_RANGES = [
@@ -75,7 +77,55 @@ export type RangeRow = {
 
 export type RangeProduct = { family: string; lineName: string };
 
-export type PotentialRangesPage = { products: RangeProduct[]; rows: RangeRow[] };
+/**
+ * `notVisited` arrives after the table (`loadPotentialRangeNotVisited`): absent while it is read, null when it could not
+ * be read, and neither one is a zero.
+ */
+export type PotentialRangesPage = { products: RangeProduct[]; rows: RangeRow[]; notVisited?: NotVisited | null };
+
+// ── Above 15, and nobody went ──────────────────────────────────────────────────────────────────
+// The owner, 27 Dec 2026, of my list of suggestions: "build 1 and 2". The second: the customers above 15 prescriptions a
+// month whom nobody visited in the last 30 days.
+
+export const TOP_RANGE: PotentialRange = "above-15";
+export const NOT_VISITED_DAYS = 30;
+export const NOT_VISITED_TEXT = `Not visited in ${NOT_VISITED_DAYS} days`;
+
+/** The first day a visit still counts as a recent one. */
+export function visitedSince(today: string): string {
+  return new Date(Date.parse(`${today}T00:00:00Z`) - NOT_VISITED_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** By the very "Last visit" the list shows: the rep's or a manager's, and never one left out of the KPIs. */
+export function isNotVisited(lastVisit: string | null, today: string): boolean {
+  return lastVisit === null || lastVisit < visitedSince(today);
+}
+
+export type NotVisited = {
+  /** By territory, then product: how many of its customers above 15. */
+  bySeat: Record<string, Record<string, number>>;
+  /** Each customer once, whatever number of products he is above 15 for, on the territories with somebody on them. */
+  customers: number;
+};
+
+/** Pure. `unseen` are the customers nobody visited since `visitedSince`; `worked` the territories with somebody on them. */
+export function countNotVisited(
+  states: Iterable<{ customerId: string; seatId: string; potential: Readonly<Record<string, number>> }>,
+  unseen: ReadonlySet<string>,
+  worked: ReadonlySet<string>,
+): NotVisited {
+  const bySeat: NotVisited["bySeat"] = {};
+  let customers = 0;
+  for (const { customerId, potential, seatId } of states) {
+    if (!unseen.has(customerId)) continue;
+    const families = Object.keys(potential).filter((family) => rangeOf(potential[family]) === TOP_RANGE);
+    if (families.length === 0) continue;
+    if (worked.has(seatId)) customers += 1;
+    const seat = (bySeat[seatId] ??= {});
+    for (const family of families) seat[family] = (seat[family] ?? 0) + 1;
+  }
+  return { bySeat, customers };
+}
 
 /** Each territory's customers by product and range. Pure. */
 export function countRanges(
@@ -105,17 +155,22 @@ export function rangeProducts(rows: ReadonlyArray<RangeRow>, familiesByLine: Rea
     .flatMap(([lineName, families]) => [...families].sort((left, right) => left.localeCompare(right)).map((family) => ({ family, lineName })));
 }
 
-export type RangeRep = { seatId: string; repName: string; areaName: string; customers: number; filled: number; counts: RangeCounts };
+/** Of the customers above 15, how many nobody visited in 30 days; null while that is not known. */
+type WithNotVisited = { counts: RangeCounts; notVisited: number | null };
+export type RangeRep = WithNotVisited & { seatId: string; repName: string; areaName: string; customers: number; filled: number };
 export type VacantAreas = { areas: number; filled: number };
-export type RangeTeam = { teamId: string; teamName: string; teamManager: string | null; counts: RangeCounts; reps: RangeRep[]; vacant: VacantAreas };
-export type RangeTable = {
-  counts: RangeCounts;
+export type RangeTeam = WithNotVisited & { teamId: string; teamName: string; teamManager: string | null; reps: RangeRep[]; vacant: VacantAreas };
+export type RangeTable = WithNotVisited & {
   filled: number;
   reps: number;
   teams: RangeTeam[];
   /** The territories with nobody on them, never in a figure above. */
   vacant: VacantAreas;
 };
+
+function addNotVisited(rows: ReadonlyArray<{ notVisited: number | null }>): number | null {
+  return rows.some((row) => row.notVisited === null) ? null : rows.reduce((sum, row) => sum + (row.notVisited ?? 0), 0);
+}
 
 /** One product's table: the reps of its line under their district managers. */
 export function rangeTable(page: PotentialRangesPage, product: RangeProduct): RangeTable {
@@ -126,30 +181,38 @@ export function rangeTable(page: PotentialRangesPage, product: RangeProduct): Ra
   const teams = new Map<string, RangeTeam>();
   for (const row of rows) {
     if (row.repName === null) continue;
-    const team = teams.get(row.teamId) ?? { teamId: row.teamId, teamName: row.teamName, teamManager: row.teamManager, counts: emptyRanges(), reps: [], vacant: vacantOf(empty.filter((area) => area.teamId === row.teamId)) };
+    const team = teams.get(row.teamId) ?? { teamId: row.teamId, teamName: row.teamName, teamManager: row.teamManager, counts: emptyRanges(), notVisited: null, reps: [], vacant: vacantOf(empty.filter((area) => area.teamId === row.teamId)) };
     const counts = countsOf(row);
-    team.reps.push({ seatId: row.seatId, repName: row.repName, areaName: row.areaName, customers: row.customers, filled: filledOf(counts), counts });
+    team.reps.push({ seatId: row.seatId, repName: row.repName, areaName: row.areaName, customers: row.customers, filled: filledOf(counts), counts, notVisited: page.notVisited ? (page.notVisited.bySeat[row.seatId]?.[product.family] ?? 0) : null });
     team.counts = addRanges([team.counts, counts]);
     teams.set(row.teamId, team);
   }
   const list = [...teams.values()].sort((left, right) => left.teamName.localeCompare(right.teamName));
-  for (const team of list) team.reps.sort((left, right) => left.repName.localeCompare(right.repName));
+  for (const team of list) {
+    team.reps.sort((left, right) => left.repName.localeCompare(right.repName));
+    team.notVisited = addNotVisited(team.reps);
+  }
   const counts = addRanges(list.map((team) => team.counts));
   return {
     counts,
     filled: filledOf(counts),
+    notVisited: addNotVisited(list),
     reps: list.reduce((sum, team) => sum + team.reps.length, 0),
     teams: list,
     vacant: vacantOf(empty),
   };
 }
 
-/** Rows by the most customers in one range, then by name. Pure. */
-export function byRange<Row extends { counts: RangeCounts }>(rows: ReadonlyArray<Row>, range: PotentialRange, nameOf: (row: Row) => string): Row[] {
-  return [...rows].sort((left, right) => right.counts[range] - left.counts[range] || nameOf(left).localeCompare(nameOf(right)));
+/** The heading a table is put in order by: one of the five ranges, or the customers nobody visited. */
+export type RangeOrder = PotentialRange | "not-visited";
+
+/** Rows by the most customers under one heading, then by name. Pure. */
+export function byRange<Row extends { counts: RangeCounts; notVisited?: number | null }>(rows: ReadonlyArray<Row>, order: RangeOrder, nameOf: (row: Row) => string): Row[] {
+  const figure = (row: Row) => (order === "not-visited" ? (row.notVisited ?? 0) : row.counts[order]);
+  return [...rows].sort((left, right) => figure(right) - figure(left) || nameOf(left).localeCompare(nameOf(right)));
 }
 
-export type RangeLine = { lineName: string; reps: number; products: Array<{ product: RangeProduct; counts: RangeCounts; filled: number; regions: number }> };
+export type RangeLine = { lineName: string; reps: number; products: Array<WithNotVisited & { product: RangeProduct; filled: number; regions: number }> };
 
 /** Every region of a product in one list of reps. */
 export const EVERY_TEAM = "all";
@@ -169,7 +232,7 @@ export function rangeStep(page: PotentialRangesPage, asked: { product: string | 
       step: "lines",
       lines: lines.map((lineName) => {
         const tables = page.products.filter((entry) => entry.lineName === lineName).map((entry) => ({ product: entry, table: rangeTable(page, entry) }));
-        return { lineName, reps: tables[0].table.reps, products: tables.map(({ product: entry, table }) => ({ product: entry, counts: table.counts, filled: table.filled, regions: table.teams.length })) };
+        return { lineName, reps: tables[0].table.reps, products: tables.map(({ product: entry, table }) => ({ product: entry, counts: table.counts, filled: table.filled, notVisited: table.notVisited, regions: table.teams.length })) };
       }),
     };
   }
@@ -183,6 +246,7 @@ export function rangeStep(page: PotentialRangesPage, asked: { product: string | 
 // ── The addresses ──────────────────────────────────────────────────────────────────────────────
 // A figure opens a page of its own, so it can be opened beside the table, sent to a colleague or kept.
 
+/** A range with no product is every product: each customer once, with each of his products in that range. */
 export type RangeQuery = { product: string | null; range: PotentialRange | null; team: string | null; rep: string | null };
 export type RangeVisitsQuery = { customer: string | null; since: "joined" | "all" };
 
@@ -196,6 +260,22 @@ function one(params: RawParams, key: string): string | null {
 export function readRangeQuery(params: RawParams): RangeQuery {
   const range = one(params, "range");
   return { product: one(params, "product"), range: POTENTIAL_RANGES.find((entry) => entry.value === range)?.value ?? null, team: one(params, "team"), rep: one(params, "rep") };
+}
+
+/** What is chosen on a list of customers. It lives in the address, so a link, a reload and the Excel file all follow it. */
+export type RangeListChoice = { find: string; notVisited: boolean; order: RangeCustomerOrder; turned: boolean };
+
+export function readRangeListChoice(params: RawParams): RangeListChoice {
+  const order = one(params, "order");
+  return { find: one(params, "find") ?? "", notVisited: one(params, "visited") === "no", order: order !== null && Object.hasOwn(COMPARE, order) ? (order as RangeCustomerOrder) : "potential", turned: one(params, "turned") === "yes" };
+}
+
+/** What is chosen on the summary itself: the step, and the heading its rows are in order by. */
+export type RangeSummaryChoice = { product: string | null; team: string | null; order: RangeOrder | null };
+
+export function readRangeSummaryChoice(params: RawParams): RangeSummaryChoice {
+  const order = one(params, "order");
+  return { product: one(params, "product"), team: one(params, "team"), order: order === "not-visited" ? order : (POTENTIAL_RANGES.find((entry) => entry.value === order)?.value ?? null) };
 }
 
 export function readRangeVisitsQuery(params: RawParams): RangeVisitsQuery {
@@ -213,8 +293,34 @@ export function rangeSummaryHref(base: string, asked: { product?: string | null;
   return asked.product ? address(base, [["product", asked.product], ["team", asked.team]]) : base;
 }
 
-export function rangeCustomersHref(base: string, query: { product: string; range: PotentialRange; team?: string | null; rep?: string | null }): string {
-  return address(`${base}/customers`, [["product", query.product], ["range", query.range], ["team", query.team], ["rep", query.rep]]);
+type RangeListAddress = { product?: string | null; range: PotentialRange; team?: string | null; rep?: string | null };
+
+function listEntries(query: RangeListAddress, choice: Partial<RangeListChoice>): Array<readonly [string, string | null | undefined]> {
+  return [
+    ["product", query.product],
+    ["range", query.range],
+    ["team", query.team],
+    ["rep", query.rep],
+    ["visited", choice.notVisited ? "no" : null],
+    ["find", choice.find?.trim()],
+    ["order", choice.order === "potential" ? null : choice.order],
+    ["turned", choice.turned ? "yes" : null],
+  ];
+}
+
+export function rangeCustomersHref(base: string, query: RangeListAddress, choice: Partial<RangeListChoice> = {}): string {
+  return address(`${base}/customers`, listEntries(query, choice));
+}
+
+/** One file for both pages: with a range it is the list of customers, without one the summary. */
+export const RANGE_FILE_PATH = "/api/phoenix-crm/potential-summary/export";
+
+export function rangeCustomersFileHref(query: RangeListAddress, choice: RangeListChoice): string {
+  return address(RANGE_FILE_PATH, listEntries(query, choice));
+}
+
+export function rangeSummaryFileHref(choice: RangeSummaryChoice): string {
+  return address(RANGE_FILE_PATH, [["product", choice.product], ["team", choice.team], ["order", choice.order]]);
 }
 
 export function rangeVisitsHref(base: string, customer: string, since: RangeVisitsQuery["since"]): string {
@@ -230,7 +336,10 @@ export type RangeCustomer = {
   speciality: string | null;
   grade: string | null;
   brick: string | null;
+  /** The most he is down for among `products`. */
   rx: number;
+  /** His products in the range asked, the most first: one where the page is of one product. */
+  products: Array<{ family: string; rx: number }>;
   visits: number;
   visitsSinceJoined: number;
   /** Visits a manager made himself: beside the rep's figures, never inside them (owner, 23 Oct 2026: "in a different color, and separate"). */
@@ -247,12 +356,14 @@ export type RangeCustomer = {
   notCountedSinceJoined: number;
   repName: string;
   areaName: string;
+  lineName: string;
   /** The day the rep joined the company. */
   joinedOn: string | null;
 };
 
 export type RangeCustomersPage = {
-  product: string;
+  /** Null is every product. */
+  product: string | null;
   range: PotentialRange;
   team: string | null;
   rep: string | null;
@@ -280,6 +391,16 @@ const COMPARE: Record<RangeCustomerOrder, (left: RangeCustomer, right: RangeCust
 /** The natural end first (the most, the latest, A), or the other end when turned round. */
 export function orderCustomers(customers: ReadonlyArray<RangeCustomer>, order: RangeCustomerOrder, turned: boolean): RangeCustomer[] {
   return [...customers].sort((left, right) => (turned ? -COMPARE[order](left, right) : COMPARE[order](left, right)) || right.rx - left.rx || left.name.localeCompare(right.name));
+}
+
+/** The customers a list shows for what is chosen on it, in its order. The screen and the Excel file are both this. Pure. */
+export function listedCustomers(page: Pick<RangeCustomersPage, "customers" | "today">, choice: RangeListChoice): RangeCustomer[] {
+  const kept = page.customers.filter(
+    (customer) =>
+      (!choice.notVisited || isNotVisited(customer.lastVisit, page.today)) &&
+      foldedWordsMatch(choice.find, [customer.name, customer.brick, customer.speciality, customer.repName, customer.areaName, customer.lineName, ...customer.products.map((entry) => entry.family)]),
+  );
+  return orderCustomers(kept, choice.order, choice.turned);
 }
 
 /** Whole days between two calendar days. */
@@ -347,7 +468,7 @@ export const RANGE_VISIT_KINDS: Record<RangeVisit["kind"], string> = {
 };
 
 export type RangeVisitsPage = {
-  customer: Omit<RangeCustomer, "rx">;
+  customer: Omit<RangeCustomer, "rx" | "products">;
   potential: Array<{ family: string; rx: number }>;
   since: RangeVisitsQuery["since"];
   /** Every visit on record, the newest first; the screen keeps the ones since he joined. */
