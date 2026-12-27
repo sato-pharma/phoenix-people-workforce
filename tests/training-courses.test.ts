@@ -393,6 +393,11 @@ async function whoIsToldTests() {
   const video = await sent(() => sendTrainingNotice(videoCompletedNotice(RECORD), newPerson, { hr: ["ZZ-0008"], qppv: true }));
   assert.deepEqual(video.bell, ["A-3", "ZZ-0001", "ZZ-0008"], "the person, the QPPV and Human Resources");
   assert.deepEqual([video.emails[0].recipients, [...(video.emails[0].cc as string[])].sort()], [["zz-0001@example.test"], ["a-3@example.test", "zz-0008@example.test"]]);
+  // 27 Dec 2026: the email named its subject, so the sending path copied their direct manager, who was the CEO.
+  for (const { emails } of [reminder, video]) {
+    assert.ok(!emails[0].employeeHrId, "an email that names its subject copies that person's direct manager, whoever that is");
+    assert.notEqual(emails[0].identityGuard, "subject_required", "and one that must name it would not go out without");
+  }
 
   const over = await sent(() => sendTrainingNotice(monthOverNotice(RECORD, ["District Person"]), newPerson, { hr: ["ZZ-0008"] }));
   assert.deepEqual(over.bell, ["ZZ-0008"], "the written warning is asked of Human Resources, and the person is not told of it here");
