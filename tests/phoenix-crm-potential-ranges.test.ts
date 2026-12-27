@@ -42,6 +42,7 @@ import {
   visitsListed,
   visitsMarked,
   type PotentialRangesPage,
+  type RangeAsked,
   type RangeCustomer,
   type RangeCustomersPage,
   type RangeVisit,
@@ -321,8 +322,8 @@ function theFiltersNarrowEverything() {
     [{ seatId: "A", potential: { Saginko: 20 } }, { seatId: "B", potential: { Saginko: 5 } }, { seatId: "V", potential: { Saginko: 9 } }, { seatId: "P", potential: { Ivyronc: 5 } }],
   );
   const page: PotentialRangesPage = { products: rangeProducts(rows, {}), rows };
-  const none = { product: null, line: null, team: null, rep: null };
-  const seen = (asked: Partial<typeof none>) => {
+  const none: RangeAsked = { product: null, line: null, team: null, rep: null };
+  const seen = (asked: Partial<RangeAsked>) => {
     const { at, page: shown, pick } = rangeView(page, { ...none, ...asked });
     return [at.step, shown.products.map((entry) => entry.family), shown.rows.map((row) => row.seatId), pick];
   };
@@ -336,7 +337,7 @@ function theFiltersNarrowEverything() {
   assert.deepEqual(seen({ line: "nowhere", team: "T9", rep: "V" }), seen({}), "out of reach, or a territory with nobody on it, is no filter at all");
   assert.deepEqual(seen({ line: "Pedia", team: "T1", rep: "A" }), seen({ line: "Pedia" }), "and a region or a rep of another line never widens the line");
   assert.deepEqual(seen({ product: "Saginko", line: "Pedia" }), seen({ line: "Pedia" }), "nor does another line's product");
-  const words = (asked: Partial<typeof none>) => rangeViewText(rangeView(page, { ...none, ...asked }));
+  const words = (asked: Partial<RangeAsked>) => rangeViewText(rangeView(page, { ...none, ...asked }));
   assert.deepEqual([words({}), words({ line: "Pedia" }), words({ rep: "B" }), words({ product: "Saginko", team: "T1" })], ["Every product · Every line", "Every product · Pedia", "Every product · Anti Infective · Rep B (Area B)", "Saginko · Anti Infective · District T1"], "said on the file's first sheet");
 
   const screen = stripComments(readFileSync("src/components/phoenix-crm/potential-ranges.tsx", "utf8"));
