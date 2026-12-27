@@ -16028,6 +16028,83 @@ $$;
 ALTER FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_potential_customer_rows(uuid[], date[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with asked as (
+    select a.customer_id, a.since
+    from unnest(p_customer_ids, p_since) as a (customer_id, since)
+  ),
+  seen as (
+    select
+      a.customer_id, a.since, v.visit_date, v.left_out_of_kpis as left_out,
+      case when v.left_out_of_kpis then exists (
+        select 1
+        from (
+          select v.manager_hr_id
+          union all select v.senior_hr_id
+          union all select v.product_manager_hr_id
+          union all select c.hr_id from public.phoenix_crm_visit_companions c where c.visit_id = v.id
+        ) as went (hr_id)
+        where upper(btrim(went.hr_id)) <> upper(btrim(coalesce(v.rep_hr_id, '')))
+      ) else false end as with_manager
+    from asked a
+    join public.phoenix_crm_countable_visits_with_history v on v.customer_id = a.customer_id
+    where v.is_test = false
+  ),
+  visited as (
+    select
+      s.customer_id,
+      count(*) filter (where not s.left_out) as visits,
+      count(*) filter (where not s.left_out and (s.since is null or s.visit_date >= s.since)) as visits_since,
+      max(s.visit_date) filter (where not s.left_out) as last_visit,
+      count(*) filter (where s.left_out) as left_out,
+      count(*) filter (where s.left_out and (s.since is null or s.visit_date >= s.since)) as left_out_since,
+      count(*) filter (where s.with_manager) as with_manager,
+      count(*) filter (where s.with_manager and (s.since is null or s.visit_date >= s.since)) as with_manager_since
+    from seen s
+    group by s.customer_id
+  ),
+  bricks as (
+    select distinct on (p.customer_id) p.customer_id, p.brick_name
+    from asked a
+    join public.phoenix_crm_places p on p.customer_id = a.customer_id
+    where p.status = 'active'
+      and p.is_test = false
+      and p.brick_name ~ '\S'
+    order by p.customer_id, p.created_at, p.id
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(
+        c.id, c.name, c.customer_type, c.speciality, c.grade, b.brick_name,
+        coalesce(v.visits, 0), coalesce(v.visits_since, 0), v.last_visit, coalesce(v.left_out, 0), coalesce(v.left_out_since, 0),
+        coalesce(v.with_manager, 0), coalesce(v.with_manager_since, 0)
+      )
+      order by c.id
+    ),
+    '[]'::jsonb
+  )
+  from asked a
+  join public.phoenix_crm_customers c on c.id = a.customer_id
+  left join visited v on v.customer_id = c.id
+  left join bricks b on b.customer_id = c.id
+  where c.is_test = false;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) IS 'The customers behind one figure of the Potential summary: [customer_id, name, customer type, speciality, grade, brick, visits, visits since the date given, last visit day, visits left out, left out since the date, left out with a manager on them, those since the date], one tuple per customer asked about. Visits are the countable ones; the ones left out of the KPIs are counted apart. Read by loadPotentialRangeCustomers (src/lib/phoenix-crm/server/potential-ranges.ts). See supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql.';
+
+--
 -- Name: phoenix_crm_potential_sales_rows(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -115742,6 +115819,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_plan_transition(p jsonb) TO service_rol
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_potential_sales_rows(); Type: ACL; Schema: public; Owner: postgres

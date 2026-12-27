@@ -734,7 +734,7 @@ const NOT_THIS_MODULE: ReadonlyArray<readonly [RegExp, string]> = [
   // a blind reader in tests/phoenix-crm-blind-half.test.ts. They are named one at a time on purpose —
   // anything else under the retired path still fails, so a real pilot link cannot ride in behind them.
   [
-    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|potential-sales|list-template|visits-archive|suspicious)\b)\b/,
+    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|potential-summary|potential-sales|list-template|visits-archive|suspicious)\b)\b/,
     "the pilot's pages",
   ],
 ];
@@ -1345,6 +1345,9 @@ const LATER_MIGRATIONS = [
   // on the settings and the phones' list, and two CHECKs that take more words. It writes no row, and with the lock off,
   // which is the default, nothing reads it. (20261226210101 adds one column to that table.)
   "supabase/migrations/20261226203035_phoenix_crm_lock.sql",
+  // The customers behind one figure of the Potential summary (the CEO, 27 Dec 2026): one NEW read-only function,
+  // phoenix_crm_potential_customer_rows. It writes no row and replaces nothing.
+  "supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql",
 ];
 
 /**

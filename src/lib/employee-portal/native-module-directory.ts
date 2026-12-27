@@ -89,6 +89,8 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/my-map": { icon: "map-outline", section: "Phoenix CRM" },
   "/employee-portals/prospection": { icon: "search-outline", section: "Phoenix CRM" },
   "/employee-portals/far-visit-week": { icon: "calendar-outline", section: "Phoenix CRM" },
+  // The Potential summary rides the same band, with its own flag (the CEO, 27 Dec 2026).
+  "/employee-portals/potential-summary": { icon: "grid-outline", section: "Phoenix CRM" },
   // Customer potential rides the same band, with its own flag (owner, 13 Dec 2026).
   "/employee-portals/customer-potential": { icon: "medkit-outline", section: "Phoenix CRM" },
   // Potential vs sales rides the same band, with its own flag (owner, 17 Dec 2026).
