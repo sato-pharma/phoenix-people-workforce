@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;margin-top:18px;table-layout:fixed}
 th{font-size:12.5px;font-weight:600;color:var(--soft);text-align:start;padding:8px 12px;border-bottom:1px solid var(--ink)}
 td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14.5px}td a{color:inherit;text-decoration-color:var(--line2);text-underline-offset:3px}td a:hover{color:var(--press)}
 td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:600}table.wd th:first-child{width:32%}
-.more{color:var(--press);font-weight:600;font-size:13.5px;padding:10px 10px 0}
+.more{color:var(--press);font-weight:600;font-size:13.5px;padding:10px 10px 0}.others{display:block;padding:18px 20px 10px}
 .do{margin-top:18px;border-inline-start:3px solid var(--acc);padding:2px 0;padding-inline-start:16px}.do b{display:block;font-size:14px}.do p{margin:2px 0 0;color:var(--ink2);font-size:15px;max-width:62ch}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .btn{height:42px;padding:0 18px;font-weight:600;border:1px solid var(--line2);display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ink);text-decoration:none}

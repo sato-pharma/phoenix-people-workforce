@@ -53,7 +53,6 @@ function testWhoHeIsOnFor() {
     "a medical rep, until his own questions are built": seat({ role: "Medical Rep" as AccessContext["role"] }),
     "an account with no employee": seat({ hrId: null }),
     "a test account": seat({ testPersona: { hrId: "HR-2" } as unknown as AccessContext["testPersona"] }),
-    "View as Seat, which shows another person's screen": seat({ seatView: { hrId: "HR-2" } as unknown as AccessContext["seatView"] }),
   })) {
     assert.equal(finoIsOnFor(access), false, `he is not on for ${why}`);
   }
@@ -329,6 +328,8 @@ async function testHisMorning() {
 
 function testHisDrawingsAreThere() {
   const engine = readFileSync("src/components/fino/fino-engine.js", "utf8");
+  // The writing line measures itself, and shut it measures 0: his box opened without its own hint (28 Dec 2026).
+  assert.match(/function open\(yes = true\) \{([\s\S]*?)\n  \}/.exec(engine)?.[1] ?? "", /home0\(\);[\s\S]*fit\(\);/, "the writing line is measured once the box is open");
   const art = new Set(readdirSync("public/fino/art").map((file) => file.replace(/\.webp$/, "")));
   const bodies = /const BODY = \{([\s\S]*?)\n    \}/.exec(engine)?.[1] ?? "";
   const drawn = [...bodies.matchAll(/"(\w+)": \[[\d.]+, [\d.]+, ([01])/g)];

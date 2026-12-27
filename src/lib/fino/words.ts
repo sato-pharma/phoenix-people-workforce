@@ -78,6 +78,25 @@ export function moneyText(value: number): FinoText {
   return { ar: `${figure(value)} جنيه`, en: `EGP ${figure(value)}` };
 }
 
+/** A weekday by its number, Sunday 0. */
+export const weekdayText = (weekday: number): FinoText => ({ ar: DAY_AR[weekday] ?? "", en: DAY_EN[weekday] ?? "" });
+
+/** A minute of the day on the clock: "6:00 PM", «6:00 مساءً». Past midnight it starts again. */
+export function clockText(minute: number): FinoText {
+  const day = ((minute % 1440) + 1440) % 1440;
+  const hour = Math.floor(day / 60);
+  const digits = `${hour % 12 || 12}:${String(day % 60).padStart(2, "0")}`;
+  return { ar: `${digits} ${hour < 12 ? "صباحاً" : "مساءً"}`, en: `${digits} ${hour < 12 ? "AM" : "PM"}` };
+}
+
+/** A share as a person reads it: 0.876 is "87.6%". */
+export function percentText(share: number): string {
+  return `${figure(Math.round(share * 1000) / 10)}%`;
+}
+
+/** An amount in a column whose head already says EGP: no piastres. */
+export const wholeText = (value: number) => figure(Math.round(value));
+
 export const isWoman = (gender: string | null | undefined) => String(gender ?? "").trim().toLowerCase() === "female";
 
 /** The job titles on the employee records, in Arabic. A title not here keeps its own words. */
