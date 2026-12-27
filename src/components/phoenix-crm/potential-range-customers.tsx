@@ -111,6 +111,7 @@ export function PotentialRangeCustomers({ basePath, page }: { basePath: string; 
   const oneRep = page.who.kind === "rep";
   const everyProduct = page.product === null;
   const columns = everyProduct ? EVERY_PRODUCT_COLUMNS : COLUMNS;
+  const widths = columns.map((column) => column.width);
   const typed = choice.find;
   const here = { product: page.product, range: page.range, rep: page.rep, team: page.team };
   const found = useMemo(() => listedCustomers(page, choice), [choice, page]);
@@ -253,7 +254,7 @@ export function PotentialRangeCustomers({ basePath, page }: { basePath: string; 
                 </article>
               ))}
             </CrmCardsOnPhone>
-            <CrmTable className="[&_:is(td,th):first-child]:pl-5 [&_:is(td,th):last-child]:pr-5 [&_tbody_tr:last-child_td]:border-b-0" columns={columns.map((column) => column.width)} from="920">
+            <CrmTable className="[&_:is(td,th):first-child]:pl-5 [&_:is(td,th):last-child]:pr-5 [&_tbody_tr:last-child_td]:border-b-0" columns={widths} from="920">
               <thead>
                 <tr>
                   {columns.map((column) => {

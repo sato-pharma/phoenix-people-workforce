@@ -247,7 +247,7 @@ function whoWasNotVisited() {
   assert.equal(visitedSince(today), "2026-11-27");
   assert.deepEqual([null, "2026-11-26", "2026-11-27", today].map((day) => isNotVisited(day, today)), [true, true, false, false], "a visit 30 days ago still counts, one of 31 days does not, and never visited is not visited");
 
-  const states = [
+  const states: Array<{ customerId: string; seatId: string; potential: Record<string, number> }> = [
     { customerId: "1", seatId: "A", potential: { Royafloxacin: 20, Saginko: 16 } },
     { customerId: "2", seatId: "A", potential: { Royafloxacin: 20, Saginko: 15 } },
     { customerId: "3", seatId: "A", potential: { Royafloxacin: 20 } },
