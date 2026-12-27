@@ -41,6 +41,7 @@ On the bell, on Telegram and by email with a zebra table. One email a notice, to
 **Reminders** (`reminders.ts`, run at 10:06, 14:06 and 18:06 Cairo by `/api/cron/training-reminders`): once a week from the
 first day; once a day in the last week of the month; three times a day in its last three days; once a day after it. Copied up
 the line to the National Sales Manager; an office seat's go to the manager and that manager's manager. Never to the CEO.
+The email names nobody as its subject, because one that does also copies that person's direct manager, whoever it is.
 
 **The salary is never held** for an unfinished training: Labour Law 14 of 2025, Article 108. The owner chose the written warning.
 
