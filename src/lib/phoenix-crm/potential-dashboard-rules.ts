@@ -269,6 +269,28 @@ export function placesToList(places: ReadonlyArray<PotentialPlace>, query: Poten
   return query.rep !== null ? chosen : chosen.filter((place) => place.repName !== null);
 }
 
+/** Whether the detailed list on screen holds less than its territories do; the summary view has no list to narrow. */
+export function listIsNarrowed(query: PotentialQuery, period: PotentialPeriod | null): boolean {
+  if (query.view !== "detailed") return false;
+  return period !== null || query.source !== null || query.find !== "" || (query.by === "customer" && query.stage !== null);
+}
+
+/** The choice in words, for the Excel file's cover: what was picked on the screen when it was taken. */
+export function choiceText(places: ReadonlyArray<PotentialPlace>, query: PotentialQuery): string {
+  const team = query.team === null ? undefined : places.find((place) => place.teamId === query.team);
+  const rep = query.rep === null ? undefined : places.find((place) => place.seatId === query.rep);
+  const listed = query.view === "detailed";
+  const parts = [
+    query.line,
+    team ? `${team.teamName} (${team.teamManager ?? "Seat vacant"})` : null,
+    rep ? `${rep.repName ?? "Vacant territory"} (${rep.areaName})` : null,
+    listed && query.by === "customer" ? POTENTIAL_STAGES.find((entry) => entry.value === query.stage)?.label : null,
+    listed ? PHARMACY_SOURCES.find((entry) => entry.value === query.source)?.label : null,
+    listed && query.find ? `Search: ${query.find}` : null,
+  ].filter(Boolean);
+  return parts.join(" · ") || "Everything";
+}
+
 export type PotentialDashboard = {
   audience: PotentialBoardAudience;
   scopeText: string;

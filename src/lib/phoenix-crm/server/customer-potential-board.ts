@@ -25,7 +25,6 @@
  * pharmacies that turn it into sales, and the ones put on the list to fill it carry nothing.
  */
 
-import { forbiddenError } from "@/lib/http/api-errors";
 import { normalizeLineKey } from "@/lib/sales/confidential-products";
 import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import {
@@ -39,12 +38,10 @@ import {
   type PotentialBoardView,
   type PotentialEntry,
 } from "@/lib/phoenix-crm/customer-potential-rules";
-import type { PotentialTerritory } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { chunk, numberOrNull, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
-import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
-import { countTerritories, customerStates, customerStatesFromSummary, peopleToName, placesOf, type CustomerState, type PotentialSummaryTuple } from "@/lib/phoenix-crm/server/potential-territories";
+import { customerStates, customerStatesFromSummary, type CustomerState, type PotentialSummaryTuple } from "@/lib/phoenix-crm/server/potential-territories";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { isMissingRpcError } from "@/lib/supabase/errors";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -159,23 +156,6 @@ export async function loadPotentialStates(seatIds: ReadonlyArray<string>): Promi
   // Anything but a list is a broken answer, never "nothing filled": that is a statement about the reps.
   if (!Array.isArray(data)) throw new Error("Could not read the customers' potential: the answer was not a list.");
   return customerStatesFromSummary(data as PotentialSummaryTuple[]);
-}
-
-/** The workbook's board: every customer with something filled, and the dashboard's own counts per territory. */
-export type PotentialWorkbookView = PotentialBoardView & { territories: PotentialTerritory[] };
-
-/** Read the board for the workbook. Real entries only — a test persona never reaches it. */
-export async function loadPotentialBoard(viewer: PhoenixCrmViewer): Promise<PotentialWorkbookView> {
-  const audience = potentialBoardAudience(viewer);
-  if (!audience) throw forbiddenError(POTENTIAL_BOARD_AUDIENCE);
-  const seats = await boardSeats(viewer, audience);
-  const seatIds = [...new Set(seats.map((seat) => seat.seatId))];
-  const { customers, links, potentials } = await readPotentialRows(seatIds);
-  const names = await loadPeopleNames(peopleToName(viewer.org, seats));
-  return {
-    ...buildPotentialBoard({ audience, seats, customers, potentials, links, repNameOf: (hrId) => (hrId ? nameOf(names, hrId) : null) }),
-    territories: countTerritories(placesOf(viewer.org, seats, (hrId) => nameOf(names, hrId)), customerStates({ customers, potentials, links })),
-  };
 }
 
 /**

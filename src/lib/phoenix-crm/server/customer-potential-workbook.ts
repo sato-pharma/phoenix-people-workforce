@@ -31,7 +31,8 @@ import {
   type PotentialPeriod,
   type PotentialProgress,
 } from "@/lib/phoenix-crm/potential-progress-rules";
-import type { PotentialBoardView, PotentialWorkbookView } from "@/lib/phoenix-crm/server/customer-potential-board";
+import type { PotentialBoardView } from "@/lib/phoenix-crm/customer-potential-rules";
+import type { PotentialWorkbookView } from "@/lib/phoenix-crm/server/potential-dashboard";
 
 function column(label: string, width: number, right = false): TableColumn {
   return right ? { label, right: true, width } : { label, width };
@@ -182,9 +183,10 @@ export async function buildPotentialBoardWorkbook(view: PotentialWorkbookView, p
     confidentialNote: "This workbook names customers, the reps who see them and the prescriptions each rep expects from them. It is for the people who read the Customer potential board, and goes to nobody else.",
     rows: [
       ["Whose customers", view.scopeText],
+      ["Chosen on the screen", view.chosenText],
       ["Lines", view.lines.join(", ") || "None"],
       ["Validated PM customers", String(validated)],
-      ["With a potential or a pharmacy", String(view.customers.length)],
+      [view.listed ? "Customers listed" : "With a potential or a pharmacy", String(view.customers.length)],
       ["Nothing filled yet", String(empty)],
       ["Pharmacies linked", String(view.pharmacies.length)],
       ["From the system, by hand", "Whether the rep chose the pharmacy from the list the system offered, or added it by hand. A pharmacy still waiting for its Sato code is in these two."],

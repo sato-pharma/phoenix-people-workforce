@@ -36,7 +36,7 @@ import {
 } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
 import { buildPotentialBoard, POTENTIAL_BOARD_PATHS, potentialBoardAudience } from "../src/lib/phoenix-crm/server/customer-potential-board.ts";
 import { buildPotentialBoardWorkbook } from "../src/lib/phoenix-crm/server/customer-potential-workbook.ts";
-import { buildDetailed } from "../src/lib/phoenix-crm/server/potential-dashboard.ts";
+import { buildDetailed, buildPotentialWorkbookView } from "../src/lib/phoenix-crm/server/potential-dashboard.ts";
 import { countTerritories, customerStates, customerStatesFromSummary, placesOf, type PotentialSummaryTuple } from "../src/lib/phoenix-crm/server/potential-territories.ts";
 import {
   choiceInReach,
@@ -590,7 +590,7 @@ async function theWorkbookCarriesTheSummary() {
   const { nameIt, reps, rows, territories } = theField();
   const board = buildPotentialBoard({ audience: "company", seats: reps, ...rows, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load((await buildPotentialBoardWorkbook({ ...board, territories }, "Somebody", "2026-12-17T08:00:00Z", { period: ["2026-12-17", "2026-12-18"], today: "2026-12-18" })) as unknown as ArrayBuffer);
+  await workbook.xlsx.load((await buildPotentialBoardWorkbook({ ...board, territories, chosenText: "Everything", listed: false }, "Somebody", "2026-12-17T08:00:00Z", { period: ["2026-12-17", "2026-12-18"], today: "2026-12-18" })) as unknown as ArrayBuffer);
   assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name).slice(1), ["CNS summary", "CNS daily", "CNS customers", "Pedia summary", "Pedia daily", "Pedia customers", "Pharmacies"]);
   const text = (workbook.getWorksheet("CNS summary")!.getSheetValues() as unknown[][]).flat().filter((value) => value !== undefined && value !== null);
   for (const expected of ["The District", "Seat vacant", "Rep One", "Rep Two", "1 of 2", "1 vacant territory with 1 customer not counted here."]) assert.ok(text.includes(expected), `the summary sheet says "${expected}"`);
@@ -614,6 +614,52 @@ async function theWorkbookCarriesTheSummary() {
   assert.ok(customers.includes("Downstairs (from the system) · Corner (added by hand)"), "each pharmacy says how it was added");
 }
 
+/** "the export excel not follow the filter i choose … when export all 3 lines was exported" (owner, 27 Dec 2026). */
+async function theFileFollowsTheScreen() {
+  const { nameIt, places, reps, rows } = theField();
+  const today = "2026-12-18";
+  const take = (params: Record<string, string>) => {
+    const query = choiceInReach(places, readPotentialQuery(params));
+    return buildPotentialWorkbookView({ audience: "company", query, period: periodOf(query, today), seats: reps, places, rows, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
+  };
+  const named = (params: Record<string, string>) => take(params).customers.map((row) => row.customerName).sort();
+  const seatsOf = (params: Record<string, string>) => take(params).territories.map((row) => row.seatId).sort();
+
+  assert.deepEqual(take({}).lines, ["CNS", "Pedia"], "nothing chosen is every line");
+  assert.equal(take({}).chosenText, "Everything");
+  assert.deepEqual(take({ line: "Pedia" }).lines, ["Pedia"], "🔴 one line chosen, one line in the file");
+  assert.deepEqual(seatsOf({ line: "CNS", team: "dm1" }), ["r1"], "🔴 the district chosen is the only one counted");
+  assert.deepEqual(named({ line: "CNS", team: "dm1" }), ["Ahmed", "Mona", "Sara"]);
+  assert.deepEqual(seatsOf({ line: "CNS", team: "dm2" }), ["r2", "r3"], "a vacant territory of the district is still counted apart");
+  assert.deepEqual(named({ rep: "r3" }), ["Nour"]);
+  assert.equal(take({ line: "CNS", team: "dm1" }).chosenText, "CNS · Giza (The District)");
+  assert.deepEqual(seatsOf({ rep: "somebody-else" }), seatsOf({}), "a choice out of reach opens the reader's own view, never more");
+
+  // On the detailed view the file holds the very list on the screen, every page of it.
+  for (const params of [{ stage: "untouched" }, { stage: "ready" }, { source: "hand" }, { find: "downst" }, { period: "days", days: "2026-12-17" }] as Array<Record<string, string>>) {
+    const query = readPotentialQuery({ view: "detailed", ...params });
+    const listed = new Set(placesToList(places, query).map((place) => place.seatId));
+    const inside = <T extends { seat_id: string }>(list: T[]) => list.filter((row) => listed.has(row.seat_id));
+    const part = { customers: inside(rows.customers), potentials: inside(rows.potentials), links: inside(rows.links) };
+    const board = buildPotentialBoard({ audience: "company", seats: reps, ...part, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
+    const screen = buildDetailed({ query, period: periodOf(query, today), places, customers: part.customers, links: part.links, states: customerStates(part), board });
+    assert.deepEqual(named({ view: "detailed", ...params }), screen.customers.map((row) => row.customerName).sort(), `the file and the screen list the same customers for ${JSON.stringify(params)}`);
+  }
+  assert.deepEqual(named({ view: "detailed", stage: "untouched" }), ["Hany", "Laila"], "🔴 the ones with nothing yet are in the file when they are what was chosen");
+  assert.deepEqual(take({ view: "detailed", stage: "untouched" }).pharmacies, [], "the pharmacies follow the customers listed");
+  const byPharmacy = take({ view: "detailed", by: "pharmacy", source: "hand" });
+  assert.deepEqual([byPharmacy.pharmacies.map((row) => row.pharmacyName), byPharmacy.customers.map((row) => row.customerName).sort()], [["Corner"], ["Ahmed", "Mona"]], "listed by pharmacy, the customers follow the pharmacies");
+  assert.deepEqual(named({ stage: "untouched" }), named({}), "the summary view has no list to narrow");
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load((await buildPotentialBoardWorkbook(take({ line: "Pedia" }), "Somebody", "2026-12-18T08:00:00Z", { period: null, today })) as unknown as ArrayBuffer);
+  assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name).slice(1), ["Pedia summary", "Pedia daily", "Pedia customers", "Pharmacies"], "🔴 no sheet of a line that was not chosen");
+  assert.ok((workbook.worksheets[0].getSheetValues() as unknown[][]).flat().includes("Pedia"), "the cover says what was chosen");
+
+  const button = stripComments(read("src/components/phoenix-crm/customer-potential-board-view.tsx"));
+  assert.match(button, /href=\{`\$\{exportHref\}\$\{potentialQueryString\(\{ \.\.\.asked, page: 1 \}\)\}`\}/, "🔴 the Excel button carries the whole choice, not only the days");
+}
+
 function theScreensHoldTheirGates() {
   for (const [file, home] of [
     ["app/(admin)/admin/phoenix-crm/customer-potential/page.tsx", "/admin"],
@@ -630,7 +676,7 @@ function theScreensHoldTheirGates() {
   const exportRoute = stripComments(read("app/api/phoenix-crm/customer-potential/export/route.ts"));
   assert.match(exportRoute, /assertExportRateLimit/);
   assert.match(exportRoute, /writeAuditLog/);
-  assert.match(exportRoute, /loadPotentialBoard\(viewer\)/, "the file is the screen's own loader, so it never holds more");
+  assert.match(exportRoute, /loadPotentialWorkbook\(viewer, query\)/, "🔴 the file is the screen's own reach, narrowed by the screen's own choice");
 
   const loader = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   assert.match(loader, /readsPotentialOnCustomerPage\(viewer, seat\)/, "🔴 the customer page's section is the named people's only");
@@ -934,6 +980,7 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theSummaryIsOneReadOfTheSameFigures();
   theSystemsPharmaciesAndTheOnesAddedByHand();
   await theWorkbookCarriesTheSummary();
+  await theFileFollowsTheScreen();
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();
   oneNamedCustomerNeedsOnePharmacy();
