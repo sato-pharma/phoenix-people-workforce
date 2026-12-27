@@ -60,7 +60,7 @@ function ProductPicker({ data, basePath }: Props) {
         return (
           <Link
             aria-current={here ? "true" : undefined}
-            className={cn("border px-3 py-1.5 text-sm font-bold", here ? "border-slate-900 bg-slate-900 text-white shadow-[inset_0_-3px_0_0_#ea580c]" : "border-slate-300 bg-white text-slate-700 hover:border-slate-500", choice.count === 0 && !here && "text-slate-500")}
+            className={cn("border px-3 py-1.5 text-sm font-bold", here ? "border-b-[3px] border-slate-900 border-b-orange-600 bg-slate-900 pb-1 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-500", choice.count === 0 && !here && "text-slate-500")}
             href={`${basePath}?${filterQuery(filters, { product: choice.product })}`}
             key={choice.product}
           >

@@ -40,8 +40,8 @@ async function json<T>(url: string, who: string, { fetchImpl = fetch, pause = (m
 
 /** Whole words only: what is over the length ends at its last full word. */
 function short(value: string | null | undefined, longest = LONGEST_DETAIL): string {
-  // openFDA prints some marks as "Â¿".
-  const clean = (value ?? "").replace(/Â¿|Â/g, "").replace(/\s+/g, " ").trim();
+  // openFDA prints some marks as a stray A-circumflex, with an upside-down question mark after it.
+  const clean = (value ?? "").replace(/\u00c2\u00bf?/g, "").replace(/\s+/g, " ").trim();
   if (clean.length <= longest) return clean;
   const room = clean.slice(0, longest);
   const sentence = room.lastIndexOf(". ");

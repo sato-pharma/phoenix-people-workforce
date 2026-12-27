@@ -25,7 +25,7 @@ function Topics({ data, basePath }: Props) {
         return (
           <Link
             aria-current={chosen ? "true" : undefined}
-            className={cn("block border-b border-r border-slate-200 p-4 transition first:col-span-2 hover:bg-slate-50 @2xl:first:col-span-1", chosen && "bg-slate-50 shadow-[inset_0_-3px_0_0_#ea580c]")}
+            className={cn("block border-b border-r border-slate-200 p-4 transition first:col-span-2 hover:bg-slate-50 @2xl:first:col-span-1", chosen && "border-b-[3px] border-b-orange-600 bg-slate-50 pb-3.5")}
             href={`${basePath}?${filterQuery(filters, { topic: chosen ? "all" : topic })}`}
             key={topic}
           >
