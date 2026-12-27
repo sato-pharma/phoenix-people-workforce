@@ -203,9 +203,12 @@ export type RangeCustomer = {
   /** The latest visit of the rep or of a manager, and whether it was the manager's. */
   lastVisit: string | null;
   lastVisitByManager: boolean;
-  /** Visits left out of the KPIs for a fake location: beside the figures above, never inside them. Null for a reader who is not shown them. */
-  fakeVisits: number | null;
-  fakeVisitsSinceJoined: number | null;
+  /** Visits left out of the KPIs and shown to this reader as fake: beside the figures above, never inside them. */
+  fakeVisits: number;
+  fakeVisitsSinceJoined: number;
+  /** The ones a manager was on, for a reader who is told only that they are not counted (`LeftOutSight`). */
+  notCounted: number;
+  notCountedSinceJoined: number;
   repName: string;
   areaName: string;
   /** The day the rep joined the company. */
@@ -273,9 +276,31 @@ export type RangeVisit = {
   samples: string[];
   offPlan: string | null;
   enteredByAdmin: boolean;
-  /** Left out of the KPIs for a fake location, and how sure that is (`fake-visit-share.ts`). It is in no count on any page. */
-  leftOut: { percent: number | null } | null;
+  /** Left out of the KPIs, so in no count on any page: as fake, with how sure that is (`fake-visit-share.ts`), or with no reason said. */
+  leftOut: LeftOutMark | null;
 };
+
+export type LeftOutMark = { mark: "fake"; percent: number | null } | { mark: "not_counted" };
+
+/**
+ * What a reader is told about a visit left out of the KPIs for a fake location, by whether a manager was on it (owner,
+ * 27 Dec 2026). "hidden" is neither the visit nor its number.
+ */
+export type LeftOutSight = { alone: "fake" | "hidden"; withManager: "fake" | "not_counted" | "hidden" };
+
+/** The mark one left-out visit carries for a reader, or "hidden". Pure. */
+export function leftOutMark(sight: LeftOutSight, withManager: boolean, percent: number | null): LeftOutMark | "hidden" {
+  const told = withManager ? sight.withManager : sight.alone;
+  return told === "hidden" ? "hidden" : told === "fake" ? { mark: "fake", percent } : { mark: "not_counted" };
+}
+
+/** The two figures beside a count of visits, out of how many were left out and how many of those a manager was on. Pure. */
+export function leftOutCounts(sight: LeftOutSight, leftOut: number, withManager: number): { fake: number; notCounted: number } {
+  return {
+    fake: (sight.alone === "fake" ? leftOut - withManager : 0) + (sight.withManager === "fake" ? withManager : 0),
+    notCounted: sight.withManager === "not_counted" ? withManager : 0,
+  };
+}
 
 export const RANGE_VISIT_KINDS: Record<RangeVisit["kind"], string> = {
   single: "Single visit",
@@ -305,6 +330,10 @@ export function visitsListed(page: Pick<RangeVisitsPage, "visits" | "customer">,
 /** The rep's visits. One left out of the KPIs is in no count, and one a manager made himself is counted apart. */
 export function countedVisits(visits: ReadonlyArray<RangeVisit>): number {
   return visits.filter((visit) => visit.leftOut === null && visit.kind !== "manager").length;
+}
+
+export function visitsMarked(visits: ReadonlyArray<RangeVisit>, mark: LeftOutMark["mark"]): number {
+  return visits.filter((visit) => visit.leftOut?.mark === mark).length;
 }
 
 export function managersVisits(visits: ReadonlyArray<RangeVisit>): number {

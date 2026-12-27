@@ -9,6 +9,8 @@ import {
   countedVisits,
   countRanges,
   filledOf,
+  leftOutCounts,
+  leftOutMark,
   leftOutText,
   managersVisits,
   managerVisitFacts,
@@ -23,10 +25,11 @@ import {
   readRangeVisitsQuery,
   repsByRange,
   visitsListed,
+  visitsMarked,
   type RangeCustomer,
   type RangeVisit,
 } from "../src/lib/phoenix-crm/potential-ranges-rules.ts";
-import { canReadPotentialRanges, potentialRangesAudience, readsFakeVisits } from "../src/lib/phoenix-crm/server/potential-ranges.ts";
+import { canReadPotentialRanges, leftOutSight, potentialRangesAudience } from "../src/lib/phoenix-crm/server/potential-ranges.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -80,7 +83,7 @@ function theAddressesReadBack() {
   assert.equal(readRangeVisitsQuery({ customer: "c1" }).since, "joined", "the count he presses is the one since the rep joined");
 }
 
-const customer = (over: Partial<RangeCustomer>): RangeCustomer => ({ customerId: "c", name: "A", speciality: null, grade: null, brick: null, rx: 5, visits: 0, visitsSinceJoined: 0, managerVisits: 0, managerVisitsSinceJoined: 0, lastVisit: null, lastVisitByManager: false, fakeVisits: null, fakeVisitsSinceJoined: null, repName: "Rep", areaName: "Area", joinedOn: "2026-06-01", ...over });
+const customer = (over: Partial<RangeCustomer>): RangeCustomer => ({ customerId: "c", name: "A", speciality: null, grade: null, brick: null, rx: 5, visits: 0, visitsSinceJoined: 0, managerVisits: 0, managerVisitsSinceJoined: 0, lastVisit: null, lastVisitByManager: false, fakeVisits: 0, fakeVisitsSinceJoined: 0, notCounted: 0, notCountedSinceJoined: 0, repName: "Rep", areaName: "Area", joinedOn: "2026-06-01", ...over });
 const visit = (day: string, leftOut: RangeVisit["leftOut"] = null): RangeVisit => ({ visitId: day, day, at: null, kind: "single", by: "Rep", withPeople: [], products: [], objection: null, comment: null, detail: null, nextStep: null, nextStepOn: null, samples: [], offPlan: null, enteredByAdmin: false, leftOut });
 
 function theCustomersAndTheirVisits() {
@@ -90,7 +93,7 @@ function theCustomersAndTheirVisits() {
   assert.deepEqual(orderCustomers(list, "last", true).map((row) => row.customerId), ["2", "1", "3"], "and first when turned round");
   assert.deepEqual(["2026-12-27", "2026-12-26", "2026-12-01"].map((day) => agoText(day, "2026-12-27")), ["Today", "Yesterday", "26 days ago"]);
 
-  const page = { customer: customer({ joinedOn: "2026-06-01" }), visits: [visit("2026-12-01"), visit("2026-08-01", { percent: 97 }), visit("2026-06-01"), visit("2026-05-31")] };
+  const page = { customer: customer({ joinedOn: "2026-06-01" }), visits: [visit("2026-12-01"), visit("2026-08-01", { mark: "fake", percent: 97 }), visit("2026-06-01"), visit("2026-05-31")] };
   assert.deepEqual(visitsListed(page, "joined").map((row) => row.day), ["2026-12-01", "2026-08-01", "2026-06-01"], "his first day counts, the day before does not");
   assert.equal(countedVisits(visitsListed(page, "joined")), 2, "a fake visit is listed and counted nowhere");
   assert.equal(visitsListed(page, "all").length, 4);
@@ -118,23 +121,34 @@ function howSureAFakeIsIsMeasured() {
   assert.ok(!/\d/.test(leftOutText(null)), "a mark nobody measured carries no invented figure");
 }
 
+const ALL_FAKE = { alone: "fake", withManager: "fake" } as const;
+const SOME_FAKE = { alone: "fake", withManager: "not_counted" } as const;
+const NO_FAKE = { alone: "hidden", withManager: "not_counted" } as const;
+
 function whoOpensItAndWhoSeesTheFakeOnes() {
   const viewer = (role: string, tiers: string[] = []) => ({ role, managerSeats: tiers.map((tier) => ({ tier })) }) as unknown as Parameters<typeof canReadPotentialRanges>[0];
   assert.deepEqual(
-    phoenixRoles.filter((role) => canReadPotentialRanges(viewer(role))).map((role) => [role, potentialRangesAudience(viewer(role)), readsFakeVisits(viewer(role))]).sort(),
-    [["CEO", "company", true], ["Group Product Manager", "line", true], ["Marketing Manager", "company", true], ["Product Manager", "line", true], ["Super Admin", "company", true]],
+    phoenixRoles.filter((role) => canReadPotentialRanges(viewer(role))).map((role) => [role, potentialRangesAudience(viewer(role)), leftOutSight(viewer(role))]).sort(),
+    [["CEO", "company", ALL_FAKE], ["Group Product Manager", "line", SOME_FAKE], ["Marketing Manager", "company", ALL_FAKE], ["Product Manager", "line", SOME_FAKE], ["Super Admin", "company", ALL_FAKE]],
     "by role: the people the CEO named and nobody else, a rep, SFE and Training included",
   );
-  for (const [tier, fake] of [["DM", false], ["ACTING_DM", false], ["RSM", true], ["NSM", true]] as const) {
+  for (const [tier, sight] of [["DM", NO_FAKE], ["ACTING_DM", NO_FAKE], ["RSM", SOME_FAKE], ["NSM", SOME_FAKE]] as const) {
     assert.equal(potentialRangesAudience(viewer("District Manager", [tier])), "team", `${tier} reads the team`);
-    assert.equal(readsFakeVisits(viewer("District Manager", [tier])), fake, `${tier}: everybody but a district manager and a rep is shown the fake visits`);
+    assert.deepEqual(leftOutSight(viewer("District Manager", [tier])), sight, `${tier}: a district manager is shown no visit as fake, and nobody below the CEO one a manager was on`);
   }
-  assert.equal(readsFakeVisits(viewer("Medical Rep")), false);
+  assert.deepEqual(leftOutSight(viewer("Medical Rep")), { alone: "hidden", withManager: "hidden" });
+
+  // A visit a manager was on (owner, 27 Dec 2026): fake for the three above alone, "Not counted" for the others.
+  assert.deepEqual([leftOutMark(ALL_FAKE, true, 97), leftOutMark(SOME_FAKE, true, 97), leftOutMark(NO_FAKE, true, 97)], [{ mark: "fake", percent: 97 }, { mark: "not_counted" }, { mark: "not_counted" }], "and its percentage goes with the word fake alone");
+  assert.deepEqual([leftOutMark(ALL_FAKE, false, 97), leftOutMark(SOME_FAKE, false, 97), leftOutMark(NO_FAKE, false, 97)], [{ mark: "fake", percent: 97 }, { mark: "fake", percent: 97 }, "hidden"]);
+  assert.deepEqual([ALL_FAKE, SOME_FAKE, NO_FAKE].map((sight) => leftOutCounts(sight, 5, 2)), [{ fake: 5, notCounted: 0 }, { fake: 3, notCounted: 2 }, { fake: 0, notCounted: 2 }], "the figures say what the list behind them shows");
+  const both = [visit("2026-12-01"), visit("2026-12-02", { mark: "fake", percent: 97 }), visit("2026-12-03", { mark: "not_counted" })];
+  assert.deepEqual([countedVisits(both), visitsMarked(both, "fake"), visitsMarked(both, "not_counted")], [1, 1, 1], "neither is in the count");
 
   const loader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-ranges.ts", "utf8"));
-  assert.match(loader, /return readsFakeVisits\(viewer\) && !isLocationBlind\(viewer, seat\);/, "nobody is shown them on a territory he holds as its rep");
-  assert.match(loader, /return showsFake \? every : every\.eq\("left_out_of_kpis", false\);/, "and for anybody else they never leave the database");
-  assert.match(loader, /fakeVisits: fake \? Number\(leftOut\) : null/, "nor does their number");
+  assert.match(loader, /return isLocationBlind\(viewer, seat\) \? HIDDEN : leftOutSight\(viewer\);/, "nobody is shown one on a territory he holds as its rep");
+  assert.match(loader, /const visits = stored\.filter\(\(row\) => marks\.get\(String\(row\.id\)\) !== "hidden"\);/, "what a reader is not told of is dropped before its comment or its people are read");
+  assert.match(loader, /"visit_id, reason", "visit_id", saidFake,/, "and no reason is read of a visit he sees unexplained");
   assert.equal(loader.match(/phoenix_crm_visits"/g)?.length, 1, "visits come from the countable view; the raw table gives the write-ups alone");
   const columns = /const VISIT_COLUMNS =\s*([^;]+);/.exec(loader)?.[1] ?? "";
   assert.ok(columns.includes("comment") && !/\blat\b|\blon\b|accuracy|distance|location_flag|photo|voice/.test(columns), "no position, distance, accuracy or photo is read");
@@ -154,6 +168,7 @@ function theDatabaseCountsTheSameVisits() {
   const sql = readFileSync("supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql", "utf8");
   assert.match(sql, /join public\.phoenix_crm_countable_visits_with_history v/);
   assert.match(sql, /count\(\*\) filter \(where not s\.left_out\) as visits,/, "a visit left out is in no count");
+  assert.match(sql, /count\(\*\) filter \(where s\.with_manager\) as with_manager,/, "the ones a manager was on are told from the rest");
   assert.match(sql, /max\(s\.visit_date\) filter \(where not s\.left_out\) as last_visit,/, "nor is it ever the last visit");
   assert.ok(!sql.includes("phoenix_crm_manager_visits"), "a manager's own visits join no figure of the rep's");
   assert.match(sql, /revoke execute on function public\.phoenix_crm_potential_customer_rows\(uuid\[\], date\[\]\) from public, anon, authenticated;/);

@@ -52,7 +52,13 @@ export function ManagerBeside({ className, count }: { className?: string; count:
 }
 
 /** Beside a count of visits: the ones left out for a fake location, in red and never inside the count. */
-export function FakeBeside({ className, count }: { className?: string; count: number | null }) {
-  if (!count) return null;
+export function FakeBeside({ className, count }: { className?: string; count: number }) {
+  if (count === 0) return null;
   return <span className={cn("block text-xs font-bold leading-4 text-rose-700", className)}>{`${countText(count)} fake`}</span>;
+}
+
+/** Beside a count of visits: the ones this reader is told only are not counted. */
+export function NotCountedBeside({ className, count }: { className?: string; count: number }) {
+  if (count === 0) return null;
+  return <span className={cn("block text-xs font-bold leading-4 text-slate-500", className)}>{`${countText(count)} not counted`}</span>;
 }

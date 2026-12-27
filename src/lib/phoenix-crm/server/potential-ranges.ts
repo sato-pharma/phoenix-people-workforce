@@ -8,7 +8,7 @@
  *
  * VISITS ARE COUNTED AS EVERY VISIT FIGURE COUNTS THEM (`phoenix_crm_countable_visits_with_history`). A manager's own
  * visits stand beside a figure and never inside it. One left out of the KPIs for a fake location is in no count;
- * `readsFakeVisits` says who is shown it.
+ * `leftOutSight` says who is shown it, and as what.
  */
 
 import { forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
@@ -22,9 +22,12 @@ import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import {
   countRanges,
   emptyRanges,
+  leftOutCounts,
+  leftOutMark,
   managerVisitFacts,
   rangeOf,
   rangeProducts,
+  type LeftOutSight,
   type PotentialRangesPage,
   type RangeCustomer,
   type RangeCustomersPage,
@@ -80,15 +83,24 @@ export function canReadPotentialRanges(viewer: Reader): boolean {
   return potentialRangesAudience(viewer) !== null;
 }
 
+const HIDDEN: LeftOutSight = { alone: "hidden", withManager: "hidden" };
+
 /**
- * 🔴 WHO IS SHOWN THE VISITS LEFT OUT FOR A FAKE LOCATION: every reader of these pages except a district manager, and never a
- * rep (owner, 27 Dec 2026, asked twice: "كله إلا الديستريكت والمندوب"; for the district managers he had said it on 26 Dec:
- * "don't show any historical for district managers"). A district manager reads the counted visits and no sign that others exist.
+ * 🔴 WHO IS TOLD WHAT ABOUT A VISIT LEFT OUT FOR A FAKE LOCATION (owner, 27 Dec 2026). It is in no count for anybody.
+ *
+ * ONE THE REP MADE ALONE is fake, in red, for every reader except a district manager, who sees no sign of it ("كله إلا
+ * الديستريكت والمندوب"; on 26 Dec, "don't show any historical for district managers").
+ *
+ * ONE A MANAGER WAS ON is fake for the Super Admin, the CEO and the Marketing Manager alone. The district, regional and
+ * national managers and the product people see the visit marked "Not counted"; that it is fake, how sure that is and the
+ * reason never leave the server.
  */
-export function readsFakeVisits(viewer: Reader): boolean {
+export function leftOutSight(viewer: Reader): LeftOutSight {
   const audience = potentialRangesAudience(viewer);
-  if (audience === "team") return viewer.managerSeats.some((seat) => ABOVE_DISTRICT_TIERS.has(seat.tier));
-  return audience !== null;
+  if (audience === null) return HIDDEN;
+  if (audience === "company") return { alone: "fake", withManager: "fake" };
+  const aboveDistrict = audience === "line" || viewer.managerSeats.some((seat) => ABOVE_DISTRICT_TIERS.has(seat.tier));
+  return { alone: aboveDistrict ? "fake" : "hidden", withManager: "not_counted" };
 }
 
 /** The reader's territories, or a refusal. */
@@ -130,7 +142,7 @@ function joinedOnOf(seat: OrgSeat | undefined, days: ReadonlyMap<string, string>
 type CustomerFacts = Omit<RangeCustomer, "rx" | "repName" | "areaName" | "joinedOn">;
 
 /** `phoenix_crm_potential_customer_rows`: each customer with the visits counted from the day given. */
-async function readCustomerFacts(asked: ReadonlyArray<{ customerId: string; since: string | null; showsFake: boolean }>): Promise<Map<string, CustomerFacts>> {
+async function readCustomerFacts(asked: ReadonlyArray<{ customerId: string; since: string | null; sight: LeftOutSight }>): Promise<Map<string, CustomerFacts>> {
   if (asked.length === 0) return new Map();
   const [{ data, error }, managersOwn] = await Promise.all([
     getSupabaseAdmin().rpc("phoenix_crm_potential_customer_rows", { p_customer_ids: asked.map((entry) => entry.customerId), p_since: asked.map((entry) => entry.since) }),
@@ -144,10 +156,13 @@ async function readCustomerFacts(asked: ReadonlyArray<{ customerId: string; sinc
   for (const row of managersOwn) managerDays.set(String(row.customer_id), [...(managerDays.get(String(row.customer_id)) ?? []), String(row.visit_date ?? "").slice(0, 10)]);
   return new Map(
     (data as unknown[][]).map((cells) => {
-      const [id, name, type, speciality, grade, brick, visits, visitsSince, repsLast, leftOut, leftOutSince] = cells;
+      const [id, name, type, speciality, grade, brick, visits, visitsSince, repsLast, leftOut, leftOutSince, withManager, withManagerSince] = cells;
       const customerId = String(id);
-      const fake = askedOf.get(customerId)?.showsFake === true;
-      const manager = managerVisitFacts(managerDays.get(customerId) ?? [], askedOf.get(customerId)?.since ?? null);
+      const sight = askedOf.get(customerId)?.sight ?? HIDDEN;
+      const since = askedOf.get(customerId)?.since ?? null;
+      const all = leftOutCounts(sight, Number(leftOut), Number(withManager));
+      const joined = leftOutCounts(sight, Number(leftOutSince), Number(withManagerSince));
+      const manager = managerVisitFacts(managerDays.get(customerId) ?? [], since);
       const lastVisitByManager = manager.last !== null && manager.last > (textOrNull(repsLast) ?? "");
       return [
         customerId,
@@ -163,17 +178,19 @@ async function readCustomerFacts(asked: ReadonlyArray<{ customerId: string; sinc
           managerVisitsSinceJoined: manager.since,
           lastVisit: lastVisitByManager ? manager.last : textOrNull(repsLast),
           lastVisitByManager,
-          fakeVisits: fake ? Number(leftOut) : null,
-          fakeVisitsSinceJoined: fake ? Number(leftOutSince) : null,
+          fakeVisits: all.fake,
+          fakeVisitsSinceJoined: joined.fake,
+          notCounted: all.notCounted,
+          notCountedSinceJoined: joined.notCounted,
         },
       ];
     }),
   );
 }
 
-/** Whether this reader is shown the fake visits of this territory: never on one he holds himself as its rep. */
-function showsFakeOn(viewer: PhoenixCrmViewer, seat: OrgSeat): boolean {
-  return readsFakeVisits(viewer) && !isLocationBlind(viewer, seat);
+/** The same on one territory: nothing at all on one he holds himself as its rep. */
+function leftOutSightOn(viewer: PhoenixCrmViewer, seat: OrgSeat): LeftOutSight {
+  return isLocationBlind(viewer, seat) ? HIDDEN : leftOutSight(viewer);
 }
 
 /** The customers behind one figure. Null when the address names nothing in the reader's reach. */
@@ -194,7 +211,7 @@ export async function loadPotentialRangeCustomers(viewer: PhoenixCrmViewer, quer
 
   const joining = await loadJoiningDays(chosen.flatMap((place) => seatOccupants(seats.get(place.seatId) as OrgSeat)));
   const joinedOn = (seatId: string) => joinedOnOf(seats.get(seatId), joining);
-  const facts = await readCustomerFacts(wanted.map((state) => ({ customerId: state.customerId, since: joinedOn(state.seatId), showsFake: showsFakeOn(viewer, seats.get(state.seatId) as OrgSeat) })));
+  const facts = await readCustomerFacts(wanted.map((state) => ({ customerId: state.customerId, since: joinedOn(state.seatId), sight: leftOutSightOn(viewer, seats.get(state.seatId) as OrgSeat) })));
   const customers = wanted.flatMap((state): RangeCustomer[] => {
     const fact = facts.get(state.customerId);
     const place = placeOf.get(state.seatId);
@@ -234,15 +251,15 @@ export async function loadPotentialRangeVisits(viewer: PhoenixCrmViewer, query: 
   // One answer for a customer who is not there and one out of the reader's reach: which of the two is not theirs to learn.
   if (!held || !seat || !place || held.status !== "active" || held.list_type !== "PM") throw notFoundError("This customer is not on a list you read. Go back and open it again.");
 
-  const showsFake = showsFakeOn(viewer, seat);
+  const sight = leftOutSightOn(viewer, seat);
   const joinedOn = joinedOnOf(seat, await loadJoiningDays(seatOccupants(seat)));
   const byId = { cursorColumn: "id", cursorOf: (row: Row) => String(row.id) };
-  const [facts, potentials, visits, own, waiting] = await Promise.all([
-    readCustomerFacts([{ customerId, since: joinedOn, showsFake }]),
+  const [facts, potentials, stored, own, waiting] = await Promise.all([
+    readCustomerFacts([{ customerId, since: joinedOn, sight }]),
     supabase.from("phoenix_crm_customer_potentials").select("product_family, rx_per_month").eq("customer_id", customerId).eq("is_test", false).order("product_family"),
     fetchAllRowsKeyset<Row>(() => {
       const every = supabase.from("phoenix_crm_countable_visits_with_history").select(VISIT_COLUMNS).eq("customer_id", customerId).eq("is_test", false);
-      return showsFake ? every : every.eq("left_out_of_kpis", false);
+      return sight.withManager === "hidden" ? every.eq("left_out_of_kpis", false) : every;
     }, byId),
     loadManagerVisitsToCustomers([customerId]),
     supabase.from("phoenix_crm_unplanned_visits").select("visit_id", { count: "exact", head: true }).eq("customer_id", customerId).eq("is_test", false).in("status", ["manager_pending", "sfe_pending"]),
@@ -252,20 +269,27 @@ export async function loadPotentialRangeVisits(viewer: PhoenixCrmViewer, query: 
   const fact = facts.get(customerId);
   if (!fact) throw notFoundError("This customer is not on a list you read. Go back and open it again.");
 
+  const companions = await loadVisitCompanionIds(stored.map((row) => String(row.id)));
+  // A visit from before 27 Oct 2026 keeps its people in the three fixed places alone.
+  const withOf = (row: Row): string[] =>
+    [...new Set([...(companions.get(String(row.id)) ?? []), row.manager_hr_id, row.senior_hr_id, row.product_manager_hr_id].flatMap((hrId) => personKey(textOrNull(hrId)) ?? []))].filter((hrId) => hrId !== personKey(textOrNull(row.rep_hr_id)));
+  const markOf = (row: Row, percent: number | null) => (row.left_out_of_kpis === true ? leftOutMark(sight, withOf(row).length > 0, percent) : null);
+  // What this reader is not told of stops here: nothing more of it is read, and no reason is read of one he sees unexplained.
+  const marks = new Map(stored.map((row) => [String(row.id), markOf(row, null)]));
+  const visits = stored.filter((row) => marks.get(String(row.id)) !== "hidden");
   const ids = visits.map((row) => String(row.id));
-  const leftOut = visits.filter((row) => row.left_out_of_kpis === true).map((row) => String(row.id));
-  const [details, reasons, companions, ownCompanions] = await Promise.all([
+  const saidFake = ids.filter((id) => {
+    const mark = marks.get(id);
+    return typeof mark === "object" && mark?.mark === "fake";
+  });
+  const [details, reasons, ownCompanions] = await Promise.all([
     // The write-up is on the visit alone; the view above does not carry it.
     selectByIds<Row>("phoenix_crm_visits", "id, detail_comment, detail_edited_at", "id", ids, (reads) => reads.not("detail_comment", "is", null)),
-    selectByIds<Row>("phoenix_crm_visits_left_out", "visit_id, reason", "visit_id", leftOut, undefined, "visit_id"),
-    loadVisitCompanionIds(ids),
+    selectByIds<Row>("phoenix_crm_visits_left_out", "visit_id, reason", "visit_id", saidFake, undefined, "visit_id"),
     loadManagerVisitCompanionIds(own.map((row) => String(row.id))),
   ]);
   const detailOf = new Map(details.map((row) => [String(row.id), row]));
   const reasonOf = new Map(reasons.map((row) => [String(row.visit_id), textOrNull(row.reason)]));
-  // A visit from before 27 Oct 2026 keeps its people in the three fixed places alone.
-  const withOf = (row: Row): string[] =>
-    [...new Set([...(companions.get(String(row.id)) ?? []), row.manager_hr_id, row.senior_hr_id, row.product_manager_hr_id].flatMap((hrId) => personKey(textOrNull(hrId)) ?? []))].filter((hrId) => hrId !== personKey(textOrNull(row.rep_hr_id)));
   const names = await loadPeopleNames([...visits.flatMap((row) => [textOrNull(row.rep_hr_id), ...withOf(row)]), ...own.flatMap((row) => [textOrNull(row.manager_hr_id), ...(ownCompanions.get(String(row.id)) ?? [])])]);
 
   const rowOf = new Map([...visits, ...own].map((row) => [String(row.id), row]));
@@ -296,6 +320,7 @@ export async function loadPotentialRangeVisits(viewer: PhoenixCrmViewer, query: 
     const row = rowOf.get(entry.visitId) as Row;
     const alone = ownIds.has(entry.visitId);
     const copied = Boolean(textOrNull(row.imported_from_ireports360_at));
+    const mark = alone ? null : markOf(row, fakeVisitPercent(reasonOf.get(entry.visitId)));
     return {
       visitId: entry.visitId,
       day: entry.visitDate,
@@ -313,7 +338,7 @@ export async function loadPotentialRangeVisits(viewer: PhoenixCrmViewer, query: 
       offPlan: entry.offPlanLabel,
       // A visit copied from the old CRM was entered by nobody here.
       enteredByAdmin: !copied && entry.enteredByAdmin,
-      leftOut: row.left_out_of_kpis === true ? { percent: fakeVisitPercent(reasonOf.get(entry.visitId)) } : null,
+      leftOut: mark === "hidden" ? null : mark,
     };
   });
   return {

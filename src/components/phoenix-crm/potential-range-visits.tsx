@@ -8,8 +8,8 @@
  * A VISIT A MANAGER MADE HIMSELF is in blue, under his own name, and is counted apart from the rep's.
  *
  * 🔴 A VISIT LEFT OUT OF THE KPIs FOR A FAKE LOCATION STANDS IN ITS PLACE, IN RED, WITH HOW SURE THAT IS, AND IN NO COUNT
- * (owner, 27 Dec 2026). The server sends one only to the readers he named; a district manager's copy holds none and says
- * nothing. No position, distance or accuracy is on this page for anybody.
+ * (owner, 27 Dec 2026). Who is told what is `leftOutSight`: one a manager was on says only "Not counted" to most readers,
+ * and what a reader is not told is not in his copy at all. No position, distance or accuracy is on this page for anybody.
  */
 
 import { useState } from "react";
@@ -19,7 +19,7 @@ import { cairoClock, countText, dayLabel, dayLabelWithYear, monthLabel, plural }
 import { PotentialPanel } from "@/components/phoenix-crm/potential-parts";
 import { CrmChoice, CrmEmpty, CrmPanel, CrmPill, CrmShowMore } from "@/components/phoenix-crm/ui";
 import { MISSED_RECORD_MARK } from "@/lib/phoenix-crm/missed-records";
-import { agoText, countedVisits, leftOutText, managersVisits, RANGE_VISIT_KINDS, visitsListed, VISITS_ON_RECORD_FROM, type RangeVisit, type RangeVisitsPage } from "@/lib/phoenix-crm/potential-ranges-rules";
+import { agoText, countedVisits, leftOutText, managersVisits, RANGE_VISIT_KINDS, visitsListed, visitsMarked, VISITS_ON_RECORD_FROM, type RangeVisit, type RangeVisitsPage } from "@/lib/phoenix-crm/potential-ranges-rules";
 import { cn } from "@/lib/utils";
 
 const PAGE = 30;
@@ -34,7 +34,7 @@ function Fact({ children, label }: { children: string; label: string }) {
 }
 
 function VisitItem({ visit }: { visit: RangeVisit }) {
-  const fake = visit.leftOut;
+  const fake = visit.leftOut?.mark === "fake" ? visit.leftOut : null;
   return (
     <li className={cn("grid min-w-0 gap-3 border-l-4 px-4 py-4 sm:px-5 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-6", fake ? "border-l-rose-600 bg-rose-50" : visit.kind === "manager" ? "border-l-sky-600" : visit.kind === "single" ? "border-l-slate-200" : "border-l-orange-500")}>
       <div className="min-w-0">
@@ -42,6 +42,7 @@ function VisitItem({ visit }: { visit: RangeVisit }) {
         <p className="text-xs font-semibold leading-5 text-slate-500">{visit.at ? `Saved at ${cairoClock(visit.at)}` : "No time recorded"}</p>
         <div className="mt-1.5 flex flex-wrap gap-1">
           <CrmPill tone={visit.kind === "single" ? "neutral" : visit.kind === "manager" ? "info" : "orange"}>{RANGE_VISIT_KINDS[visit.kind]}</CrmPill>
+          {visit.leftOut?.mark === "not_counted" ? <CrmPill>Not counted</CrmPill> : null}
           {visit.offPlan ? <CrmPill>{visit.offPlan}</CrmPill> : null}
         </div>
       </div>
@@ -69,7 +70,8 @@ export function PotentialRangeVisits({ page }: { page: RangeVisitsPage }) {
   const shown = visits.slice(0, limit);
   const counted = countedVisits(visits);
   const managers = managersVisits(visits);
-  const fake = visits.length - counted - managers;
+  const fake = visitsMarked(visits, "fake");
+  const notCounted = visitsMarked(visits, "not_counted");
   const months = [...new Set(shown.map((visit) => visit.day.slice(0, 7)))];
   const olderThanRecord = customer.joinedOn !== null && customer.joinedOn < VISITS_ON_RECORD_FROM;
 
@@ -133,6 +135,9 @@ export function PotentialRangeVisits({ page }: { page: RangeVisitsPage }) {
         ) : null}
         {fake > 0 ? (
           <p className="break-words border-b border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-700 sm:px-5">{`${plural(fake, "more visit is", "more visits are")} shown in red and counted nowhere, because the location is likely fake.`}</p>
+        ) : null}
+        {notCounted > 0 ? (
+          <p className="break-words border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 sm:px-5">{`${plural(notCounted, "more visit is", "more visits are")} shown and not counted.`}</p>
         ) : null}
         {page.waiting > 0 ? (
           <p className="break-words border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 sm:px-5">{`${plural(page.waiting, "more visit is", "more visits are")} waiting for approval and not counted yet.`}</p>

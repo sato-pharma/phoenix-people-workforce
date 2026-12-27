@@ -15,7 +15,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { countText, dayLabelWithYear, plural } from "@/components/phoenix-crm/format";
 import { matchesWords } from "@/components/phoenix-crm/labels";
 import { PotentialPanel } from "@/components/phoenix-crm/potential-parts";
-import { FakeBeside, ManagerBeside, NewTabLink, RangeMark } from "@/components/phoenix-crm/potential-ranges-parts";
+import { FakeBeside, ManagerBeside, NewTabLink, NotCountedBeside, RangeMark } from "@/components/phoenix-crm/potential-ranges-parts";
 import { CrmCardsOnPhone, CrmEmpty, CrmPanel, CrmPill, CrmSearchField, CrmShowMore, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
 import {
   agoText,
@@ -35,15 +35,16 @@ const PAGE = 50;
 /** Fewer than this is read at a glance, so no search box stands over it. */
 const SEARCH_FROM = 12;
 
+/** Measured at 920px, where the table begins: "Gastroenterologist" takes 119px and a date 113px, and neither may break. */
 const COLUMNS: ReadonlyArray<{ order: RangeCustomerOrder; label: string; width: string; right?: boolean }> = [
-  { order: "name", label: "Customer", width: "19%" },
-  { order: "brick", label: "Brick", width: "13.5%" },
-  { order: "speciality", label: "Speciality", width: "14%" },
-  { order: "grade", label: "Grade", width: "8%" },
-  { order: "potential", label: "Rx a month", width: "10.5%", right: true },
-  { order: "last", label: "Last visit", width: "16%" },
-  { order: "visits", label: "All visits", width: "9%", right: true },
-  { order: "since", label: "Since the rep joined", width: "10%", right: true },
+  { order: "name", label: "Customer", width: "18%" },
+  { order: "brick", label: "Brick", width: "11.5%" },
+  { order: "speciality", label: "Speciality", width: "16%" },
+  { order: "grade", label: "Grade", width: "7.5%" },
+  { order: "potential", label: "Rx a month", width: "10%", right: true },
+  { order: "last", label: "Last visit", width: "15.5%" },
+  { order: "visits", label: "All visits", width: "10.5%", right: true },
+  { order: "since", label: "Since the rep joined", width: "11%", right: true },
 ];
 const WIDTHS = COLUMNS.map((column) => column.width);
 
@@ -52,11 +53,12 @@ const VISITS_LINK = "inline-flex min-h-9 items-center border-b-2 border-orange-3
 function Visits({ basePath, customer, since }: { basePath: string; customer: RangeCustomer; since: "joined" | "all" }) {
   const count = since === "all" ? customer.visits : customer.visitsSinceJoined;
   const fake = since === "all" ? customer.fakeVisits : customer.fakeVisitsSinceJoined;
+  const notCounted = since === "all" ? customer.notCounted : customer.notCountedSinceJoined;
   const managers = since === "all" ? customer.managerVisits : customer.managerVisitsSinceJoined;
   const what = since === "all" ? "on record" : `since ${customer.repName} joined`;
   return (
     <>
-      {count + managers + (fake ?? 0) === 0 ? (
+      {count + managers + fake + notCounted === 0 ? (
         <span className="font-semibold text-slate-400 tabular-nums">0</span>
       ) : (
         <NewTabLink className={VISITS_LINK} href={rangeVisitsHref(basePath, customer.customerId, since)} label={`${customer.name}: ${plural(count, "visit", "visits")} ${what}`}>
@@ -65,6 +67,7 @@ function Visits({ basePath, customer, since }: { basePath: string; customer: Ran
       )}
       <ManagerBeside count={managers} />
       <FakeBeside count={fake} />
+      <NotCountedBeside count={notCounted} />
     </>
   );
 }
@@ -95,7 +98,7 @@ export function PotentialRangeCustomers({ basePath, page }: { basePath: string; 
   }, [page.customers, sorted, typed]);
   const shown = found.slice(0, limit);
   const press = (order: RangeCustomerOrder) => setSorted((held) => (held.order === order ? { order, turned: !held.turned } : { order, turned: false }));
-  const anyFake = page.customers.some((customer) => (customer.fakeVisits ?? 0) > 0);
+  const anyFake = page.customers.some((customer) => customer.fakeVisits > 0);
   const olderThanRecord = page.who.joinedOn !== null && page.who.joinedOn < VISITS_ON_RECORD_FROM;
 
   return (

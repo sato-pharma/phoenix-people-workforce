@@ -391,5 +391,6 @@ low because only seven visits carry it, not because one of them was honest. The 
 teaches the next person what to avoid. A reason with none of these marks is shown with no figure.
 
 Shown to the CEO, the Marketing Manager, the product people, the regional and national sales managers and the Super Admin; never to a
-district manager or a rep (`readsFakeVisits`). When a new kind of reason is added, count it the same way and add its row here and in
+district manager or a rep. One a manager was on is shown as fake to the Super Admin, the CEO and the Marketing Manager alone; the others
+see that visit marked only "Not counted" (`leftOutSight`). When a new kind of reason is added, count it the same way and add its row here and in
 `src/lib/phoenix-crm/fake-visit-share.ts`.

@@ -38,6 +38,8 @@ import { cn } from "@/lib/utils";
 
 type Whose = { name: string; team?: string; rep?: string };
 
+/** The rep, one column a range, the total: a range added to the list brings its own column. */
+const WIDTHS = ["28%", ...POTENTIAL_RANGES.map(() => "12.4%"), "10%"];
 const CELL = "border-b border-slate-100 p-0 align-middle";
 const HEAD = "border-b border-slate-200 bg-slate-50 px-3 py-2.5 align-middle font-black text-slate-800";
 const PRESSED = "transition-colors hover:bg-orange-50 focus-visible:bg-orange-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500";
@@ -169,7 +171,7 @@ export function PotentialRanges({ basePath, page }: { basePath: string; page: Po
                 </div>
               ))}
             </CrmCardsOnPhone>
-            <CrmTable className="[&_:is(td,th):first-child]:pl-5 [&_tbody_tr:last-child_td]:border-b-0" columns={["28%", "12.4%", "12.4%", "12.4%", "12.4%", "12.4%", "10%"]} from="920">
+            <CrmTable className="[&_:is(td,th):first-child]:pl-5 [&_tbody_tr:last-child_td]:border-b-0" columns={WIDTHS} from="920">
               <thead>
                 <tr>
                   <th className={HEAD} scope="col">
