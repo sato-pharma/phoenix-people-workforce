@@ -203,6 +203,10 @@ export async function sendTrainingNotice(notice: TrainingNotice, person: Pick<Co
         {
           ...base,
           ...words,
+          // 🔴 NO `subjectHrId` on the email: one that names whom it is about also copies that person's direct manager
+          // (enrichRecipientsWithManagerCc). The readers are the ones named here, and for somebody who reports to the CEO that
+          // copy was the CEO's.
+          subjectHrId: null,
           actionUrl: href,
           channels: ["email"],
           email: {
@@ -214,7 +218,7 @@ export async function sendTrainingNotice(notice: TrainingNotice, person: Pick<Co
             templateKey: TRAINING_EMAIL_TEMPLATE,
             title: words.title,
           },
-          metadata: { authorizedRecipient: true, idempotencyKey: `${notice.key}:email` },
+          metadata: { aboutHrId: self, authorizedRecipient: true, idempotencyKey: `${notice.key}:email` },
         },
         readers,
       ),
