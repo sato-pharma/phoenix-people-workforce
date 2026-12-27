@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+
+import type { AccessContext, PhoenixRole } from "@/lib/auth/permissions.ts";
+import { createAccessContext } from "@/lib/auth/permissions.ts";
+import { isPortalShellRole } from "@/lib/auth/portal-shell-roles.ts";
+import { FINO_SEATS, finoIsOnFor, finoKeeps } from "@/lib/fino/access.ts";
+import { probationAnswer, type FinoWho } from "@/lib/fino/answers.ts";
+import * as field from "@/lib/fino/field-answers.ts";
+import * as office from "@/lib/fino/office-answers.ts";
+import { FINO_QUESTIONS, type FinoLine } from "@/lib/fino/questions.ts";
+import * as sales from "@/lib/fino/sales-answers.ts";
+import { answerFinoQuestion, startFinoFor } from "@/lib/fino/service.ts";
+import type { FinoAnswer } from "@/lib/fino/types.ts";
+import { clockText } from "@/lib/fino/words.ts";
+
+import { withPostgrestStandIn, writesTo } from "./support/postgrest-stand-in.ts";
+
+/**
+ * FINO'S QUESTIONS FOR EVERY JOB (owner, 28 Dec 2026: "Build the 16 jobs"; .claude/rules/fino.md).
+ *
+ * What this pins: every question has a page on the side of Phoenix its seat works on, and both languages; a seat is
+ * offered its own questions and no other seat's; a page that names its readers one by one stays theirs; and no answer
+ * writes pay, adds AM to PM, or says "nothing" about what it could not read.
+ *
+ * Everyone here is invented.
+ */
+
+const TODAY = "2026-12-28";
+const text = (value: string) => ({ ar: value, en: value });
+const who = (name: string): FinoWho => ({ href: null, job: text("Medical Representative"), name: text(name) });
+const said = (answer: FinoAnswer) => JSON.stringify([answer.en, answer.ar, answer.after, answer.source]);
+const QUESTIONS: readonly FinoLine[] = FINO_QUESTIONS;
+
+function testEveryQuestionHasItsPage() {
+  const ids = QUESTIONS.map((question) => question.id);
+  assert.equal(new Set(ids).size, ids.length, "two questions share an id");
+  for (const question of QUESTIONS) {
+    assert.ok(question.t.trim() && question.ar.trim() && question.k.trim() && question.p.trim(), `${question.id} is missing a word`);
+    assert.ok(question.admin !== null || question.portal !== null, `${question.id} has no page`);
+    for (const role of question.seats ?? []) {
+      const page = isPortalShellRole(role) ? question.portal : question.admin;
+      assert.ok(page !== null, `${question.id} is ${role}'s own question, and ${role} has no such page`);
+    }
+  }
+}
+
+const person = (hr_id: string) => ({ au_status: "Active", employment_status: "Active", full_name: "Karim Adel", gender: "Male", hr_id, job_title: "Manager", name_ar: "كريم عادل", status: "Active" });
+
+async function offered(role: PhoenixRole, hrId: string, over: Partial<AccessContext> = {}): Promise<{ job: string[]; more: string[] }> {
+  let start: Awaited<ReturnType<typeof startFinoFor>> | undefined;
+  await withPostgrestStandIn({ tables: { employees: [person(hrId)], fino_people: [] } }, async () => {
+    start = await startFinoFor({ ...createAccessContext({ hrId, loginId: "someone", role, source: "session" }), ...over });
+  });
+  const of = (section: string) => start!.questions.filter((question) => question.section === section).map((question) => question.id);
+  return { job: of("job"), more: of("more") };
+}
+
+/** The questions about a territory need one, so with an empty database they are not here. */
+const OFFERED: Array<[PhoenixRole, string, string]> = [
+  ["CEO", "ZZ-1", "inb close vacc unpaid mgrleave left1 zline"],
+  ["Finance Manager", "ZZ-1", "inb fstop dow dosum leaving"],
+  ["Finance Manager", "B-185", "inb fstop dow dosum owe leaving"],
+  ["HR Resourcing", "ZZ-1", "iv scr offers papers mcv vacc"],
+  ["Training Manager", "ZZ-1", "nocoach needs survey tprob"],
+  ["Product Manager", "ZZ-1", "pclose said mreq roi trial recall"],
+  ["Medical Rep", "ZZ-1", "kpi tar inc stock rank rec"],
+  ["Employee", "ZZ-1", ""],
+  ["Manager", "ZZ-1", ""],
+  ["Manager", "A-3", "signed sheet"],
+  ["Manager", "AB", "order lots"],
+];
+
+async function testEachSeatHasItsOwnQuestions() {
+  const seen: string[] = [];
+  for (const [role, hrId] of OFFERED) {
+    const { job, more } = await offered(role, hrId);
+    seen.push(`${role} ${hrId}: ${job.join(" ")}`);
+    assert.deepEqual(more, [], `${role} is offered the questions of another job`);
+  }
+  assert.deepEqual(seen, OFFERED.map(([role, hrId, expected]) => `${role} ${hrId}: ${expected}`));
+}
+
+const status = (code: number) => (error: unknown) => (error as { status?: number }).status === code;
+
+/** Pages that name their readers, and the silent report the managers in it must never learn of. */
+async function testNobodyReachesAnotherSeat() {
+  await withPostgrestStandIn({ tables: { employees: [person("ZZ-1")] } }, async () => {
+    const as = (role: PhoenixRole, hrId = "ZZ-1") => createAccessContext({ hrId, loginId: "someone", role, source: "session" });
+    for (const [role, id] of [
+      ["District Manager", "mcv"],
+      ["Regional Manager", "mcv"],
+      ["Marketing Manager", "unpaid"],
+      ["Medical Rep", "best"],
+      ["Medical Rep", "far"],
+      ["Medical Rep", "place"],
+      ["Manager", "signed"],
+      ["Manager", "order"],
+      ["Employee", "lots"],
+      ["HR Resourcing", "leaving"],
+      ["Financial Advisor", "dow"],
+      ["Product Manager", "allreq"],
+      ["Super Admin", "signed"],
+    ] as Array<[PhoenixRole, string]>) {
+      await assert.rejects(answerFinoQuestion(as(role), id), status(403), `${role} asked "${id}"`);
+    }
+    // A customer is the rep's own, and typing an id by hand gives nobody else's.
+    for (const role of ["Medical Rep", "District Manager", "Super Admin"] as PhoenixRole[]) {
+      await assert.rejects(answerFinoQuestion(as(role), "@customer:1"), status(403), `${role} asked for a customer that is not on their list`);
+    }
+  });
+}
+
+/** The owner looks at a seat and hears what it will hear; nothing is kept in anybody's name. */
+async function testViewAsSeatKeepsNothing() {
+  const access = { ...createAccessContext({ hrId: "ZZ-1", loginId: "someone", role: "Training Manager", source: "session" }), seatView: { hrId: "ZZ-1" } as unknown as AccessContext["seatView"] };
+  assert.equal(finoIsOnFor(access), true);
+  assert.equal(finoIsOnFor({ ...access, testPersona: { hrId: "ZZ-1" } as unknown as AccessContext["testPersona"] }), false, "never a test account");
+  assert.equal(finoKeeps(access), false);
+  for (const role of ["CEO", "Medical Rep", "Finance Manager"] as PhoenixRole[]) assert.equal(FINO_SEATS.has(role), false, `${role} opens on the owner's word`);
+  await withPostgrestStandIn({ tables: { employees: [person("ZZ-1")], fino_people: [] } }, async (seen) => {
+    const start = await startFinoFor(access);
+    assert.deepEqual([start.keeps, start.birthday, start.news.show, start.questions.some((question) => question.id === "news")], [false, false, false, false]);
+    assert.deepEqual(writesTo(seen, "fino_people"), []);
+    assert.ok(!seen.some((entry) => entry.table?.startsWith("fino_")), "his memory of a real person is not even read");
+  });
+  // An office seat has nobody in it.
+  await withPostgrestStandIn({ tables: { employees: [person("ZZ-1")] } }, async () => {
+    const empty = { ...createAccessContext({ hrId: null, loginId: "someone", role: "Finance Manager", source: "session" }), seatView: { hrId: null } as unknown as AccessContext["seatView"] };
+    const start = await startFinoFor(empty);
+    assert.equal(start.person.call.en, "Doctor");
+    assert.ok(start.questions.length > 0 && start.questions.every((question) => question.section === "job"), "a seat has no leave balance of its own");
+  });
+}
+
+const CUSTOMER = { brick: "Maadi", grade: "A", lastVisit: null, list: "PM", name: "Dr Samy Fouad" };
+const ORDER = { by: text("Sherif Adel"), pharmacy: "El Nour", since: "2026-12-01", step: "CEO", value: 1000 };
+
+/** Every answer with something in it and with nothing in it. */
+const DRAWN: Record<string, FinoAnswer[]> = {
+  allreq: [
+    office.everyRequestAnswer({ href: "/x", steps: [{ cost: 5000, count: 2, oldestSent: "2026-12-01", step: text("Finance"), who: null }], today: TODAY }),
+    office.everyRequestAnswer({ href: "/x", steps: [], today: TODAY }),
+  ],
+  clsa: [
+    field.classAAnswer({ href: "/x", reps: [{ am: 3, area: "Maadi", classA: 20, name: text("Sherif Adel"), pm: 4 }], today: TODAY, vacant: 1 }),
+    field.classAAnswer({ href: "/x", reps: [], today: TODAY, vacant: 0 }),
+  ],
+  doc: [field.clinicsTodayAnswer({ customers: [{ ...CUSTOMER, windows: [{ end: 1320, start: 1080 }] }], href: "/x", today: TODAY }), field.clinicsTodayAnswer({ customers: [], href: "/x", today: TODAY })],
+  dow: [
+    office.ordersWaitingAnswer({ href: "/x", mine: true, orders: [ORDER], toBook: [ORDER, ORDER], today: TODAY }),
+    office.ordersWaitingAnswer({ href: "/x", mine: false, orders: [], toBook: [ORDER], today: TODAY }),
+    office.ordersWaitingAnswer({ href: "/x", mine: true, orders: [], toBook: [], today: TODAY }),
+  ],
+  dosum: [office.ordersMonthAnswer({ href: "/x", lines: [{ count: 3, line: "Pedia", value: 9000 }], month: "2026-12", today: TODAY, unbooked: { count: 1, value: 500 } }), office.ordersMonthAnswer({ href: "/x", lines: [], month: "2026-12", today: TODAY, unbooked: { count: 0, value: 0 } })],
+  fstop: [office.financeWaitingAnswer({ coming: 2, href: "/x", requests: [{ by: text("Sherif Adel"), cost: 4000, customer: "Dr Samy", days: 9 }], today: TODAY }), office.financeWaitingAnswer({ coming: null, href: "/x", requests: [], today: TODAY })],
+  iv: [office.interviewsAnswer({ href: "/x", interviews: [{ candidate: "Mona Adel", date: TODAY, declined: false, done: false, job: text("Medical Representative"), place: null, platform: "zoom", start: 660 }], others: 1, today: TODAY }), office.interviewsAnswer({ href: "/x", interviews: [], others: 0, today: TODAY })],
+  leaving: [office.leaversAnswer({ href: "/x", people: [{ approved: true, lastDay: "2026-12-31", who: who("Hany Samir") }, { approved: false, lastDay: "2026-12-10", who: who("Rana Adel") }], today: TODAY }), office.leaversAnswer({ href: "/x", people: [], today: TODAY })],
+  left1: [office.leftAnswer({ from: "2026-04-30", href: "/x", left: 10, lines: [{ here: 5, left: 10, line: "CNS", middle: 120 }], middle: 120, threeMonths: 4, today: TODAY, withoutLastDay: 1, withStart: 9 })],
+  lots: [
+    office.lotsAnswer({ expired: [], href: "/x", lots: [{ days: 9, expires: "2027-01-06", left: text("12 kg"), name: text("Sorbitol"), place: text("Factory") }], settingRead: true, today: TODAY, warnDays: 180 }),
+    office.lotsAnswer({ expired: [], href: "/x", lots: [], settingRead: false, today: TODAY, warnDays: 90 }),
+  ],
+  mcv: [office.managerCvsAnswer({ href: "/x", managers: [{ answered: 1, area: "Giza", left: false, name: text("Hany Samir"), received: 4, unopened: 2 }] }), office.managerCvsAnswer({ href: "/x", managers: [] })],
+  mgrleave: [office.managersAwayAnswer({ href: "/x", people: [{ lastDay: "2026-12-30", who: who("Hany Samir") }], today: TODAY }), office.managersAwayAnswer({ href: "/x", people: [], today: TODAY })],
+  mreq: [office.myStoppedRequestsAnswer({ href: "/x", requests: [{ cost: 5, customer: "Dr Samy", returned: true, sent: "2026-12-01", step: text("CEO"), who: null }], today: TODAY }), office.myStoppedRequestsAnswer({ href: "/x", requests: [], today: TODAY })],
+  needs: [
+    sales.trainingNeedsAnswer({ href: "/x", surveyed: 2, teams: [{ below: 3, manager: text("Hany Samir"), owner: "SFE", rated: 4, skill: "Closing" }], unrated: 5 }),
+    sales.trainingNeedsAnswer({ href: "/x", surveyed: 1, teams: [], unrated: 20 }),
+  ],
+  offers: [office.offersAnswer({ href: "/x", offers: [{ candidate: "Mona Adel", job: text("Medical Representative"), lapsed: true, sent: "2026-12-10", validUntil: "2026-12-17" }], today: TODAY, waitingApproval: 1 }), office.offersAnswer({ href: "/x", offers: [], today: TODAY, waitingApproval: 0 })],
+  order: [
+    office.materialsAnswer({ href: "/x", materials: [{ atLeast: true, daysLate: 0, lastsUntil: "2029-01-01", name: text("Sorbitol"), orderBy: "2027-03-01", product: text("Ivyronc"), status: "enough" }], notTimed: [text("Saginkgo")], today: TODAY }),
+    office.materialsAnswer({ href: "/x", materials: [], notTimed: [text("Saginkgo")], today: TODAY }),
+  ],
+  owe: [office.receiptsOwedAnswer({ awaitingExit: 1, href: "/x", lines: "Pedia", noBook: 1, orders: [{ by: text("Sherif Adel"), due: "2026-12-20", late: true, pharmacy: "El Nour", value: 900 }], today: TODAY }), office.receiptsOwedAnswer({ awaitingExit: 0, href: "/x", lines: "Pedia", noBook: 0, orders: [], today: TODAY })],
+  papers: [office.papersAnswer({ href: "/x", people: [{ job: text("Medical Representative"), late: 1, name: "Mona Adel", papers: ["Criminal record"], start: "2026-12-20" }], since: "2026-12-01", today: TODAY }), office.papersAnswer({ href: "/x", people: [], since: "2026-12-01", today: TODAY })],
+  rank: [
+    field.rankAnswer({ all: 83, href: "/x", line: { all: 26, name: "Pedia", position: 1 }, measures: [{ key: "coverage", label: "Coverage", score: 100 }], month: "2026-12", position: 2, reason: null, today: TODAY }),
+    field.rankAnswer({ all: 83, href: "/x", line: null, measures: [], month: "2026-12", position: null, reason: "too_few_days", today: TODAY }),
+  ],
+  recall: [
+    office.noticesAnswer({ competitors: { notices: [], total: 0 }, href: "/x", incomplete: true, noProducts: false, ours: { notices: [], total: 0 }, today: TODAY, year: 2026 }),
+    office.noticesAnswer({ competitors: { notices: [], total: 0 }, href: "/x", incomplete: false, noProducts: true, ours: { notices: [], total: 0 }, today: TODAY, year: 2026 }),
+  ],
+  roi: [office.returnAnswer({ cost: 1000, href: "/x", requests: [{ cost: 1000, customer: "Dr Samy", result: "awaiting_data", sales: 0 }], sales: 0, salesUntil: "2026-11-30", today: TODAY }), office.returnAnswer({ cost: 0, href: "/x", requests: [], sales: 0, salesUntil: null, today: TODAY })],
+  said: [field.heardAnswer({ from: "2026-12-01", href: "/x", objections: { am: 2, pm: 3 }, products: [{ name: "Ivyronc", top: { am: 1, key: "price", label: "Price", pm: 2 }, visits: { am: 10, pm: 20 } }], to: TODAY, today: TODAY })],
+  scr: [office.screeningAnswer({ href: "/x", sources: [{ count: 3, oldest: "2026-12-01", source: "Website" }], today: TODAY, total: 3, yesterday: 1 }), office.screeningAnswer({ href: "/x", sources: [], today: TODAY, total: 0, yesterday: 0 })],
+  signed: [office.signedSheetsAnswer({ href: "/x", order: "newest", people: [{ date: "2026-12-01", key: "mona", name: "Mona Adel", sheets: 1, training: "PV" }], today: TODAY })],
+  slim: [sales.satoslimAnswer({ day: "2026-12-27", href: "/x", late: false, orders: 3, today: TODAY, units: 4, value: 900 }), sales.satoslimAnswer({ day: "2026-12-27", href: "/x", late: false, orders: 0, today: TODAY, units: 0, value: 0 })],
+  tprob: [
+    probationAnswer({ href: "/x", page: "Probation Tracker", people: [{ daysLeft: -150, end: "2026-07-31", who: who("Rana Adel") }, { daysLeft: 4, end: "2027-01-01", who: who("Hany Samir") }], today: TODAY, until: "2027-01-27" }),
+    probationAnswer({ href: "/x", people: [], today: TODAY, until: "2027-01-27" }),
+  ],
+  trial: [office.trialsAnswer({ checked: "2026-12-27", failed: 1, href: "/x", noProducts: false, today: TODAY, total: 0, trials: [] }), office.trialsAnswer({ checked: null, failed: 0, href: "/x", noProducts: true, today: TODAY, total: 0, trials: [] })],
+  unpaid: [office.unpaidAnswer({ href: "/x", requests: [{ approved: "2026-12-01", behalf: true, by: text("Sherif Adel"), cost: 5, customer: "Dr Samy", held: true }], today: TODAY }), office.unpaidAnswer({ href: "/x", requests: [], today: TODAY })],
+  vis: [field.stillToVisitAnswer({ customers: [CUSTOMER], href: "/x", today: TODAY, total: 9 }), field.stillToVisitAnswer({ customers: [], href: "/x", today: TODAY, total: 9 })],
+  wait: [office.requestsForMeAnswer({ href: "/x", requests: [{ by: text("Sherif Adel"), cost: 5, customer: "Dr Samy", since: null }], today: TODAY }), office.requestsForMeAnswer({ href: "/x", requests: [], today: TODAY })],
+};
+
+function testEveryAnswerIsWhole() {
+  const ids = new Set<string>(QUESTIONS.map((question) => question.id));
+  for (const [id, answers] of Object.entries(DRAWN)) {
+    for (const answer of answers) {
+      const words = said(answer);
+      assert.ok(!/undefined|NaN|null|\[object|Infinity/.test(words) && !answer.en.rows.concat(answer.ar.rows).flat().some((cell) => typeof cell !== "string" && !Array.isArray(cell)), `${id} says ${words}`);
+      for (const sheet of [answer.en, answer.ar]) {
+        assert.ok(sheet.h.trim(), `${id} has no headline`);
+        assert.ok(sheet.rows.every((row) => row.length === sheet.cols.length), `${id} has a row that does not fit its columns`);
+      }
+      assert.ok(!/[؀-ۿ]/.test(answer.en.h + answer.en.s), `${id} speaks Arabic in its English answer`);
+      assert.ok(/[؀-ۿ]/.test(answer.ar.h), `${id} has no Arabic headline`);
+      assert.ok(answer.actions.length > 0, `${id} opens no page`);
+      for (const next of answer.next) assert.ok(ids.has(next), `${id} offers "${next}", which is no question`);
+      assert.ok(answer.num.every((column) => column < Math.max(answer.en.cols.length, 1) || !answer.en.cols.length), `${id} marks a column that is not there`);
+    }
+  }
+}
+
+function testWhatIsNotKnownIsSaid() {
+  const [, coming] = DRAWN.fstop;
+  assert.match(coming.en.s, /could not read what is still on its way/);
+  assert.match(DRAWN.recall[0].en.s, /did not finish, so a new one may be missing/, "no recall is never a promise over a collection that stopped");
+  assert.match(DRAWN.recall[1].en.h, /No product is followed for you/);
+  assert.match(DRAWN.trial[0].en.s, /did not finish for 1 product/);
+  assert.match(DRAWN.order[1].en.h, /cannot time any material/, "no date is not \"nothing to order\"");
+  assert.match(DRAWN.order[0].en.s, /cannot time Saginkgo/);
+  assert.match(String(DRAWN.order[0].en.rows[0][3]), /^After /, "beyond the planner's horizon the day is a floor");
+  assert.match(DRAWN.lots[1].en.s, /could not be confirmed/);
+  assert.match(DRAWN.needs[1].en.h, /^No surveyed team/, "twenty teams with no survey are not twenty teams without a need");
+  assert.match(DRAWN.needs[1].en.s, /handed in: 1 team\. 20 teams have no survey/);
+  assert.match(DRAWN.tprob[0].en.s, /^1 probation has already ended with no decision/);
+  assert.match(DRAWN.rank[0].ar.s, /^ديسمبر/, "an Arabic answer names its month in Arabic");
+  assert.match(DRAWN.mcv[1].en.h, /The report shows/, "never that every manager answered");
+  assert.equal(DRAWN.wait[0].en.rows[0][3], "—", "a request whose step has no opening on record has no day, never the day it was sent");
+  assert.match(String(DRAWN.roi[0].en.rows[0][3]), /not in yet/, "sales that have not come in are not a failure");
+}
+
+function testAmAndPmStayApart() {
+  const visits = field.teamVisitsAnswer({
+    day: "2026-12-27",
+    href: "/x",
+    page: "Visits, Yesterday and Today",
+    reps: [{ am: 7, area: "Maadi", name: text("Sherif Adel"), note: null, pharmacies: 5, pm: 11, waiting: 0 }],
+    today: TODAY,
+    unread: [],
+  });
+  for (const [answer, sums] of [
+    [visits, ["18", "23", "12", "16"]],
+    [DRAWN.said[0], ["30", "5 "]],
+    [DRAWN.clsa[0], ["7 "]],
+  ] as Array<[FinoAnswer, string[]]>) {
+    for (const sum of sums) assert.ok(!new RegExp(`\\b${sum.trim()}\\b`).test(`${answer.en.h} ${answer.en.s}`), `AM, PM and pharmacies were added to ${sum}: ${answer.en.h} ${answer.en.s}`);
+  }
+}
+
+function testWhoseStepAnOrderIs() {
+  const [mine, notMine] = DRAWN.dow;
+  assert.match(String(mine.en.rows[0][3]), /^You: choose the sales month/);
+  assert.match(String(notMine.en.rows[0][3]), /^Finance: the sales month/);
+  assert.ok(!/wait for you/.test(said(notMine)), "choosing the month is one person's work, whoever asks");
+}
+
+function testAClinicPastMidnight() {
+  assert.deepEqual([clockText(1080).en, clockText(0).en, clockText(1500).en, clockText(720).en], ["6:00 PM", "12:00 AM", "1:00 AM", "12:00 PM"]);
+}
+
+export async function runFinoJobsTests() {
+  testEveryQuestionHasItsPage();
+  testEveryAnswerIsWhole();
+  testWhatIsNotKnownIsSaid();
+  testAmAndPmStayApart();
+  testWhoseStepAnOrderIs();
+  testAClinicPastMidnight();
+  await testEachSeatHasItsOwnQuestions();
+  await testNobodyReachesAnotherSeat();
+  await testViewAsSeatKeepsNothing();
+}

@@ -36,6 +36,9 @@ const api: FinoApi = {
   seen: async (what) => void (await ask("seen", { what })),
 };
 
+/** View as Seat is only a look: the stars and the kept questions work on the screen and are sent nowhere. */
+const looking: FinoApi = { ...api, missed: async () => {}, rate: async () => {}, save: async () => {}, seen: async () => {} };
+
 function whenIdle(run: () => void): () => void {
   let stop = () => {};
   const idle = () => {
@@ -85,7 +88,7 @@ export function FinoHost() {
           sheet.replaceSync(FINO_STYLE);
           root.adoptedStyleSheets = [sheet];
           root.innerHTML = FINO_FRAME;
-          const bird = (fino = startFino({ api, art: ART, go: (href) => go.current(href), root, start }));
+          const bird = (fino = startFino({ api: start.keeps ? api : looking, art: ART, go: (href) => go.current(href), root, start }));
           const ground = () => {
             if (!document.hidden) bird.ground(finoGround(host));
           };

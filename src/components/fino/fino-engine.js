@@ -144,7 +144,7 @@ export function startFino(opts) {
     const word = t => !!t && (norm(t).split(" ").some(w => w.startsWith(n)) || norm(t).includes(n));
     return {
       qs,
-      people: n.length > 1 ? START.people.filter(p => word(p.name) || word(p.nameAr)).slice(0, 6) : [],
+      people: n.length > 1 ? START.people.filter(p => word(p.name) || word(p.nameAr)).slice(0, 8) : [],
       pages: n.length > 1 ? START.pages.filter(p => word(p.label)) : []
     };
   }
@@ -167,6 +167,9 @@ export function startFino(opts) {
     $("kopen").textContent = ar ? "فتح" : "open";
     $("promise").textContent = ar ? "بيعرض بس اللي حسابك يقدر يفتحه." : "Shows only what your account can open.";
   }
+  // the questions of the other seats, which only the owner is offered: behind one press, so his own list stays short
+  let others = false;
+  const more = l => !l.length ? "" : others ? `<div class="sec">Questions of the other jobs</div>${l.map(k => qrow(k)).join("")}` : `<button class="more others" data-others="1">Questions of the other jobs (${l.length})</button>`;
   function home() {
     cur = null;
     setDir(false);
@@ -179,10 +182,9 @@ export function startFino(opts) {
       full: 1,
       html: esc(Q[k].t),
       w: Q[k].p
-    })).join("")}` : "") + part("Questions for your job", of("job")) + part("About you", of("mine")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
+    })).join("")}` : "") + part("Questions for your job", of("job")) + part("About you", of("mine")) + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
     pick(0);
   }
-  const who = (p, ar) => ar ? "ناس" : "People";
   function list(q) {
     cur = null;
     const ar = isAr(q);
@@ -195,12 +197,12 @@ export function startFino(opts) {
       sel = -1;
       return;
     }
-    out.innerHTML = (good.length ? `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(x => qrow(x[0], q)).join("")}` : "") + (r.people.length ? `<div class="sec">${who(r.people, ar)}</div>${r.people.map(p => row({
+    out.innerHTML = (good.length ? `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(x => qrow(x[0], q)).join("")}` : "") + [["Customers", "عملاء", "stethoscope", r.people.filter(p => p.group)], ["People", "ناس", "user-round", r.people.filter(p => !p.group)]].map(([en, arabic, i, list]) => list.length ? `<div class="sec">${ar ? arabic : en}</div>${list.map(p => row({
       go: "@" + p.id,
-      i: "user-round",
+      i,
       html: hl(ar && p.nameAr ? p.nameAr : p.name, q),
       small: p.note
-    })).join("")}` : "") + (r.pages.length ? `<div class="sec">${ar ? "صفحات" : "Pages"}</div>${r.pages.slice(0, 5).map(p => row({
+    })).join("")}` : "").join("") + (r.pages.length ? `<div class="sec">${ar ? "صفحات" : "Pages"}</div>${r.pages.slice(0, 5).map(p => row({
       href: p.href,
       i: "arrow-right",
       html: hl(p.label, q)
@@ -271,6 +273,8 @@ export function startFino(opts) {
     if (yes) {
       feel("smile", 1.1);
       home0();
+      // Measured while the box was shut, the line is 0px high and hides its own hint.
+      fit();
       inp.focus({
         preventScroll: true
       });
@@ -321,7 +325,10 @@ export function startFino(opts) {
       wide = false;
       inp.value = ar ? o.ar : o.t;
       ask(d.go, ar);
-    } else if (d.star) rate(+d.star);else if (d.why) pickWhy(t);else if (d.send) told();else if (d.skip) skipWhy();else if (d.rest) rest(true);else if (d.corner) corner();else if (t.id === "save") {
+    } else if (d.star) rate(+d.star);else if (d.why) pickWhy(t);else if (d.send) told();else if (d.skip) skipWhy();else if (d.others) {
+      others = true;
+      home();
+    } else if (d.rest) rest(true);else if (d.corner) corner();else if (t.id === "save") {
       if (saved.has(cur)) saved.delete(cur);else saved.add(cur);
       t.setAttribute("aria-pressed", saved.has(cur));
       t.querySelector("span").textContent = you(ar ? saved.has(cur) ? "محفوظ" : "{احفظ|احفظي} السؤال" : saved.has(cur) ? "Saved" : "Save this question");

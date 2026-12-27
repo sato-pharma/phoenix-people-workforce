@@ -30,7 +30,7 @@ import {
   type MonthlySale,
 } from "./order-timing";
 import { ProductionPlanningInputError } from "./rules";
-import { computeOneRunRequirements, loadProductionPlanningData, PRODPLAN_TABLES } from "./service";
+import { computeOneRunRequirements, loadProductionPlanningData, PRODPLAN_TABLES, type ProductionPlanningData } from "./service";
 import { coerceProductionPlanningLanguage, productionPlanningStrings } from "./strings";
 import type { WireOrderTiming } from "./wire";
 
@@ -40,12 +40,19 @@ function cairoToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
 }
 
-/** The product's last published months, oldest first. A month its line has not published is left out. */
-async function publishedMonthlySales(salesCode: string, today: string): Promise<MonthlySale[]> {
+/** The closing's own rows, and which (line, month) is published. One read serves every product. */
+async function loadClosingSales(today: string) {
   const [rows, releaseKeys] = await Promise.all([
     loadAchievementRange(SALES_VS_TARGET_FLOOR, today.slice(0, 7)),
     loadSalesReleaseKeys(),
   ]);
+  return { releaseKeys, rows };
+}
+
+type ClosingSales = Awaited<ReturnType<typeof loadClosingSales>>;
+
+/** The product's last published months, oldest first. A month its line has not published is left out. */
+function publishedMonthlySales({ releaseKeys, rows }: ClosingSales, salesCode: string): MonthlySale[] {
   const byPeriod = new Map<string, number>();
   for (const row of rows) {
     if (row.productCode !== salesCode || !isSalesPeriodReleased(row.period, row.lineCode, releaseKeys)) continue;
@@ -64,6 +71,29 @@ export async function getProductionOrderTiming(
   const data = await loadProductionPlanningData(access);
   const product = data.products.find((candidate) => candidate.id === input.productId) ?? data.products[0] ?? null;
   const today = cairoToday();
+  return timingFor(data, product, product?.salesProductCode ? await loadClosingSales(today) : null, today);
+}
+
+/** Every product's answer, in the planner's own order: the tab's figures, with the planner and the closing read once. */
+export async function getEveryProductionOrderTiming(
+  access: AccessContext,
+): Promise<Array<{ nameAr: string; nameEn: string; timing: WireOrderTiming }>> {
+  const today = cairoToday();
+  const data = await loadProductionPlanningData(access);
+  const closing = data.products.some((product) => product.salesProductCode) ? await loadClosingSales(today) : null;
+  return data.products.map((product) => ({
+    nameAr: product.nameAr,
+    nameEn: product.nameEn,
+    timing: timingFor(data, product, closing, today),
+  }));
+}
+
+function timingFor(
+  data: ProductionPlanningData,
+  product: ProductionPlanningData["products"][number] | null,
+  closing: ClosingSales | null,
+  today: string,
+): WireOrderTiming {
   const safetyDays = data.settings.reorderSafetyDays ?? ORDER_TIMING_SAFETY_DAYS;
   const base: WireOrderTiming = {
     batchesPerMonth: null,
@@ -78,10 +108,10 @@ export async function getProductionOrderTiming(
     salesProductCode: product?.salesProductCode ?? null,
     sharedWith: [],
   };
-  if (!product?.salesProductCode) return base;
+  if (!product?.salesProductCode || !closing) return base;
 
   const { run, requirements } = computeOneRunRequirements(data, product.id);
-  const months = await publishedMonthlySales(product.salesProductCode, today);
+  const months = publishedMonthlySales(closing, product.salesProductCode);
   const pace = batchesSoldPerMonthMicro(months, run.totalBoxes);
   const showsSales = data.level === "full";
   const answer: WireOrderTiming = {

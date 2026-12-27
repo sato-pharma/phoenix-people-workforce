@@ -42,10 +42,13 @@ export type FinoQuestion = {
   ar: string;
   /** More words that find it, English and Arabic. */
   k: string;
-  section: "job" | "mine";
+  /** `more`: a question of another seat, which only the owner is offered; it stands behind one press. */
+  section: "job" | "mine" | "more";
 };
 
 export type FinoPerson = {
+  /** A rep's own customer; without it, somebody of the company. */
+  group?: "customers";
   id: string;
   name: string;
   nameAr: string;
@@ -75,6 +78,8 @@ export type FinoStart = {
   pages: Array<{ label: string; href: string }>;
   news: FinoNews;
   birthday: boolean;
+  /** False while the owner looks at a seat (View as Seat): he answers, and nothing is kept. */
+  keeps: boolean;
 };
 
 export type FinoRating = { question: string; stars: number; reasons?: number[]; comment?: string };

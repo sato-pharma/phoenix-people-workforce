@@ -11,9 +11,9 @@ import { countAr, countEn, dayText, daysBetween, daysText, figure, leaveText, mo
 /** A person as Fino names them: the name opens their own page when the viewer may open it. */
 export type FinoWho = { href: string | null; job: FinoText; name: FinoText };
 
-type Cell = FinoText | string | { href: string | null; text: FinoText };
+export type Cell = FinoText | string | { href: string | null; text: FinoText };
 
-type Draft = {
+export type Draft = {
   actions?: Array<FinoText & { href: string }>;
   advice?: { body: FinoText; title: FinoText };
   after?: { ar: [string, string]; en: [string, string]; feel: FinoFeeling };
@@ -27,14 +27,14 @@ type Draft = {
   source: FinoText;
 };
 
-const t = (en: string, ar: string): FinoText => ({ ar, en });
+export const t = (en: string, ar: string): FinoText => ({ ar, en });
 
-const EMPLOYEE = t("Employee", "الموظف");
-const JOB = t("Job", "الوظيفة");
-const LINE = t("Line", "اللاين");
-const AREA = t("Area", "المنطقة");
-const MANAGER = t("Manager", "المدير");
-const DASH = t("—", "—");
+export const EMPLOYEE = t("Employee", "الموظف");
+export const JOB = t("Job", "الوظيفة");
+export const LINE = t("Line", "اللاين");
+export const AREA = t("Area", "المنطقة");
+export const MANAGER = t("Manager", "المدير");
+export const DASH = t("—", "—");
 
 /** "Open Leave Approvals", «افتح Leave Approvals» or «افتحي». */
 export const openPage = (page: string, href: string) => ({ ar: `{افتح|افتحي} ${page}`, en: `Open ${page}`, href });
@@ -45,7 +45,7 @@ const cellIn = (language: "ar" | "en") => (cell: Cell): FinoCell => {
   return cell[language];
 };
 
-const person = (who: FinoWho): Cell => ({ href: who.href, text: who.name });
+export const person = (who: FinoWho): Cell => ({ href: who.href, text: who.name });
 
 export function buildAnswer(draft: Draft): FinoAnswer {
   const sheet = (language: "ar" | "en") => ({
@@ -67,7 +67,7 @@ export function buildAnswer(draft: Draft): FinoAnswer {
   };
 }
 
-const from = (page: string): FinoText => t(`From ${page}, just now.`, `من ${page}، دلوقتي.`);
+export const from = (page: string): FinoText => t(`From ${page}, just now.`, `من ${page}، دلوقتي.`);
 
 // ── the HR Manager's questions ──────────────────────────────────────────────────────────────────
 
@@ -82,7 +82,9 @@ export function onLeaveAnswer(input: {
   return buildAnswer({
     actions: [openPage("Company Vacations", input.href)],
     after: count
-      ? { ar: ["دول اللي إجازتهم معتمدة يا {n}.", ""], en: ["These are the approved ones, {n}.", ""], feel: "smile" }
+      ? count === 1
+        ? { ar: ["دي الإجازة المعتمدة الوحيدة يا {n}.", ""], en: ["That is the only approved one, {n}.", ""], feel: "smile" }
+        : { ar: ["دول اللي إجازتهم معتمدة يا {n}.", ""], en: ["These are the approved ones, {n}.", ""], feel: "smile" }
       : { ar: ["الكل في شغله النهارده يا {n}.", ""], en: ["Everybody is at work, {n}.", ""], feel: "proud" },
     cols: [EMPLOYEE, JOB, t("Leave", "الإجازة"), t("Last day of leave", "آخر يوم إجازة")],
     head: count
@@ -104,6 +106,9 @@ export function onLeaveAnswer(input: {
 }
 
 export type FinoQueue = { count: number | null; href: string; name: FinoText; page: string };
+
+/** Two queues can wait on one page, and one button opens it. */
+const pagesOf = (queues: FinoQueue[]) => queues.filter((queue, index) => queues.findIndex((other) => other.href === queue.href) === index).map((queue) => openPage(queue.page, queue.href));
 
 export function waitingAnswer(input: {
   href: string;
@@ -137,7 +142,7 @@ export function waitingAnswer(input: {
 
   if (leave) {
     return buildAnswer({
-      actions: [openPage("Leave Approvals", input.href), ...waiting.slice(0, 2).map((queue) => openPage(queue.page, queue.href))],
+      actions: [openPage("Leave Approvals", input.href), ...pagesOf(waiting).slice(0, 2)],
       after: { ar: ["دول مستنيين ردك إنت يا {n}.", ""], en: ["These wait for your answer, {n}.", ""], feel: "care" },
       cols: [EMPLOYEE, t("Leave", "الإجازة"), t("Dates", "الأيام"), t("Waiting, working days", "مستني، أيام عمل")],
       head: t(
@@ -159,7 +164,7 @@ export function waitingAnswer(input: {
 
   const total = waiting.reduce((sum, queue) => sum + (queue.count ?? 0), 0);
   return buildAnswer({
-    actions: waiting.length ? waiting.slice(0, 3).map((queue) => openPage(queue.page, queue.href)) : [openPage("Leave Approvals", input.href)],
+    actions: waiting.length ? pagesOf(waiting).slice(0, 3) : [openPage("Leave Approvals", input.href)],
     after: total
       ? { ar: ["مفيش إجازات، بس فيه دول يا {n}.", ""], en: ["No leave requests, but there are these, {n}.", ""], feel: "care" }
       : unread.length
@@ -237,6 +242,8 @@ export function noRecordAnswer(input: {
 
 export function probationAnswer(input: {
   href: string;
+  /** The page's name in this person's menu. */
+  page?: string;
   people: Array<{ daysLeft: number; end: string; who: FinoWho }>;
   today: string;
   until: string;
@@ -245,8 +252,9 @@ export function probationAnswer(input: {
   const count = people.length;
   const until = dayText(input.until, input.today);
   const first = people[0];
+  const ended = people.filter((row) => row.daysLeft < 0).length;
   return buildAnswer({
-    actions: [openPage("Probation Cases", input.href)],
+    actions: [openPage(input.page ?? "Probation Cases", input.href)],
     after: count
       ? { ar: ["الأقرب مكتوب الأول يا {n}.", ""], en: ["The closest one is first, {n}.", ""], feel: "curious" }
       : { ar: ["مفيش قرار مستنيك هنا يا {n}.", ""], en: ["No decision waits here, {n}.", ""], feel: "smile" },
@@ -259,16 +267,16 @@ export function probationAnswer(input: {
       : t("No probation decision is due in the next 30 days.", "مفيش قرار اختبار مطلوب خلال 30 يوم."),
     line: first
       ? first.daysLeft < 0
-        ? t("The first one is already past its last day.", "أول واحد فترة اختباره خلصت فعلاً.")
+        ? t(`${countEn(ended, "probation has", "probations have")} already ended with no decision written.`, `${countAr(ended, "فترة اختبار واحدة خلصت", "فترتين اختبار خلصوا", "فترات اختبار خلصت", "فترة اختبار خلصت")} من غير قرار مكتوب.`)
         : first.daysLeft === 0
           ? t("The first one ends today.", "أول واحد بيخلص النهارده.")
           : t(`The first one ends in ${daysText(first.daysLeft).en}.`, `أول واحد فاضل له ${daysText(first.daysLeft).ar}.`)
       : t("People whose decision is already written are not counted.", "اللي قراره اتكتب خلاص مش محسوب."),
     next: ["contract", "join"],
     num: [3],
-    rows: people.map((row) => [person(row.who), row.who.job, dayText(row.end, input.today), figure(row.daysLeft)]),
+    rows: people.map((row) => [person(row.who), row.who.job, dayText(row.end, input.today), row.daysLeft < 0 ? t(`${daysText(-row.daysLeft).en} late`, `متأخر ${daysText(-row.daysLeft).ar}`) : figure(row.daysLeft)]),
     show: "cal",
-    source: from("Probation Cases"),
+    source: from(input.page ?? "Probation Cases"),
   });
 }
 

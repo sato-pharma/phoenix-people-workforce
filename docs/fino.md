@@ -6,10 +6,30 @@ data, free, with no AI. He was put live for the owner's account first.
 
 ## What he answers
 
-`src/lib/fino/questions.ts` is the whole list. Every question names the page it is answered from, and
-`src/lib/fino/service.ts` asks that page's OWN function, as the signed-in person. Fino works out no figure and holds no
-rule of any module. `SOURCES[id].may` is the same gate the page asks, and it is asked twice: once to build the list, and
-again before every answer, so a question asked by hand gives nothing more.
+`src/lib/fino/questions.ts` is the whole list: 69 questions that belong to a seat, and eight about
+the person asking. Every question names its page on each side of Phoenix (`admin`, `portal`; null = that side has no such
+page, and nobody on it is offered the question) and the seats it belongs to. The answer is that page's OWN function, asked
+as the signed-in person. Fino works out no figure and holds no rule of any module.
+
+| File | What is in it |
+| --- | --- |
+| `service.ts` | who may ask what, the HR Manager's questions and everybody's about themselves, the news |
+| `sales-sources.ts` · `sales-answers.ts` | the closing, targets, stock, vacancies, coaching |
+| `field-sources.ts` · `field-answers.ts` | Phoenix CRM, the KPIs, Phoenix Ranks, a team's leave |
+| `office-sources.ts` · `office-answers.ts` | marketing, finance, hiring, the CEO, the QPPV, the planner |
+| `queues.ts` | what waits for a person's decision, on their own side of Phoenix |
+
+A `*-sources.ts` file asks the page; a `*-answers.ts` file only words it. `may` is the page's own gate, and it is asked
+twice: once to build the list, and again before every answer, so a question asked by hand gives nothing more. The owner is
+offered every other seat's question whose page he can open, behind one press.
+
+A rep who types a customer's name gets that customer's card (`@customer:<id>`): last visit, this month's visits and the
+clinic hours. Only their own list is searched, and the phone's Phoenix CRM lock closes it here as it does there.
+
+Three readings that are easy to get wrong, all checked against production on 28 December 2026: "waiting for me since" is
+the day the step opened, never the day the request was sent; an approved order with no sales month is one person's step
+(`ownsDirectOrderBookingQueue`), whoever asks; and an approved request the CEO sees as unpaid includes the earlier months
+(`carry=1`).
 
 A person's name typed in the box opens their card (`@<HR ID>`), for somebody the viewer's employee directory already shows.
 
@@ -19,10 +39,11 @@ A question he has no answer to is kept only when the person presses Enter on it,
 ## Adding a question, or a seat
 
 1. Add the line to `FINO_QUESTIONS`: both languages, the page, its address, and the other words that find it.
-2. Add its `SOURCES` entry: the page's own gate in `may`, the page's own loader in `answer`. A failed read throws.
-3. Write the answer in `answers.ts` as a pure function, both languages, and say in words what could not be read.
-4. For a new seat, widen `finoIsOnFor` (`src/lib/fino/access.ts`) once its questions are built and the owner names it.
-   The drawing holds the questions of all 17 jobs (`output/one-box-drawing/questions-by-job.md`, not in git).
+2. Add its entry in the right `*-sources.ts`: the page's own gate in `may`, the page's own loader in `answer`. A failed read
+   throws. A loader that hides a failure behind an empty list is asked together with one that throws.
+3. Write the answer in the matching `*-answers.ts` as a pure function, both languages, and say in words what could not be read.
+4. A seat hears him once the owner names it: add it to `FINO_SEATS` (`src/lib/fino/access.ts`). Until then the owner hears
+   what the seat will hear with View as Seat, where Fino answers and keeps nothing.
 
 ## The morning news
 
@@ -39,8 +60,8 @@ upset about it. Only left and right are remembered, in that browser (`fino.place
 "Put Fino back in his corner" is in his box.
 
 He starts only after the page has loaded and is idle. If anything of his fails, he is not there and the page is untouched.
-With less movement asked for in the system settings he stands still. He is never on another person's screen (View as Seat,
-a test account).
+With less movement asked for in the system settings he stands still. On View as Seat he answers as that seat and keeps
+nothing: no stars, no saved question, no news and no birthday. A test account never has him.
 
 ## His drawings
 
