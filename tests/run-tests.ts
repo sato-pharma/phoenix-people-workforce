@@ -3683,6 +3683,7 @@ import {
   runClinicalTrialsBellTests,
   runClinicalTrialsBoardTests,
   runClinicalTrialsNewsTests,
+  runClinicalTrialsOwnProductsTests,
   runClinicalTrialsReaderTests,
   runClinicalTrialsRefreshTests,
   runClinicalTrialsSaveTests,
@@ -3699,6 +3700,17 @@ import {
   runMarketWatchRefreshTests,
   runMarketWatchWiringTests,
 } from "./market-watch.test.ts";
+import {
+  runMarketWatchAbroadTests,
+  runMarketWatchArticleTests,
+  runMarketWatchFeedTests,
+  runMarketWatchMoreSourcesTests,
+  runMarketWatchOwnProductsTests,
+  runMarketWatchPriceSiteTests,
+  runMarketWatchSpellingTests,
+  runMarketWatchWrittenNamesTests,
+} from "./market-watch-by-product.test.ts";
+import { runMarketWatchFoundBellTests, runMarketWatchNewPackTests, runMarketWatchPackSizeTests, runMarketWatchPriceOfOneTests } from "./market-watch-prices.test.ts";
 import { runModuleLaunchRuleTests, runModuleLaunchSidebarTests, runModuleLaunchStoreTests } from "./module-launches.test.ts";
 import { runNoticeAsksRuleTests, runNoticeStillAsksTests } from "./notice-asks.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
@@ -14411,7 +14423,8 @@ await runTest("IndexNow ping after a careers card is published or closed (satoph
 await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
 await runTest("Search Console: every open careers page is checked on Google weekly, never by email", runSearchConsoleIndexWatchTests);
 await runTest("clinical trials: only trials of our own drugs and diseases are kept, and a broken answer is never no trials", runClinicalTrialsReaderTests);
-await runTest("clinical trials: every figure lists what it counts, and a Product Manager opens on their own products", runClinicalTrialsBoardTests);
+await runTest("clinical trials: every figure lists what it counts, and a product is found however its name is typed", runClinicalTrialsBoardTests);
+await runTest("clinical trials: a Product and a Group Product Manager see and confirm their own products only", runClinicalTrialsOwnProductsTests);
 await runTest("clinical trials: a status change keeps the old status, and typed words are cleaned", runClinicalTrialsSaveTests);
 await runTest("clinical trials: a weekly read drops what no longer fits, keeps what ended, and names what it could not read", runClinicalTrialsRefreshTests);
 await runTest("clinical trials: new words replace the old trials only once the registry has answered, and leave a record", runClinicalTrialsSaveWordsTests);
@@ -14426,6 +14439,18 @@ await runTest("market watch: every figure lists what it counts, one event is one
 await runTest("market watch: a new notice is dated, an empty page is a fault, and one source down never costs the other", runMarketWatchRefreshTests);
 await runTest("market watch: the bell rings once each, in Phoenix only, and a week is told when it is whole", runMarketWatchBellTests);
 await runTest("market watch: the pages, the save and the job are gated and declared", runMarketWatchWiringTests);
+await runTest("market watch: a name is heard however it is spelled, and a word close to it is not", runMarketWatchSpellingTests);
+await runTest("market watch: a competitor is known by what is in it, and ours is never a competitor of ours", runMarketWatchWrittenNamesTests);
+await runTest("market watch: the price inside an article goes to the medicine it stands beside", runMarketWatchArticleTests);
+await runTest("market watch: the price site is read whole, and a changed page is never no packs", runMarketWatchPriceSiteTests);
+await runTest("market watch: three regulators abroad are read, and only what is about our ingredient", runMarketWatchAbroadTests);
+await runTest("market watch: every item says its product, why, and what happened, one event once", runMarketWatchFeedTests);
+await runTest("market watch: a marketer's page holds their own products and nothing of a colleague's", runMarketWatchOwnProductsTests);
+await runTest("market watch: prices are asked in turn, guesses are not kept, and an article is opened once", runMarketWatchMoreSourcesTests);
+await runTest("market watch: a pack's printed name says how many it holds, or no price of one is given", runMarketWatchPackSizeTests);
+await runTest("market watch: one tablet is compared with one tablet of its own strength, ours at our own price", runMarketWatchPriceOfOneTests);
+await runTest("market watch: a new competitor is a pack the site added, not one it numbered again", runMarketWatchNewPackTests);
+await runTest("market watch: a price change and a new competitor ring the day they are found, once each", runMarketWatchFoundBellTests);
 await runTest("new pages: the dot lasts 72 hours, and only a page nobody had is new", runModuleLaunchRuleTests);
 await runTest("new pages: the first page served live records them, and each person is told once, in the bell only", runModuleLaunchStoreTests);
 await runTest("new pages: every sidebar row can be new, and every surface that draws a row draws the dot", runModuleLaunchSidebarTests);

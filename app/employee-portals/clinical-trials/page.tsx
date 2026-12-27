@@ -11,7 +11,7 @@ type PageProps = { searchParams: Promise<Record<string, string | string[] | unde
 
 /**
  * Clinical Trials (owner, 2026-12-22): competitor trials in our fields, from ClinicalTrials.gov. It opens for
- * the seats that hold Marketing Functions, and a Product Manager starts on their own products.
+ * the seats that hold Marketing Functions; a Product and a Group Product Manager see their own products only.
  */
 export default async function EmployeePortalClinicalTrialsPage({ searchParams }: PageProps) {
   const access = await resolveAccessContextFromPage();

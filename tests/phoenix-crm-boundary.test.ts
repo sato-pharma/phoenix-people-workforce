@@ -1348,6 +1348,9 @@ const LATER_MIGRATIONS = [
   // The customers behind one figure of the Potential summary (the CEO, 27 Dec 2026): one NEW read-only function,
   // phoenix_crm_potential_customer_rows. It writes no row and replaces nothing.
   "supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql",
+  // The Potential summary's own counts (owner, 27 Dec 2026: "make the page faster its too slow"): one NEW read-only
+  // function, phoenix_crm_potential_range_rows. It writes no row and replaces nothing.
+  "supabase/migrations/20261227204637_phoenix_crm_potential_range_rows.sql",
 ];
 
 /**

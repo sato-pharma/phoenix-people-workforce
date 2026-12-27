@@ -8,7 +8,7 @@ import "@/lib/recruitment/pdf-dommatrix-polyfill";
 
 import { PDFParse } from "pdf-parse";
 
-import { foldText } from "./names";
+import { foldText } from "./fold";
 import type { LetterFacts } from "./types";
 
 const MAX_LETTER_BYTES = 10 * 1024 * 1024;

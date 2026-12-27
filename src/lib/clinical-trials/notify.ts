@@ -8,11 +8,10 @@ import { hrIdForStorage } from "@/lib/hr-id";
 import { withoutDepartedHrIds } from "@/lib/notifications/role-recipients";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
 import { logError, logStructured } from "@/lib/observability/log";
-import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { ownedWatchIds, statusLabel, trialNews, type TrialNews } from "./rules";
-import { listStoredTrials, listWatches } from "./service";
+import { statusLabel, trialNews, type TrialNews } from "./rules";
+import { listStoredTrials, listWatches, ownProductWatchIds } from "./service";
 import type { StoredTrial, TrialWatch } from "./types";
 
 const PAGE_PATH = "/employee-portals/clinical-trials";
@@ -20,8 +19,13 @@ export const TOLD_ROLES: PhoenixRole[] = ["Product Manager", "Group Product Mana
 const KEY_CHUNK = 100;
 const NAMED_SITES = 2;
 
-/** Null means every product: only a Product Manager answers for some of them. */
-export type TrialListener = { hrId: string; watchIds: ReadonlySet<string> | null };
+/** Null means every product: a Product Manager and a Group Product Manager answer for some of them. */
+export type TrialListener = {
+  hrId: string;
+  watchIds: ReadonlySet<string> | null;
+  /** May change the names, so is asked once to check them. */
+  confirms: boolean;
+};
 
 export type TrialNotice = { eventType: string; hrId: string; key: string; link: string; message: string; title: string };
 
@@ -63,28 +67,27 @@ export function trialNoticesFor(input: {
   for (const trial of input.trials) {
     const ours = trial.matches.filter((match) => match.kind === "ingredient" && followed.has(match.watchId)).map((match) => match.watchId);
     if (ours.length === 0) continue;
-    const products = ours.map((id) => followed.get(id)!).sort().join(", ");
     for (const news of trialNews(trial, input.todayIso)) {
       // A trial can be put on hold and later end for good: two stops, two notices.
       const event = news === "stopped" ? `${news}:${trial.status}` : news;
       for (const { hrId, watchIds } of input.listeners) {
-        if (watchIds && !ours.some((id) => watchIds.has(id))) continue;
+        const theirs = ours.filter((id) => !watchIds || watchIds.has(id));
+        if (theirs.length === 0) continue;
         notices.push({
           eventType: "trial_news",
           hrId,
           key: `clinical-trials:${trial.nctId}:${event}:${hrId}`,
           link: `${PAGE_PATH}?product=all&status=all&q=${trial.nctId}`,
           message: trialMessage(trial),
-          title: `${headline(news, trial)}: ${products}`,
+          title: `${headline(news, trial)}: ${theirs.map((id) => followed.get(id)!).sort().join(", ")}`,
         });
       }
     }
   }
-  const unconfirmed = input.watches.filter((watch) => watch.active && watch.confirmedAt === null).length;
-  if (unconfirmed === 0) return notices;
-  // Asked once, ever, and only of the two people who can change the names.
-  for (const { hrId, watchIds } of input.listeners) {
-    if (watchIds) continue;
+  // Asked once, ever, and only of somebody who can change the names of that product.
+  for (const { confirms, hrId, watchIds } of input.listeners) {
+    const unconfirmed = input.watches.filter((watch) => watch.active && watch.confirmedAt === null && (!watchIds || watchIds.has(watch.id))).length;
+    if (!confirms || unconfirmed === 0) continue;
     notices.push({
       eventType: "confirm_names",
       hrId,
@@ -118,9 +121,7 @@ export async function readListeners(watches: readonly TrialWatch[], roles: reado
   return Promise.all(
     present.map(async (hrId) => {
       const { login_id: loginId, role } = logins.get(hrId)!;
-      if (role !== "Product Manager") return { hrId, role, watchIds: null };
-      const scope = await resolveSalesAccessScope(createAccessContext({ hrId, loginId, role, source: "system" }));
-      return { hrId, role, watchIds: ownedWatchIds(active, scope) };
+      return { confirms: role !== "Product Manager", hrId, role, watchIds: await ownProductWatchIds(createAccessContext({ hrId, loginId, role, source: "system" }), active) };
     }),
   );
 }

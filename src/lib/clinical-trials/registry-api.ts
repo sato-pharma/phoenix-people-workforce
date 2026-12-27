@@ -9,6 +9,9 @@
 //
 // Nothing about Phoenix, the company or a person is ever sent: a request holds public medical words only.
 
+import { carriesName } from "@/lib/market-watch/names";
+import { writtenNamesOf } from "@/lib/market-watch/written-names";
+
 import { ClinicalTrialsError, type RegistryTrial, type TrialMatchKind, type TrialWatch } from "./types";
 
 export const TRIALS_ENDPOINT = "https://clinicaltrials.gov/api/v2/studies";
@@ -70,12 +73,21 @@ function anyOf(terms: readonly string[]): string {
   return terms.map((term) => `(${term})`).join(" OR ");
 }
 
+const ENGLISH = /^[\x20-\x7e]+$/;
+
+/** Our own words and every other name sponsors register the ingredient under: codes, foreign brands, plurals. */
+export function trialNamesOf(ingredientTerms: readonly string[]): string[] {
+  const written = writtenNamesOf(ingredientTerms).flatMap((entry) => [...entry.names, ...entry.inTrials]);
+  // The registry's search has its own syntax, so only letters, digits, spaces and hyphens are sent.
+  return [...new Set([...ingredientTerms, ...written.filter((name) => ENGLISH.test(name)).map((name) => name.replace(/[^A-Za-z0-9 -]+/g, " ").trim())])];
+}
+
 /** Trials of the product's own ingredient: running now, or touched in the last year. */
 export function ingredientQuery(watch: Pick<TrialWatch, "ingredientTerms" | "childrenOnly">, todayIso: string): RegistrySearch | null {
   if (watch.ingredientTerms.length === 0) return null;
   const yearAgo = `${Number(todayIso.slice(0, 4)) - 1}${todayIso.slice(4) === "-02-29" ? "-02-28" : todayIso.slice(4)}`;
   return {
-    "query.intr": anyOf(watch.ingredientTerms),
+    "query.intr": anyOf(trialNamesOf(watch.ingredientTerms)),
     "query.term": `(${LIVE} OR AREA[LastUpdatePostDate]RANGE[${yearAgo},MAX])${children(watch)}`,
   };
 }
@@ -249,6 +261,17 @@ export function carriesTerm(texts: readonly string[], terms: readonly string[]):
   });
 }
 
+/**
+ * Do these texts name the ingredient, by any name it is written under? Until 27 Dec 2026 only our own words counted: of
+ * eleven ivy trials ten say "ivy leaves", "Prospan" or another name, and one was kept. A misspelling counts too ("Rasigiline").
+ */
+export function namesIngredient(texts: readonly string[], ingredientTerms: readonly string[]): boolean {
+  if (carriesTerm(texts, ingredientTerms)) return true;
+  const written = writtenNamesOf(ingredientTerms);
+  const about = texts.join(" . ");
+  return written.some((entry) => !(entry.notWith && carriesName(about, entry.notWith)) && texts.some((text) => carriesName(text, [...entry.of, ...entry.names.filter((name) => ENGLISH.test(name)), ...entry.inTrials])));
+}
+
 const HEART_RHYTHM_WORDS = ["qt", "qtc", "tqt", "tqtc", "repolarization", "repolarisation", "cardiac safety", "heart electrical activity"];
 
 /**
@@ -259,8 +282,8 @@ const HEART_RHYTHM_WORDS = ["qt", "qtc", "tqt", "tqtc", "repolarization", "repol
  */
 export function isYardstickStudy(trial: Pick<RegistryTrial, "title" | "conditions" | "interventions">, ingredientTerms: readonly string[]): boolean {
   const about = [trial.title, ...trial.conditions];
-  const borrowed = carriesTerm(about, HEART_RHYTHM_WORDS) || (carriesTerm(about, ["healthy"]) && !carriesTerm([trial.title], ingredientTerms));
-  return borrowed && trial.interventions.some((name) => !carriesTerm([name], ["placebo", ...ingredientTerms]));
+  const borrowed = carriesTerm(about, HEART_RHYTHM_WORDS) || (carriesTerm(about, ["healthy"]) && !namesIngredient([trial.title], ingredientTerms));
+  return borrowed && trial.interventions.some((name) => !carriesTerm([name], ["placebo"]) && !namesIngredient([name], ingredientTerms));
 }
 
 /** True for a trial of something the product is not sold for: its title, diseases or drugs carry a word to leave out. */
@@ -339,7 +362,7 @@ export async function findTrialsForWatch(
     if (carriesTerm(read.conditionTexts, watch.diseaseTerms) && !isLeftOut(read.trial, watch.leaveOutTerms)) found.set(read.trial.nctId, { kind: "disease", trial: read.trial });
   }
   for (const read of ingredient) {
-    if (!carriesTerm(read.ingredientTexts, watch.ingredientTerms) || isLeftOut(read.trial, watch.leaveOutTerms)) continue;
+    if (!namesIngredient(read.ingredientTexts, watch.ingredientTerms) || isLeftOut(read.trial, watch.leaveOutTerms)) continue;
     if (isYardstickStudy(read.trial, watch.ingredientTerms)) continue;
     found.set(read.trial.nctId, { kind: "ingredient", trial: read.trial });
   }
