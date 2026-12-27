@@ -872,7 +872,8 @@ export function payslipAnswer(href: string): FinoAnswer {
 // ── one person ──────────────────────────────────────────────────────────────────────────────────
 
 export function personAnswer(input: {
-  annualLeaveLeft: number | null;
+  /** `null` = it could not be read; `undefined` = this viewer may not see the person's leave, so the card is silent on it. */
+  annualLeaveLeft: number | null | undefined;
   joined: string | null;
   lastDay: string | null;
   line: string | null;
@@ -884,9 +885,11 @@ export function personAnswer(input: {
 }): FinoAnswer {
   const { job, name } = input.who;
   const place = [input.line].filter(Boolean).join(" ");
+  const left = input.annualLeaveLeft;
+  const gone = Boolean(input.lastDay && input.lastDay < input.today);
   return buildAnswer({
     actions: input.who.href ? [openPage("Employee 360", input.who.href)] : [],
-    cols: [t("Joined", "انضم يوم"), t("Annual leave left", "إجازات سنوية باقية"), t("Today", "النهارده")],
+    cols: [t("Joined", "انضم يوم"), ...(left === undefined ? [] : [t("Annual leave left", "إجازات سنوية باقية")]), ...(left === undefined && !gone ? [] : [t("Today", "النهارده")])],
     head: t(`${name.en}: ${job.en}.`, `${name.ar}: ${job.ar}.`),
     line: t(
       [place, input.manager ? `Reports to ${input.manager.en}` : ""].filter(Boolean).join(". ") + (place || input.manager ? "." : ""),
@@ -896,12 +899,16 @@ export function personAnswer(input: {
     rows: [
       [
         dayText(input.joined, input.today),
-        input.annualLeaveLeft === null ? t("Could not be read", "متقراش") : daysText(input.annualLeaveLeft),
-        input.lastDay && input.lastDay < input.today
-          ? t(`Left on ${dayText(input.lastDay, input.today).en}`, `ساب يوم ${dayText(input.lastDay, input.today).ar}`)
-          : input.onLeaveUntil
-            ? t(`On leave until ${dayText(input.onLeaveUntil, input.today).en}`, `إجازة لحد ${dayText(input.onLeaveUntil, input.today).ar}`)
-            : t("Not on leave", "مش إجازة"),
+        ...(left === undefined ? [] : [left === null ? t("Could not be read", "متقراش") : daysText(left)]),
+        ...(gone
+          ? [t(`Left on ${dayText(input.lastDay, input.today).en}`, `ساب يوم ${dayText(input.lastDay, input.today).ar}`)]
+          : left === undefined
+            ? []
+            : [
+                input.onLeaveUntil
+                  ? t(`On leave until ${dayText(input.onLeaveUntil, input.today).en}`, `إجازة لحد ${dayText(input.onLeaveUntil, input.today).ar}`)
+                  : t("Not on leave", "مش إجازة"),
+              ]),
       ],
     ],
     source: from("Employee 360"),

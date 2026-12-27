@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { GET as answerRoute } from "@/app/api/fino/answer/route.ts";
 import { POST as ratingRoute } from "@/app/api/fino/rating/route.ts";
 import { GET as startRoute } from "@/app/api/fino/start/route.ts";
+import { countAwaitingMyActionItems } from "@/lib/action-center/service.ts";
 import type { AccessContext } from "@/lib/auth/permissions.ts";
 import { finoIsOnFor } from "@/lib/fino/access.ts";
 import {
@@ -132,9 +133,20 @@ function testNews() {
   assert.equal(read(mine("review"), mine("paid"))[0].en[0], "Your expense is paid.");
   assert.deepEqual(read(mine("review"), mine("paid", "b")), [], "another claim is not a change of this one");
 
-  assert.deepEqual(newsCard({ lines, show: true, since: null, today: TODAY }).show, false, "the first day has nothing to compare");
-  assert.equal(newsCard({ lines: [], show: true, since: "2026-12-27", today: TODAY }).count.en, "Nothing changed since yesterday.");
-  assert.match(newsAnswer({ lines: [], since: null, today: TODAY }).en.h, /first time/);
+  const card = (over: Partial<Parameters<typeof newsCard>[0]>) => newsCard({ lines: [], show: true, since: "2026-12-27", today: TODAY, unread: [], ...over });
+  assert.equal(card({ lines, since: null }).show, false, "the first day has nothing to compare");
+  assert.equal(card({}).count.en, "Nothing changed since yesterday.");
+  assert.equal(card({ unread: ["disputes"] }).count.en, "Nothing changed in what I could read since yesterday. I could not read Deduction Disputes.");
+  assert.match(card({ lines, unread: ["waiting"] }).count.ar, /مقدرتش أقرا Leave Approvals/);
+  assert.match(newsAnswer({ lines: [], since: null, today: TODAY, unread: [] }).en.h, /first time/);
+  const partly = newsAnswer({ lines: [], since: "2026-12-27", today: TODAY, unread: ["disputes"] });
+  assert.ok(!/All quiet,|the same/.test(said(partly)), "all quiet is said only when every page answered");
+  assert.deepEqual(partly.next, ["disputes"], "he offers the page he could not read");
+
+  const kept = mergeFigures(before, { disputes: 3 }, ["waiting"]);
+  assert.deepEqual([kept.waiting, kept.unread], [["1", "2"], ["waiting"]]);
+  assert.match(read(kept, { waiting: ["1", "2", "9"] })[0].en[1], /^2 the last time I could read it, 3 now\.$/, "a figure older than yesterday is never called yesterday's");
+  assert.equal(mergeFigures(kept, { waiting: ["1"] }).unread, undefined);
 }
 
 function testBirthday() {
@@ -180,6 +192,26 @@ async function testWhatHeKeeps() {
     await assert.rejects(keepMissedQuestion("HR-1", "one more"), status(429));
     assert.equal(writesTo(seen, "fino_missed_questions").length, writes, "nothing is kept past the day's limit");
     await keepMissedQuestion("HR-2", "another person's first");
+  });
+}
+
+/** A page can be closed to a seat although the key behind it is theirs; the questions follow the page, not the key. */
+async function testAFencedPageIsFencedHereToo() {
+  await withPostgrestStandIn({ tables: {} }, async () => {
+    const as = (role: string) => seat({ hrId: "HR-7", role: role as AccessContext["role"] });
+    await assert.rejects(answerFinoQuestion(as("HR Resourcing"), "prob"), status(403), "the Probation Tracker is not this seat's page");
+    await assert.rejects(answerFinoQuestion(as("Finance Manager"), "disputes"), status(403), "the Deductions page leaves this seat out by name");
+    await assert.rejects(answerFinoQuestion(as("HR Administration"), "@HR-1"), status(403), "Employee 360 is closed to this seat, and so is the card");
+  });
+}
+
+const DOWN = { body: { code: "57014", message: "canceling statement due to statement timeout" }, status: 500 };
+
+async function testAFailedQueueIsNotAnEmptyOne() {
+  const everything = Object.fromEntries(["employee_resignations", "resignations", "resignation_requests", "phx_resignations", "v2_resignations"].map((table) => [table, DOWN]));
+  await withPostgrestStandIn({ failReads: { ...everything, employee_contract_renewals: DOWN, contract_renewal_workflows: DOWN, employees: DOWN }, tables: {} }, async () => {
+    assert.equal(await countAwaitingMyActionItems(seat(), "admin"), 0, "the badge keeps its old answer");
+    await assert.rejects(countAwaitingMyActionItems(seat(), "admin", { strict: true }), "Fino is told that it failed");
   });
 }
 
@@ -252,8 +284,42 @@ async function testHisMorning() {
     assert.equal((await startFinoFor(seat())).news.show, false, "once a day");
   });
 
-  const down = { body: { code: "57014", message: "canceling statement due to statement timeout" }, status: 500 };
-  await withPostgrestStandIn({ failReads: { fino_people: down }, tables: { employees: [person], fino_people: [] } }, async (seen) => {
+  // The news outlives nobody's access: a line about a page the person may no longer ask about is not given back.
+  const line = (id: string) => ({ ar: ["", ""], en: [`news of ${id}`, ""], id });
+  const kept = { figures: {}, figures_on: today, hr_id: "MR-1", news: [line("contract"), line("exp")], news_since: "2026-01-05" };
+  const rep = { ...person, full_name: "Sherif Adel", hr_id: "MR-1", job_title: "Medical Representative", name_ar: "شريف عادل" };
+  await withPostgrestStandIn({ tables: { employees: [rep], fino_people: [kept] } }, async () => {
+    const answer = await answerFinoQuestion(seat({ hrId: "MR-1", role: "Medical Rep" as AccessContext["role"], scope: "self" as AccessContext["scope"] }), "news");
+    assert.deepEqual(answer.en.rows.map((row) => row[0]), ["news of exp"]);
+  });
+
+  // Pages that fail. The tables read only for the figures are those a first opening reads and a second does not.
+  const morning = async (who: AccessContext, record: Row, which: (table: string) => boolean = () => true) => {
+    const open = async (failReads?: StandIn["failReads"], kept: Row[] = []) => {
+      const tables = { employees: [record], fino_people: kept };
+      let start: Awaited<ReturnType<typeof startFinoFor>> | undefined;
+      let news: FinoAnswer | null = null;
+      const seen = await withPostgrestStandIn({ failReads, tables }, async () => {
+        start = await startFinoFor(who);
+        news = await answerFinoQuestion(who, "news").catch(() => null);
+      });
+      return { kept, news: news as FinoAnswer | null, read: new Set(seen.filter((entry) => entry.kind === "read").map((entry) => String(entry.table))), start: start! };
+    };
+    const hr_id = String(record.hr_id);
+    const [first, second] = [await open(), await open(undefined, [{ figures: {}, figures_on: today, hr_id, news: [], news_since: null }])];
+    const only = [...first.read].filter((table) => !second.read.has(table) && which(table));
+    assert.ok(only.length > 0, `nothing to fail: ${[...first.read].join(", ")}`);
+    return open(Object.fromEntries(only.map((table) => [table, DOWN])), [{ figures: { waiting: ["1"] }, figures_on: "2026-01-05", hr_id, news: [] }]);
+  };
+  const some = await morning(seat(), person, (table) => /vacation/.test(table));
+  assert.match(some.start.news.count.en, /^Nothing changed in what I could read .* I could not read .*Leave Approvals/, "what was not read is named");
+  assert.ok(some.news && !/All quiet,/.test(said(some.news)));
+  assert.deepEqual((some.kept[0].figures as FinoFigures).waiting, ["1"], "the old figure is kept");
+  assert.ok((some.kept[0].figures as FinoFigures).unread?.includes("waiting"));
+  const none = await morning(seat({ hrId: "MR-1", role: "Medical Rep" as AccessContext["role"], scope: "self" as AccessContext["scope"] }), rep);
+  assert.deepEqual([none.start.news.show, none.news, none.kept[0].figures_on], [false, null, "2026-01-05"], "not one page answered: he says so when asked, and the day stays open");
+
+  await withPostgrestStandIn({ failReads: { fino_people: DOWN }, tables: { employees: [person], fino_people: [] } }, async (seen) => {
     const start = await startFinoFor(seat());
     assert.ok(start.questions.length > 0, "without his memory he still answers");
     assert.deepEqual([start.news.show, start.birthday, start.saved], [false, false, []]);
@@ -311,5 +377,7 @@ export async function runFinoTests() {
   await testWhatHeKeeps();
   await testTheDoors();
   await testNobodyIsAnsweredPastTheirAccess();
+  await testAFencedPageIsFencedHereToo();
+  await testAFailedQueueIsNotAnEmptyOne();
   await testHisMorning();
 }

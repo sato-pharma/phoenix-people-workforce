@@ -6,6 +6,7 @@
  * A read that fails throws, and he says that the page could not be read. He never says a zero he is not sure of.
  */
 import { canAccess, filterEmployeeDirectoryForAccess, type AccessContext } from "@/lib/auth/permissions";
+import { isPageFencedForRole } from "@/lib/auth/seat-page-fences";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { forbiddenError } from "@/lib/http/api-errors";
 import { canonicalHrIdKey } from "@/lib/hr-id";
@@ -34,10 +35,10 @@ import {
   type FinoQueue,
   type FinoWho,
 } from "./answers.ts";
-import { FINO_FIGURE_KEYS, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigures } from "./news.ts";
-import { FINO_QUESTIONS, isFinoQuestionId, type FinoQuestionId } from "./questions.ts";
-import { EMPTY_FINO_STATE, keepFinoDay, readFinoState } from "./store.ts";
-import type { FinoAnswer, FinoPerson, FinoQuestion, FinoStart, FinoText } from "./types.ts";
+import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigureKey, type FinoFigures } from "./news.ts";
+import { FINO_QUESTIONS, type FinoQuestionId } from "./questions.ts";
+import { keepFinoDay, readFinoState, type FinoPersonState } from "./store.ts";
+import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart, FinoText } from "./types.ts";
 import { callText, isWoman, jobText, shiftDay } from "./words.ts";
 
 const DAYS_AHEAD = 30;
@@ -186,7 +187,7 @@ async function readOtherQueues(access: AccessContext): Promise<FinoQueue[]> {
     { count: () => orders.countDirectOrderAwaitingFast(access), href: "/admin/direct-orders?view=needs-action", may: () => canAccess(access, "direct_orders"), name: { ar: "دايركت أوردرز", en: "Direct orders" }, page: "D.Orders Approvals" },
     { count: async () => (await marketing.getMarketingApproverBadge(access)).count, href: "/admin/marketing-requests/inbox", may: async () => true, name: { ar: "طلبات ماركتنج", en: "Marketing requests" }, page: "Marketing Inbox" },
     { count: async () => (await awareness.getMarketAwarenessDecisionBadge(access)).count, href: "/admin/market-awareness/inbox", may: () => canAccess(access, "market_awareness"), name: { ar: "أنشطة توعية", en: "Awareness activities" }, page: "Awareness Inbox" },
-    { count: () => actions.countAwaitingMyActionItems(access, "admin"), href: "/admin/approvals-hub", may: () => canAccess(access, "leave"), name: { ar: "موافقات تانية", en: "Other approvals" }, page: "Other Approvals" },
+    { count: () => actions.countAwaitingMyActionItems(access, "admin", { strict: true }), href: "/admin/approvals-hub", may: () => canAccess(access, "leave"), name: { ar: "موافقات تانية", en: "Other approvals" }, page: "Other Approvals" },
   ];
   const read = await Promise.all(
     queues.map(async ({ count, href, may, name, page }): Promise<FinoQueue | null> => {
@@ -287,7 +288,8 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     },
     may: async (access) => {
       const { isDeductionsReadActor } = await import("@/lib/deductions/permissions");
-      return isDeductionsReadActor(access) && (await canAccess(access, "deductions"));
+      // The page's own list (VIEW_ROLES) leaves the Finance Manager out, whom the module's readers include.
+      return isDeductionsReadActor(access) && access.role !== "Finance Manager" && (await canAccess(access, "deductions"));
     },
   },
   exp: {
@@ -411,6 +413,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
         import("@/lib/vacation/calculations"),
       ]);
       const page = await getVacationRequestPageData(access);
+      if (page.pendingPaidDaysUnread.includes("annual")) throw new Error("The days waiting for approval could not be read.");
       const waiting = page.pendingPaidDaysByType.annual ?? 0;
       return leaveLeftAnswer({
         balance: page.balance
@@ -429,9 +432,10 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     may: (access) => canAccess(access, "leave", "create"),
   },
   news: {
-    answer: async ({ hrId, today }) => {
-      const state = await readFinoState(hrId);
-      return newsAnswer({ lines: state.figuresOn === today ? state.news : [], since: state.newsSince, today });
+    answer: async (ask) => {
+      const [state, allowed, rows] = await Promise.all([readFinoState(ask.hrId), allowedQuestions(ask.access), getEmployeeDirectoryRows({ includeInactive: true })]);
+      const { lines, since, unread } = await readDay(ask, state, allowed, rows);
+      return newsAnswer({ lines, since, today: ask.today, unread });
     },
     may: everyone,
   },
@@ -535,30 +539,46 @@ async function askFor(access: AccessContext): Promise<Ask> {
   return { access, hrId, today: currentCairoDateOnlyIso() };
 }
 
+/** The page's gate, and the pages the owner fenced this seat off although a key of theirs would open them. */
+const mayAsk = async (access: AccessContext, question: (typeof FINO_QUESTIONS)[number]) =>
+  !isPageFencedForRole(access.role, question.href) && (await SOURCES[question.id].may(access));
+
+async function allowedQuestions(access: AccessContext) {
+  const allowed = await Promise.all(FINO_QUESTIONS.map(async (question) => ((await mayAsk(access, question)) ? question : null)));
+  return allowed.filter((question) => question !== null);
+}
+
+const mayFindPeople = async (access: AccessContext) => !isPageFencedForRole(access.role, "/employee-360") && (await canAccess(access, "employees"));
+
 /** One answer. A question outside the person's own access is refused, whatever the browser asks for. */
 export async function answerFinoQuestion(access: AccessContext, id: string): Promise<FinoAnswer> {
   const ask = await askFor(access);
   if (id.startsWith("@")) return answerPerson(ask, id.slice(1));
-  if (!isFinoQuestionId(id) || !(await SOURCES[id].may(access))) throw forbiddenError("This question is not on your list.");
-  return SOURCES[id].answer(ask);
+  const question = FINO_QUESTIONS.find((entry) => entry.id === id);
+  if (!question || !(await mayAsk(access, question))) throw forbiddenError("This question is not on your list.");
+  return SOURCES[question.id].answer(ask);
 }
 
 async function answerPerson({ access, today }: Ask, hrId: string): Promise<FinoAnswer> {
   const key = canonicalHrIdKey(hrId);
-  const row = key && (await canAccess(access, "employees")) ? (await visiblePeople(access)).find((person) => canonicalHrIdKey(person.hrId) === key) : null;
+  const row = key && (await mayFindPeople(access)) ? (await visiblePeople(access)).find((person) => canonicalHrIdKey(person.hrId) === key) : null;
   if (!row) throw forbiddenError("This person is not on your list.");
-  const [{ getEmployeeAnnualLeaveBalanceDays }, { listOnVacationToday }, people] = await Promise.all([
+  const [{ canViewEmployeeLeaveRecord, getEmployeeAnnualLeaveBalanceDays }, { listOnVacationToday }, people] = await Promise.all([
     import("@/lib/vacation/service"),
     import("@/lib/vacation/on-vacation-today"),
     loadPeople(),
   ]);
-  const [left, away] = await Promise.all([
-    getEmployeeAnnualLeaveBalanceDays(row.hrId).catch((error) => {
-      unreadable("a leave balance", error);
-      return null;
-    }),
-    listOnVacationToday(today),
-  ]);
+  // The leave section of Employee 360 asks these two; without them the card says nothing about leave.
+  const seesLeave = (await canAccess(access, "leave")) && (await canViewEmployeeLeaveRecord(access, row.hrId));
+  const [left, away] = seesLeave
+    ? await Promise.all([
+        getEmployeeAnnualLeaveBalanceDays(row.hrId).catch((error) => {
+          unreadable("a leave balance", error);
+          return null;
+        }),
+        listOnVacationToday(today),
+      ])
+    : [undefined, []];
   return personAnswer({
     annualLeaveLeft: left,
     joined: row.hireDate,
@@ -578,99 +598,105 @@ const visiblePeople = async (access: AccessContext) => filterEmployeeDirectoryFo
 /** A page slower than this is left out of the news; he is never kept waiting for one. */
 const FIGURE_WAIT_MS = 9_000;
 
-/** Today's figures, each read on its own: one that fails or is slow is left out, never written as zero. */
-async function readFigures(ask: Ask, mine: ReadonlySet<FinoQuestionId>): Promise<FinoFigures> {
-  const reads: Record<keyof FinoFigures, { from: FinoQuestionId; read: () => Promise<unknown> }> = {
-    disputes: { from: "disputes", read: readDisputeCount },
-    myDispute: {
-      from: "disp",
-      read: async () => {
-        const { cases, unread } = await readMyDisputes(ask);
-        if (unread) throw new Error("One kind of dispute could not be read.");
-        return cases[0] ? { favours: cases[0].favours, ref: cases[0].ref, state: cases[0].state } : null;
-      },
+/** Today's figures, each read on its own. One that fails or is slow is in `unread`: never a zero, and never silent. */
+async function readFigures(ask: Ask, keys: readonly FinoFigureKey[]): Promise<{ figures: FinoFigures; unread: FinoFigureKey[] }> {
+  const reads: Record<FinoFigureKey, () => Promise<unknown>> = {
+    disputes: readDisputeCount,
+    myDispute: async () => {
+      const { cases, unread: missing } = await readMyDisputes(ask);
+      if (missing) throw new Error("One kind of dispute could not be read.");
+      return cases[0] ? { favours: cases[0].favours, ref: cases[0].ref, state: cases[0].state } : null;
     },
-    myExpense: {
-      from: "exp",
-      read: async () => {
-        const [claim] = await readMyClaims(ask);
-        return claim ? { id: claim.id, standing: claim.standing } : null;
-      },
+    myExpense: async () => {
+      const [claim] = await readMyClaims(ask);
+      return claim ? { id: claim.id, standing: claim.standing } : null;
     },
-    myRequest: {
-      from: "reqw",
-      read: async () => {
-        const request = await readMyRequest(ask);
-        return request ? { id: request.id, status: request.status } : null;
-      },
+    myRequest: async () => {
+      const request = await readMyRequest(ask);
+      return request ? { id: request.id, status: request.status } : null;
     },
-    opinions: {
-      from: "contract",
-      read: async () => {
-        const rows = await readContracts(ask);
-        if (rows.some((row) => row.opinion === undefined)) throw new Error("The managers' opinions could not be read.");
-        return Object.fromEntries(rows.map((row) => [row.hrId, row.opinion ?? null]));
-      },
+    opinions: async () => {
+      const rows = await readContracts(ask);
+      if (rows.some((row) => row.opinion === undefined)) throw new Error("The managers' opinions could not be read.");
+      return Object.fromEntries(rows.map((row) => [row.hrId, row.opinion ?? null]));
     },
-    probation: { from: "prob", read: async () => (await readProbation(ask)).map((row) => row.hr_id).sort() },
-    waiting: { from: "inb", read: async () => (await readWaitingLeave(ask)).map((row) => row.id).sort() },
+    probation: async () => (await readProbation(ask)).map((row) => row.hr_id).sort(),
+    waiting: async () => (await readWaitingLeave(ask)).map((row) => row.id).sort(),
   };
   const figures: Record<string, unknown> = {};
+  const unread: FinoFigureKey[] = [];
   await Promise.all(
-    FINO_FIGURE_KEYS.filter((key) => mine.has(reads[key].from)).map(async (key) => {
+    keys.map(async (key) => {
       let clock: ReturnType<typeof setTimeout> | undefined;
       try {
         figures[key] = await Promise.race([
-          reads[key].read(),
+          reads[key](),
           new Promise((_, reject) => {
             clock = setTimeout(() => reject(new Error("The page took too long.")), FIGURE_WAIT_MS);
           }),
         ]);
       } catch (error) {
         unreadable(`the figure "${key}"`, error);
+        unread.push(key);
       } finally {
         clearTimeout(clock);
       }
     }),
   );
-  return figures as FinoFigures;
+  return { figures: figures as FinoFigures, unread };
+}
+
+type Day = { lines: FinoNewsLine[]; since: string | null; unread: FinoFigureKey[] };
+
+/**
+ * What changed for this person, worked out once a day and kept. The lines are filtered by what the person may ask NOW:
+ * a seat that lost a page at noon does not go on reading the morning's line about it.
+ */
+async function readDay(ask: Ask, state: FinoPersonState, allowed: Array<{ id: FinoQuestionId }>, rows: EmployeeDirectoryRow[]): Promise<Day> {
+  const { hrId, today } = ask;
+  const mine = new Set<string>(allowed.map((question) => question.id));
+  const keys = FINO_FIGURE_KEYS.filter((key) => mine.has(FINO_FIGURE_QUESTION[key]));
+  const forMe = (day: Day): Day => ({ ...day, lines: day.lines.filter((line) => mine.has(line.id)), unread: day.unread.filter((key) => keys.includes(key)) });
+  if (state.figuresOn === today) return forMe({ lines: state.news, since: state.newsSince, unread: state.figures.unread ?? [] });
+
+  const { figures, unread } = await readFigures(ask, keys);
+  // Not one page answered: the day is not kept, so the next opening asks again, and nobody is told that all is quiet.
+  if (keys.length && unread.length === keys.length) throw new Error("None of the pages answered.");
+  const since = state.figuresOn && state.figuresOn < today ? state.figuresOn : null;
+  const names = new Map(rows.map((row) => [canonicalHrIdKey(row.hrId), nameOf(row)]));
+  const lines = since
+    ? newsLines({ before: state.figures, nameOf: (id) => names.get(canonicalHrIdKey(id)) ?? { ar: "موظف", en: "An employee" }, now: figures, since, today })
+    : [];
+  await keepFinoDay(hrId, { figures: mergeFigures(state.figures, figures, unread), news: lines, since, today }).catch((error) => unreadable("keeping today's figures", error));
+  return forMe({ lines, since, unread });
 }
 
 /** Everything he needs to stand on the page: who this is, what they may ask, and what changed since last time. */
 export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   const ask = await askFor(access);
   const { hrId, today } = ask;
-  const [rows, state, allowed, mayFindPeople, pages] = await Promise.all([
+  const [rows, state, questions, findsPeople, pages] = await Promise.all([
     getEmployeeDirectoryRows({ includeInactive: true }),
     readFinoState(hrId).catch((error) => {
       // What he remembers is a comfort, not a condition: without it he still answers.
       unreadable("the kept row of this person", error);
       return null;
     }),
-    Promise.all(FINO_QUESTIONS.map(async (question) => ((await SOURCES[question.id].may(access)) ? question : null))),
-    canAccess(access, "employees"),
+    allowedQuestions(access),
+    mayFindPeople(access),
     pagesOf(access),
   ]);
-  const questions = allowed.filter((question) => question !== null);
   const me = rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId));
   if (!me) throw forbiddenError("This account has no employee record.");
 
-  let { news: lines, newsSince: since } = state ?? EMPTY_FINO_STATE;
-  let show = false;
-  if (state) {
-    if (state.figuresOn !== today) {
-      const now = await readFigures(ask, new Set(questions.map((question) => question.id)));
-      since = state.figuresOn && state.figuresOn < today ? state.figuresOn : null;
-      const nameById = new Map(rows.map((row) => [canonicalHrIdKey(row.hrId), nameOf(row)]));
-      lines = since
-        ? newsLines({ before: state.figures, nameOf: (id) => nameById.get(canonicalHrIdKey(id)) ?? { ar: "موظف", en: "An employee" }, now, since, today })
-        : [];
-      await keepFinoDay(hrId, { figures: mergeFigures(state.figures, now), news: lines, since, today }).catch((error) => unreadable("keeping today's figures", error));
-    }
-    show = Boolean(since) && state.newsSeenOn !== today;
-  }
+  const day =
+    state &&
+    (await readDay(ask, state, questions, rows).catch((error) => {
+      unreadable("what changed since the last opening", error);
+      return null;
+    }));
 
-  const people: FinoPerson[] = mayFindPeople
+  const people: FinoPerson[] = findsPeople
     ? (await visiblePeople(access)).map((row) => ({
         href: profileHref(row.hrId),
         id: row.hrId,
@@ -683,7 +709,13 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
 
   return {
     birthday: isBirthday(me.birthDate, today) && state?.birthdaySeenOn !== today,
-    news: newsCard({ lines, show, since, today }),
+    news: newsCard({
+      lines: day?.lines ?? [],
+      show: Boolean(day?.since) && state?.newsSeenOn !== today,
+      since: day?.since ?? null,
+      today,
+      unread: day?.unread ?? [],
+    }),
     pages,
     people,
     person: { call: callText(me), female: isWoman(me.gender), key: me.hrId },

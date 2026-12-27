@@ -26,6 +26,11 @@ export function startFino(opts) {
     box = $("box"),
     B = $("bird"),
     HI = $("hi");
+  // the name is put into his sentences, and some of those are drawn as HTML: no sign of HTML ever stays in it
+  const CALL = {
+    ar: START.person.call.ar.replace(/[<>&"'`]/g, ""),
+    en: START.person.call.en.replace(/[<>&"'`]/g, "")
+  };
   let dead = false;
   const leave = new AbortController();
   const on = (target, type, fn, o = {}) => target.addEventListener(type, fn, {
@@ -75,7 +80,7 @@ export function startFino(opts) {
   const norm = s => s.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").replace(/\s+/g, " ").trim();
   const isAr = s => /[\u0600-\u06ff]/.test(s);
   // {n} is the person's name, {a|b} is how Arabic speaks to a man or to a woman
-  const you = t => t.replace(/(يا )?\{n\}/g, m => (m[0] === "{" ? "" : "يا ") + START.person.call[isAr(t) ? "ar" : "en"]).replace(/يا (?=دكتور)|Dr (?=\S)|(دكتورة?) (?=\S)/g, m => m.trim() + "\u00a0").replace(/\{([^|{}]*)\|([^{}]*)\}/g, (_, m, f) => START.person.female ? f : m);
+  const you = t => t.replace(/(يا )?\{n\}/g, m => (m[0] === "{" ? "" : "يا ") + CALL[isAr(t) ? "ar" : "en"]).replace(/يا (?=دكتور)|Dr (?=\S)|(دكتورة?) (?=\S)/g, m => m.trim() + "\u00a0").replace(/\{([^|{}]*)\|([^{}]*)\}/g, (_, m, f) => START.person.female ? f : m);
   const PART = () => {
     const h = new Date().getHours();
     return h < 12 ? {
@@ -3730,7 +3735,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     NW.dir = ar ? "rtl" : "ltr";
     NW.lang = ar ? "ar" : "en";
     NW.setAttribute("aria-label", ar ? "أخبار الصبح" : "Morning news");
-    NW.innerHTML = you(`<header><h2>${ar ? START.news.title.ar : START.news.title.en}</h2><button class="lg" data-lang="${ar ? "en" : "ar"}" lang="${ar ? "en" : "ar"}">${ar ? "English" : "عربي"}</button><button class="clear" data-shut="1" aria-label="${ar ? "{اقفل|اقفلي}" : "Close"}">${ic("x")}</button></header>` + N.map((n, i) => `<button class="row" data-news="${esc(n.id)}" style="animation-delay:${(.12 + i * .16).toFixed(2)}s">${ic(Q[n.id]?.i || "history")}<span class="t">${esc(n[w][0])}<small>${esc(n[w][1])}</small></span>${ic(ar ? "arrow-left" : "arrow-right", "go")}</button>`).join(""));
+    NW.innerHTML = you(`<header><h2>${esc(ar ? START.news.title.ar : START.news.title.en)}</h2><button class="lg" data-lang="${ar ? "en" : "ar"}" lang="${ar ? "en" : "ar"}">${ar ? "English" : "عربي"}</button><button class="clear" data-shut="1" aria-label="${ar ? "{اقفل|اقفلي}" : "Close"}">${ic("x")}</button></header>` + N.map((n, i) => `<button class="row" data-news="${esc(n.id)}" style="animation-delay:${(.12 + i * .16).toFixed(2)}s">${ic(Q[n.id]?.i || "history")}<span class="t">${esc(n[w][0])}<small>${esc(n[w][1])}</small></span>${ic(ar ? "arrow-left" : "arrow-right", "go")}</button>`).join(""));
   }
   function shutNews() {
     NW.hidden = true;

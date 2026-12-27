@@ -27,8 +27,9 @@ A question he has no answer to is kept only when the person presses Enter on it,
 ## The morning news
 
 `fino_people` keeps one row a person: the figures of the last day they came (ids and counts, no name and no amount). The
-first opening of a day reads the figures again and compares. A page that is slow or fails is left out and keeps its old
-figure, so it is never compared as a zero. The very first day has nothing to compare, so the news starts the day after.
+first opening of a day reads the figures again and compares. A page that is slow or fails is NAMED as not read and keeps
+its old figure, so it is never compared as a zero and he never says that nothing changed over it. If no page answered, the
+day is not kept and the next opening asks again. A kept line is given back only while the person may open its question. The very first day has nothing to compare, so the news starts the day after.
 
 ## How he stands and moves
 
