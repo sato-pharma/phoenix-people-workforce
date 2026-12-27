@@ -4,15 +4,18 @@ import { TOPIC_LABELS, weekLabel, type NewsRow } from "@/lib/market-watch/rules"
 import type { MarketWatchPage } from "@/lib/market-watch/service";
 import { NEWS_TOPICS } from "@/lib/market-watch/types";
 
-import { Mentions } from "./mentions";
-
 function Story({ story }: { story: NewsRow }) {
   return (
     <li className="border-b border-slate-200 p-3 last:border-b-0">
       <a className="block break-words text-left text-sm font-bold leading-6 text-slate-900 underline-offset-2 hover:underline" dir="auto" href={story.url} lang={story.language} rel="noreferrer" target="_blank">
         {story.title}
       </a>
-      <p className="mt-0.5 break-words text-xs text-slate-500">
+      {story.summary ? (
+        <p className="mt-1 break-words text-sm leading-6 text-slate-600" dir="auto" lang={story.language}>
+          {story.summary}
+        </p>
+      ) : null}
+      <p className="mt-1 break-words text-xs text-slate-500">
         {utcDate(story.day)} · {story.source}
         {story.alsoIn.length > 0 ? " · Also in " : ""}
         {story.alsoIn.map((other, index) => (
@@ -24,19 +27,19 @@ function Story({ story }: { story: NewsRow }) {
           </span>
         ))}
       </p>
-      <Mentions mentions={story.mentions} />
     </li>
   );
 }
 
-/** One week of headlines by subject. The headline is the paper's own; the link opens it there. */
+/** One week of stories by subject, the ones that name no product of ours. The words are the paper's own. */
 export function NewsBoard({ data, basePath }: { data: MarketWatchPage; basePath: string }) {
   const { filters, stories, weeks } = data;
   return (
     <section className="space-y-4">
+      <p className="text-sm text-slate-600">Medicine news in Egypt that names no product of ours. A story that names one is under that product.</p>
       {weeks.length > 1 ? (
         <form action={basePath} className="flex flex-wrap items-end gap-3" key={filters.week} method="get">
-          <input name="view" type="hidden" value="news" />
+          <input name="view" type="hidden" value="market" />
           <label className="block min-w-0 grow sm:grow-0">
             <span className={phxLabelClassName}>Week</span>
             <select className={phxSelectClassName} defaultValue={filters.week} name="week">

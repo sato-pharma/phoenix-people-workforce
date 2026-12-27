@@ -6,7 +6,6 @@ import { useState, useTransition, type FormEvent } from "react";
 import { FormError, FormField } from "@/components/ui/form-kit";
 import { phxButtonAccentClassName, phxButtonGhostClassName, phxCheckInputClassName, phxFieldClassName } from "@/components/ui/form-tokens";
 import type { WatchOnPage } from "@/lib/clinical-trials/service";
-import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
 // What Phoenix looks up for each product. Everyone who opens the page reads it; the Group Product Manager,
 // the Marketing Manager and the Super Admin change it, or confirm it as it is. A save reads the registry for that
@@ -144,7 +143,7 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
   );
 }
 
-export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdit: boolean }) {
+export function WatchList({ watches, canEdit, canAdd }: { watches: WatchOnPage[]; canEdit: boolean; canAdd: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="scroll-mt-24 border border-slate-200 bg-white" id="what-we-follow">
@@ -153,13 +152,19 @@ export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdi
           <h2 className="text-base font-black text-slate-900">What we follow</h2>
           <p className="mt-0.5 text-sm text-slate-600">Phoenix looks up these names every Sunday morning.</p>
         </div>
-        {canEdit ? (
+        {canAdd ? (
           <button className={phxButtonGhostClassName} onClick={() => setOpen(open === "new" ? null : "new")} type="button">
             Add a product
           </button>
         ) : null}
       </div>
       {open === "new" ? <Editor initial={BLANK} onClose={() => setOpen(null)} /> : null}
+      <div aria-hidden className="hidden grid-cols-12 gap-x-4 border-b border-slate-200 bg-slate-100 px-4 py-2 text-xs font-black text-slate-700 xl:grid">
+        <span className="col-span-2">Product</span>
+        <span className="col-span-3">Active ingredient</span>
+        <span className="col-span-3">Diseases</span>
+        <span className="col-span-2">Trials</span>
+      </div>
       <ul>
         {watches.map((watch) => (
           <li className="border-b border-slate-200 last:border-b-0" key={watch.id}>
@@ -168,23 +173,29 @@ export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdi
                 <span className="block break-words font-black text-slate-900">{watch.productName}</span>
                 {watch.line ? <span className="block text-xs text-slate-500">{watch.line}</span> : null}
               </p>
-              <p className="break-words text-slate-700 xl:col-span-3">
-                <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
+              <div className="break-words text-slate-700 xl:col-span-3">
+                <span className="block xl:hidden text-xs font-bold text-slate-500">Active ingredient</span>
                 {wordsLine(watch.ingredientTerms)}
-              </p>
+                {watch.alsoWritten.length > 0 ? (
+                  <details className="mt-1 text-xs text-slate-600">
+                    <summary className="cursor-pointer font-bold text-orange-700">
+                      {watch.alsoWritten.length} other {watch.alsoWritten.length === 1 ? "name" : "names"} looked up
+                    </summary>
+                    <span className="mt-1 block leading-5">{wordsLine(watch.alsoWritten)}</span>
+                  </details>
+                ) : null}
+              </div>
               <p className="break-words text-slate-700 xl:col-span-3">
-                <span className="block text-xs font-bold text-slate-500">Diseases</span>
+                <span className="block xl:hidden text-xs font-bold text-slate-500">Diseases</span>
                 {wordsLine(watch.diseaseTerms)}
                 {watch.childrenOnly ? " (only trials that take children)" : ""}
                 {watch.leaveOutTerms.length > 0 ? <span className="mt-1 block text-xs text-slate-600">Left out: {wordsLine(watch.leaveOutTerms)}</span> : null}
               </p>
               <p className="text-slate-700 xl:col-span-2">
                 <span className="block font-bold tabular-nums text-slate-900">{watch.active ? `${watch.liveTrials} running` : "Not followed"}</span>
-                <span className="block text-xs text-slate-500">{watch.lastCheckedAt ? `Read ${cairoDateTime(watch.lastCheckedAt)}` : "Not read yet"}</span>
+                {watch.lastCheckedAt ? null : <span className="block text-xs text-slate-600">Not read yet</span>}
                 {watch.confirmedAt ? (
-                  <span className="block text-xs text-slate-500">
-                    Names confirmed{watch.confirmedBy ? ` by ${watch.confirmedBy}` : ""}, {cairoDateTime(watch.confirmedAt)}
-                  </span>
+                  watch.confirmedBy ? <span className="block text-xs text-slate-600">Names confirmed by {watch.confirmedBy}</span> : null
                 ) : watch.active ? (
                   <span className="block text-xs font-bold text-orange-700">Names not confirmed yet</span>
                 ) : null}

@@ -35,7 +35,7 @@ export default async function AdminMarketWatchPage({ searchParams }: PageProps) 
           <p className={pageHeaderKickerClassName}>Marketing</p>
           <h1 className={pageHeaderTitleClassName}>Market Watch</h1>
           <p className={pageHeaderDescriptionClassName}>
-            Drug Authority recalls and fake-pack warnings, and weekly news on medicine prices, shortages and other companies in Egypt.
+            Prices, recalls, shortages and safety warnings for our medicines and their competitors, product by product.
           </p>
         </div>
       </div>

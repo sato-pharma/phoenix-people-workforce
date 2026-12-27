@@ -6,12 +6,14 @@ import { JOBS } from "../scripts/cronjob-sync.mjs";
 import { permissionMatrix, type AccessContext, type PhoenixRole } from "../src/lib/auth/permissions.ts";
 import { readNoticesPage } from "../src/lib/market-watch/authority-page.ts";
 import { letterFacts, printedMonth, reasonInEnglish } from "../src/lib/market-watch/letter.ts";
-import { foldText, newsMentions, noticeMentions, readNames } from "../src/lib/market-watch/names.ts";
+import { foldText } from "../src/lib/market-watch/fold.ts";
+import { refreshMarketWatch } from "../src/lib/market-watch/more-sources.ts";
+import { newsMentions, noticeMentions, readNames } from "../src/lib/market-watch/names.ts";
 import { headlineOnly, newsInFile, readNews, toNews } from "../src/lib/market-watch/news-feed.ts";
 import { groupStories, newsTopic } from "../src/lib/market-watch/news-topics.ts";
 import { tellMarketWatch } from "../src/lib/market-watch/notify.ts";
 import { buildNoticeBoard, filterQuery, isOwnDay, noticeDate, readFilters, weekStart, weekStories, weeksWithNews, withMentions } from "../src/lib/market-watch/rules.ts";
-import { refreshMarketWatch, refreshNotices, saveProductNames } from "../src/lib/market-watch/service.ts";
+import { refreshNotices, saveProductNames } from "../src/lib/market-watch/service.ts";
 import { MarketWatchError, type StoredNews, type StoredNotice, type WatchedProduct } from "../src/lib/market-watch/types.ts";
 import { INTEGRATIONS } from "../src/lib/integrations/registry.ts";
 import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
@@ -38,12 +40,12 @@ function page(rows: readonly PageRow[]): string {
 const EYE = ["eye", "ophthalmic", "tb"];
 
 function product(productName: string, change: Partial<WatchedProduct> = {}): WatchedProduct {
-  return { competitorNames: [], ingredients: [], leaveOut: [], ownNames: [productName], productName, watchId: productName.toLowerCase(), ...change };
+  return { childrenOnly: false, competitorNames: [], ingredients: [], leaveOut: [], ownNames: [productName], productName, sameIngredient: [], watchId: productName.toLowerCase(), ...change };
 }
 
 const PRODUCTS = [
   product("Royafloxacin", { competitorNames: ["Tavanic", "تافانيك", "Lee-Flox"], ingredients: ["levofloxacin"], leaveOut: EYE, ownNames: ["Royafloxacin", "رويافلوكساسين"] }),
-  product("Lacto Advanced", { competitorNames: ["S-26 Gold", "Aptamil"], ingredients: ["infant formula"] }),
+  product("Lacto Advanced", { childrenOnly: true, competitorNames: ["S-26 Gold", "Aptamil"], ingredients: ["infant formula"] }),
   product("Lacto Basic", { watchId: null }),
 ];
 
@@ -144,7 +146,7 @@ export function runMarketWatchNamesTests() {
   assert.deepEqual(about("DENTINOX INFANT COLIC DROPS"), []);
 
   const said = (title: string) => newsMentions({ about: "", title }, PRODUCTS).map((mention) => mention.why);
-  assert.deepEqual(said("نقص في عقار التافانيك بالصيدليات"), ["Found by the name تافانيك"], "Arabic joins ال to the name");
+  assert.deepEqual(said("نقص في عقار التافانيك بالصيدليات"), ["Found by the name Tavanic"], "Arabic joins ال to the name, and the two alphabets are one name");
   assert.deepEqual(said("Tavanicoated tablets"), [], "in the news a name stands as its own word");
   assert.equal(foldText("أَدْوِيَة  Tavanic500mg"), "ادويه tavanic 500 mg");
 
@@ -215,7 +217,7 @@ export async function runMarketWatchNewsTests() {
 }
 
 function news(title: string, publishedAt: string, change: Partial<StoredNews> = {}): StoredNews {
-  return { about: "", language: "ar", publishedAt, source: "youm7.com", title, topic: "price", url: `https://x.eg/${encodeURIComponent(title)}-${publishedAt}`, ...change };
+  return { about: "", language: "ar", named: [], publishedAt, source: "youm7.com", title, topic: "price", url: `https://x.eg/${encodeURIComponent(title)}-${publishedAt}`, ...change };
 }
 
 function notice(change: Partial<StoredNotice> = {}): StoredNotice {
@@ -224,12 +226,18 @@ function notice(change: Partial<StoredNotice> = {}): StoredNotice {
 }
 
 export function runMarketWatchBoardTests() {
+  const weekly = [news("أسعار الدواء اليوم", "2026-12-21T09:00:00Z", { about: "أعلنت هيئة الدواء اليوم قائمة جديدة بأسعار أدوية القلب والسكر، وتشمل القائمة ما يزيد على أربعين مستحضرًا يصرف في الصيدليات العامة وال..." })];
+  assert.equal(weekStories(weekly, "2026-12-20", PRODUCTS)[0]?.summary, "أعلنت هيئة الدواء اليوم قائمة جديدة بأسعار أدوية القلب والسكر", "the paper's summary ends where a clause ends, never inside a word");
+
   const same = groupStories([
     news("هيئة الدواء: تخفيض أسعار أكثر من 40 مستحضرًا لعلاج الأمراض المزمنة", "2026-12-22T09:00:00Z"),
     news("هيئة الدواء: تخفيض أسعار أكثر من 40 مستحضرًا لعلاج الأمراض المزمنة منها القلب والسكر", "2026-12-22T11:00:00Z", { source: "soutalomma.com" }),
     news("خفض أسعار أدوية السكر", "2026-12-22T12:00:00Z"),
   ]);
   assert.deepEqual(same.map((story) => story.alsoIn.length), [1, 0], "one event is one row, with the other papers beside it");
+  // Real headlines of 23 and 24 Dec 2026: one decision, told in other words.
+  const forty = ["هيئة الدواء: تخفيض أسعار أكثر من 40 مستحضرًا لعلاج الأمراض المزمنة", "مصر تخفض أسعار أكثر من 40 مستحضرا دوائيا", "خفض أسعار أكثر من 40 دواءً.. وقرارات جديدة للحكومة"].map((title, at) => news(title, `2026-12-23T1${at}:00:00Z`));
+  assert.deepEqual(groupStories([...forty, news("126 جنيها متوسط سعر العبوة في 2026", "2026-12-23T14:00:00Z"), news("أسعار 50 دواء ترتفع", "2026-12-23T15:00:00Z")]).map((story) => story.alsoIn.length), [2, 0, 0], "the same figure is the same event; another figure is another");
 
   // The week runs Sunday to Saturday by the Cairo day: 23:30 UTC on Saturday is already Sunday there.
   assert.equal(weekStart("2026-12-26"), "2026-12-20");
@@ -244,16 +252,23 @@ export function runMarketWatchBoardTests() {
     TODAY,
   );
   assert.deepEqual(rows.map((item) => item.fresh), [false, true, false, false], "fresh means fourteen days");
-  const show = (params: Record<string, string>) => buildNoticeBoard(rows, readFilters(params, [2026, 2025], [], TODAY));
-  const all = show({});
-  assert.deepEqual(all.figures, { competitors: 1, fakes: 1, ours: 1, recalls: 2 });
-  assert.deepEqual(all.rows.map((item) => item.number), [3, 2, 1], "the latest first, and only the year shown");
-  for (const [params, count] of [[{ kind: "recall" }, all.figures.recalls], [{ kind: "fake" }, all.figures.fakes], [{ about: "ours" }, all.figures.ours], [{ about: "competitor" }, all.figures.competitors], [{ about: "named" }, 2], [{ q: "tavanic 500" }, 1], [{ year: "2025" }, 1]] as [Record<string, string>, number][]) {
-    assert.equal(show(params).total, count, `the figure and the list agree: ${JSON.stringify(params)}`);
+  const everything = { ownOnly: false, products: PRODUCTS, weeks: [], years: [2026, 2025] };
+  const show = (params: Record<string, string>) => buildNoticeBoard(rows, readFilters(params, everything, TODAY));
+  assert.deepEqual(show({}).rows.map((item) => item.number), [2, 3], "it opens on the notices that name a product of ours or a competitor, the latest first");
+  for (const [params, count] of [[{ about: "all" }, 3], [{ about: "all", kind: "recall" }, 2], [{ about: "all", kind: "fake" }, 1], [{ about: "ours" }, 1], [{ about: "competitor" }, 1], [{ about: "all", q: "tavanic 500" }, 1], [{ q: "تافانك" }, 1], [{ about: "all", year: "2025" }, 1]] as [Record<string, string>, number][]) {
+    assert.equal(show(params).total, count, JSON.stringify(params));
   }
-  const filters = readFilters({ kind: "fake", page: "2", q: "a&b", view: "notices", week: "2020-01-01", year: "1999" }, [2026], ["2026-12-20"], TODAY);
+
+  const filters = readFilters({ kind: "fake", page: "2", q: "a&b", view: "notices", week: "2020-01-01", year: "1999" }, { ...everything, weeks: ["2026-12-20"], years: [2026] }, TODAY);
   assert.equal(filterQuery(filters, {}), "view=notices&year=2026&kind=fake&q=a%26b", "a change of filter goes back to the first page; an unknown year or week is not kept");
-  assert.equal(filterQuery(filters, { view: "news" }), "view=news&week=2026-12-20");
+  assert.equal(filterQuery(filters, { view: "market" }), "view=market&week=2026-12-20");
+  assert.equal(readFilters({ view: "news" }, everything, TODAY).view, "market", "a link in an old bell still opens the news");
+
+  // Somebody who answers for some products only is never offered what names no product of theirs.
+  const ownOnly = { ...everything, ownOnly: true, products: [PRODUCTS[0]!] };
+  assert.equal(readFilters({ view: "market" }, ownOnly, TODAY).view, "feed");
+  assert.equal(readFilters({ about: "all" }, ownOnly, TODAY).about, "named");
+  assert.deepEqual([readFilters({ product: "royafloxacin" }, ownOnly, TODAY).product, readFilters({ product: "lacto advanced" }, ownOnly, TODAY).product], ["royafloxacin", "all"], "a colleague's product in the address is not opened");
 }
 
 function database(change: Partial<Record<string, Row[]>> = {}): StandIn {
@@ -264,6 +279,10 @@ function database(change: Partial<Record<string, Row[]>> = {}): StandIn {
       clinical_trial_watches: [watch("a", "Royafloxacin", { ingredient_terms: ["levofloxacin"], product_codes: ["RO001"] }), watch("b", "Conviban", { product_codes: ["CO001"] })],
       drug_authority_notices: [],
       market_news: [],
+      market_price_changes: [],
+      market_price_lookups: [],
+      market_prices: [],
+      market_reports: [],
       market_watch_names: [{ competitor_names: ["Tavanic"], own_names: ["رويافلوكساسين"], updated_at: "2026-12-24T00:00:00Z", watch_id: "a" }],
       market_watch_reads: [
         { last_error: null, last_read_at: null, read_until: null, source: "notices" },
@@ -314,14 +333,15 @@ export async function runMarketWatchRefreshTests() {
     assert.equal(stored().find((item) => item.id === "2026-1")?.published_on, "2026-01-05", "a correction keeps the day");
 
     // A page that lost its table is a fault, never "no recalls"; and it does not cost the news.
-    const down = await refreshMarketWatch({ fetchImpl: outside({ 2026: "<html>maintenance</html>" }), now: new Date("2026-12-24T14:00:00Z") });
-    assert.equal(down.notices, null);
-    assert.equal(down.problems.length, 2);
+    const down = await refreshMarketWatch({ fetchImpl: outside({ 2026: "<html>maintenance</html>" }), now: new Date("2026-12-24T14:00:00Z"), pause: async () => undefined });
+    assert.deepEqual([down.notices, down.prices], [null, null]);
+    assert.deepEqual(down.problems.map((problem) => problem.split(":")[0]), ["Drug Authority", "News", "Prices", "Abroad"], "each source says so for itself");
     assert.match(down.problems[0]!, /Drug Authority: .*shows no notice/);
     assert.match(down.problems[1]!, /News: GDELT published no file/, "seven hours with no file at all are not a quiet world");
     const reads = standIn.tables.market_watch_reads!;
     assert.equal(reads.find((item) => item.source === "news")?.read_until, "2026-12-24T06:00:00.000Z", "so those hours are read again");
     assert.match(String(reads.find((item) => item.source === "notices")?.last_error), /shows no notice/);
+    assert.match(String(reads.find((item) => item.source === "prices")?.last_error), /price site answered 404/);
     assert.equal(stored().length, 4, "nothing stored is lost");
 
     // January: the new year's page may not exist yet.
@@ -336,6 +356,14 @@ export async function runMarketWatchRefreshTests() {
     assert.deepEqual(names.tables.market_watch_names!.find((item) => item.watch_id === "b")?.competitor_names, ["Topamax"]);
     assert.equal(writesTo(seen, "audit_logs").length, 1, "who changed the names is in the activity log");
     await assert.rejects(saveProductNames(access, { competitorNames: [], ownNames: [], watchId: "gone" }), MarketWatchError);
+
+    // A Group Product Manager changes the names of their own products, and of nobody else's.
+    names.tables.app_auth_users = [{ is_active: true, login_id: "gp", product_scope_override: ["RO001"], role: "Group Product Manager" }];
+    const group = { hrId: "GP-1", loginId: "gp", role: "Group Product Manager" } as AccessContext;
+    await saveProductNames(group, { competitorNames: ["Levanic"], ownNames: [], watchId: "a" });
+    assert.deepEqual(names.tables.market_watch_names!.find((item) => item.watch_id === "a")?.competitor_names, ["Levanic"]);
+    await assert.rejects(saveProductNames(group, { competitorNames: ["Levanic"], ownNames: [], watchId: "b" }), MarketWatchError);
+    assert.deepEqual(names.tables.market_watch_names!.find((item) => item.watch_id === "b")?.competitor_names, ["Topamax"]);
   });
 }
 
@@ -343,12 +371,13 @@ export async function runMarketWatchBellTests() {
   const login = (hr_id: string, role: string, scope: string[] | null = null) => ({ hr_id, is_active: true, is_test_persona: false, login_id: hr_id, product_scope_override: scope, role });
   const saved = (number: number, name: string, published_on: string): Row => ({ batches: null, expiry: null, id: `2026-${number}`, issued_month: null, kind: "recall", letter_read_at: null, letter_tries: 0, letter_url: "https://edaegypt.gov.eg/media/a.pdf", maker: null, number, product: name, published_on, reason: null, recall_class: "II", year: 2026 });
   const people = ["GP-1", "MM-1", "PM-1", "PM-2", "MR-1", "SA-1"];
-  const item = (title: string, topic: string, published_at: string): Row => ({ about: "", language: "ar", published_at, source: "youm7.com", title, topic, url: `https://x.eg/${topic}/${published_at}` });
+  const item = (title: string, topic: string, published_at: string): Row => ({ about: "", body_read_at: null, body_tries: 0, language: "ar", named: [], published_at, source: "youm7.com", title, topic, url: `https://x.eg/${topic}/${published_at}` });
   const standIn = database({
-    app_auth_users: [login("GP-1", "Group Product Manager"), login("MM-1", "Marketing Manager"), login("PM-1", "Product Manager", ["RO001"]), login("PM-2", "Product Manager", ["CO001"]), login("MR-1", "Medical Rep"), login("SA-1", "Super Admin")],
+    app_auth_users: [login("GP-1", "Group Product Manager", ["RO001"]), login("MM-1", "Marketing Manager"), login("PM-1", "Product Manager", ["RO001"]), login("PM-2", "Product Manager", ["CO001"]), login("MR-1", "Medical Rep"), login("SA-1", "Super Admin")],
     drug_authority_notices: [saved(1, "Tavanic 500", "2026-04-16"), saved(110, "Tavanic 750", "2026-12-28"), saved(111, "Lacto Basic 1", "2026-12-28"), saved(112, "Epikavit", "2026-12-28")],
     employees: people.map((hr_id) => ({ employment_status: "Active", full_name: hr_id, hr_id })),
     market_news: [item("خفض أسعار أدوية القلب", "price", "2026-12-22T10:00:00Z"), item("نقص أدوية السكر", "shortage", "2026-12-23T10:00:00Z"), item("أسعار جديدة للدواء", "price", "2026-12-28T10:00:00Z")],
+    market_price_changes: [{ changed_on: "2026-12-23", item_id: 7, name: "تافانيك 500 مجم", new_price: "120.00", old_price: "100.00" }],
     notification_deliveries: [],
     notification_events: [],
     notification_preferences: [],
@@ -366,11 +395,14 @@ export async function runMarketWatchBellTests() {
     reads.read_until = "2026-12-28T06:00:00Z";
     assert.equal((await tellMarketWatch({ now })).failed, 0);
     assert.deepEqual(who("competitor_product"), ["GP-1", "MM-1", "PM-1"], "a competitor's recall: the three marketing roles, each Product Manager for their own; April's never rings");
-    assert.deepEqual(who("our_product"), ["GP-1", "MM-1", "SA-1"], "our own product also reaches the Super Admin");
-    assert.deepEqual(who("weekly_news"), ["GP-1", "MM-1", "PM-1", "PM-2"]);
-    const digest = stored().find((entry) => entry.event_type === "weekly_news")!;
-    assert.equal(digest.subject, "Medicine news last week: prices 1, shortages and supply 1");
-    assert.doesNotMatch(JSON.stringify(digest), /أسعار جديدة/, "this week's news waits for next Sunday");
+    assert.deepEqual(who("our_product"), ["MM-1", "SA-1"], "our own product also reaches the Super Admin; one nobody answers for reaches no Product Manager");
+    assert.deepEqual(who("weekly_news"), ["GP-1", "MM-1", "PM-1"], "PM-2's products had nothing last week, so PM-2 is not rung");
+    const words = (hrId: string) => String((digest(hrId).metadata as Row).message);
+    const digest = (hrId: string) => stored().find((entry) => entry.event_type === "weekly_news" && entry.employee_hr_id === hrId)!;
+    assert.equal(digest("PM-1").subject, "Market Watch last week: Royafloxacin", "the title says which product it is about");
+    assert.match(words("PM-1"), /Royafloxacin\. تافانيك 500 مجم: price up from 100 to 120 EGP \(20% higher\)$/);
+    assert.match(words("MM-1"), /2 stories on the whole market$/, "this week's story waits for next Sunday");
+    assert.doesNotMatch(words("GP-1"), /whole market/, "somebody who answers for some products is told of those only");
     assert.deepEqual([...new Set(standIn.tables.notification_deliveries!.map((entry) => entry.channel))], ["in_app"], "the bell and nothing else");
     assert.equal(seen.filter((entry) => entry.kind === "outbound").length, 0, "nothing leaves: no email, no Telegram, no push");
 
