@@ -50,7 +50,7 @@ function testWhoHeIsOnFor() {
   assert.equal(finoIsOnFor(seat()), true);
   for (const [why, access] of Object.entries({
     "a guest": seat({ source: "guest" }),
-    "a medical rep, until his own questions are built": seat({ role: "Medical Rep" as AccessContext["role"] }),
+    "a role nobody opened": seat({ role: "HR Administration" as AccessContext["role"] }),
     "an account with no employee": seat({ hrId: null }),
     "a test account": seat({ testPersona: { hrId: "HR-2" } as unknown as AccessContext["testPersona"] }),
   })) {
@@ -132,13 +132,17 @@ function testNews() {
   assert.equal(read(mine("review"), mine("paid"))[0].en[0], "Your expense is paid.");
   assert.deepEqual(read(mine("review"), mine("paid", "b")), [], "another claim is not a change of this one");
 
-  const card = (over: Partial<Parameters<typeof newsCard>[0]>) => newsCard({ lines: [], show: true, since: "2026-12-27", today: TODAY, unread: [], ...over });
+  const card = (over: Partial<Parameters<typeof newsCard>[0]>) => newsCard({ compared: FINO_FIGURE_KEYS, lines: [], show: true, since: "2026-12-27", today: TODAY, unread: [], ...over });
   assert.equal(card({ lines, since: null }).show, false, "the first day has nothing to compare");
   assert.equal(card({}).count.en, "Nothing changed since yesterday.");
+  assert.equal(card({ compared: ["myRequest", "myExpense"] }).count.en, "Nothing changed in your own requests since yesterday.", "a rep's sales are not in the news, and he is not told that they stood still");
+  assert.equal(card({ compared: ["waiting", "myRequest"] }).count.en, "Nothing changed in the leave waiting for you or in your own requests since yesterday.");
+  assert.ok(!/All quiet/.test(said(newsAnswer({ compared: ["myRequest"], lines: [], since: "2026-12-27", today: TODAY, unread: [] }))));
+  assert.match(said(newsAnswer({ compared: FINO_FIGURE_KEYS, lines: [], since: "2026-12-27", today: TODAY, unread: [] })), /All quiet/);
   assert.equal(card({ unread: ["disputes"] }).count.en, "Nothing changed in what I could read since yesterday. I could not read Deduction Disputes.");
   assert.match(card({ lines, unread: ["waiting"] }).count.ar, /مقدرتش أقرا Leave Approvals/);
-  assert.match(newsAnswer({ lines: [], since: null, today: TODAY, unread: [] }).en.h, /first time/);
-  const partly = newsAnswer({ lines: [], since: "2026-12-27", today: TODAY, unread: ["disputes"] });
+  assert.match(newsAnswer({ compared: FINO_FIGURE_KEYS, lines: [], since: null, today: TODAY, unread: [] }).en.h, /first time/);
+  const partly = newsAnswer({ compared: FINO_FIGURE_KEYS, lines: [], since: "2026-12-27", today: TODAY, unread: ["disputes"] });
   assert.ok(!/All quiet,|the same/.test(said(partly)), "all quiet is said only when every page answered");
   assert.deepEqual(partly.next, ["disputes"], "he offers the page he could not read");
 
@@ -216,6 +220,8 @@ async function testAFailedQueueIsNotAnEmptyOne() {
 
 const SUPER_ADMIN = { hrId: "HR-1", role: "Super Admin" };
 const REP = { hrId: "MR-1", role: "Medical Rep" };
+/** A role nobody opened him for. */
+const CLOSED = { hrId: "HR-9", role: "HR Administration" };
 
 async function testTheDoors() {
   const tables: Record<string, Row[]> = { fino_missed_questions: [], fino_people: [], fino_ratings: [] };
@@ -225,9 +231,10 @@ async function testTheDoors() {
       const get = (path: string, person: { hrId: string; role: string }) =>
         new Request(`http://localhost:3000${path}`, { headers: devAuthRequest("POST", path, person).headers });
       for (const response of [
-        await startRoute(get("/api/fino/start", REP)),
+        await startRoute(get("/api/fino/start", CLOSED)),
+        await answerRoute(get("/api/fino/answer?question=off", CLOSED)),
         await answerRoute(get("/api/fino/answer?question=prob", REP)),
-        await ratingRoute(devAuthRequest("POST", "/api/fino/rating", REP, { question: "off", stars: 5 })),
+        await ratingRoute(devAuthRequest("POST", "/api/fino/rating", CLOSED, { question: "off", stars: 5 })),
       ]) {
         assert.equal(response.status, 403);
         assert.equal(response.headers.get("cache-control"), "no-store");

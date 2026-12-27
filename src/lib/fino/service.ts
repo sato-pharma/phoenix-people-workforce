@@ -351,8 +351,8 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
   news: {
     answer: async (ask) => {
       const [state, allowed, rows] = await Promise.all([readFinoState(ask.hrId), allowedQuestions(ask.access), getEmployeeDirectoryRows({ includeInactive: true })]);
-      const { lines, since, unread } = await readDay(ask, state, allowed, rows);
-      return newsAnswer({ lines, since, today: ask.today, unread });
+      const { compared, lines, since, unread } = await readDay(ask, state, allowed, rows);
+      return newsAnswer({ compared, lines, since, today: ask.today, unread });
     },
     // The news compares with what he kept, and he keeps nothing while the owner looks at a seat.
     may: async (access) => finoKeeps(access),
@@ -625,7 +625,7 @@ async function readFigures(ask: Ask, keys: readonly FinoFigureKey[]): Promise<{ 
   return { figures: figures as FinoFigures, unread };
 }
 
-type Day = { lines: FinoNewsLine[]; since: string | null; unread: FinoFigureKey[] };
+type Day = { compared: readonly FinoFigureKey[]; lines: FinoNewsLine[]; since: string | null; unread: FinoFigureKey[] };
 
 /**
  * What changed for this person, worked out once a day and kept. The lines are filtered by what the person may ask NOW:
@@ -635,7 +635,7 @@ async function readDay(ask: Ask, state: FinoPersonState, allowed: Array<{ id: Fi
   const { hrId, today } = ask;
   const mine = new Set<string>(allowed.map((question) => question.id));
   const keys = FINO_FIGURE_KEYS.filter((key) => mine.has(FINO_FIGURE_QUESTION[key]));
-  const forMe = (day: Day): Day => ({ ...day, lines: day.lines.filter((line) => mine.has(line.id)), unread: day.unread.filter((key) => keys.includes(key)) });
+  const forMe = (day: Omit<Day, "compared">): Day => ({ ...day, compared: keys, lines: day.lines.filter((line) => mine.has(line.id)), unread: day.unread.filter((key) => keys.includes(key)) });
   if (state.figuresOn === today) return forMe({ lines: state.news, since: state.newsSince, unread: state.figures.unread ?? [] });
 
   const { figures, unread } = await readFigures(ask, keys);
@@ -692,6 +692,7 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
     birthday: keeps && isBirthday(me?.birthDate, today) && state?.birthdaySeenOn !== today,
     keeps,
     news: newsCard({
+      compared: day?.compared ?? [],
       lines: day?.lines ?? [],
       show: Boolean(day?.since) && state?.newsSeenOn !== today,
       since: day?.since ?? null,
