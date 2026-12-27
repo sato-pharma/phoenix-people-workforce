@@ -107,6 +107,9 @@ export function runVacationBalanceReservesPendingTests() {
   // screen: this is the balance an employee needs to submit leave at all.
   {
     const display = functionBody(SERVICE_SOURCE, "async function pendingPaidDaysInPeriod(input: {");
-    assert.match(display, /if \(error\) \{[\s\S]*return 0;/, "a read failure returns 0 held days rather than throwing");
+    assert.match(display, /if \(error\) \{[\s\S]*return null;\s*\}/, "a read failure is known as one, and does not throw");
+    const page = functionBody(SERVICE_SOURCE, "export async function getVacationRequestPageData(");
+    assert.match(page, /pendingPaidDaysByType\[option\.value\] = pending \?\? 0;/, "the page still shows 0 held days when the read failed");
+    assert.match(page, /if \(pending === null\) pendingPaidDaysUnread\.push\(option\.value\);/, "and says beside it which days were not read (Fino refuses to quote that balance)");
   }
 }

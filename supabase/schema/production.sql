@@ -68836,6 +68836,62 @@ COMMENT ON TABLE public.field_workforce_compliance_monthly_summary IS 'Monthly e
 COMMENT ON COLUMN public.field_workforce_compliance_monthly_summary.no_activity_pattern IS 'Deterministic no-activity pattern signals for HR review prioritization only.';
 
 --
+-- Name: fino_missed_questions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.fino_missed_questions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    asked text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT fino_missed_questions_text CHECK (((char_length(btrim(asked)) >= 2) AND (char_length(btrim(asked)) <= 300)))
+);
+
+ALTER TABLE public.fino_missed_questions OWNER TO postgres;
+
+--
+-- Name: fino_people; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.fino_people (
+    hr_id text NOT NULL,
+    saved_questions text[] DEFAULT '{}'::text[] NOT NULL,
+    figures jsonb DEFAULT '{}'::jsonb NOT NULL,
+    figures_on date,
+    news jsonb DEFAULT '[]'::jsonb NOT NULL,
+    news_since date,
+    news_seen_on date,
+    birthday_seen_on date,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT fino_people_saved CHECK ((cardinality(saved_questions) <= 40)),
+    CONSTRAINT fino_people_since CHECK (((news_since IS NULL) OR (news_since < figures_on)))
+);
+
+ALTER TABLE public.fino_people OWNER TO postgres;
+
+--
+-- Name: fino_ratings; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.fino_ratings (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    question text NOT NULL,
+    rated_on date NOT NULL,
+    stars smallint NOT NULL,
+    reasons smallint[] DEFAULT '{}'::smallint[] NOT NULL,
+    comment text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT fino_ratings_comment CHECK (((comment IS NULL) OR ((char_length(comment) >= 1) AND (char_length(comment) <= 500)))),
+    CONSTRAINT fino_ratings_question CHECK (((char_length(question) >= 1) AND (char_length(question) <= 40))),
+    CONSTRAINT fino_ratings_reasons CHECK (((reasons <@ ARRAY[(1)::smallint, (2)::smallint, (3)::smallint]) AND (cardinality(reasons) <= 3))),
+    CONSTRAINT fino_ratings_stars CHECK (((stars >= 1) AND (stars <= 5)))
+);
+
+ALTER TABLE public.fino_ratings OWNER TO postgres;
+
+--
 -- Name: fuel_price_decisions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -87608,6 +87664,34 @@ ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
     ADD CONSTRAINT field_workforce_compliance_monthly_summary_pkey PRIMARY KEY (id);
 
 --
+-- Name: fino_missed_questions fino_missed_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_missed_questions
+    ADD CONSTRAINT fino_missed_questions_pkey PRIMARY KEY (id);
+
+--
+-- Name: fino_people fino_people_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_people
+    ADD CONSTRAINT fino_people_pkey PRIMARY KEY (hr_id);
+
+--
+-- Name: fino_ratings fino_ratings_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_ratings
+    ADD CONSTRAINT fino_ratings_once UNIQUE (hr_id, question, rated_on);
+
+--
+-- Name: fino_ratings fino_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_ratings
+    ADD CONSTRAINT fino_ratings_pkey PRIMARY KEY (id);
+
+--
 -- Name: fuel_price_decisions fuel_price_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -95146,6 +95230,12 @@ CREATE INDEX field_workforce_summary_import_employee_idx ON public.field_workfor
 --
 
 CREATE INDEX field_workforce_summary_month_key_idx ON public.field_workforce_compliance_monthly_summary USING btree (month_key, employee_code);
+
+--
+-- Name: fino_missed_questions_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX fino_missed_questions_hr_id_idx ON public.fino_missed_questions USING btree (hr_id, created_at DESC);
 
 --
 -- Name: geo_locations_address_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -104164,6 +104254,27 @@ ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
     ADD CONSTRAINT field_workforce_compliance_monthly_summary_import_id_fkey FOREIGN KEY (import_id) REFERENCES public.field_workforce_compliance_imports(id) ON DELETE CASCADE;
 
 --
+-- Name: fino_missed_questions fino_missed_questions_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_missed_questions
+    ADD CONSTRAINT fino_missed_questions_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE;
+
+--
+-- Name: fino_people fino_people_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_people
+    ADD CONSTRAINT fino_people_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE;
+
+--
+-- Name: fino_ratings fino_ratings_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_ratings
+    ADD CONSTRAINT fino_ratings_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE;
+
+--
 -- Name: hire_handoff_steps hire_handoff_steps_employee_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -109330,6 +109441,24 @@ CREATE POLICY field_workforce_imports_service_role_all ON public.field_workforce
 --
 
 CREATE POLICY field_workforce_summary_service_role_all ON public.field_workforce_compliance_monthly_summary TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: fino_missed_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.fino_missed_questions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: fino_people; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.fino_people ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: fino_ratings; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.fino_ratings ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: fuel_price_decisions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -122409,6 +122538,24 @@ GRANT ALL ON TABLE public.field_workforce_compliance_live_snapshots TO service_r
 --
 
 GRANT ALL ON TABLE public.field_workforce_compliance_monthly_summary TO service_role;
+
+--
+-- Name: TABLE fino_missed_questions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.fino_missed_questions TO service_role;
+
+--
+-- Name: TABLE fino_people; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.fino_people TO service_role;
+
+--
+-- Name: TABLE fino_ratings; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.fino_ratings TO service_role;
 
 --
 -- Name: TABLE fuel_price_decisions; Type: ACL; Schema: public; Owner: postgres

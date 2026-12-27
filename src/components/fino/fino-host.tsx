@@ -1,0 +1,110 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+
+import type { FinoApi, startFino as StartFinoFunction } from "@/components/fino/fino-engine";
+import { finoGround } from "@/lib/fino/ground";
+import type { FinoAnswer, FinoStart } from "@/lib/fino/types";
+
+/**
+ * Where Fino lives on a page (owner, 27 Dec 2026). The shell draws this for the people he is on for
+ * (`src/lib/fino/access.ts`); every door he calls asks that again on the server.
+ *
+ * He never slows a page down: nothing of him is asked for until the page has loaded and the browser is idle. If
+ * anything of his fails, he is simply not there, and the page is untouched.
+ */
+
+type StartFino = typeof StartFinoFunction;
+
+/** His drawings never change under one address: a new set goes in a new folder (`headers()` in next.config.ts). */
+const ART = "/fino/art";
+
+async function ask<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/api/fino/${path}`, body === undefined
+    ? { cache: "no-store" }
+    : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" }, keepalive: true, method: "POST" });
+  if (!response.ok) throw new Error(`Fino: ${path.split("?")[0]} answered ${response.status}`);
+  return (await response.json()) as T;
+}
+
+const api: FinoApi = {
+  answer: (id) => ask<FinoAnswer>(`answer?question=${encodeURIComponent(id)}`),
+  missed: async (text) => void (await ask("missed", { text })),
+  rate: async (rating) => void (await ask("rating", rating)),
+  save: async (ids) => void (await ask("saved", { ids })),
+  seen: async (what) => void (await ask("seen", { what })),
+};
+
+function whenIdle(run: () => void): () => void {
+  let stop = () => {};
+  const idle = () => {
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(run, { timeout: 4000 });
+      stop = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(run, 1200);
+      stop = () => window.clearTimeout(id);
+    }
+  };
+  if (document.readyState === "complete") idle();
+  else {
+    window.addEventListener("load", idle, { once: true });
+    stop = () => window.removeEventListener("load", idle);
+  }
+  return () => stop();
+}
+
+export function FinoHost() {
+  const place = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const go = useRef<(href: string) => void>(() => {});
+  useEffect(() => {
+    go.current = (href) => router.push(href);
+  }, [router]);
+
+  useEffect(() => {
+    const host = place.current;
+    if (!host) return;
+    let gone = false;
+    let fino: ReturnType<StartFino> | null = null;
+    let look: number | undefined;
+
+    const cancel = whenIdle(() => {
+      void (async () => {
+        try {
+          const [{ startFino }, { FINO_FRAME, FINO_STYLE }, start] = await Promise.all([
+            import("@/components/fino/fino-engine"),
+            import("@/components/fino/fino-look"),
+            ask<FinoStart>("start"),
+          ]);
+          if (gone) return;
+          // One shadow root for the life of the element; a second run of this effect fills it afresh.
+          const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(FINO_STYLE);
+          root.adoptedStyleSheets = [sheet];
+          root.innerHTML = FINO_FRAME;
+          const bird = (fino = startFino({ api, art: ART, go: (href) => go.current(href), root, start }));
+          const ground = () => {
+            if (!document.hidden) bird.ground(finoGround(host));
+          };
+          ground();
+          look = window.setInterval(ground, 700);
+        } catch (error) {
+          // Not an error of the page: he is a guest on it. The server's own faults are filed by its routes.
+          console.warn("Fino did not start.", error);
+        }
+      })();
+    });
+
+    return () => {
+      gone = true;
+      cancel();
+      window.clearInterval(look);
+      fino?.destroy();
+    };
+  }, []);
+
+  return <div data-fino="" ref={place} style={{ visibility: "hidden" }} />;
+}
