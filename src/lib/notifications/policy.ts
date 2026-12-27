@@ -399,6 +399,8 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // The sender names its own recipients, one person a notice, and its own channels from the Settings
   // tab's three switches (src/lib/coaching/rep-development/notify.ts), hence "cc". This row is the
   // widest it may ever go; a switch that is off takes its channel out, and all three off sends nothing.
+  // Training courses (owner, 27 Dec 2026: "in app, Telegram, email"). src/lib/training-courses/notices.ts names every person.
+  "training.*": { actionUrlRequired: true, channels: ["in_app", "telegram", "email"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "rep_development.*": { actionUrlRequired: true, channels: ["in_app", "telegram", "email"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "probation.reminder_due": { actionUrlRequired: true, channels: ["in_app", "email", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["direct_manager", "workflow_step_approver"], telegramAllowed: true },
   "probation.*": { channels: ["in_app", "email", "telegram", "push"], permissionResource: "probation", priority: "high", recipientStrategy: ["direct_manager", "permission_based"], telegramAllowed: true },

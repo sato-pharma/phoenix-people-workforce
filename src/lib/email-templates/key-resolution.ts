@@ -71,6 +71,7 @@ export const emailTemplateKeys = [
   "production_planning_expiry",
   "rep_development_reminder",
   "fake_location_refused",
+  "training_course",
 ] as const;
 
 export type EmailTemplateKey = (typeof emailTemplateKeys)[number];

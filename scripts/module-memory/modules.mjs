@@ -2320,6 +2320,25 @@ const HAND_MODULES = [
     keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass", "add to linkedin", "my badges"],
     tables: ["employee_open_badges", "employee_project_awards", "employee_training_passes"],
   },
+  // The training of the first month (owner, 27 Dec 2026): a video that is really watched, its assessment, its certificate.
+  {
+    id: "training-courses",
+    title: "Training courses — the video, the assessment and the certificate of the first month",
+    scope: "My Training: the pharmacovigilance video in parts, what counts as watched, the assessment, the certificate, the reminders and who is told, and the record the QPPV and HR read.",
+    globs: [
+      "src/lib/training-courses/**",
+      "src/components/training-courses/**",
+      "src/lib/notifications/training-channel-guard.ts",
+      "app/employee-portals/my-training/**",
+      "app/api/training/**",
+      "app/api/cron/training-reminders/**",
+      "docs/training-courses.md",
+      "tests/training-courses*",
+      "supabase/migrations/*training_courses*",
+    ],
+    keywords: ["my training", "training course", "training video", "pv video", "pharmacovigilance video", "training reminder", "training assessment", "training quiz"],
+    tables: ["training_enrolments", "training_part_progress", "training_watch_events", "training_questions", "training_quiz_attempts"],
+  },
   {
     id: "probation",
     title: "Probation and employee milestones",

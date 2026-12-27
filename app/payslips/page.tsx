@@ -19,6 +19,7 @@ import { getPayslipPortalData } from "@/lib/employee-portal/service";
 import { pushIdentityOf } from "@/lib/notifications/push-identity";
 import { personalMailboxConnected } from "@/lib/personal-mailbox/service";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
+import { takesCourse } from "@/lib/training-courses/course";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +94,7 @@ export default async function PayslipsPage() {
     phoenixCrm.suspicious,
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
+    takesCourse(data.hrContract.hireDate),
   );
 
   if (navigationMode === "admin") {

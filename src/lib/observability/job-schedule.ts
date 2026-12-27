@@ -350,6 +350,8 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   { slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "30 8 * * *", graceSeconds: 2 * HOUR },
   // The daily reminder to upload the Satoslim returns (owner, 22 Dec 2026: every day at 11 AM). In-house only. NEW declaration.
   { slug: "phoenix-satoslim-returns-reminder", kind: "cron", schedule: "0 11 * * *", graceSeconds: 2 * HOUR },
+  // The training reminders of the first month (owner, 27 Dec 2026): 10:06, 14:06 and 18:06, every day. In-house only. NEW declaration.
+  { slug: "phoenix-training-reminders", kind: "cron", schedule: "6 10,14,18 * * *", graceSeconds: 2 * HOUR },
   // Satoslim on Meta — the hourly "Meta account health" read (owner, 7 Dec 2026): each ad account's status, the ads
   // Meta rejected and the follower counts, with a Telegram to the Super Admin only when something changed. Every
   // hour at :57 except 09:57, which the approval nudge holds alone. Grace three hours: one missed hour only delays

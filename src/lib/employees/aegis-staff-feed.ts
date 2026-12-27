@@ -252,8 +252,14 @@ function meterFeed(request: Request, presented: string): Promise<void> {
   return assertShareLinkRate(request, presented, AEGIS_STAFF_FEED_RATE);
 }
 
-/** The whole route, with its token, limiter and read passed in so the test can drive every answer. */
-export async function handleAegisStaffFeedRequest(request: Request, deps: AegisStaffFeedDeps): Promise<Response> {
+/** What differs between the feeds AEGIS pulls: its name in the logs, the sentence a failure answers, and what it reads. */
+export type AegisFeed = { event: string; failed: string; job: string; name: string; read: (now: Date) => Promise<unknown> };
+
+/**
+ * One feed's whole answer: metered, then the token, then the read. Every feed AEGIS pulls goes through here, so none of them
+ * can be opened with a rule of its own.
+ */
+export async function answerAegisFeed(request: Request, deps: Pick<AegisStaffFeedDeps, "meter" | "now" | "token">, feed: AegisFeed): Promise<Response> {
   const presented = bearerOf(request);
   try {
     await (deps.meter ?? meterFeed)(request, presented);
@@ -262,32 +268,40 @@ export async function handleAegisStaffFeedRequest(request: Request, deps: AegisS
   }
 
   if (!deps.token?.trim()) {
-    logWarning("AEGIS staff feed called while AEGIS_STAFF_FEED_TOKEN is unset", {
-      labels: { event: "aegis_staff_feed_not_configured", job: AEGIS_STAFF_FEED_JOB },
+    logWarning(`${feed.name} called while AEGIS_STAFF_FEED_TOKEN is unset`, {
+      labels: { event: `${feed.event}_not_configured`, job: feed.job },
     });
     return new Response(null, { status: 401, headers: { ...NO_STORE, "WWW-Authenticate": "Bearer" } });
   }
   if (!aegisTokenMatches(presented, deps.token)) {
-    logCronUnauthorized(AEGIS_STAFF_FEED_JOB, request);
+    logCronUnauthorized(feed.job, request);
     return new Response(null, { status: 401, headers: { ...NO_STORE, "WWW-Authenticate": "Bearer" } });
   }
 
   try {
-    const now = (deps.now ?? (() => new Date()))();
-    const rows = await (deps.loadRows ?? loadAegisStaffRows)();
-    const body: AegisStaffFeedBody = {
-      generatedAt: now.toISOString(),
-      employees: aegisStaffMembers(rows, todayInCairo(now)),
-    };
-    return Response.json(body, { headers: NO_STORE });
+    return Response.json(await feed.read((deps.now ?? (() => new Date()))()), { headers: NO_STORE });
   } catch (error) {
-    logError("AEGIS staff feed failed — AEGIS keeps its last list", {
-      labels: { event: "aegis_staff_feed_failed", job: AEGIS_STAFF_FEED_JOB },
+    logError(`${feed.name} failed — AEGIS keeps its last list`, {
+      labels: { event: `${feed.event}_failed`, job: feed.job },
       error,
     });
     // toApiError redacts and classifies; the caller only ever gets the fixed sentence, never the cause.
-    const apiError = toApiError(error, AEGIS_STAFF_FEED_FAILED);
+    const apiError = toApiError(error, feed.failed);
     const status = apiError.status === 503 ? 503 : 500;
-    return Response.json({ error: "aegis_staff_feed_failed", message: AEGIS_STAFF_FEED_FAILED }, { status, headers: NO_STORE });
+    return Response.json({ error: `${feed.event}_failed`, message: feed.failed }, { status, headers: NO_STORE });
   }
+}
+
+/** The whole route, with its token, limiter and read passed in so the test can drive every answer. */
+export async function handleAegisStaffFeedRequest(request: Request, deps: AegisStaffFeedDeps): Promise<Response> {
+  return answerAegisFeed(request, deps, {
+    event: "aegis_staff_feed",
+    failed: AEGIS_STAFF_FEED_FAILED,
+    job: AEGIS_STAFF_FEED_JOB,
+    name: "AEGIS staff feed",
+    read: async (now): Promise<AegisStaffFeedBody> => ({
+      generatedAt: now.toISOString(),
+      employees: aegisStaffMembers(await (deps.loadRows ?? loadAegisStaffRows)(), todayInCairo(now)),
+    }),
+  });
 }

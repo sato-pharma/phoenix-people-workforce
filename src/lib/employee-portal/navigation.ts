@@ -346,6 +346,9 @@ export type EmployeePortalNavVisibility = {
   // 2026-11-09: "only in Dr. Sama account"). By HR id, never by role: her `Manager` role is shared
   // with the Toll Manufacturing Manager. The page re-asks the same helper (src/lib/pv-training/access.ts).
   showPvTrainingEvidenceTab?: boolean;
+  // My Training — the training of the first month (owner, 27 Dec 2026: everybody who joins from 1 January 2027). By the day
+  // the person joined (takesCourse); it stays afterwards, with their score and certificate. The page asks again.
+  showMyTrainingTab?: boolean;
   // Satoslim Online Sales — the confidential online-store dashboard (owner, 6 and 7 Dec 2026): the Marketing
   // Manager by role, and OF-0001 by HR id (his app role is the plain Employee). The page and the returns route
   // re-ask the same helper (src/lib/satoslim-orders/access.ts), so this row is UX only.
@@ -686,6 +689,7 @@ export function resolveEmployeePortalNavVisibility(
   hasSuspicious?: boolean,
   hasProspection?: boolean,
   hasPotentialSummary?: boolean,
+  hasMyTraining?: boolean,
 ): EmployeePortalNavVisibility {
   const resolvedRole = resolvePortalRole(roleLabel, accessRole);
   const normalizedLine = String(employeeLineName ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1376,6 +1380,7 @@ export function resolveEmployeePortalNavVisibility(
     showProductionPlanningTab,
     showMarketingWatchedProductsTab,
     showPvTrainingEvidenceTab,
+    showMyTrainingTab: Boolean(hasMyTraining),
     showSatoslimTab,
     showSatoslimChatsTab,
     showSatoslimCommentsTab,

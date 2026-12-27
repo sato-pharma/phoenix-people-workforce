@@ -103,6 +103,7 @@ import {
   Map as MapIcon,
   BadgeCheck,
   Eye,
+  GraduationCap,
   ShoppingBag,
   MessageCircle,
   MessageSquareReply,
@@ -463,6 +464,7 @@ function buildEmployeePortalSections({
   showProductionPlanningTab = false,
   showMarketingWatchedProductsTab = false,
   showPvTrainingEvidenceTab = false,
+  showMyTrainingTab = false,
   showSatoslimTab = false,
   showSatoslimChatsTab = false,
   showSatoslimCommentsTab = false,
@@ -585,6 +587,9 @@ function buildEmployeePortalSections({
         // by HR id rather than by role (the Toll Manufacturing Manager and the R&D Supervisor are the two who sit
         // in this shell). The flag carries the named list in; the page re-asks the database.
         ...(showProductionPlanningTab ? [{ href: "/employee-portals/production-planning", label: "Production Planner", icon: FlaskConical }] : []),
+        // My Training — the training video and assessment of the first month (owner, 27 Dec 2026). The flag carries the day
+        // the person joined; the page asks again.
+        ...(showMyTrainingTab ? [{ href: "/employee-portals/my-training", label: "My Training", icon: GraduationCap }] : []),
         // PV Training Evidence — the signed PV training sheets, for the QPPV alone (owner, 2026-11-09). The flag
         // carries her HR id in; the page asks the same helper again.
         ...(showPvTrainingEvidenceTab ? [{ href: "/employee-portals/pv-training-evidence", label: "PV Training Evidence", icon: FileText }] : []),

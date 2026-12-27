@@ -38,6 +38,7 @@ import { formatHrIdForDisplay } from "@/lib/hr-id";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries, type PhoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { takesCourse } from "@/lib/training-courses/course";
 
 export const dynamic = "force-dynamic";
 
@@ -156,6 +157,7 @@ export default async function EmployeePortalProfilePage() {
     phoenixCrm.suspicious,
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
+    takesCourse(hrContract.hireDate),
   );
 
   const employmentRows: Array<{
