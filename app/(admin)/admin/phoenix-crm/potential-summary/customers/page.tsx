@@ -7,7 +7,7 @@ import { PotentialRangeCustomers } from "@/components/phoenix-crm/potential-rang
 import { CrmSurfaceProvider } from "@/components/phoenix-crm/surface";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { readRangeQuery } from "@/lib/phoenix-crm/potential-ranges-rules";
+import { rangeSummaryHref, readRangeQuery } from "@/lib/phoenix-crm/potential-ranges-rules";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { canReadPotentialRanges, loadPotentialRangeCustomers, POTENTIAL_RANGES_PATHS } from "@/lib/phoenix-crm/server/potential-ranges";
 
@@ -27,7 +27,7 @@ export default async function PotentialSummaryCustomersAdminPage({ searchParams 
     <div className="space-y-5">
       <AdminPageHero eyebrow="CRM" icon={<TableProperties className="h-3.5 w-3.5" />} title="Potential summary" />
       <CrmSurfaceProvider surface="admin">
-        <BackToPreviousPage fallbackHref={POTENTIAL_RANGES_PATHS.admin} />
+        <BackToPreviousPage fallbackHref={rangeSummaryHref(POTENTIAL_RANGES_PATHS.admin, { product: page.product, team: page.team })} />
         <PotentialRangeCustomers basePath={POTENTIAL_RANGES_PATHS.admin} page={page} />
       </CrmSurfaceProvider>
     </div>

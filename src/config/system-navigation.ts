@@ -5126,7 +5126,7 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/phoenix-crm/potential-summary",
     icon: TableProperties,
     label: "Potential Summary",
-    description: "One product at a time: how many customers each medical rep put at 0, 1 to 3, 4 to 8, 9 to 15 and above 15 prescriptions a month. Press a number for the customers behind it, and a customer's visits for the whole history.",
+    description: "How many customers are at 0, 1 to 3, 4 to 8, 9 to 15 and above 15 prescriptions a month: by line and product, then by region and manager, then by medical rep. Press a number for the customers behind it, and a customer's visits for the whole history.",
     permissions: [{ resource: "phoenix_crm", action: "read" }],
     roles: ["Super Admin", "CEO"],
   },

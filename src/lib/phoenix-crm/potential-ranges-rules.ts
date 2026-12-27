@@ -4,6 +4,10 @@
  * prescriptions a month across the top; in each cell how many customers the rep put there. Pressing a figure opens those
  * customers, and pressing a customer's visits opens every visit with its date and its comment.
  *
+ * FROM THE LARGEST TO THE SMALLEST (owner, 27 Dec 2026: "من الكبير للصغير، لاين ريجن"): each line with its products, a
+ * product's regions with their managers, a region's reps, a rep's customers. Nothing is ever added across products: one
+ * doctor is filled for several, so a line's own figure would count him more than once.
+ *
  * THE FIGURES ARE THE CUSTOMER POTENTIAL DASHBOARD'S OWN: the same customers (`loadPotentialStates`), a territory with
  * nobody on it counted apart, and a saved zero is FILLED. "0" is the rep's own answer; a customer with nothing saved is
  * in no range, and is said beside the rep's name.
@@ -99,24 +103,27 @@ export function rangeProducts(rows: ReadonlyArray<RangeRow>, familiesByLine: Rea
 }
 
 export type RangeRep = { seatId: string; repName: string; areaName: string; customers: number; filled: number; counts: RangeCounts };
-export type RangeTeam = { teamId: string; teamName: string; teamManager: string | null; counts: RangeCounts; reps: RangeRep[] };
+export type VacantAreas = { areas: number; filled: number };
+export type RangeTeam = { teamId: string; teamName: string; teamManager: string | null; counts: RangeCounts; reps: RangeRep[]; vacant: VacantAreas };
 export type RangeTable = {
   counts: RangeCounts;
   filled: number;
   reps: number;
   teams: RangeTeam[];
   /** The territories with nobody on them, never in a figure above. */
-  vacant: { areas: number; filled: number };
+  vacant: VacantAreas;
 };
 
 /** One product's table: the reps of its line under their district managers. */
 export function rangeTable(page: PotentialRangesPage, product: RangeProduct): RangeTable {
   const rows = page.rows.filter((row) => row.lineName === product.lineName);
   const countsOf = (row: RangeRow) => row.products[product.family] ?? emptyRanges();
+  const vacantOf = (areas: ReadonlyArray<RangeRow>): VacantAreas => ({ areas: areas.length, filled: areas.reduce((sum, row) => sum + filledOf(countsOf(row)), 0) });
+  const empty = rows.filter((row) => row.repName === null);
   const teams = new Map<string, RangeTeam>();
   for (const row of rows) {
     if (row.repName === null) continue;
-    const team = teams.get(row.teamId) ?? { teamId: row.teamId, teamName: row.teamName, teamManager: row.teamManager, counts: emptyRanges(), reps: [] };
+    const team = teams.get(row.teamId) ?? { teamId: row.teamId, teamName: row.teamName, teamManager: row.teamManager, counts: emptyRanges(), reps: [], vacant: vacantOf(empty.filter((area) => area.teamId === row.teamId)) };
     const counts = countsOf(row);
     team.reps.push({ seatId: row.seatId, repName: row.repName, areaName: row.areaName, customers: row.customers, filled: filledOf(counts), counts });
     team.counts = addRanges([team.counts, counts]);
@@ -125,19 +132,49 @@ export function rangeTable(page: PotentialRangesPage, product: RangeProduct): Ra
   const list = [...teams.values()].sort((left, right) => left.teamName.localeCompare(right.teamName));
   for (const team of list) team.reps.sort((left, right) => left.repName.localeCompare(right.repName));
   const counts = addRanges(list.map((team) => team.counts));
-  const vacant = rows.filter((row) => row.repName === null);
   return {
     counts,
     filled: filledOf(counts),
     reps: list.reduce((sum, team) => sum + team.reps.length, 0),
     teams: list,
-    vacant: { areas: vacant.length, filled: vacant.reduce((sum, row) => sum + filledOf(countsOf(row)), 0) },
+    vacant: vacantOf(empty),
   };
 }
 
-/** The reps in one list, the most customers in that range first. */
-export function repsByRange(table: RangeTable, range: PotentialRange): RangeRep[] {
-  return table.teams.flatMap((team) => team.reps).sort((left, right) => right.counts[range] - left.counts[range] || left.repName.localeCompare(right.repName));
+/** Rows by the most customers in one range, then by name. Pure. */
+export function byRange<Row extends { counts: RangeCounts }>(rows: ReadonlyArray<Row>, range: PotentialRange, nameOf: (row: Row) => string): Row[] {
+  return [...rows].sort((left, right) => right.counts[range] - left.counts[range] || nameOf(left).localeCompare(nameOf(right)));
+}
+
+export type RangeLine = { lineName: string; reps: number; products: Array<{ product: RangeProduct; counts: RangeCounts; filled: number }> };
+
+/** Every region of a product in one list of reps. */
+export const EVERY_TEAM = "all";
+
+/** The step an address opens: the lines, one product's regions, or the reps of one region (or of all of them). */
+export type RangeStep =
+  | { step: "lines"; lines: RangeLine[] }
+  | { step: "regions"; product: RangeProduct; table: RangeTable }
+  | { step: "reps"; product: RangeProduct; table: RangeTable; team: RangeTeam | null };
+
+/** Pure. A reader with one region goes from the product straight to its reps: a step with one row in it says nothing. */
+export function rangeStep(page: PotentialRangesPage, asked: { product: string | null; team: string | null }): RangeStep {
+  const product = page.products.find((entry) => entry.family === asked.product);
+  if (!product) {
+    const lines = [...new Set(page.products.map((entry) => entry.lineName))];
+    return {
+      step: "lines",
+      lines: lines.map((lineName) => {
+        const tables = page.products.filter((entry) => entry.lineName === lineName).map((entry) => ({ product: entry, table: rangeTable(page, entry) }));
+        return { lineName, reps: tables[0].table.reps, products: tables.map(({ product: entry, table }) => ({ product: entry, counts: table.counts, filled: table.filled })) };
+      }),
+    };
+  }
+  const table = rangeTable(page, product);
+  if (table.teams.length <= 1) return { step: "reps", product, table, team: table.teams[0] ?? null };
+  const team = table.teams.find((entry) => entry.teamId === asked.team);
+  if (team || asked.team === EVERY_TEAM) return { step: "reps", product, table, team: team ?? null };
+  return { step: "regions", product, table };
 }
 
 // ── The addresses ──────────────────────────────────────────────────────────────────────────────
@@ -168,8 +205,9 @@ function address(base: string, entries: ReadonlyArray<readonly [string, string |
   return `${base}?${params.toString()}`;
 }
 
-export function rangeSummaryHref(base: string, product: string): string {
-  return address(base, [["product", product]]);
+/** A step of the summary: the lines with nothing named, a product's regions, or one region's reps. */
+export function rangeSummaryHref(base: string, asked: { product?: string | null; team?: string | null } = {}): string {
+  return asked.product ? address(base, [["product", asked.product], ["team", asked.team]]) : base;
 }
 
 export function rangeCustomersHref(base: string, query: { product: string; range: PotentialRange; team?: string | null; rep?: string | null }): string {
@@ -178,11 +216,6 @@ export function rangeCustomersHref(base: string, query: { product: string; range
 
 export function rangeVisitsHref(base: string, customer: string, since: RangeVisitsQuery["since"]): string {
   return address(`${base}/visits`, [["customer", customer], ["since", since === "all" ? "all" : null]]);
-}
-
-/** The product an address names, else the first; null only where the reader's lines have none. */
-export function chosenProduct(products: ReadonlyArray<RangeProduct>, asked: string | null): RangeProduct | null {
-  return products.find((product) => product.family === asked) ?? products[0] ?? null;
 }
 
 // ── The customers behind a figure ──────────────────────────────────────────────────────────────

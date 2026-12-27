@@ -5,7 +5,7 @@ import { phoenixRoles } from "../src/lib/auth/permissions.ts";
 import { fakeVisitPercent } from "../src/lib/phoenix-crm/fake-visit-share.ts";
 import {
   agoText,
-  chosenProduct,
+  byRange,
   countedVisits,
   countRanges,
   filledOf,
@@ -19,11 +19,12 @@ import {
   rangeCustomersHref,
   rangeOf,
   rangeProducts,
+  rangeStep,
+  rangeSummaryHref,
   rangeTable,
   rangeVisitsHref,
   readRangeQuery,
   readRangeVisitsQuery,
-  repsByRange,
   visitsListed,
   visitsMarked,
   type RangeCustomer,
@@ -70,14 +71,30 @@ function theTableAddsUp() {
   assert.deepEqual(table.vacant, { areas: 1, filled: 1 }, "an area with nobody on it is counted apart and in no total");
   assert.deepEqual(table.teams[0].reps.map((rep) => rep.repName), ["Rep A", "Rep B"]);
   assert.deepEqual(table.teams[0].reps[1], { seatId: "A", repName: "Rep B", areaName: "Area A", customers: 3, filled: 2, counts: { "0": 1, "1-3": 0, "4-8": 1, "9-15": 0, "above-15": 0 } });
-  assert.deepEqual(repsByRange(table, "above-15").map((rep) => rep.repName), ["Rep A", "Rep B", "Rep D"], "a heading puts the most customers in its range first");
-  assert.equal(chosenProduct(products, "Ivyronc")?.lineName, "Pedia");
-  assert.equal(chosenProduct(products, "Nothing")?.family, "Royafloxacin", "an address that names no product opens the first");
+  assert.deepEqual(byRange(table.teams.flatMap((team) => team.reps), "above-15", (rep) => rep.repName).map((rep) => rep.repName), ["Rep A", "Rep B", "Rep D"], "a heading puts the most customers in its range first");
+
+  // From the largest to the smallest (owner, 27 Dec 2026): the lines, a product's regions, a region's reps.
+  const page = { products, rows };
+  const lines = rangeStep(page, { product: null, team: null });
+  assert.ok(lines.step === "lines");
+  assert.deepEqual(lines.lines.map((line) => [line.lineName, line.reps, line.products.map((entry) => [entry.product.family, entry.filled])]), [["Anti Infective", 3, [["Royafloxacin", 4], ["Saginko", 1]]], ["Pedia", 1, [["Guamusin", 0], ["Ivyronc", 1]]]], "each product under its own line, and nothing added across products");
+  assert.equal(rangeStep(page, { product: "Nothing", team: null }).step, "lines", "an address that names no product opens the lines");
+  const regions = rangeStep(page, { product: "Royafloxacin", team: null });
+  assert.ok(regions.step === "regions" && regions.table.teams.length === 2);
+  assert.equal(rangeStep(page, { product: "Royafloxacin", team: "nowhere" }).step, "regions", "a region that is not there opens the list of them");
+  const reps = rangeStep(page, { product: "Royafloxacin", team: "T1" });
+  assert.ok(reps.step === "reps" && reps.team?.teamId === "T1");
+  assert.deepEqual(reps.team.vacant, { areas: 1, filled: 1 }, "a region says its own vacant areas");
+  const every = rangeStep(page, { product: "Royafloxacin", team: "all" });
+  assert.ok(every.step === "reps" && every.team === null, "or every rep of the line");
+  const one = rangeStep(page, { product: "Ivyronc", team: null });
+  assert.ok(one.step === "reps" && one.team?.teamId === "T3", "a reader with one region goes straight to its reps");
 }
 
 function theAddressesReadBack() {
   const href = rangeCustomersHref("/x", { product: "Lacto Advanced", range: "above-15", rep: "SEAT 1" });
   assert.deepEqual(readRangeQuery(Object.fromEntries(new URL(href, "https://x").searchParams)), { product: "Lacto Advanced", range: "above-15", team: null, rep: "SEAT 1" });
+  assert.deepEqual([rangeSummaryHref("/x"), rangeSummaryHref("/x", { product: "Lacto Advanced", team: "T1" }), rangeSummaryHref("/x", { team: "T1" })], ["/x", "/x?product=Lacto+Advanced&team=T1", "/x"], "a region without its product is the lines");
   assert.equal(readRangeQuery({ range: "3-8" }).range, null, "a range that is not one of the five opens nothing");
   assert.deepEqual(readRangeVisitsQuery(Object.fromEntries(new URL(rangeVisitsHref("/x", "c1", "all"), "https://x").searchParams)), { customer: "c1", since: "all" });
   assert.equal(readRangeVisitsQuery({ customer: "c1" }).since, "joined", "the count he presses is the one since the rep joined");

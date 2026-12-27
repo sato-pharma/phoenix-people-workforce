@@ -5,7 +5,7 @@ import { BackToPreviousPage } from "@/components/crm/back-to-previous-page";
 import { PotentialRangeCustomers } from "@/components/phoenix-crm/potential-range-customers";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { readRangeQuery } from "@/lib/phoenix-crm/potential-ranges-rules";
+import { rangeSummaryHref, readRangeQuery } from "@/lib/phoenix-crm/potential-ranges-rules";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { canReadPotentialRanges, loadPotentialRangeCustomers, POTENTIAL_RANGES_PATHS } from "@/lib/phoenix-crm/server/potential-ranges";
 
@@ -24,7 +24,7 @@ export default async function PotentialSummaryCustomersPortalPage({ searchParams
 
   return (
     <EmployeePortalPageShell badge="CRM" title="Potential summary">
-      <BackToPreviousPage fallbackHref={POTENTIAL_RANGES_PATHS.portal} />
+      <BackToPreviousPage fallbackHref={rangeSummaryHref(POTENTIAL_RANGES_PATHS.portal, { product: page.product, team: page.team })} />
       <PotentialRangeCustomers basePath={POTENTIAL_RANGES_PATHS.portal} page={page} />
     </EmployeePortalPageShell>
   );
