@@ -26,7 +26,7 @@ Account: `docs/fino.md`. His words, 27 Dec 2026: *"I don't want to pay, but I wa
 - 🔒 **HE IS ALWAYS ON THE GROUND: LET GO IN THE AIR HE FALLS, AND HE GETS UP UPSET** (owner: *"he never stays hanging in the air; even if I throw him up he falls"*). Carried by mouse or finger; only left and right are kept (`src/lib/fino/place.ts`, `fino.place.v1`). Never bring back a spot in the air, and never make him laugh when he hits the ground.
 - 🔒 **HE CALLS EVERYBODY BY THEIR FIRST NAME WITH "DR", AND SPEAKS TO A WOMAN AS A WOMAN** (`callText`; `{male|female}` in every Arabic line).
 - 🔒 **HE IS ON FOR THE OWNER FIRST; A SEAT JOINS WHEN ITS QUESTIONS ARE BUILT AND THE OWNER NAMES IT** — `finoIsOnFor`, asked by the frame and by every door. Never on View as Seat or a test account.
-- 🔒 **HE NEVER SLOWS A PAGE** — nothing of his is asked for before the page has loaded and is idle, and a failure of his leaves the page untouched.
+- 🔒 **HE NEVER SLOWS OR COVERS A PAGE** — nothing of his is asked for before the page has loaded and is idle, a failure of his leaves the page untouched, and he stands on top of a page's own bottom bar (`finoGround`), so Approve and Reject stay free on a phone.
 - 🔴 **A CHANGED DRAWING GOES IN UNDER A NEW FILE NAME** — `public/fino/art` is kept by browsers for a year.
 <!-- module-memory:rules:end -->
 

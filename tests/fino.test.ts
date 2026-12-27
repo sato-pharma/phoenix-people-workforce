@@ -18,6 +18,7 @@ import {
   waitingAnswer,
   type FinoWho,
 } from "@/lib/fino/answers.ts";
+import { finoGround } from "@/lib/fino/ground.ts";
 import { FINO_FIGURE_KEYS, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigures } from "@/lib/fino/news.ts";
 import { FINO_QUESTIONS } from "@/lib/fino/questions.ts";
 import { answerFinoQuestion, isBirthday, startFinoFor } from "@/lib/fino/service.ts";
@@ -278,7 +279,28 @@ function testHisDrawingsAreThere() {
   assert.equal(FINO_FIGURE_KEYS.length, 7);
 }
 
+/** A phone's Approve and Reject bar stays free: he stands on top of it. */
+function testHeStandsAboveAPagesOwnBar() {
+  type Fake = { box: { bottom: number; height: number; top: number; width: number }; parentElement: Fake | null; position: string };
+  const body: Fake = { box: { bottom: 800, height: 800, top: 0, width: 390 }, parentElement: null, position: "static" };
+  const at = (position: string, top: number, height: number, width = 390, parentElement: Fake = body): Fake => ({ box: { bottom: top + height, height, top, width }, parentElement, position });
+  const fino = at("fixed", 0, 800);
+  const ground = (...hits: Fake[]) => {
+    const seen = hits.map((hit) => Object.assign(hit, { getBoundingClientRect: () => hit.box }));
+    for (const hit of seen) for (let up = hit.parentElement; up; up = up.parentElement) Object.assign(up, { getBoundingClientRect: () => (up as Fake).box });
+    const view = { document: { body, elementsFromPoint: () => seen }, getComputedStyle: (element: Fake) => element, innerHeight: 800, innerWidth: 390 };
+    return finoGround({ contains: (element: unknown) => element === fino } as unknown as Element, view as unknown as Window);
+  };
+  assert.equal(ground(body), 0);
+  assert.equal(ground(at("fixed", 727, 73)), 73);
+  assert.equal(ground(at("static", 735, 48, 180, at("sticky", 727, 73))), 73, "the button that is hit stands inside the bar");
+  assert.equal(ground(fino, at("fixed", 727, 73)), 73, "he never stands on himself");
+  assert.equal(ground(at("fixed", 0, 800)), 0, "a window over the whole page is not a bar");
+  assert.equal(ground(at("fixed", 740, 48, 60)), 0, "a round button in the middle is not a bar");
+}
+
 export async function runFinoTests() {
+  testHeStandsAboveAPagesOwnBar();
   testWhoHeIsOnFor();
   testWords();
   testUnreadIsNeverZero();

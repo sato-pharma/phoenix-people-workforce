@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-import type { FinoApi } from "@/components/fino/fino-engine";
+import type { FinoApi, startFino as StartFinoFunction } from "@/components/fino/fino-engine";
+import { finoGround } from "@/lib/fino/ground";
 import type { FinoAnswer, FinoStart } from "@/lib/fino/types";
 
 /**
@@ -13,6 +14,8 @@ import type { FinoAnswer, FinoStart } from "@/lib/fino/types";
  * He never slows a page down: nothing of him is asked for until the page has loaded and the browser is idle. If
  * anything of his fails, he is simply not there, and the page is untouched.
  */
+
+type StartFino = typeof StartFinoFunction;
 
 /** His drawings never change under one address: a new set goes in a new folder (`headers()` in next.config.ts). */
 const ART = "/fino/art";
@@ -64,7 +67,8 @@ export function FinoHost() {
     const host = place.current;
     if (!host) return;
     let gone = false;
-    let fino: { destroy: () => void } | null = null;
+    let fino: ReturnType<StartFino> | null = null;
+    let look: number | undefined;
 
     const cancel = whenIdle(() => {
       void (async () => {
@@ -81,7 +85,12 @@ export function FinoHost() {
           sheet.replaceSync(FINO_STYLE);
           root.adoptedStyleSheets = [sheet];
           root.innerHTML = FINO_FRAME;
-          fino = startFino({ api, art: ART, go: (href) => go.current(href), root, start });
+          const bird = (fino = startFino({ api, art: ART, go: (href) => go.current(href), root, start }));
+          const ground = () => {
+            if (!document.hidden) bird.ground(finoGround(host));
+          };
+          ground();
+          look = window.setInterval(ground, 700);
         } catch (error) {
           // Not an error of the page: he is a guest on it. The server's own faults are filed by its routes.
           console.warn("Fino did not start.", error);
@@ -92,6 +101,7 @@ export function FinoHost() {
     return () => {
       gone = true;
       cancel();
+      window.clearInterval(look);
       fino?.destroy();
     };
   }, []);

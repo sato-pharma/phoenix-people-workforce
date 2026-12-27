@@ -3212,6 +3212,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     stopFly();
     const no = flyNo;
     flying = true;
+    HI.classList.remove("on");
     const ar = bw ? bw === "bar" : box.dir === "rtl",
       wd = bw || (ar ? "ar" : "en"),
       FX0 = small ? null : FIRE();
@@ -4453,6 +4454,20 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     destroy() {
       dead = true;
       leave.abort();
+    },
+    // a page's own bar at the foot of the screen came or went: he stands on top of it
+    ground(high) {
+      if (held || G.drop || flying || high === screenNow().foot) return;
+      const from = P0.bottom + screenNow().foot;
+      HOST.style.setProperty("--foot", high + "px");
+      place();
+      const by = P0.bottom + high - from;
+      if (calm || REST || !shut() || acting()) return;
+      G.y = by;
+      hop(0, 0, {
+        arc: 24,
+        d: .4
+      });
     },
     open: () => open(true)
   };

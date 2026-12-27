@@ -18,4 +18,9 @@ export function startFino(options: {
   art: string;
   /** True: he stands still (tests; otherwise the computer's own "reduce motion" decides). */
   calm?: boolean;
-}): { destroy: () => void; open: () => void };
+}): {
+  destroy: () => void;
+  /** How high the page's own bottom bar is: he stands on top of it. */
+  ground: (high: number) => void;
+  open: () => void;
+};
