@@ -77,6 +77,7 @@ import {
   Globe2,
   BookUser,
   ShieldAlert,
+  TableProperties,
   TrendingUp,
   Repeat2,
   Radar,
@@ -419,6 +420,7 @@ function buildEmployeePortalSections({
   showPotentialSalesTab = false,
   showSuspiciousTab = false,
   showProspectionTab = false,
+  showPotentialSummaryTab = false,
   showDailyForecastTab = false,
   showDeductionsTab = true,
   showMyCoachingTab: _showMyCoachingTab = false,
@@ -548,6 +550,9 @@ function buildEmployeePortalSections({
         // Far-visit week — each rep's week, clean or rejected day by day, with the map behind a rejected visit
         // (owner, 28 Nov 2026). `canReadFarVisitWeekReport` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showFarVisitWeekTab ? [{ href: "/employee-portals/far-visit-week", label: "Far-visit week", icon: CalendarRange }] : []),
+        // Potential summary — how many customers each rep put at each range of prescriptions, one product at a time (the CEO,
+        // 27 Dec 2026). `canReadPotentialRanges` through `phoenixCrmSidebarEntries`; the page gates again.
+        ...(showPotentialSummaryTab ? [{ href: "/employee-portals/potential-summary", label: "Potential summary", icon: TableProperties }] : []),
         // Customer potential — each PM customer's prescriptions a month per product and his pharmacies, read only
         // (owner, 13 Dec 2026). `canReadPotentialBoard` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showCustomerPotentialTab ? [{ href: "/employee-portals/customer-potential", label: "Customer potential", icon: Pill }] : []),

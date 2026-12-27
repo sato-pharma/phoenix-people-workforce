@@ -472,6 +472,12 @@ async function checkGateOne(): Promise<void> {
     ["app/employee-portals/my-map/page.tsx", "canReadMyMap(viewer)"],
     ["app/(admin)/admin/phoenix-crm/prospection/page.tsx", "canReadMyMap(viewer)"],
     ["app/employee-portals/prospection/page.tsx", "canReadProspection(viewer)"],
+    ["app/(admin)/admin/phoenix-crm/potential-summary/page.tsx", "canReadPotentialRanges(viewer)"],
+    ["app/(admin)/admin/phoenix-crm/potential-summary/customers/page.tsx", "canReadPotentialRanges(viewer)"],
+    ["app/(admin)/admin/phoenix-crm/potential-summary/visits/page.tsx", "canReadPotentialRanges(viewer)"],
+    ["app/employee-portals/potential-summary/page.tsx", "canReadPotentialRanges(viewer)"],
+    ["app/employee-portals/potential-summary/customers/page.tsx", "canReadPotentialRanges(viewer)"],
+    ["app/employee-portals/potential-summary/visits/page.tsx", "canReadPotentialRanges(viewer)"],
   ] as const) {
     const text = source(page);
     const pageGate = text.indexOf('canAccess(access, "phoenix_crm", "read")');
