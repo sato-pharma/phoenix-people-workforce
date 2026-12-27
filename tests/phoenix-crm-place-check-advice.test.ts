@@ -205,6 +205,12 @@ function checkTimetable() {
     assert.match(byHand.reason, /written by hand/, "the reason says what was seen");
   }
 
+  // And a slip at a clinic's own door the same day ("Make slips wait too").
+  const slip = note(adviseOnSign({ verdict: "unjudged", reason: "sign_handwritten", signText: "د/ سامي عادل منصور" }));
+  assert.equal(slip.kind, "look", "a name on a slip is his to look at");
+  assert.equal(slip.refusal, null);
+  assert.match(slip.reason, /written by hand/);
+
   for (const reason of ["call_failed", "no_api_key", "no_bytes", "held_elsewhere"]) {
     const advice = note(adviseOnTimetable({ verdict: "unjudged", scheduleText: null, hoursRead: null, reason }));
     assert.equal(advice.kind, "look", `a reading that never came back (${reason}) recommends nothing either way`);

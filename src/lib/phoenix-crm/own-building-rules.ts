@@ -99,6 +99,8 @@ export function buildingSignNamesCustomer(input: {
 }): PhoenixCrmSignboardCheck | null {
   if (input.listType !== "AM" || !input.customerName || !signboardNameIsUsable(input.customerName)) return null;
   for (const sign of signsOf(input.stored)) {
+    // A note written by hand is no building's sign (owner, 27 Dec 2026).
+    if (sign.handwrittenNote) continue;
     // The sign's trade is never asked: a company's clinic (تعاقد المطاحن, a factory) stands under the company's sign.
     const photoBrick = input.photoBrick ?? null;
     const { matches, score } = signNamesCustomerOnSign(sign, { customerName: input.customerName, listType: "AM", photoBrick });

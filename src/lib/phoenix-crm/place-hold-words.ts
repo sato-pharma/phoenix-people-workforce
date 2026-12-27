@@ -26,6 +26,7 @@ export type PlaceHoldCause =
   | "timetable_unread"
   | "sign_other_name"
   | "sign_no_name"
+  | "sign_handwritten"
   | "sign_other_script"
   | "sign_unread"
   | "google"
@@ -59,6 +60,7 @@ export function placeHoldCause(evidence: PlaceHoldEvidence): PlaceHoldCause {
   if (verdict === "signboard") {
     if (reason === "sign_other_name") return "sign_other_name";
     if (reason === "sign_no_name") return "sign_no_name";
+    if (reason === "sign_handwritten") return "sign_handwritten";
     if (reason === "not_comparable") return "sign_other_script";
     return "sign_unread";
   }
@@ -76,6 +78,7 @@ const CAUSE_CLAUSE: Record<PlaceHoldCause, string> = {
   timetable_unread: "the system could not read the timetable in the photo",
   sign_other_name: "the sign in the photo names somebody else",
   sign_no_name: "no sign in the photo names this customer",
+  sign_handwritten: "the name in the photo is written by hand on a piece of paper",
   sign_other_script: "the sign is written in another script from this customer's name, so the system could not compare them",
   sign_unread: "the system could not read the sign in the photo",
   google: "Google Maps could not confirm it",

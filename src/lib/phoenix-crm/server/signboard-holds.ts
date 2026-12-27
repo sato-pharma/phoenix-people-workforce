@@ -51,6 +51,8 @@ import {
   signboardApplies,
   signboardNameIsUsable,
   signboardReadsRecorded,
+  signboardWaitsOnANote,
+  type PhoenixCrmSignboardCheck,
 } from "@/lib/phoenix-crm/signboard-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -85,7 +87,7 @@ export type HeldSignboardPlace = {
   photoBrick: string | null;
   /** Reads already recorded on the place, the door's included. */
   readsSoFar: number;
-  /** The place's stored `signboard_check`, which carries its lost reads; the hourly queue fills it. */
+  /** The place's `signboard_check`: its lost reads, and whether it already waits on a handwritten note. */
   storedCheck?: unknown;
 };
 
@@ -163,6 +165,15 @@ export async function settleHeldSignboard(
   context: { seat: OrgSeat | undefined },
 ): Promise<HeldSignboardSettlement> {
   try {
+    // 🔴 A NOTE WRITTEN BY HAND IS HIS AT ONCE (owner, 27 Dec 2026, "Make slips wait too"): the reads are spent
+    // without reading, so neither this pass nor the next can approve the place on a reading that missed the pen.
+    if (signboardWaitsOnANote(place.storedCheck)) {
+      await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(place.storedCheck as PhoenixCrmSignboardCheck, SIGNBOARD_HELD_MAX_READS, "done"));
+      if (!place.isTest && context.seat) {
+        await notifyValidationReviewWaiting({ customerName: place.customerName, repHrId: place.repHrId, reviewId: place.reviewId, seat: context.seat });
+      }
+      return "done";
+    }
     // One board, read once (owner, 20 Dec 2026): a doctor photographed since in front of the same board
     // may have had it read with this one's name on it — that confirms him without another read of his.
     const read =

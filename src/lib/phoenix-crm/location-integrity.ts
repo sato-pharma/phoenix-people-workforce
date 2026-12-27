@@ -840,6 +840,7 @@ const LATER_READING_TEXT: Record<string, string> = {
 
 const LATER_READING_UNJUDGED_TEXT: Record<string, string> = {
   name_unusable: "there is nothing on a sign to compare",
+  sign_handwritten: "the name is only on a note written by hand",
   unconfirmed: "two readings of the sign disagreed with each other",
   unreadable: "the sign could not be read, and it is still being retried",
   unreadable_final: "the sign could not be read, and it has had every attempt it gets",

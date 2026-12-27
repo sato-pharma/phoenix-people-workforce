@@ -3073,6 +3073,7 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
           repHrId: viewer.hrId,
           reviewId: heldReviewId,
           seatId: seat.seatId,
+          storedCheck: keptSignboard?.check,
         },
         { seat },
       );
@@ -3661,6 +3662,7 @@ export async function addPlace(
           repHrId: viewer.hrId,
           reviewId: heldReviewId,
           seatId: seat.seatId,
+          storedCheck: keptSignboard?.check,
         },
         { seat },
       );

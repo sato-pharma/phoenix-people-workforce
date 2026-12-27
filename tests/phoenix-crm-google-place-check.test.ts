@@ -272,6 +272,7 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
     ["signboard", "sign_other_name", null, "sign_other_name"],
     ["signboard", "sign_no_name", null, "sign_no_name"],
     ["signboard", "not_comparable", null, "sign_other_script"],
+    ["signboard", "sign_handwritten", null, "sign_handwritten"],
     ["no_listing", "no_confident_listing", null, "google"],
     ["far_listing", "listing_far", null, "google"],
     ["mismatch", "listing_off", null, "google"],
@@ -284,7 +285,7 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
     assert.equal(placeHoldCause({ verdict, reason, heldBecause }), cause, `${verdict} / ${reason} / ${heldBecause}`);
   }
   const everyCause = [...new Set(causes.map((row) => row[3]))];
-  assert.equal(everyCause.length, 11, "every cause is reached by a record above");
+  assert.equal(everyCause.length, 12, "every cause is reached by a record above");
   for (const cause of everyCause) {
     const sentence = placeHoldSentence({ cause, places: 1 }, "administrator");
     assert.ok(sentence.startsWith("This customer's place is waiting on Place Checks because "), `${cause} says what is waiting first`);

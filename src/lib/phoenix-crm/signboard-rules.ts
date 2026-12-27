@@ -102,7 +102,12 @@ export type SignboardCheckReason =
    * A verdict that would have put a name on the owner's board was reached once and the second read of
    * the same frame did not agree with it. Retryable: one of the two readings is right.
    */
-  | "unconfirmed";
+  | "unconfirmed"
+  /**
+   * His name is in the photo only on a note written by hand on a piece of paper (owner, 27 Dec 2026, "Make
+   * slips wait too"). Held for the Super Admin at once: no retake, no re-read, never the system's approval.
+   */
+  | "sign_handwritten";
 
 /**
  * What the reader says stops the customer's own nameplate being read in this photograph — asked with
@@ -909,6 +914,8 @@ export type PhoenixCrmSign = {
   box: { left: number; top: number; width: number; height: number } | null;
   legibility: SignboardLegibility;
   kind: SignboardKind;
+  /** A note written by hand on a piece of paper, never a sign: whoever took the photo can write any name on one. Absent otherwise. */
+  handwrittenNote?: boolean;
 };
 
 const HAS_ARABIC = /[؀-ۿ]/;
@@ -1467,12 +1474,20 @@ export function judgeSignboards(input: {
   //     doorway. It is the photo's fault, so it is asked for again (`signboardAsksForAPhoto`). AM keeps
   //     his own rule: a hospital signs itself.
   const paperOnly = input.listType === "PM" && input.problem === "no_plate";
+  // 🔴 AND UNLESS THE ONLY THING THAT NAMES HIM IS A NOTE WRITTEN BY HAND (owner, 27 Dec 2026, "Make slips wait
+  //     too"): three customers stood validated on a slip held up at a door, one of them over another practice's
+  //     plate. A real sign in the same photo that names him still answers, so every sign is asked first.
+  let byHand: PhoenixCrmSign | null = null;
   let best: number | null = null;
   for (const sign of signs) {
     const { matches, score } = signNamesCustomerOnSign(sign, input);
     if (score !== null) best = best === null ? score : Math.max(best, score);
-    if (matches === true || (building && buildingNamedOnSign(input.customerName, sign))) return paperOnly ? record(sign, "unjudged", "unreadable", score ?? best) : record(sign, "match", null, score ?? best);
+    if (matches !== true && !(building && buildingNamedOnSign(input.customerName, sign))) continue;
+    if (paperOnly) return record(sign, "unjudged", "unreadable", score ?? best);
+    if (sign.handwrittenNote !== true) return record(sign, "match", null, score ?? best);
+    byHand ??= sign;
   }
+  if (byHand) return record(byHand, "unjudged", "sign_handwritten", best);
 
   // 3 · Nothing in the frame was read CLEARLY, so nothing in it can hold the place.
   const clearNamed = signs.filter((sign) => sign.legibility === "clear" && signCarriesAName(sign));
@@ -1480,7 +1495,9 @@ export function judgeSignboards(input: {
 
   // 4 · THE AM HALF OF "NEVER A PERSON": an AM frame whose clear signs name no place at all is a
   //     match — the hospital signs its departments, or only the people holding clinics inside it.
+  //     A note written by hand is no hospital's sign, so a frame holding nothing else is not one either.
   if (input.listType !== "PM" && clearNamed.every((sign) => sign.placeNames.length === 0)) {
+    if (clearNamed.every((sign) => sign.handwrittenNote === true)) return record(clearNamed[0], "unjudged", "sign_handwritten", best);
     return record(fallback, "match", null, best);
   }
 
@@ -1886,6 +1903,14 @@ export function boardReadingThatNamesHim(input: {
 }
 
 /**
+ * Does this stored check rest on a note written by hand? Then it is the Super Admin's now, and the photo is
+ * never read again: a second reading that missed the pen would let the system approve what he asked to see.
+ */
+export function signboardWaitsOnANote(stored: unknown): boolean {
+  return Boolean(stored) && typeof stored === "object" && (stored as Record<string, unknown>).reason === "sign_handwritten";
+}
+
+/**
  * What a held place's re-read concludes for the hold (owner, 2026-10-17).
  *
  *   approve — a reading confirmed the customer: the system approves the hold itself;
@@ -1895,6 +1920,7 @@ export function boardReadingThatNamesHim(input: {
  */
 export function heldSignboardOutcome(check: PhoenixCrmSignboardCheck, readsSoFar: number): "approve" | "again" | "done" {
   if (check.verdict === "match") return "approve";
+  if (signboardWaitsOnANote(check)) return "done";
   return readsSoFar >= SIGNBOARD_HELD_MAX_READS ? "done" : "again";
 }
 

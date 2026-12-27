@@ -68,6 +68,7 @@ const ADVICE_KIND_LABEL = {
   sign_other_name: "Sign shows another name",
   sign_no_plate: "No sign in the photo",
   sign_no_name: "Sign without the name",
+  sign_handwritten: "Name on a handwritten note",
   sign_unread: "Sign never read",
   sign_retake: "New photo asked for",
   sign_unclear: "Sign legible, name not confirmed",
