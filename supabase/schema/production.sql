@@ -16105,6 +16105,68 @@ ALTER FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[],
 COMMENT ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) IS 'The customers behind one figure of the Potential summary: [customer_id, name, customer type, speciality, grade, brick, visits, visits since the date given, last visit day, visits left out, left out since the date, left out with a manager on them, those since the date], one tuple per customer asked about. Visits are the countable ones; the ones left out of the KPIs are counted apart. Read by loadPotentialRangeCustomers (src/lib/phoenix-crm/server/potential-ranges.ts). See supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql.';
 
 --
+-- Name: phoenix_crm_potential_range_rows(text[], text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with listed as materialized (
+    select c.id, c.seat_id
+    from public.phoenix_crm_customers c
+    where c.seat_id = any (p_seat_ids)
+      and c.list_type = 'PM'
+      and c.status = 'active'
+      and c.is_test = false
+  ),
+  figures as materialized (
+    select p.customer_id, p.product_family, p.rx_per_month
+    from public.phoenix_crm_customer_potentials p
+    where p.seat_id = any (p_seat_ids)
+      and p.is_test = false
+  ),
+  stamped as materialized (
+    select md5(
+      concat_ws(
+        '|',
+        (select count(*) from listed),
+        (select sum(hashtextextended(l.id::text || ' ' || l.seat_id, 0)) from listed l),
+        (select count(*) from figures),
+        (select sum(hashtextextended(f.customer_id::text || ' ' || f.rx_per_month::text || ' ' || f.product_family, 0)) from figures f)
+      )
+    ) as stamp
+  )
+  select jsonb_build_object(
+    'stamp', s.stamp,
+    'customers',
+    case
+      when s.stamp is distinct from p_known then coalesce(
+        (
+          select jsonb_agg(jsonb_build_array(l.id, l.seat_id, coalesce(o.potential, '{}'::jsonb)) order by l.id)
+          from listed l
+          left join (
+            select f.customer_id, jsonb_object_agg(f.product_family, f.rx_per_month) as potential
+            from figures f
+            group by f.customer_id
+          ) o on o.customer_id = l.id
+        ),
+        '[]'::jsonb
+      )
+    end
+  )
+  from stamped s;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text) IS 'The customers of the Potential summary: {stamp, customers}, customers one tuple per active PM customer of the named territories: [customer_id, seat_id, {product family: prescriptions a month}]. Given the stamp of the answer the caller holds, customers is null while nothing has changed. It decides nothing. Read by heldRangeCustomers (src/lib/phoenix-crm/server/potential-ranges.ts). See supabase/migrations/20261227204637_phoenix_crm_potential_range_rows.sql.';
+
+--
 -- Name: phoenix_crm_potential_sales_rows(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -115826,6 +115888,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test b
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_potential_sales_rows(); Type: ACL; Schema: public; Owner: postgres

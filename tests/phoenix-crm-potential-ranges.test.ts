@@ -16,6 +16,7 @@ import {
   managerVisitFacts,
   orderCustomers,
   POTENTIAL_RANGES,
+  RANGES_NOTE,
   rangeCustomersHref,
   rangeOf,
   rangeProducts,
@@ -31,6 +32,8 @@ import {
   type RangeVisit,
 } from "../src/lib/phoenix-crm/potential-ranges-rules.ts";
 import { canReadPotentialRanges, leftOutSight, potentialRangesAudience } from "../src/lib/phoenix-crm/server/potential-ranges.ts";
+import { getOrLoadShared } from "../src/lib/cache/shared-read.ts";
+import { forgetPotentialSalesBasis, POTENTIAL_RANGE_CUSTOMERS_SHARED, POTENTIAL_SALES_BASIS_TTL_MS } from "../src/lib/phoenix-crm/server/potential-sales-basis-cache.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -188,6 +191,43 @@ function whoOpensItAndWhoSeesTheFakeOnes() {
   }
 }
 
+/** A figure is how many customers, never how many prescriptions, and the page says so (owner, 27 Dec 2026: "are these Rx or customers?"). */
+function aFigureIsCustomers() {
+  assert.match(RANGES_NOTE, /The numbers are customers\./);
+  const screen = stripComments(readFileSync("src/components/phoenix-crm/potential-ranges.tsx", "utf8"));
+  assert.equal(screen.match(/note=\{`\$\{RANGES_NOTE\}/g)?.length, 2, "said over the lines and over the regions and reps");
+}
+
+/** "make the page faster its too slow", "make it more faster" (owner, 27 Dec 2026): one small held read, and no question waits for one it does not need. */
+function thePageAsksForLittleAndTogether() {
+  const loader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-ranges.ts", "utf8"));
+  assert.ok(!loader.includes("loadPotentialStates"), "never the dashboard's read again: 1.5 MB for about 100 numbers");
+  assert.equal(loader.match(/\.rpc\("phoenix_crm_potential_range_rows"/g)?.length, 1, "the table and the list ask one read");
+  assert.equal(loader.match(/heldRangeCustomers\(viewer, seats\)[,\]]/g)?.length, 2, "and both through its held copy");
+  assert.match(loader, /return \(rows \?\? \[\]\)\.filter\(\(row\) => seats\.has\(row\.seatId\)\);/, "🔴 the copy is the company's, and a reader is given his own territories out of it and no other");
+  assert.match(loader, /await Promise\.all\(\[loadPlaces\(viewer, seats\), heldRangeCustomers\(viewer, seats\), Promise\.all\(/, "the table: names, customers and products together");
+  assert.match(loader, /await Promise\.all\(\[loadPlaces\(viewer, seats\), heldRangeCustomers\(viewer, seats\), loadJoiningDays\(seats\)\]\)/, "the list: names, customers and joining days together");
+  assert.match(loader, /const \[customer, places, joining\] = await Promise\.all\(\[/, "one customer's visits: the same");
+  assert.ok(loader.indexOf("throw notFoundError(") < loader.indexOf("const ownRead = "), "and nothing of his visits is read before he is known to be in the reader's reach");
+
+  const sql = readFileSync("supabase/migrations/20261227204637_phoenix_crm_potential_range_rows.sql", "utf8");
+  for (const filter of ["c.list_type = 'PM'", "c.status = 'active'", "c.is_test = false", "p.is_test = false", "p.seat_id = any (p_seat_ids)"]) assert.ok(sql.includes(filter), `the dashboard's own customers: ${filter}`);
+  assert.match(sql, /when s\.stamp is distinct from p_known then/, "the full list is sent only when something changed");
+  for (const part of ["l.id::text || ' ' || l.seat_id", "f.customer_id::text || ' ' || f.rx_per_month::text || ' ' || f.product_family"]) assert.ok(sql.includes(`sum(hashtextextended(${part}, 0))`), `a move, a new customer and a new figure all change the stamp: ${part}`);
+  assert.match(loader, /if \(last && customers === null && stamp === last\.stamp\) return last\.rows;/, "a held answer stands on its own stamp alone; an empty answer to anybody else is a failure");
+  assert.match(sql, /revoke execute on function public\.phoenix_crm_potential_range_rows\(text\[\], text\) from public, anon, authenticated;/);
+}
+
+/** A rep's save is on the next opening: the one clear every potential and link write already calls drops this copy too. */
+async function aSaveClearsTheHeldCopy() {
+  let reads = 0;
+  const read = () => getOrLoadShared(POTENTIAL_RANGE_CUSTOMERS_SHARED, "company", async () => [{ read: ++reads }], { maxEntries: 2, maxRowsTotal: 10, ttlMs: POTENTIAL_SALES_BASIS_TTL_MS, frozen: true });
+  assert.deepEqual([(await read()).rows, (await read()).rows], [[{ read: 1 }], [{ read: 1 }]], "held between two openings");
+  forgetPotentialSalesBasis();
+  assert.deepEqual((await read()).rows, [{ read: 2 }], "and read again after a save");
+  forgetPotentialSalesBasis();
+}
+
 function theDatabaseCountsTheSameVisits() {
   const sql = readFileSync("supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql", "utf8");
   assert.match(sql, /join public\.phoenix_crm_countable_visits_with_history v/);
@@ -198,7 +238,7 @@ function theDatabaseCountsTheSameVisits() {
   assert.match(sql, /revoke execute on function public\.phoenix_crm_potential_customer_rows\(uuid\[\], date\[\]\) from public, anon, authenticated;/);
 }
 
-export function runPhoenixCrmPotentialRangesTests() {
+export async function runPhoenixCrmPotentialRangesTests() {
   everyPotentialIsInOneRange();
   theTableAddsUp();
   aRangeKeepsItsOwnColour();
@@ -206,5 +246,8 @@ export function runPhoenixCrmPotentialRangesTests() {
   theCustomersAndTheirVisits();
   howSureAFakeIsIsMeasured();
   whoOpensItAndWhoSeesTheFakeOnes();
+  aFigureIsCustomers();
+  thePageAsksForLittleAndTogether();
+  await aSaveClearsTheHeldCopy();
   theDatabaseCountsTheSameVisits();
 }
