@@ -71,26 +71,38 @@ function storyWords(title: string): Set<string> {
 const SAME_STORY_DAYS = 3;
 const SAME_STORY_SHARE = 0.6;
 
+/** The figures a headline carries, years left out: "أكثر من 40 مستحضرًا" is the same event in every paper that says 40. */
+function storyNumbers(title: string): string[] {
+  return (foldText(title).match(/(?<![\p{L}\p{N}])\d{2,}(?![\p{L}\p{N}])/gu) ?? []).filter((number) => !/^(?:19|20)\d\d$/.test(number));
+}
+
 export type Story<T> = { news: T; alsoIn: T[] };
 
-/** One event, one row: headlines that share most of their words within three days are one story, the first one leading. */
+/**
+ * One event, one row, the first headline leading: within three days, headlines on one subject that share most of their
+ * words, or one figure and a word. Two that carry different figures are two events.
+ */
 export function groupStories<T extends Pick<NewsHeadline, "title" | "publishedAt" | "source"> & { topic: NewsTopic }>(items: readonly T[]): Story<T>[] {
-  const stories: (Story<T> & { words: Set<string>[] })[] = [];
+  const stories: (Story<T> & { words: Set<string>[]; numbers: Set<string> })[] = [];
   for (const news of [...items].sort((left, right) => left.publishedAt.localeCompare(right.publishedAt))) {
     const words = storyWords(news.title);
-    const same = stories.find(
-      (story) =>
-        story.news.topic === news.topic &&
-        Date.parse(news.publishedAt) - Date.parse(story.news.publishedAt) <= SAME_STORY_DAYS * 86_400_000 &&
-        story.words.some((other) => {
-          const smaller = Math.min(words.size, other.size);
-          return smaller >= 3 && [...words].filter((item) => other.has(item)).length / smaller >= SAME_STORY_SHARE;
-        }),
-    );
+    const numbers = storyNumbers(news.title);
+    const same = stories.find((story) => {
+      if (story.news.topic !== news.topic || Date.parse(news.publishedAt) - Date.parse(story.news.publishedAt) > SAME_STORY_DAYS * 86_400_000) return false;
+      const sameFigure = numbers.some((number) => story.numbers.has(number));
+      // Two figures, two events: 40 medicines made cheaper are not 50 made dearer.
+      if (!sameFigure && numbers.length > 0 && story.numbers.size > 0) return false;
+      return story.words.some((other) => {
+        const smaller = Math.min(words.size, other.size);
+        const shared = [...words].filter((item) => other.has(item)).length;
+        return (smaller >= 3 && shared / smaller >= SAME_STORY_SHARE) || (sameFigure && shared > 0);
+      });
+    });
     if (same) {
       same.alsoIn.push(news);
       same.words.push(words);
-    } else stories.push({ alsoIn: [], news, words: [words] });
+      for (const number of numbers) same.numbers.add(number);
+    } else stories.push({ alsoIn: [], news, numbers: new Set(numbers), words: [words] });
   }
   return stories.map(({ alsoIn, news }) => ({ alsoIn, news }));
 }

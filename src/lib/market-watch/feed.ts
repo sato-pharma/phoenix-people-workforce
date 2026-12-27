@@ -83,7 +83,8 @@ const STORY_ABOUT: Record<FeedTopic, string> = {
 
 function whyText(mention: Mention): string {
   if (mention.kind === "ours") return "Our product";
-  return mention.ingredient ? `Same active ingredient as ${mention.productName}: ${mention.ingredient}` : `${mention.name} competes with ${mention.productName}`;
+  // The product's own name stands right above this line.
+  return mention.ingredient ? `Same ingredient: ${mention.ingredient}` : `Competitor: ${mention.name}`;
 }
 
 type Made = Omit<FeedItem, "productName" | "ours" | "why" | "isNew">;
@@ -148,13 +149,14 @@ function newsMade(news: StoredNews, mention: Mention, product: WatchedProduct): 
   const told = [news.title, ...news.named];
   const moves = priceMoves(told, names, mention.kind === "ours" ? mention.productName : null);
   const topic = moves.length > 0 ? "price" : NEWS_FEED_TOPIC[news.topic];
-  const quote = bestSentence(news.named, names);
+  const quote = moves.length > 0 ? null : bestSentence(news.named, names);
   return {
     made: {
       alsoIn: [],
       day: newsDay(news),
       dayLabel: utcDate(newsDay(news)),
-      detail: quote ?? news.title,
+      // The headline already says the price, so the paper's sentence would only say it again.
+      detail: moves.length > 0 ? null : (quote ?? news.title),
       headline: moves.length > 0 ? moves.map((move) => `${move.label}: ${priceMoveText(move)}`).join(". ") : `A story on ${STORY_ABOUT[topic]} names ${mention.kind === "ours" ? mention.productName : mention.name}`,
       id: `news:${news.url}`,
       source: news.source,
@@ -254,11 +256,21 @@ export function listFeed(feeds: readonly ProductFeed[], topic: FeedTopic | "all"
   };
 }
 
-/** "tavanic 500mg 5 f.c.tab" → "Tavanic 500 mg 5 film-coated tablets" */
+/** "tavanic 500mg 5 f.c.tab" → "Tavanic 500 mg 5 film-coated tablets": the site's shorthand in whole words. */
 export function packName(name: string): string {
   const written = name
     .replace(/(\d)\s*(mg|mcg|gm|g|ml|iu|i\.u\.)\b/gi, (_, digit: string, unit: string) => `${digit} ${unit.toLowerCase()}`)
-    .replace(/\bscored\s+(?=f)/gi, "")
+    .replace(/\b(?:scored\s+|s\.\s?)(?=f)/gi, "")
+    .replace(/(\d)[.,](\d{3})\s*i\.?\s?u\b\.?/gi, "$1,$2 IU")
+    .replace(/\bi\.\s?([mv])\b\.?/gi, (_, way: string) => `I${way.toUpperCase()}`)
+    .replace(/\binj\b\.?/gi, "injection")
+    .replace(/\binf\b\.?/gi, "infusion")
+    .replace(/\bsol\b\.?/gi, "solution")
+    .replace(/\beff\b\.?/gi, "effervescent")
+    .replace(/\bdis\.\s?(?=tab)/gi, "dissolving ")
+    .replace(/\bh\.\s?g\.\s?(?=cap)/gi, "hard gelatin ")
+    .replace(/\bpaed\.?\s?supp\b\.?/gi, "children's suppositories")
+    .replace(/(\d)\s*gm\b/gi, "$1 g")
     .replace(/\bf\.?\s?c\.?\s*tab(?:let)?s?\b\.?/gi, "film-coated tablets")
     .replace(/(\d)\s*\/\s*(?=(?:tab|cap)s?\b)/gi, "$1 ")
     .replace(/\btabs?\b\.?/gi, "tablets")

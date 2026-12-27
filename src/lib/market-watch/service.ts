@@ -18,8 +18,9 @@ import { readArticle } from "./article";
 import { fetchLetter, fetchNotices, fetchWarningLetters, letterDate } from "./authority-page";
 import { buildFeeds, buildPriceTables, listFeed, type FeedList, type FeedSources, type PriceTable, type ProductFeed } from "./feed";
 import { readLetter } from "./letter";
-import { brandsFromPacks } from "./names";
+import { brandsFromPacks, newsMentions } from "./names";
 import { readNews } from "./news-feed";
+import { newsTopic } from "./news-topics";
 import { addDays, buildNoticeBoard, isOwnDay, readFilters, weekStories, weeksWithNews, withMentions, type MarketFilters, type NewsRow, type NoticeBoard } from "./rules";
 import { writtenNamesOf } from "./written-names";
 import { MarketWatchError, type KeptNews, type ListedNotice, type PriceChange, type StoredNews, type StoredNotice, type StoredPrice, type StoredReport, type WatchedProduct } from "./types";
@@ -212,7 +213,9 @@ export async function loadMarketWatchPage(access: AccessContext, params: Record<
   const own = await ownProductWatchIds(access, [...watches.values()]);
   const seen = own ? every.filter((product) => product.watchId !== null && own.has(product.watchId)) : every;
   const years = [...new Set(sources.notices.map((notice) => notice.year))].sort((left, right) => right - left);
-  const weeks = weeksWithNews(sources.news);
+  // The whole market: medicine news that names no product. Only a week that has some is offered, so it never opens on an empty one.
+  const market = own ? [] : sources.news.filter((news) => newsTopic(news, false) !== null && newsMentions(news, every).length === 0);
+  const weeks = weeksWithNews(market);
   const filters = readFilters(params, { ownOnly: own !== null, products: seen, weeks, years }, today);
   // Read against every product, then narrowed: a pack of our own Tebofortin is never shown as a competitor of Saginko.
   const theirs = (watchId: string | null) => !own || (watchId !== null && own.has(watchId));
@@ -230,7 +233,7 @@ export async function loadMarketWatchPage(access: AccessContext, params: Record<
     prices: filters.product === "all" ? prices : prices.filter((table) => table.watchId === filters.product),
     products: seen.flatMap(({ productName, watchId }) => (watchId ? [{ productName, watchId }] : [])).sort((left, right) => left.productName.localeCompare(right.productName)),
     states,
-    stories: own ? [] : weekStories(sources.news, filters.week, every).filter((story) => story.mentions.length === 0),
+    stories: weekStories(market, filters.week, every),
     weeks,
     years,
   };

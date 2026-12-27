@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
-import { Mark } from "@/components/clinical-trials/trials-board";
 import { FEED_TOPICS, FEED_TOPIC_LABELS, type FeedItem } from "@/lib/market-watch/feed";
 import { filterQuery, PERIODS } from "@/lib/market-watch/rules";
 import type { MarketWatchPage } from "@/lib/market-watch/service";
@@ -41,26 +40,27 @@ function Topics({ data, basePath }: Props) {
 
 function Source({ item }: { item: FeedItem }) {
   return (
-    <p className="mt-2 break-words text-xs text-slate-500">
-      <a className="font-black text-orange-700 underline underline-offset-2" href={item.url} rel="noreferrer" target="_blank">
+    <div className="mt-1 text-xs leading-5 text-slate-600">
+      <a className="underline decoration-slate-300 underline-offset-2 hover:decoration-orange-600" href={item.url} rel="noreferrer" target="_blank">
         {item.source}
       </a>
-      {item.alsoIn.length > 0 ? " Also in " : ""}
-      {item.alsoIn.map((other, index) => (
-        <span key={other.source}>
-          {index > 0 ? ", " : ""}
-          <a className="underline underline-offset-2" href={other.url} rel="noreferrer" target="_blank">
-            {other.source}
-          </a>
-        </span>
-      ))}
-    </p>
+      {item.alsoIn.length > 0 ? (
+        <details className="inline-block pl-2 align-top">
+          <summary className="cursor-pointer">and {item.alsoIn.length} more</summary>
+          {item.alsoIn.map((other) => (
+            <a className="block underline decoration-slate-300 underline-offset-2 hover:decoration-orange-600" href={other.url} key={other.source} rel="noreferrer" target="_blank">
+              {other.source}
+            </a>
+          ))}
+        </details>
+      ) : null}
+    </div>
   );
 }
 
 function Row({ item }: { item: FeedItem }) {
   return (
-    <li className="grid grid-cols-1 gap-x-6 gap-y-2 border-b border-slate-200 p-4 last:border-b-0 @3xl:grid-cols-[12rem_minmax(0,1fr)_9.5rem] @3xl:px-5">
+    <li className="grid grid-cols-1 gap-x-6 gap-y-2 border-b border-slate-200 p-4 last:border-b-0 @3xl:grid-cols-[12rem_minmax(0,1fr)_8rem]">
       <div className="min-w-0">
         <p className="break-words text-base font-black leading-6 text-slate-900">{item.productName}</p>
         <p className={cn("break-words text-xs leading-5", item.ours ? "font-bold text-rose-700" : "text-slate-600")}>{item.why}</p>
@@ -76,10 +76,9 @@ function Row({ item }: { item: FeedItem }) {
         ) : null}
         <Source item={item} />
       </div>
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-slate-600 @3xl:flex-col @3xl:items-end @3xl:text-right">
-        <span className="font-bold tabular-nums text-slate-900">{item.dayLabel}</span>
-        <span>{FEED_TOPIC_LABELS[item.topic]}</span>
-        {item.isNew ? <Mark tone="orange">New</Mark> : null}
+      <p className="text-xs leading-6 text-slate-600 @3xl:text-right">
+        {item.isNew ? <span className="mr-2 font-bold text-orange-700">New</span> : null}
+        <span className="tabular-nums">{item.dayLabel}</span>
       </p>
     </li>
   );

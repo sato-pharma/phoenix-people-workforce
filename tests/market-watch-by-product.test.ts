@@ -130,7 +130,7 @@ function logRow(id: number, day: string, name: string, from: string, to: string)
 }
 
 export async function runMarketWatchPriceSiteTests() {
-  const page = results([PARKINTREAT, { ...PARKINTREAT, en: "parkintreat 1 mg (n/a)", id: 1 }, { ...PARKINTREAT, contents: "ادوية المخ", id: 2 }, { ...PARKINTREAT, id: 3, price: "1,250.50" }]);
+  const page = results([PARKINTREAT, { ...PARKINTREAT, en: "parkintreat 1 mg (n/a yet)", id: 1 }, { ...PARKINTREAT, contents: "ادوية المخ", id: 2 }, { ...PARKINTREAT, id: 3, price: "1,250.50" }]);
   assert.deepEqual(readPacks(page).map((pack) => [pack.id, pack.name, pack.nameAr, pack.price]), [[9647, "parkintreat 1 mg 10 tabs.", "باركنتريت 1 مجم 10 اقراص", 54], [3, "parkintreat 1 mg 10 tabs.", "باركنتريت 1 مجم 10 اقراص", 1250.5]], "a pack off the market, and an old copy with no maker, are left");
   assert.deepEqual(readPriceLog(`<table>${logRow(27108, "22/12/2026", "سموفليبيد 20%", "140", "362")}</table>`), [{ changedOn: "2026-12-22", itemId: 27108, name: "سموفليبيد 20%", newPrice: 362, oldPrice: 140 }]);
 
@@ -215,26 +215,28 @@ export function runMarketWatchFeedTests() {
     of("Dopaminect").map((item) => [item.headline, item.why, item.source]),
     [
       ["Dopaminect 1 mg: price cut from 54 to 27 EGP (50% lower)", "Our product", "masrawy.com"],
-      ["Parkintreat 1 mg 10 tablets: price up from 50 to 60 EGP (20% higher)", "Same active ingredient as Dopaminect: rasagiline", "egyptdwa.com"],
-      ["Europe: The shortage of Rasagiline Mylan goes on", "Same active ingredient as Dopaminect: rasagiline", "European Medicines Agency"],
+      ["Parkintreat 1 mg 10 tablets: price up from 50 to 60 EGP (20% higher)", "Same ingredient: rasagiline", "egyptdwa.com"],
+      ["Europe: The shortage of Rasagiline Mylan goes on", "Same ingredient: rasagiline", "European Medicines Agency"],
     ],
     "each item says what it is, whose, and why; two papers on one event are one item, the one with the price leading; a shortage that goes on stays, however old",
   );
   assert.deepEqual(of("Dopaminect")[0]!.alsoIn.map((other) => other.source), ["youm7.com"]);
-  assert.equal(of("Dopaminect")[0]!.detail, cut, "with the paper's own sentence");
-  assert.deepEqual(of("Royafloxacin").map((item) => [item.headline, item.detail, item.why]), [["Fake packs of Tavanic 500 mg", "The company reports copies of this product on the market. Batches A1, A2. Expiry 05/2027.", "Tavanic competes with Royafloxacin"]]);
+  assert.equal(of("Dopaminect")[0]!.detail, null, "a price said in the headline is not said again under it");
+  const untold = buildFeeds({ ...sources, news: [news("نقص الأدوية", "2026-12-24", { named: ["نقص Dopaminect في الصيدليات"], topic: "shortage" })] }, PRODUCTS, "2026-12-23", TODAY);
+  assert.equal(untold.find((feed) => feed.productName === "Dopaminect")!.items[0]!.detail, "نقص Dopaminect في الصيدليات", "a story with no price brings the paper's own sentence");
+  assert.deepEqual(of("Royafloxacin").map((item) => [item.headline, item.detail, item.why]), [["Fake packs of Tavanic 500 mg", "The company reports copies of this product on the market. Batches A1, A2. Expiry 05/2027.", "Competitor: Tavanic"]]);
   assert.deepEqual(of("Saginko"), [], "a story that names no product of ours is under none");
   assert.deepEqual([listFeed(feeds, "price", 1).total, listFeed(feeds, "all", 9).counts], [2, { market: 0, price: 2, recall: 1, safety: 0, shortage: 1 }], "each subject's number is what it lists");
 
   const table = buildPriceTables(packs, changes, PRODUCTS).find((item) => item.productName === "Dopaminect")!;
   assert.deepEqual(table.rows.map((row) => [row.name, row.ours, row.price, row.change]), [["Dopaminect 1 mg 20 film-coated tablets", true, 54, null], ["Parkintreat 1 mg 10 tablets", false, 60, { day: "2026-12-20", from: 50 }]], "ours first; one pack listed twice is one row, at its later price");
-  for (const [printed, shown] of [["tavanic 500mg 5 f.c.tab", "Tavanic 500 mg 5 film-coated tablets"], ["octovent plus syrup 100 ml", "Octovent plus syrup 100 ml"], ["limitless vitamin k2 30 caps.", "Limitless vitamin K2 30 capsules"]] as const) assert.equal(packName(printed), shown);
+  for (const [printed, shown] of [["tavanic 500mg 5 f.c.tab", "Tavanic 500 mg 5 film-coated tablets"], ["octovent plus syrup 100 ml", "Octovent plus syrup 100 ml"], ["limitless vitamin k2 30 caps.", "Limitless vitamin K2 30 capsules"], ["alfaspect 500 mg 5 s.f.c.tab", "Alfaspect 500 mg 5 film-coated tablets"], ["alfacef 500mg/100ml vial for i.v. inf.", "Alfacef 500 mg/100 ml vial for IV infusion"], ["ossofortin 0.25 mg (10.000 i.u.) 30 tab", "Ossofortin 0.25 mg (10,000 IU) 30 tablets"], ["s-26 gold 1 milk 400 gm", "S-26 gold 1 milk 400 g"]] as const) assert.equal(packName(printed), shown);
 }
 
 function database(): StandIn {
   const watch = (id: string, product_name: string, code: string, ingredient: string): Row => ({ active: true, children_only: false, confirmed_at: null, confirmed_by_hr_id: null, disease_terms: [], id, ingredient_terms: [ingredient], last_checked_at: null, last_error: null, leave_out_terms: [], line: "CNS", product_codes: [code], product_name, sort: 1 });
   const login = (login_id: string, role: string, scope: string[] | null): Row => ({ hr_id: login_id, is_active: true, login_id, product_scope_override: scope, role });
-  const story = (title: string, named: string[]): Row => ({ about: "", body_read_at: null, body_tries: 0, language: "ar", named, published_at: "2026-12-24T10:00:00Z", source: "youm7.com", title, topic: "price", url: `https://x.eg/${encodeURIComponent(title)}` });
+  const story = (title: string, named: string[], published_at = "2026-12-24T10:00:00Z"): Row => ({ about: "", body_read_at: null, body_tries: 0, language: "ar", named, published_at, source: "youm7.com", title, topic: "price", url: `https://x.eg/${encodeURIComponent(title)}` });
   const saved = (number: number, name: string): Row => ({ batches: null, expiry: null, id: `2026-${number}`, issued_month: null, kind: "recall", letter_read_at: null, letter_tries: 0, letter_url: "https://edaegypt.gov.eg/media/a.pdf", maker: null, number, product: name, published_on: "2026-12-20", reason: null, recall_class: "II", year: 2026 });
   return {
     tables: {
@@ -242,7 +244,7 @@ function database(): StandIn {
       audit_logs: [],
       clinical_trial_watches: [watch("d", "Dopaminect", "DP001", "rasagiline"), watch("r", "Royafloxacin", "RF001", "levofloxacin")],
       drug_authority_notices: [saved(1, "Dopaminect 1 mg"), saved(2, "Levofloxacin 500 mg"), saved(3, "Epikavit")],
-      market_news: [story("خفض أسعار 40 دواء", ["Dopaminect 1 mg من 54 إلى 27 جنيهًا"]), story("أسعار الدواء اليوم في الصيدليات", [])],
+      market_news: [story("خفض أسعار 40 دواء", ["Dopaminect 1 mg من 54 إلى 27 جنيهًا"]), story("أسعار الدواء اليوم في الصيدليات", [], "2026-12-15T10:00:00Z")],
       market_price_changes: [],
       market_price_lookups: [],
       market_prices: [
@@ -285,7 +287,8 @@ export async function runMarketWatchOwnProductsTests() {
 
     const all = await names("MM-1", "Marketing Manager", { about: "all" });
     assert.deepEqual([all.products, all.notices, all.stories], [["Dopaminect", "Royafloxacin"], [1, 2, 3], 1], "the Marketing Manager sees every product, and the stories that name none");
-    assert.deepEqual((await open("MM-1", "Marketing Manager")).packs, new Map([["d", 1], ["r", 1]]));
+    const whole = await open("MM-1", "Marketing Manager", { view: "market" });
+    assert.deepEqual([whole.packs, whole.weeks, whole.filters.week], [new Map([["d", 1], ["r", 1]]), ["2026-12-13"], "2026-12-13"], "the whole market opens on the latest week that has a story, never on an empty one");
   });
 }
 

@@ -99,6 +99,12 @@ export function NamesList({ names, canEdit }: { names: ProductNames[]; canEdit: 
       <p className="border-b border-slate-300 p-4 text-sm text-slate-600">
         News, notices and prices are looked up by these names. Spelling does not matter: Phoenix reads a name by its sound, in Arabic and in English. Add a competitor only if it has another active ingredient, because every pack of the same ingredient is found without it.
       </p>
+      <div aria-hidden className="hidden grid-cols-12 gap-x-4 border-b border-slate-200 bg-slate-100 px-4 py-2 text-xs font-black text-slate-700 xl:grid">
+        <span className="col-span-2">Product</span>
+        <span className="col-span-5">Competitors</span>
+        <span className="col-span-2">Active ingredient</span>
+        <span className="col-span-2">Other spellings of ours</span>
+      </div>
       <ul>
         {names.map((product) => (
           <li className="border-b border-slate-200 last:border-b-0" key={product.watchId}>
@@ -109,16 +115,16 @@ export function NamesList({ names, canEdit }: { names: ProductNames[]; canEdit: 
                 {product.active ? null : <span className="block text-xs font-bold text-slate-600">Competitors not followed</span>}
               </p>
               <div className="break-words text-slate-700 xl:col-span-5">
-                <span className="block text-xs font-bold text-slate-500">Competitor names</span>
+                <span className="block xl:hidden text-xs font-bold text-slate-500">Competitor names</span>
                 <NamesLine names={product.competitorNames} />
                 <FoundByItself names={product.foundByItself} />
               </div>
               <p className="break-words text-slate-700 xl:col-span-2">
-                <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
+                <span className="block xl:hidden text-xs font-bold text-slate-500">Active ingredient</span>
                 <NamesLine names={product.ingredients} />
               </p>
               <p className="break-words text-slate-700 xl:col-span-2">
-                <span className="block text-xs font-bold text-slate-500">Other spellings of ours</span>
+                <span className="block xl:hidden text-xs font-bold text-slate-500">Other spellings of ours</span>
                 <NamesLine names={product.ownNames} />
               </p>
               {canEdit ? (

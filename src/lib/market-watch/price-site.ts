@@ -36,7 +36,7 @@ function money(value: string | undefined): number | null {
 }
 
 /** "n/a" in a name is the site's own mark for a pack no longer sold. */
-const OFF_THE_MARKET = /\(\s*n\s*\/\s*a\s*\)|cancelled/i;
+const OFF_THE_MARKET = /\(\s*n\s*\/\s*a\b[^)]*\)|cancelled/i;
 
 /** The packs on a results page. */
 export function readPacks(html: string): StoredPrice[] {

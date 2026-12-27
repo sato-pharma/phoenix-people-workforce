@@ -1,9 +1,8 @@
-import Link from "next/link";
-
-import { Mark } from "@/components/clinical-trials/trials-board";
-import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
+import { Choice, FilterBar, SearchBox } from "@/components/clinical-trials/filter-bar";
 import { classMeaning, filterQuery, kindLabel, noticeDate, type NoticeRow } from "@/lib/market-watch/rules";
 import type { MarketWatchPage } from "@/lib/market-watch/service";
+import { cn } from "@/lib/utils";
 
 import { Mentions } from "./mentions";
 import { Pages } from "./pages";
@@ -13,115 +12,116 @@ type Props = { data: MarketWatchPage; basePath: string };
 function Filters({ data, basePath }: Props) {
   const { filters, ownOnly, years } = data;
   return (
-    <form action={basePath} className="grid grid-cols-1 gap-3 border border-slate-200 bg-white p-4 @lg:grid-cols-2 @4xl:grid-cols-4" method="get">
+    <FilterBar
+      basePath={basePath}
+      clearHref={`${basePath}?view=notices`}
+      more={
+        <>
+          <Choice label="About" name="about" value={filters.about}>
+            <option value="named">{ownOnly ? "My products and competitors" : "Our products and competitors"}</option>
+            <option value="ours">{ownOnly ? "My products" : "Our products"}</option>
+            <option value="competitor">Competitors</option>
+            {ownOnly ? null : <option value="all">Every medicine in Egypt</option>}
+          </Choice>
+          <Choice label="Notice" name="kind" value={filters.kind === "alert" ? "fake" : filters.kind}>
+            <option value="all">Recalls and fake packs</option>
+            <option value="recall">Recalls</option>
+            <option value="fake">Fake packs and warning letters</option>
+          </Choice>
+        </>
+      }
+      moreIsUsed={filters.about !== "named" || filters.kind !== "all"}
+    >
       <input name="view" type="hidden" value="notices" />
       {filters.product === "all" ? null : <input name="product" type="hidden" value={filters.product} />}
-      <label className="block">
-        <span className={phxLabelClassName}>About</span>
-        <select className={phxSelectClassName} defaultValue={filters.about} name="about">
-          <option value="named">{ownOnly ? "My products and competitors" : "Our products and competitors"}</option>
-          <option value="ours">{ownOnly ? "My products" : "Our products"}</option>
-          <option value="competitor">Competitors</option>
-          {ownOnly ? null : <option value="all">Every medicine in Egypt</option>}
-        </select>
-      </label>
-      <label className="block">
-        <span className={phxLabelClassName}>Notice</span>
-        <select className={phxSelectClassName} defaultValue={filters.kind === "alert" ? "fake" : filters.kind} name="kind">
-          <option value="all">Recalls and fake packs</option>
-          <option value="recall">Recalls</option>
-          <option value="fake">Fake packs and warning letters</option>
-        </select>
-      </label>
-      <label className="block">
-        <span className={phxLabelClassName}>Year</span>
-        <select className={phxSelectClassName} defaultValue={filters.year} name="year">
-          {(years.length > 0 ? years : [filters.year]).map((year) => (
-            <option key={year} value={year}>
-              {year}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className={phxLabelClassName}>Search</span>
-        <input className={phxFieldClassName} defaultValue={filters.search} maxLength={80} name="q" placeholder="Product, maker or number" type="search" />
-      </label>
-      <div className="flex flex-wrap gap-2 @lg:col-span-2 @4xl:col-span-4">
-        <button className={phxButtonPrimaryClassName} type="submit">
-          Show
-        </button>
-        <Link className={phxButtonGhostClassName} href={`${basePath}?view=notices`}>
-          Clear
-        </Link>
-      </div>
-    </form>
+      <Choice label="Year" name="year" value={filters.year}>
+        {(years.length > 0 ? years : [filters.year]).map((year) => (
+          <option key={year} value={year}>
+            {year}
+          </option>
+        ))}
+      </Choice>
+      <SearchBox placeholder="Product, maker or number" value={filters.search} />
+    </FilterBar>
   );
 }
 
-function KindCell({ row }: { row: NoticeRow }) {
-  const meaning = classMeaning(row.recallClass);
+function Medicine({ row }: { row: NoticeRow }) {
   return (
     <>
-      <Mark tone={row.kind === "recall" ? "dark" : "slate"}>{kindLabel(row.kind)}</Mark>
-      {meaning ? <span className="mt-1 block text-xs text-slate-600">{meaning}</span> : null}
+      <span className="block break-words font-bold leading-5 text-slate-900">{row.product}</span>
+      <Mentions mentions={row.mentions} />
     </>
   );
 }
 
-function WhyCell({ row }: { row: NoticeRow }) {
+function Letter({ row }: { row: NoticeRow }) {
+  const facts = [classMeaning(row.recallClass), row.batches && `Batch ${row.batches}`, row.expiry && `Expiry ${row.expiry}`, row.maker && `Maker ${row.maker}`].filter(Boolean);
   return (
     <>
-      {row.reason ? <span className="block break-words text-slate-700">{row.reason}</span> : null}
-      {row.batches ? <span className="mt-0.5 block break-words text-xs text-slate-600">Batches: {row.batches}</span> : null}
-      {row.expiry ? <span className="mt-0.5 block break-words text-xs text-slate-600">Expiry: {row.expiry}</span> : null}
-      {row.maker ? <span className="mt-0.5 block break-words text-xs text-slate-600">Maker: {row.maker}</span> : null}
-      <a className="mt-0.5 inline-block text-xs font-black text-orange-700 underline underline-offset-2" href={row.letterUrl} rel="noreferrer" target="_blank">
-        Open the letter
-        <span className="sr-only"> of notice {row.number}</span>
+      <span className="block leading-5 text-slate-900">{row.reason ?? kindLabel(row.kind)}</span>
+      {facts.length > 0 ? <span className="mt-1 block break-words text-xs leading-5 text-slate-600">{facts.join(". ")}</span> : null}
+    </>
+  );
+}
+
+function When({ row }: { row: NoticeRow }) {
+  return (
+    <>
+      <span className="block leading-5 tabular-nums text-slate-900">{noticeDate(row)}</span>
+      <a className="block text-xs leading-5 text-slate-600 underline decoration-slate-300 underline-offset-2 hover:decoration-orange-600" href={row.letterUrl} rel="noreferrer" target="_blank">
+        {row.kind === "alert" ? "Letter" : "Notice"} {row.number}
       </a>
     </>
   );
 }
 
+/** A warning letter is about fake packs too, so the two stand under one heading. */
+function groupsOf(rows: readonly NoticeRow[]): { label: string; rows: NoticeRow[] }[] {
+  return [
+    { label: "Recalls", rows: rows.filter((row) => row.kind === "recall") },
+    { label: "Fake packs", rows: rows.filter((row) => row.kind !== "recall") },
+  ].filter((group) => group.rows.length > 0);
+}
+
 function NoticesTable({ rows }: { rows: NoticeRow[] }) {
   return (
-    <div className="hidden border border-slate-200 bg-white @3xl:block">
+    <div className={cn("hidden bg-white @3xl:block", adminPanelDepthClassName)}>
       <table className="w-full table-fixed border-collapse text-sm">
         <colgroup>
-          <col className="w-[15%]" />
-          <col className="w-[17%]" />
-          <col className="w-[36%]" />
-          <col className="w-[32%]" />
+          <col className="w-[42%]" />
+          <col className="w-[42%]" />
+          <col className="w-[16%]" />
         </colgroup>
         <thead>
-          <tr className="border-b border-slate-300 text-left text-phx-xs font-black uppercase tracking-wide text-slate-500">
-            <th className="px-3 py-2">Notice</th>
-            <th className="px-3 py-2">Kind</th>
-            <th className="px-3 py-2">Product</th>
-            <th className="px-3 py-2">What the letter says</th>
+          <tr>
+            <th className="px-4 py-3">Medicine</th>
+            <th className="px-4 py-3">What the letter says</th>
+            <th className="px-4 py-3">Date</th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr className="border-b border-slate-200 align-top last:border-b-0 hover:bg-slate-50" key={row.id}>
-              <td className="px-3 py-3 tabular-nums">
-                <span className="block font-black text-slate-900">No. {row.number}</span>
-                <span className="block text-xs text-slate-600">{noticeDate(row)}</span>
-              </td>
-              <td className="px-3 py-3">
-                <KindCell row={row} />
-              </td>
-              <td className="px-3 py-3">
-                <span className="block break-words font-bold text-slate-900">{row.product}</span>
-                <Mentions mentions={row.mentions} />
-              </td>
-              <td className="px-3 py-3">
-                <WhyCell row={row} />
-              </td>
+        {groupsOf(rows).map((group) => (
+          <tbody key={group.label}>
+            <tr className="bg-slate-100">
+              <th className="px-4 py-2 text-left text-xs font-black text-slate-700" colSpan={3} scope="rowgroup">
+                {group.label}
+              </th>
             </tr>
-          ))}
-        </tbody>
+            {group.rows.map((row) => (
+              <tr className="align-top" key={row.id}>
+                <td className="px-4 py-3">
+                  <Medicine row={row} />
+                </td>
+                <td className="px-4 py-3">
+                  <Letter row={row} />
+                </td>
+                <td className="px-4 py-3">
+                  <When row={row} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );
@@ -129,39 +129,39 @@ function NoticesTable({ rows }: { rows: NoticeRow[] }) {
 
 function NoticesCards({ rows }: { rows: NoticeRow[] }) {
   return (
-    <ul className="space-y-2 @3xl:hidden">
-      {rows.map((row) => (
-        <li className="space-y-2 border border-slate-200 bg-white p-3 text-sm" key={row.id}>
-          <p className="text-xs tabular-nums text-slate-600">
-            <span className="font-black text-slate-900">No. {row.number}</span> · {noticeDate(row)}
-          </p>
-          <div>
-            <span className="block break-words font-bold text-slate-900">{row.product}</span>
-            <Mentions mentions={row.mentions} />
-          </div>
-          <div>
-            <KindCell row={row} />
-          </div>
-          <div>
-            <WhyCell row={row} />
-          </div>
-        </li>
+    <div className="space-y-6 @3xl:hidden">
+      {groupsOf(rows).map((group) => (
+        <section key={group.label}>
+          <h2 className="mb-2 text-sm font-black text-slate-900">{group.label}</h2>
+          <ul className={cn("border border-slate-200 bg-white text-sm", adminPanelDepthClassName)}>
+            {group.rows.map((row) => (
+              <li className="space-y-3 border-b border-slate-200 p-4 last:border-b-0" key={row.id}>
+                <div>
+                  <Medicine row={row} />
+                </div>
+                <div>
+                  <Letter row={row} />
+                </div>
+                <div>
+                  <When row={row} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
 export function NoticesBoard({ data, basePath }: Props) {
   const { board, filters } = data;
   return (
-    <section className="space-y-4">
+    <section className="@container space-y-4">
       {/* Keyed by the view, so a link that changes the filters also changes what the boxes show. */}
       <Filters basePath={basePath} data={data} key={filterQuery(filters, {})} />
-      <p className="text-sm text-slate-600">
-        <span className="font-bold text-slate-700">
-          {board.total.toLocaleString("en-US")} {board.total === 1 ? "notice" : "notices"}
-        </span>
-        {board.total > 1 ? ", the latest first." : null}
+      <p className="text-sm font-bold text-slate-700">
+        {board.total.toLocaleString("en-US")} {board.total === 1 ? "notice" : "notices"}
       </p>
       {board.rows.length === 0 ? (
         <p className="border border-slate-200 bg-white p-6 text-sm text-slate-600">{data.years.length > 0 ? "No notice matches these filters." : "The notices have not been read yet."}</p>

@@ -12,15 +12,15 @@ export const RECENT_DAYS = 30;
 export const TRIALS_PER_PAGE = 25;
 
 const STATUS_LABELS: Record<string, string> = {
-  ACTIVE_NOT_RECRUITING: "Running, no longer recruiting",
+  ACTIVE_NOT_RECRUITING: "Running",
   COMPLETED: "Completed",
-  ENROLLING_BY_INVITATION: "Recruiting by invitation",
+  ENROLLING_BY_INVITATION: "By invitation",
   NOT_YET_RECRUITING: "Not recruiting yet",
   RECRUITING: "Recruiting",
   SUSPENDED: "On hold",
   TERMINATED: "Stopped early",
-  UNKNOWN: "Not updated by its sponsor",
-  WITHDRAWN: "Withdrawn before it began",
+  UNKNOWN: "No recent update",
+  WITHDRAWN: "Withdrawn",
 };
 
 const PHASE_LABELS: Record<string, string> = {
@@ -35,10 +35,11 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status.toLowerCase().replaceAll("_", " ");
 }
 
-export function phaseLabel(trial: Pick<StoredTrial, "phases" | "studyType">): string {
+/** Null when the sponsor gives none: the table then says nothing about it. */
+export function phaseLabel(trial: Pick<StoredTrial, "phases" | "studyType">): string | null {
   const phases = trial.phases.map((phase) => PHASE_LABELS[phase]).filter(Boolean);
   if (phases.length > 0) return phases.join(" and ").replace(/ and Phase/g, " and phase");
-  return trial.studyType === "OBSERVATIONAL" ? "Observational study" : "No phase given";
+  return trial.studyType === "OBSERVATIONAL" ? "Observational study" : null;
 }
 
 export function trialUrl(nctId: string): string {
@@ -74,6 +75,13 @@ export function trialDates(trial: Pick<StoredTrial, "status" | "startDate" | "co
   };
 }
 
+/** The one date worth a row's room, by month: when it starts while it has not begun, else when it ends. */
+export function trialWhen(trial: Pick<StoredTrial, "status" | "startDate" | "completionDate">, todayIso: string): string | null {
+  const { end, start } = trialDates(trial, todayIso);
+  const said = trial.status === "NOT_YET_RECRUITING" && trial.startDate ? start : trial.completionDate ? end : trial.startDate ? start : null;
+  return said?.replace(/\b\d{1,2} (?=[A-Z][a-z]{2} \d{4}$)/, "") ?? null;
+}
+
 export function daysBefore(todayIso: string, days: number): string {
   return new Date(Date.parse(`${todayIso}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 }
@@ -91,15 +99,15 @@ export function isInEgypt(trial: Pick<StoredTrial, "countries">): boolean {
   return trial.countries.includes("Egypt");
 }
 
-/** The hospitals in Egypt and who leads the trial, each place named once: a university often sponsors, hosts and employs. */
-export function whoRunsItHere(trial: Pick<StoredTrial, "countries" | "sponsor" | "egyptSites" | "leadResearcher" | "leadAffiliation">): { sites: string[]; lead: string | null } {
+/**
+ * The hospitals in Egypt and who leads the trial. A university often sponsors, hosts and employs, so a place that only
+ * says the sponsor again is left out, and a person is a name: the registry adds degrees and departments after it.
+ */
+export function whoRunsItHere(trial: Pick<StoredTrial, "countries" | "sponsor" | "egyptSites" | "leadResearcher">): { sites: string[]; lead: string | null } {
   if (!isInEgypt(trial)) return { lead: null, sites: [] };
-  const said = (place: string, places: readonly (string | null)[]) => places.some((other) => other !== null && plainText(other).includes(plainText(place)));
-  const affiliation = trial.leadAffiliation !== null && !said(trial.leadAffiliation, [trial.sponsor, trial.leadResearcher, ...trial.egyptSites]) ? trial.leadAffiliation : null;
-  return {
-    lead: trial.leadResearcher === null ? null : [trial.leadResearcher, affiliation].filter(Boolean).join(", "),
-    sites: trial.egyptSites.filter((site) => !said(site, [trial.sponsor])),
-  };
+  const sponsor = plainText(trial.sponsor ?? "");
+  const again = (site: string) => sponsor !== "" && (sponsor.includes(plainText(site)) || plainText(site).includes(sponsor));
+  return { lead: trial.leadResearcher?.split(",")[0]!.trim() || null, sites: trial.egyptSites.filter((site) => !again(site)) };
 }
 
 export type TrialNews = "new_in_egypt" | "started_in_egypt" | "stopped" | "results";
@@ -190,6 +198,11 @@ export function filterQuery(filters: TrialFilters, change: Partial<TrialFilters>
   return query.toString();
 }
 
+/** "vitamin k2" → "Vitamin K2": the words Phoenix looks up are kept in small letters. */
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1).replace(/\b(?:k2|dha)\b/g, (code) => code.toUpperCase());
+}
+
 function listed(names: readonly string[], most = 2): string {
   const shown = names.slice(0, most);
   const rest = names.length - shown.length;
@@ -202,22 +215,22 @@ function treatmentName(name: string): string | null {
   return plain.length > 0 && plain.length <= 70 ? plain : null;
 }
 
-/** What the trial is, in one line, before its long title: what is tested, for what, and which product of ours it touches. */
+/** What the trial is, in one line before its long title: what is tested, and for what. The product of ours stands beside it. */
 export function trialBrief(trial: StoredTrial, watches: ReadonlyMap<string, Pick<TrialWatch, "productName" | "ingredientTerms" | "diseaseTerms">>): string {
   const own = trial.matches.filter((match) => match.kind === "ingredient").flatMap((match) => watches.get(match.watchId) ?? []);
-  const illness = trial.conditions.length > 0 ? ` for ${listed(trial.conditions)}` : "";
+  // The first disease only: the trial's own title, under this line, says the rest.
+  const illness = trial.conditions.length > 0 ? ` for ${trial.conditions[0]}` : "";
   if (own.length > 0) {
     const ingredient = own[0]!.ingredientTerms.find((term) => carriesTerm([trial.title, ...trial.interventions], [term])) ?? own[0]!.ingredientTerms[0] ?? "our ingredient";
-    return `Tests ${ingredient}, the ingredient of ${listed(own.map((watch) => watch.productName), 3)},${illness || " in people"}.`;
+    return `${capital(ingredient)}${illness}`;
   }
   const same = trial.matches.flatMap((match) => watches.get(match.watchId) ?? []);
   const disease = same[0]?.diseaseTerms.find((term) => carriesTerm([trial.title, ...trial.conditions], [term]));
   const treatments = [...new Set(trial.interventions.flatMap((name) => treatmentName(name) ?? []))].filter((name) => !/^(?:placebo|sham|control)\b/i.test(name));
-  const tested = treatments.length > 0 ? listed(treatments) : "another treatment";
-  return `Tests ${tested} for ${disease ?? listed(trial.conditions)}, which ${listed(same.map((watch) => watch.productName), 3)} ${same.length === 1 ? "is" : "are"} sold for.`;
+  return `${treatments.length > 0 ? capital(listed(treatments)) : "Another treatment"}${disease ? ` for ${disease}` : illness}`;
 }
 
-export type TrialRow = StoredTrial & { brief: string; isNew: boolean; statusChanged: boolean; inEgypt: boolean; ours: boolean; dates: { start: string; end: string }; products: { name: string; kind: TrialMatchKind }[] };
+export type TrialRow = StoredTrial & { brief: string; isNew: boolean; statusChanged: boolean; inEgypt: boolean; ours: boolean; when: string | null; products: { name: string; kind: TrialMatchKind }[] };
 
 export type TrialBoard = {
   rows: TrialRow[];
@@ -228,9 +241,16 @@ export type TrialBoard = {
   figures: { live: number; egypt: number; oursInEgypt: number; fresh: number; changed: number };
 };
 
-/** Egypt with our ingredient, then the rest of Egypt, then our ingredient, then every other trial. */
+/** In this order, and each said once above its rows instead of on every one of them. */
+const GROUPS = ["In Egypt, our ingredient", "In Egypt, other treatments for the same diseases", "Abroad, our ingredient", "Abroad, other treatments for the same diseases"] as const;
+
 function place(row: Pick<TrialRow, "inEgypt" | "ours">): number {
   return (row.inEgypt ? 0 : 2) + (row.ours ? 0 : 1);
+}
+
+/** The rows of one page under their headings. A page with one kind of trial still says which. */
+export function groupTrials(rows: readonly TrialRow[]): { label: string; rows: TrialRow[] }[] {
+  return GROUPS.map((label, at) => ({ label, rows: rows.filter((row) => place(row) === at) })).filter((group) => group.rows.length > 0);
 }
 
 /**
@@ -265,7 +285,6 @@ export function buildBoard(input: {
     scoped.push({
       ...trial,
       brief: trialBrief({ ...trial, matches }, watches),
-      dates: trialDates(trial, todayIso),
       inEgypt: isInEgypt(trial),
       isNew: isNewTrial(trial, todayIso),
       matches,
@@ -274,6 +293,7 @@ export function buildBoard(input: {
         .map((match) => ({ kind: match.kind, name: watches.get(match.watchId)!.productName }))
         .sort((left, right) => left.name.localeCompare(right.name)),
       statusChanged: hasStatusChanged(trial, todayIso),
+      when: trialWhen(trial, todayIso),
     });
   }
 

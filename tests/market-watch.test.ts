@@ -235,6 +235,9 @@ export function runMarketWatchBoardTests() {
     news("خفض أسعار أدوية السكر", "2026-12-22T12:00:00Z"),
   ]);
   assert.deepEqual(same.map((story) => story.alsoIn.length), [1, 0], "one event is one row, with the other papers beside it");
+  // Real headlines of 23 and 24 Dec 2026: one decision, told in other words.
+  const forty = ["هيئة الدواء: تخفيض أسعار أكثر من 40 مستحضرًا لعلاج الأمراض المزمنة", "مصر تخفض أسعار أكثر من 40 مستحضرا دوائيا", "خفض أسعار أكثر من 40 دواءً.. وقرارات جديدة للحكومة"].map((title, at) => news(title, `2026-12-23T1${at}:00:00Z`));
+  assert.deepEqual(groupStories([...forty, news("126 جنيها متوسط سعر العبوة في 2026", "2026-12-23T14:00:00Z"), news("أسعار 50 دواء ترتفع", "2026-12-23T15:00:00Z")]).map((story) => story.alsoIn.length), [2, 0, 0], "the same figure is the same event; another figure is another");
 
   // The week runs Sunday to Saturday by the Cairo day: 23:30 UTC on Saturday is already Sunday there.
   assert.equal(weekStart("2026-12-26"), "2026-12-20");
