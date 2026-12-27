@@ -6,6 +6,7 @@ import {
   factsInputForViewer,
   packForViewer,
 } from "@/lib/hiring-pack/paper-access";
+import { HiringPackPayChangeUnconfirmedError } from "@/lib/hiring-pack/pay-change";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   hiringPackErrorMessage,
@@ -72,6 +73,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ hrId
       packForViewer(access, await saveHiringPackEmployeeFacts(hrId, payload, access.hrId ?? null)),
     );
   } catch (error) {
+    // Not a fault: the save would change what this person is paid, and nobody has confirmed the new
+    // figure yet. The screen shows it and sends the save again.
+    if (error instanceof HiringPackPayChangeUnconfirmedError) {
+      return NextResponse.json(
+        { error: "hiring_pack_pay_change_unconfirmed", message: error.message, payChange: error.change },
+        { status: 409 },
+      );
+    }
     const { message, status } = apiError(error);
     return NextResponse.json({ error: "hiring_pack_facts_save_failed", message }, { status });
   }

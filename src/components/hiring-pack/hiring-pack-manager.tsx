@@ -50,6 +50,7 @@ import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { issuePaperReference } from "@/components/hiring-pack/issue-paper-reference";
 import { PrintOptionsDialog, type PrintAnswer } from "@/components/hiring-pack/print-options-dialog";
 import { HiringPackPaperEditor } from "@/components/hiring-pack/paper-editor";
+import { putHiringPackRecord } from "@/components/hiring-pack/save-employee-facts";
 import { HrFormsControl } from "@/components/hiring-pack/hr-forms-control";
 import { DEFAULT_FORMS_LAYOUT, stepOfDocument, stepsInPackages } from "@/lib/hiring-pack/forms-layout";
 import type { StoredFormsLayout } from "@/lib/hiring-pack/forms-layout-store";
@@ -1328,11 +1329,16 @@ export function HiringPackManager({
     setError(null);
     setNotice(null);
     try {
-      const response = await fetch(`/api/hiring-pack/${encodeURIComponent(pack.employee.hrId)}/facts`, {
-        body: JSON.stringify(factsPayloadFromForm(factsForm)),
-        headers: { "Content-Type": "application/json" },
-        method: "PUT",
-      });
+      const response = await putHiringPackRecord(
+        `/api/hiring-pack/${encodeURIComponent(pack.employee.hrId)}/facts`,
+        factsPayloadFromForm(factsForm),
+      );
+      if (!response) {
+        const onRecord = factsFormFromPack(pack).baseSalary ?? "";
+        setFactsForm((current) => ({ ...current, baseSalary: onRecord }));
+        setNotice("Nothing was saved. The salary stays as it was.");
+        return;
+      }
       if (!response.ok) {
         setError(await readError(response));
         return;

@@ -230,7 +230,7 @@ export const PAPER_FIELD_BINDINGS: Readonly<Record<string, PaperFieldBinding>> =
     field: "baseSalary",
     kind: "money",
     labelEn: "Base salary",
-    alsoOn: "the salary in words beside it, and the insurance wage on the contract and Form 1",
+    alsoOn: "the monthly pay in payroll, the salary in words beside it, and the insurance wage on the contract and Form 1",
   },
 
   // INSURANCE_WAGE is deliberately absent, so it renders read-only. It is no longer a number anyone
