@@ -5,7 +5,7 @@ import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { notFoundError } from "@/lib/http/api-errors";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
-import { listedCustomers, NOT_VISITED_TEXT, rangeLabel, readRangeListChoice, readRangeQuery, readRangeSummaryChoice } from "@/lib/phoenix-crm/potential-ranges-rules";
+import { listedCustomers, NOT_VISITED_TEXT, rangeLabel, rangeView, rangeViewText, readRangeListChoice, readRangeQuery, readRangeSummaryChoice } from "@/lib/phoenix-crm/potential-ranges-rules";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { phoenixCrmFailure } from "@/lib/phoenix-crm/server/http";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     } else {
       const file = await loadPotentialRangeFile(viewer, readRangeSummaryChoice(params));
       buffer = await buildRangeSummaryWorkbook(file, await names, generated);
-      taken = `the summary, ${file.choice.product ?? "every product"}, ${file.customers.length} customers`;
+      taken = `the summary, ${rangeViewText(rangeView(file.page, file.choice))}, ${file.customers.length} customers`;
     }
 
     await writeAuditLog({

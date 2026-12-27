@@ -10,6 +10,7 @@ import {
   byRange,
   countedVisits,
   countNotVisited,
+  customersNotVisited,
   countRanges,
   filledOf,
   isNotVisited,
@@ -31,6 +32,8 @@ import {
   rangeSummaryHref,
   rangeTable,
   rangeVisitsHref,
+  rangeView,
+  rangeViewText,
   readRangeListChoice,
   readRangeQuery,
   readRangeSummaryChoice,
@@ -39,6 +42,7 @@ import {
   visitsListed,
   visitsMarked,
   type PotentialRangesPage,
+  type RangeAsked,
   type RangeCustomer,
   type RangeCustomersPage,
   type RangeVisit,
@@ -116,8 +120,8 @@ function aRangeKeepsItsOwnColour() {
 
 function theAddressesReadBack() {
   const href = rangeCustomersHref("/x", { product: "Lacto Advanced", range: "above-15", rep: "SEAT 1" });
-  assert.deepEqual(readRangeQuery(Object.fromEntries(new URL(href, "https://x").searchParams)), { product: "Lacto Advanced", range: "above-15", team: null, rep: "SEAT 1" });
-  assert.deepEqual([rangeSummaryHref("/x"), rangeSummaryHref("/x", { product: "Lacto Advanced", team: "T1" }), rangeSummaryHref("/x", { team: "T1" })], ["/x", "/x?product=Lacto+Advanced&team=T1", "/x"], "a region without its product is the lines");
+  assert.deepEqual(readRangeQuery(Object.fromEntries(new URL(href, "https://x").searchParams)), { product: "Lacto Advanced", range: "above-15", line: null, team: null, rep: "SEAT 1" });
+  assert.deepEqual([rangeSummaryHref("/x"), rangeSummaryHref("/x", { product: "Lacto Advanced", team: "T1" }), rangeSummaryHref("/x", { line: "CNS", team: "T1" }), rangeSummaryHref("/x", { team: "all" })], ["/x", "/x?product=Lacto+Advanced&team=T1", "/x?line=CNS&team=T1", "/x"], "a region without its product filters the lines; every region is a step of a product alone");
   assert.equal(readRangeQuery({ range: "3-8" }).range, null, "a range that is not one of the five opens nothing");
   assert.deepEqual(readRangeVisitsQuery(Object.fromEntries(new URL(rangeVisitsHref("/x", "c1", "all"), "https://x").searchParams)), { customer: "c1", since: "all" });
   assert.equal(readRangeVisitsQuery({ customer: "c1" }).since, "joined", "the count he presses is the one since the rep joined");
@@ -255,8 +259,9 @@ function whoWasNotVisited() {
     { customerId: "5", seatId: "A", potential: { Royafloxacin: 15 } },
   ];
   const held = countNotVisited(states, new Set(["1", "2", "4", "5"]), new Set(["A"]));
-  assert.deepEqual(held, { bySeat: { A: { Royafloxacin: 2, Saginko: 1 }, C: { Royafloxacin: 1 } }, customers: 2 }, "each customer once in the whole, once in each product he is above 15 for, and an area with nobody on it is not in the whole");
+  assert.deepEqual(held, { bySeat: { A: { Royafloxacin: 2, Saginko: 1 }, C: { Royafloxacin: 1 } }, customersBySeat: { A: 2 } }, "each customer once in the whole, once in each product he is above 15 for, and an area with nobody on it is not in the whole");
   const rows = countRanges([place("A", "Rep B"), place("B", "Rep A"), place("C", null)], states);
+  assert.deepEqual([customersNotVisited(held, rows), customersNotVisited(held, [rows[1]])], [2, 0], "the one figure over the lines is of the territories shown");
   const page: PotentialRangesPage = { products: rangeProducts(rows, { "Anti Infective": ["Royafloxacin", "Saginko"] }), rows, notVisited: held };
   const table = rangeTable(page, page.products[0]);
   assert.deepEqual([table.notVisited, table.teams[0].notVisited, table.teams[0].reps.map((rep) => [rep.repName, rep.notVisited])], [2, 2, [["Rep A", 0], ["Rep B", 2]]], "a rep, his region and the product add up");
@@ -278,6 +283,7 @@ function whoWasNotVisited() {
 const LIST: RangeCustomersPage = {
   product: null,
   range: "above-15",
+  line: null,
   team: null,
   rep: null,
   who: { kind: "line", name: "Anti Infective and CNS", note: "2 reps", joinedOn: null },
@@ -298,13 +304,48 @@ function theListFollowsWhatIsChosen() {
   assert.deepEqual(named({ find: "احمد" }), ["أحمد سمير"], "the Arabic spelling is folded");
   assert.deepEqual(named({ find: "royaflox" }), ["أحمد سمير"], "a product finds its customers");
   const choice = { find: "mona", notVisited: true, order: "last" as const, turned: true };
-  const file = new URL(rangeCustomersFileHref({ range: "above-15", team: "T1" }, choice), "https://x");
+  const file = new URL(rangeCustomersFileHref({ range: "above-15", line: "CNS", team: "T1" }, choice), "https://x");
   assert.equal(file.pathname, "/api/phoenix-crm/potential-summary/export");
   const params = Object.fromEntries(file.searchParams);
-  assert.deepEqual([readRangeListChoice(params), readRangeQuery(params)], [choice, { product: null, range: "above-15", team: "T1", rep: null }], "🔴 the Excel button carries the whole choice");
+  assert.deepEqual([readRangeListChoice(params), readRangeQuery(params)], [choice, { product: null, range: "above-15", line: "CNS", team: "T1", rep: null }], "🔴 the Excel button carries the whole choice");
   assert.deepEqual(readRangeListChoice({ order: "toString" }), { find: "", notVisited: false, order: "potential", turned: false }, "an order nobody offered is the usual one");
-  const summary = Object.fromEntries(new URL(rangeSummaryFileHref({ product: "Saginko", team: "all", order: "not-visited" }), "https://x").searchParams);
-  assert.deepEqual([readRangeSummaryChoice(summary), readRangeQuery(summary).range], [{ product: "Saginko", team: "all", order: "not-visited" }, null], "and the summary's button carries its step");
+  const summary = Object.fromEntries(new URL(rangeSummaryFileHref({ product: "Saginko", line: "CNS", team: "all", rep: null, order: "not-visited" }), "https://x").searchParams);
+  assert.deepEqual([readRangeSummaryChoice(summary), readRangeQuery(summary).range], [{ product: "Saginko", line: null, team: "all", rep: null, order: "not-visited" }, null], "and the summary's button carries its step");
+  const filtered = { product: null, line: "CNS", team: "T1", rep: "SEAT 1", order: null };
+  assert.deepEqual(readRangeSummaryChoice(Object.fromEntries(new URL(rangeSummaryFileHref(filtered), "https://x").searchParams)), filtered, "🔴 and every filter over it");
+}
+
+/** The owner, 27 Dec 2026: "whatever I am choosing or filtering on, if I export, it exports the full 3 lines". */
+function theFiltersNarrowEverything() {
+  const rows = countRanges(
+    [place("A", "Rep A"), place("B", "Rep B", "T2"), place("V", null, "T2"), place("P", "Rep P", "T3", "Pedia")],
+    [{ seatId: "A", potential: { Saginko: 20 } }, { seatId: "B", potential: { Saginko: 5 } }, { seatId: "V", potential: { Saginko: 9 } }, { seatId: "P", potential: { Ivyronc: 5 } }],
+  );
+  const page: PotentialRangesPage = { products: rangeProducts(rows, {}), rows };
+  const none: RangeAsked = { product: null, line: null, team: null, rep: null };
+  const seen = (asked: Partial<RangeAsked>) => {
+    const { at, page: shown, pick } = rangeView(page, { ...none, ...asked });
+    return [at.step, shown.products.map((entry) => entry.family), shown.rows.map((row) => row.seatId), pick];
+  };
+  assert.deepEqual(seen({}), ["lines", ["Saginko", "Ivyronc"], ["A", "B", "V", "P"], { line: null, team: null, rep: null }], "nothing chosen is everything in the reader's reach");
+  assert.deepEqual(seen({ line: "Pedia" }), ["lines", ["Ivyronc"], ["P"], { line: "Pedia", team: null, rep: null }], "🔴 a line is that line alone");
+  assert.deepEqual(seen({ team: "T2" }), ["lines", ["Saginko"], ["B", "V"], { line: null, team: "T2", rep: null }], "a region, before any product");
+  assert.deepEqual(seen({ rep: "A" }), ["lines", ["Saginko"], ["A"], { line: null, team: null, rep: "A" }], "a rep");
+  assert.deepEqual(seen({ product: "Saginko", rep: "B" }), ["reps", ["Saginko"], ["B"], { line: "Anti Infective", team: null, rep: "B" }], "a rep of one product");
+  assert.deepEqual(seen({ product: "Saginko", team: "T1" })[0], "reps", "a region of one product is its step");
+  assert.deepEqual(seen({ product: "Saginko", team: "all" })[0], "reps", "and so is every region of it");
+  assert.deepEqual(seen({ line: "nowhere", team: "T9", rep: "V" }), seen({}), "out of reach, or a territory with nobody on it, is no filter at all");
+  assert.deepEqual(seen({ line: "Pedia", team: "T1", rep: "A" }), seen({ line: "Pedia" }), "and a region or a rep of another line never widens the line");
+  assert.deepEqual(seen({ product: "Saginko", line: "Pedia" }), seen({ line: "Pedia" }), "nor does another line's product");
+  const words = (asked: Partial<RangeAsked>) => rangeViewText(rangeView(page, { ...none, ...asked }));
+  assert.deepEqual([words({}), words({ line: "Pedia" }), words({ rep: "B" }), words({ product: "Saginko", team: "T1" })], ["Every product · Every line", "Every product · Pedia", "Every product · Anti Infective · Rep B (Area B)", "Saginko · Anti Infective · District T1"], "said on the file's first sheet");
+
+  const screen = stripComments(readFileSync("src/components/phoenix-crm/potential-ranges.tsx", "utf8"));
+  const loader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-ranges.ts", "utf8"));
+  assert.match(screen, /rangeView\(\{ \.\.\.drawn, notVisited \}, readRangeAsked\(/, "🔴 the screen and");
+  assert.match(loader, /const \{ at, page: shown \} = rangeView\(page, choice\);/, "the file read one rule");
+  assert.match(screen, /rangeSummaryFileHref\(\{ product: null, \.\.\.pick, order: null \}\)/, "🔴 the first page's button carries the filters");
+  assert.match(screen, /rangeSummaryFileHref\(\{ product: family, line: pick\.line, team: [^}]*rep: pick\.rep, order \}\)/, "and so does a product's");
 }
 
 type Cells = unknown[][];
@@ -332,7 +373,7 @@ async function theExcelFileIsTheScreen() {
   assert.equal(district.get("Customers")?.[1].at(-1), "Not counted");
 
   const rows = countRanges([place("A", "Rep B"), place("D", "Rep D", "T2"), place("C", null)], [{ seatId: "A", potential: { Saginko: 20 } }, { seatId: "A", potential: {} }, { seatId: "D", potential: { Saginko: 0 } }, { seatId: "C", potential: { Saginko: 3 } }]);
-  const page: PotentialRangesPage = { products: rangeProducts(rows, { "Anti Infective": ["Saginko"] }), rows, notVisited: { bySeat: { A: { Saginko: 1 } }, customers: 1 } };
+  const page: PotentialRangesPage = { products: rangeProducts(rows, { "Anti Infective": ["Saginko"] }), rows, notVisited: { bySeat: { A: { Saginko: 1 } }, customersBySeat: { A: 1 } } };
   const customers = [
     { ...customer({ customerId: "1", name: "Hany", rx: 20, products: [{ family: "Saginko", rx: 20 }], lineName: "Anti Infective" }), seatId: "A" },
     { ...customer({ customerId: "2", name: "Mona", rx: 0, products: [{ family: "Saginko", rx: 0 }], lineName: "Anti Infective" }), seatId: "D" },
@@ -347,6 +388,10 @@ async function theExcelFileIsTheScreen() {
   const region = await build({ product: "Saginko", team: "T2" });
   assert.deepEqual([...region.keys()].slice(1, 3), ["Reps", "Anti Infective customers"], "inside one region there is no sheet of regions");
   assert.deepEqual(region.get("Reps")?.slice(2).map((row) => row[4] || row[0]), ["Rep D", "Saginko total"], "🔴 and no rep of another");
+
+  const oneRep = await build({ rep: "D" });
+  assert.deepEqual([oneRep.get("Lines and products")?.slice(2), oneRep.get("Reps")?.slice(2).map((row) => row[4]), oneRep.get("Regions")?.slice(2).map((row) => row[2])], [[["Anti Infective", "Saginko", 1, 1, 1, 0, 0, 0, 0, 0, 1]], ["Rep D"], ["District T2"]], "🔴 a rep chosen over every product is the only rep in the file");
+  assert.ok(oneRep.get("Cover")?.flat().includes("Every product · Anti Infective · Rep D (Area D)"), "and the first sheet says so");
 
   const route = stripComments(readFileSync("app/api/phoenix-crm/potential-summary/export/route.ts", "utf8"));
   const at = (words: string) => route.indexOf(words);
@@ -377,6 +422,7 @@ export async function runPhoenixCrmPotentialRangesTests() {
   thePageAsksForLittleAndTogether();
   await aSaveClearsTheHeldCopy();
   whoWasNotVisited();
+  theFiltersNarrowEverything();
   theListFollowsWhatIsChosen();
   await theExcelFileIsTheScreen();
   theDatabaseCountsTheSameVisits();

@@ -104,8 +104,8 @@ export function isNotVisited(lastVisit: string | null, today: string): boolean {
 export type NotVisited = {
   /** By territory, then product: how many of its customers above 15. */
   bySeat: Record<string, Record<string, number>>;
-  /** Each customer once, whatever number of products he is above 15 for, on the territories with somebody on them. */
-  customers: number;
+  /** By territory with somebody on it: each customer once, whatever number of products he is above 15 for. A customer is on one territory, so these add up. */
+  customersBySeat: Record<string, number>;
 };
 
 /** Pure. `unseen` are the customers nobody visited since `visitedSince`; `worked` the territories with somebody on them. */
@@ -115,16 +115,21 @@ export function countNotVisited(
   worked: ReadonlySet<string>,
 ): NotVisited {
   const bySeat: NotVisited["bySeat"] = {};
-  let customers = 0;
+  const customersBySeat: NotVisited["customersBySeat"] = {};
   for (const { customerId, potential, seatId } of states) {
     if (!unseen.has(customerId)) continue;
     const families = Object.keys(potential).filter((family) => rangeOf(potential[family]) === TOP_RANGE);
     if (families.length === 0) continue;
-    if (worked.has(seatId)) customers += 1;
+    if (worked.has(seatId)) customersBySeat[seatId] = (customersBySeat[seatId] ?? 0) + 1;
     const seat = (bySeat[seatId] ??= {});
     for (const family of families) seat[family] = (seat[family] ?? 0) + 1;
   }
-  return { bySeat, customers };
+  return { bySeat, customersBySeat };
+}
+
+/** The one figure over the lines: the customers above 15 nobody visited, on the territories shown. Pure. */
+export function customersNotVisited(notVisited: NotVisited, rows: ReadonlyArray<Pick<RangeRow, "seatId">>): number {
+  return rows.reduce((sum, row) => sum + (notVisited.customersBySeat[row.seatId] ?? 0), 0);
 }
 
 /** Each territory's customers by product and range. Pure. */
@@ -243,11 +248,47 @@ export function rangeStep(page: PotentialRangesPage, asked: { product: string | 
   return { step: "regions", product, table };
 }
 
+// ── What the reader filtered by ────────────────────────────────────────────────────────────────
+// The owner, 27 Dec 2026: "whatever I am choosing or filtering on, if I export, it exports the full 3 lines ... me, based
+// on my filter". A manager or a rep has his own reach; whoever reads the whole company picks a line, a region or a rep.
+
+export type RangePick = { line: string | null; team: string | null; rep: string | null };
+export type RangeAsked = RangePick & { product: string | null };
+
+/** What an address shows: the page narrowed to the filters, the step, and the filters that hold. */
+export type RangeView = { page: PotentialRangesPage; at: RangeStep; pick: RangePick };
+
+/**
+ * 🔴 The screen, its links and the Excel file all read this, so a file can never hold more than the screen it was taken
+ * from. With a product open the region is the step itself; before one it narrows every product. A filter that names
+ * nothing in the reader's reach is no filter, on the screen and in the file alike. Pure.
+ */
+export function rangeView(page: PotentialRangesPage, asked: RangeAsked): RangeView {
+  const product = page.products.find((entry) => entry.family === asked.product && (asked.line === null || entry.lineName === asked.line));
+  const lineName = product?.lineName ?? (page.products.some((entry) => entry.lineName === asked.line) ? asked.line : null);
+  const inLine = page.rows.filter((row) => lineName === null || row.lineName === lineName);
+  const team = inLine.some((row) => row.teamId === asked.team && row.repName !== null) ? asked.team : null;
+  const inTeam = inLine.filter((row) => team === null || row.teamId === team);
+  const rep = inTeam.some((row) => row.seatId === asked.rep && row.repName !== null) ? asked.rep : null;
+  const rows = rep !== null ? inTeam.filter((row) => row.seatId === rep) : product ? inLine : inTeam;
+  const lines = new Set(rows.map((row) => row.lineName));
+  const narrowed = { ...page, products: page.products.filter((entry) => lines.has(entry.lineName)), rows };
+  return { page: narrowed, at: rangeStep(narrowed, { product: product?.family ?? null, team: team ?? asked.team }), pick: { line: lineName, team, rep } };
+}
+
+/** The filters in words, for the file's first sheet and the record that it was taken. */
+export function rangeViewText({ at, page, pick }: RangeView): string {
+  const lines = [...new Set(page.products.map((entry) => entry.lineName))];
+  const rep = page.rows.find((row) => row.seatId === pick.rep);
+  const region = (at.step === "reps" ? at.team?.teamName : undefined) ?? page.rows.find((row) => row.teamId === pick.team)?.teamName;
+  return [at.step === "lines" ? "Every product" : at.product.family, pick.line ?? (lines.length === 1 ? lines[0] : "Every line"), region, rep ? `${rep.repName} (${rep.areaName})` : null].filter(Boolean).join(" · ");
+}
+
 // ── The addresses ──────────────────────────────────────────────────────────────────────────────
 // A figure opens a page of its own, so it can be opened beside the table, sent to a colleague or kept.
 
 /** A range with no product is every product: each customer once, with each of his products in that range. */
-export type RangeQuery = { product: string | null; range: PotentialRange | null; team: string | null; rep: string | null };
+export type RangeQuery = { product: string | null; range: PotentialRange | null; line: string | null; team: string | null; rep: string | null };
 export type RangeVisitsQuery = { customer: string | null; since: "joined" | "all" };
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -259,7 +300,7 @@ function one(params: RawParams, key: string): string | null {
 
 export function readRangeQuery(params: RawParams): RangeQuery {
   const range = one(params, "range");
-  return { product: one(params, "product"), range: POTENTIAL_RANGES.find((entry) => entry.value === range)?.value ?? null, team: one(params, "team"), rep: one(params, "rep") };
+  return { product: one(params, "product"), range: POTENTIAL_RANGES.find((entry) => entry.value === range)?.value ?? null, line: one(params, "line"), team: one(params, "team"), rep: one(params, "rep") };
 }
 
 /** What is chosen on a list of customers. It lives in the address, so a link, a reload and the Excel file all follow it. */
@@ -270,12 +311,16 @@ export function readRangeListChoice(params: RawParams): RangeListChoice {
   return { find: one(params, "find") ?? "", notVisited: one(params, "visited") === "no", order: order !== null && Object.hasOwn(COMPARE, order) ? (order as RangeCustomerOrder) : "potential", turned: one(params, "turned") === "yes" };
 }
 
-/** What is chosen on the summary itself: the step, and the heading its rows are in order by. */
-export type RangeSummaryChoice = { product: string | null; team: string | null; order: RangeOrder | null };
+/** What is chosen on the summary itself: the step, the filters, and the heading its rows are in order by. */
+export type RangeSummaryChoice = RangeAsked & { order: RangeOrder | null };
+
+export function readRangeAsked(params: RawParams): RangeAsked {
+  return { product: one(params, "product"), line: one(params, "line"), team: one(params, "team"), rep: one(params, "rep") };
+}
 
 export function readRangeSummaryChoice(params: RawParams): RangeSummaryChoice {
   const order = one(params, "order");
-  return { product: one(params, "product"), team: one(params, "team"), order: order === "not-visited" ? order : (POTENTIAL_RANGES.find((entry) => entry.value === order)?.value ?? null) };
+  return { ...readRangeAsked(params), order: order === "not-visited" ? order : (POTENTIAL_RANGES.find((entry) => entry.value === order)?.value ?? null) };
 }
 
 export function readRangeVisitsQuery(params: RawParams): RangeVisitsQuery {
@@ -285,20 +330,26 @@ export function readRangeVisitsQuery(params: RawParams): RangeVisitsQuery {
 function address(base: string, entries: ReadonlyArray<readonly [string, string | null | undefined]>): string {
   const params = new URLSearchParams();
   for (const [key, value] of entries) if (value) params.set(key, value);
-  return `${base}?${params.toString()}`;
+  return params.size > 0 ? `${base}?${params.toString()}` : base;
 }
 
-/** A step of the summary: the lines with nothing named, a product's regions, or one region's reps. */
-export function rangeSummaryHref(base: string, asked: { product?: string | null; team?: string | null } = {}): string {
-  return asked.product ? address(base, [["product", asked.product], ["team", asked.team]]) : base;
+/** The step and the filters. A product is of one line, so its address does not say the line; "every region" is a step of a product alone. */
+function summaryEntries({ line, product, rep, team }: Partial<RangeAsked>): Array<readonly [string, string | null | undefined]> {
+  return [["product", product], ["line", product ? null : line], ["team", !product && team === EVERY_TEAM ? null : team], ["rep", rep]];
 }
 
-type RangeListAddress = { product?: string | null; range: PotentialRange; team?: string | null; rep?: string | null };
+/** A step of the summary: the lines with nothing named, a product's regions, or one region's reps, with what it is filtered by. */
+export function rangeSummaryHref(base: string, asked: Partial<RangeAsked> = {}): string {
+  return address(base, summaryEntries(asked));
+}
+
+type RangeListAddress = { product?: string | null; range: PotentialRange; line?: string | null; team?: string | null; rep?: string | null };
 
 function listEntries(query: RangeListAddress, choice: Partial<RangeListChoice>): Array<readonly [string, string | null | undefined]> {
   return [
     ["product", query.product],
     ["range", query.range],
+    ["line", query.line],
     ["team", query.team],
     ["rep", query.rep],
     ["visited", choice.notVisited ? "no" : null],
@@ -320,7 +371,7 @@ export function rangeCustomersFileHref(query: RangeListAddress, choice: RangeLis
 }
 
 export function rangeSummaryFileHref(choice: RangeSummaryChoice): string {
-  return address(RANGE_FILE_PATH, [["product", choice.product], ["team", choice.team], ["order", choice.order]]);
+  return address(RANGE_FILE_PATH, [...summaryEntries(choice), ["order", choice.order]]);
 }
 
 export function rangeVisitsHref(base: string, customer: string, since: RangeVisitsQuery["since"]): string {
@@ -365,6 +416,7 @@ export type RangeCustomersPage = {
   /** Null is every product. */
   product: string | null;
   range: PotentialRange;
+  line: string | null;
   team: string | null;
   rep: string | null;
   /** Whose customers these are: a rep, a district, or a whole line. */
