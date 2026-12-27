@@ -1812,6 +1812,22 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 
 ## Payroll
 
+### Put a joiner's salary back to the offer ("why is payroll paying more than the offer")
+
+- **Read first:** the accepted `offers.total_monthly` is ALL IN: base + extra cost of living + fuel. Compare it with
+  `employees.net_salary`. Higher by exactly the allowances = the all-in figure was saved as the base.
+  `employee_salary_change_log` names who changed it and when, and `hiring_pack_paper_register` shows the paper
+  printed beside it.
+- **Tell a mistake from a raise:** a mistake makes the new base equal the offer's total. Anything else is a decision; leave it.
+- **What it calls:** `getHiringPack(hrId)`, then `saveHiringPackEmployeeFacts(hrId, facts, "B-10")` with every fact from the
+  pack sent back as it is, `baseSalary` = offer total − allowances, and `confirmedMonthlyPay` = the offer total (the save
+  is refused without it). Run it with `scripts/run-ts.mjs --env`, a dry run first, skipping anyone whose base is not
+  the one expected.
+- **Proof:** the employee row re-read (base, basic, net, gross), and `getPayrollSalarySourcesByHrId({ month, year })` for the
+  month still open.
+- **What it leaves to him:** a month already paid on the wrong figure. Say the amount; recovering it is his.
+- **First run:** 27 Dec 2026, four joiners, one of them already paid once on the wrong figure.
+
 ### Type a deduction on an employee's month ("implement this calculation for her", "deduct X from her November")
 
 - `payroll-deduction --month <YYYY-MM> --employee <HR id> --amount <EGP> --reason "<why>"` — one
