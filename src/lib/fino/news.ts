@@ -194,6 +194,17 @@ const COUNT: FinoText[] = [
   { ar: "3 حاجات اتغيرت", en: "3 things changed" },
 ];
 
+/**
+ * Nothing changed, and in what. Only the HR Manager's pages are all in the news: anybody else is told which part was
+ * compared, so a quiet morning is never read as "nothing new in your sales or your visits".
+ */
+function quiet(compared: readonly FinoFigureKey[]): FinoText {
+  if (compared.some((key) => key === "opinions" || key === "probation" || key === "disputes")) return COUNT[0];
+  return compared.includes("waiting")
+    ? { ar: "مفيش جديد في الإجازات اللي مستنياك ولا في طلباتك إنت", en: "Nothing changed in the leave waiting for you or in your own requests" }
+    : { ar: "مفيش جديد في طلباتك إنت", en: "Nothing changed in your own requests" };
+}
+
 /** The pages that did not answer, by the name the menu gives them. */
 function notRead(unread: readonly FinoFigureKey[]): FinoText {
   const pages = [...new Set(unread.map((key) => FINO_QUESTIONS.find((question) => question.id === FINO_FIGURE_QUESTION[key])?.p ?? ""))].filter(Boolean);
@@ -201,13 +212,13 @@ function notRead(unread: readonly FinoFigureKey[]): FinoText {
 }
 
 /** The words round the lines. `since` is null on a person's very first day: there is nothing to compare yet. */
-export function newsCard(input: { lines: FinoNewsLine[]; show: boolean; since: string | null; today: string; unread: readonly FinoFigureKey[] }): FinoNews {
+export function newsCard(input: { compared: readonly FinoFigureKey[]; lines: FinoNewsLine[]; show: boolean; since: string | null; today: string; unread: readonly FinoFigureKey[] }): FinoNews {
   if (!input.since) return { count: { ar: "", en: "" }, lines: [], show: false, title: { ar: "", en: "" } };
   const yesterday = daysBetween(input.since, input.today) === 1;
   const day = dayText(input.since, input.today);
   const from: FinoText = yesterday ? { ar: "من امبارح", en: "since yesterday" } : { ar: `من يوم ${day.ar}`, en: `since ${day.en}` };
   const missing = notRead(input.unread);
-  const count = missing.en && !input.lines.length ? { ar: "مفيش جديد في اللي قدرت أقراه", en: "Nothing changed in what I could read" } : COUNT[Math.min(input.lines.length, NEWS_LINES)];
+  const count = missing.en && !input.lines.length ? { ar: "مفيش جديد في اللي قدرت أقراه", en: "Nothing changed in what I could read" } : input.lines.length ? COUNT[Math.min(input.lines.length, NEWS_LINES)] : quiet(input.compared);
   return {
     count: { ar: `${count.ar} ${from.ar}.${missing.ar}`, en: `${count.en} ${from.en}.${missing.en}` },
     lines: input.lines,
@@ -216,7 +227,7 @@ export function newsCard(input: { lines: FinoNewsLine[]; show: boolean; since: s
   };
 }
 
-export function newsAnswer(input: { lines: FinoNewsLine[]; since: string | null; today: string; unread: readonly FinoFigureKey[] }): FinoAnswer {
+export function newsAnswer(input: { compared: readonly FinoFigureKey[]; lines: FinoNewsLine[]; since: string | null; today: string; unread: readonly FinoFigureKey[] }): FinoAnswer {
   const card = newsCard({ ...input, show: false });
   const source: FinoText = {
     ar: "بقارن أرقام النهارده بآخر يوم فتحت فيه Phoenix.",
@@ -236,7 +247,9 @@ export function newsAnswer(input: { lines: FinoNewsLine[]; since: string | null;
       ? { ar: ["اللي مستنيك مكتوب الأول يا {n}.", ""], en: ["What waits for you comes first, {n}.", ""], feel: "smile" }
       : input.unread.length
         ? { ar: ["مش هقول لك هدوء قبل ما أقرا الباقي.", ""], en: ["I will not say all quiet before I read the rest.", ""], feel: "care" }
-        : { ar: ["هدوء يا {n}. {استمتع|استمتعي} بيه.", ""], en: ["All quiet, {n}. Enjoy it.", ""], feel: "yum" },
+        : quiet(input.compared) === COUNT[0]
+          ? { ar: ["هدوء يا {n}. {استمتع|استمتعي} بيه.", ""], en: ["All quiet, {n}. Enjoy it.", ""], feel: "yum" }
+          : { ar: ["{اسألني|اسأليني} عن الباقي يا {n}.", ""], en: ["Ask me about the rest, {n}.", ""], feel: "smile" },
     cols: input.lines.length ? [{ ar: "إيه اللي اتغير", en: "What changed" }, { ar: "التفاصيل", en: "Details" }] : [],
     head: card.count,
     line: input.lines.length

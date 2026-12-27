@@ -2,7 +2,8 @@
 
 Fino is the phoenix who stands at the foot of the screen. A person presses the bird, asks a question in Arabic or English,
 and gets the answer from their own data. The owner asked for it on 27 December 2026: a live assistant on each account's own
-data, free, with no AI. He was put live for the owner's account first.
+data, free, with no AI. He was put live for the owner's account first, and opened
+for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
 
@@ -42,8 +43,8 @@ A question he has no answer to is kept only when the person presses Enter on it,
 2. Add its entry in the right `*-sources.ts`: the page's own gate in `may`, the page's own loader in `answer`. A failed read
    throws. A loader that hides a failure behind an empty list is asked together with one that throws.
 3. Write the answer in the matching `*-answers.ts` as a pure function, both languages, and say in words what could not be read.
-4. A seat hears him once the owner names it: add it to `FINO_SEATS` (`src/lib/fino/access.ts`). Until then the owner hears
-   what the seat will hear with View as Seat, where Fino answers and keeps nothing.
+4. A seat hears him once the owner names it: add it to `FINO_SEATS` (`src/lib/fino/access.ts`). The owner hears
+   what a seat hears with View as Seat, where Fino answers and keeps nothing.
 
 ## The morning news
 

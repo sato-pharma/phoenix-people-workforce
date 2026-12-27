@@ -46,6 +46,18 @@ function testEveryQuestionHasItsPage() {
   }
 }
 
+/** All 16 jobs, on the owner's word (28 Dec 2026): nobody has questions and no Fino, or Fino and no questions. */
+function testEveryJobIsOpen() {
+  const asked = new Set(QUESTIONS.flatMap((question) => question.seats ?? []));
+  assert.deepEqual([...FINO_SEATS].sort(), [...asked].sort());
+  const as = (role: PhoenixRole, over: Partial<AccessContext> = {}) => finoIsOnFor({ ...createAccessContext({ hrId: "ZZ-1", loginId: "someone", role, source: "session" }), ...over });
+  for (const role of FINO_SEATS) {
+    assert.equal(as(role), true, `${role} was opened`);
+    assert.equal(as(role, { testPersona: { hrId: "ZZ-1" } as unknown as AccessContext["testPersona"] }), false, "never a test account");
+    assert.equal(as(role, { hrId: null }), false, "never an account with no employee");
+  }
+}
+
 const person = (hr_id: string) => ({ au_status: "Active", employment_status: "Active", full_name: "Karim Adel", gender: "Male", hr_id, job_title: "Manager", name_ar: "كريم عادل", status: "Active" });
 
 async function offered(role: PhoenixRole, hrId: string, over: Partial<AccessContext> = {}): Promise<{ job: string[]; more: string[] }> {
@@ -118,7 +130,6 @@ async function testViewAsSeatKeepsNothing() {
   assert.equal(finoIsOnFor(access), true);
   assert.equal(finoIsOnFor({ ...access, testPersona: { hrId: "ZZ-1" } as unknown as AccessContext["testPersona"] }), false, "never a test account");
   assert.equal(finoKeeps(access), false);
-  for (const role of ["CEO", "Medical Rep", "Finance Manager"] as PhoenixRole[]) assert.equal(FINO_SEATS.has(role), false, `${role} opens on the owner's word`);
   await withPostgrestStandIn({ tables: { employees: [person("ZZ-1")], fino_people: [] } }, async (seen) => {
     const start = await startFinoFor(access);
     assert.deepEqual([start.keeps, start.birthday, start.news.show, start.questions.some((question) => question.id === "news")], [false, false, false, false]);
@@ -309,6 +320,7 @@ function testAClinicPastMidnight() {
 
 export async function runFinoJobsTests() {
   testEveryQuestionHasItsPage();
+  testEveryJobIsOpen();
   testEveryAnswerIsWhole();
   testWhatIsNotKnownIsSaid();
   testAmAndPmStayApart();

@@ -277,7 +277,7 @@ export function rankAnswer(input: {
           ? { ar: ["من العشرة الأوائل يا {n}!", ""], en: ["In the top ten, {n}!", ""], feel: "cheer" }
           : { ar: [`فاضل ${countAr(input.position - 10, "مركز واحد", "مركزين", "مراكز", "مركز")} على العشرة الأوائل يا {n}.`, ""], en: [`${countEn(input.position - 10, "place")} to the top ten, {n}.`, ""], feel: "proud" },
     cols: measures.length ? [t("Measure", "القياس"), t("Your score", "درجتك")] : [],
-    head: input.position === null ? t("You have no place in the ranks yet.", "لسه ملكش ترتيب.") : t(`You are number ${figure(input.position)} of ${figure(input.all)}.`, `{إنت|إنتي} رقم ${figure(input.position)} من ${figure(input.all)}.`),
+    head: input.position === null ? t("You have no place in the ranks yet.", "لسه ملكش ترتيب.") : t(`You are number ${figure(input.position)} of ${figure(input.all)} in Phoenix Ranks.`, `{إنت|إنتي} رقم ${figure(input.position)} من ${figure(input.all)} في Phoenix Ranks.`),
     line:
       input.position === null
         ? why

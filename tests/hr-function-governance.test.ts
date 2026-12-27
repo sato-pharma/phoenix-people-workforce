@@ -522,6 +522,9 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // papers, the managers who did not answer a CV, the vacancies); each question's own page gate is asked on top, when the
   // list is built and again before every answer, so a page closed to the seat closes its question too.
   "src/lib/fino/questions.ts",
+  // Names HR Resourcing in FINO_SEATS, added 2026-12-28 when the owner opened Fino for all 16 jobs. Reviewed verdict: it
+  // draws the assistant on the seat's pages. What the assistant may say there is the entry above.
+  "src/lib/fino/access.ts",
   // Names HR Resourcing in trainingHrRecipients, added 2026-12-27 with the training courses: the owner named the seats of
   // Human Resources that are copied. Reviewed verdict: it GRANTS nothing. It is an address list: the seat is told of a new
   // joiner's pharmacovigilance training, and the page the notice opens (/admin/training-passes) keeps its own gate.
