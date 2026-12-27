@@ -124,7 +124,7 @@ export function PotentialRangeCustomers({ basePath, page }: { basePath: string; 
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <RangeMark range={value} />
-                    <span className="min-w-0">{label}</span>
+                    <span className="min-w-0">{`${label} Rx`}</span>
                   </span>
                   <span className="text-lg leading-none tabular-nums">{countText(page.counts[value])}</span>
                 </Link>
