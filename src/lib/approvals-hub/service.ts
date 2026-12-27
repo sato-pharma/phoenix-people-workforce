@@ -373,6 +373,16 @@ async function getVacationAwaitingForBadge(access: AccessContext): Promise<Vacat
 }
 
 /**
+ * The same rows the badge counts, by name, for a reader that must not mistake a failed read for an empty desk
+ * (Fino, 27 Dec 2026): here it THROWS, where the badge logs it and counts nothing.
+ */
+export async function getVacationRequestsOnMyTurn(access: AccessContext): Promise<VacationActionCenterRow[]> {
+  const source = await getVacationAwaitingBadgeSource(access);
+  const { awaiting } = await partitionVacationApprovals(access, source.centerRows, source.scopedRows, source.stepsByRequest);
+  return awaiting.filter((row) => isVacationViewersTurn(access, row));
+}
+
+/**
  * Whether a leave request waiting in this viewer's list is actually his TURN — what the sidebar number
  * counts (owner, 27 Nov 2026: "only mine"). The list itself keeps every row he can act on, the stalled-
  * approver override included; the badge does not, because a power to step in for a manager who has not

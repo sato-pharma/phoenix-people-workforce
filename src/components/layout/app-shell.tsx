@@ -33,6 +33,8 @@ import { RouteTransitionProvider } from "@/components/layout/route-transition-pr
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { SeatViewBanner } from "@/components/layout/seat-view-banner";
+import { FinoHost } from "@/components/fino/fino-host";
+import { finoIsOnFor } from "@/lib/fino/access";
 import { SessionSecurityGuard } from "@/components/auth/session-security-guard";
 import { OneSignalProvider } from "@/components/notifications/onesignal-provider";
 import { VisitOutboxRunner } from "@/components/phoenix-crm/visit-outbox-runner";
@@ -320,6 +322,8 @@ export async function AppShell({
             </HorizontalNavProvider>
           </div>
         </div>
+        {/* Fino, for the people he is on for. He asks for nothing before the page has loaded and is idle. */}
+        {finoIsOnFor(access) ? <FinoHost /> : null}
       </div>
       </NewPagesProvider>
       </ModuleLockProvider>

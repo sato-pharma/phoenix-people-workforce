@@ -3146,8 +3146,9 @@ async function pendingPaidDaysInPeriod(input: {
   if (error) {
     // A balance that cannot read its reservations must not blank the page — fall back to showing
     // the approved-only figure, which is what this screen showed before reservations existed.
+    // `null`, not 0: getVacationRequestPageData shows it as before and says beside it that it was not read.
     logError("Pending vacation days lookup failed", { labels: { event: "vacation_pending_days_lookup_failed", employeeHrId: input.employeeHrId }, error });
-    return 0;
+    return null;
   }
 
   return (data ?? []).reduce((sum, row) => {
@@ -3817,6 +3818,7 @@ export async function getVacationRequestPageData(access: AccessContext) {
   // BESIDE the snapshot rather than folded into it: the snapshot is what gets written to
   // v2_vacation_requests and read by payroll, so it must keep meaning "approved only".
   const pendingPaidDaysByType: Partial<Record<VacationType, number>> = {};
+  const pendingPaidDaysUnread: VacationType[] = [];
   let balance: VacationBalanceSnapshot | null = null;
   let balanceError: string | null = null;
   try {
@@ -3830,12 +3832,14 @@ export async function getVacationRequestPageData(access: AccessContext) {
           vacationType: option.value,
         });
         balances[option.value] = snapshot;
-        pendingPaidDaysByType[option.value] = await pendingPaidDaysInPeriod({
+        const pending = await pendingPaidDaysInPeriod({
           employeeHrId: employee.hrId,
           periodEnd: snapshot.periodEnd,
           periodStart: snapshot.periodStart,
           vacationType: option.value,
         });
+        pendingPaidDaysByType[option.value] = pending ?? 0;
+        if (pending === null) pendingPaidDaysUnread.push(option.value);
       }),
     );
     balance = balances.annual ?? null;
@@ -3852,6 +3856,8 @@ export async function getVacationRequestPageData(access: AccessContext) {
     balanceError,
     dayPartOptions: VACATION_DAY_PARTS,
     pendingPaidDaysByType,
+    /** The types whose waiting days could not be read: their 0 above is not a fact. */
+    pendingPaidDaysUnread,
     employee: summarizeEmployee(employee),
     hrOnlyApproval: previewHrOnlyApproval,
     manager: manager ? summarizeEmployee(manager) : null,

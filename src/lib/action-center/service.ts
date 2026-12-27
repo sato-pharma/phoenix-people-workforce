@@ -640,12 +640,14 @@ function residualInboxEntries(input: {
  * waiting and in which status. The items go through the list's own open-status rules
  * (residualInboxEntries) and the list's own filter.
  *
- * A failed source counts as nothing, exactly as it always did through the list. Callers that must
- * tell a failure from a zero keep calling {@link getAwaitingMyActionItemsWithHealth}.
+ * A failed source counts as nothing, exactly as it always did through the list. A caller that must
+ * tell a failure from a zero asks for `strict`, which throws instead, or keeps calling
+ * {@link getAwaitingMyActionItemsWithHealth}.
  */
 export async function countAwaitingMyActionItems(
   access: AccessContext,
   audience: ActionInboxAudience,
+  { strict = false }: { strict?: boolean } = {},
 ): Promise<number> {
   // Outstation left this inbox for its own mailbox (OTHER_APPROVALS_MOVED_OUT), so the badge no
   // longer reads it either — a count that included it would put a number over an empty inbox, which
@@ -665,6 +667,8 @@ export async function countAwaitingMyActionItems(
     includeOutstationAdminSource ? listOutstationRequests() : Promise.resolve(null),
     listVisibleContractRenewalWorkflows(access),
   ]);
+  const failed = [resignations, outstation, contracts].find((read) => read.status === "rejected");
+  if (strict && failed) throw failed.reason;
   return residualInboxEntries({
     resignations: resignations.status === "fulfilled" ? resignations.value : null,
     outstation: outstation.status === "fulfilled" ? outstation.value : null,
