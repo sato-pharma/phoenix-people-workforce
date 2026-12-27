@@ -89,6 +89,13 @@ function theTableAddsUp() {
   assert.ok(every.step === "reps" && every.team === null, "or every rep of the line");
   const one = rangeStep(page, { product: "Ivyronc", team: null });
   assert.ok(one.step === "reps" && one.team?.teamId === "T3", "a reader with one region goes straight to its reps");
+  assert.deepEqual(lines.lines.map((line) => line.products.map((entry) => entry.regions)), [[2, 2], [1, 1]], "a product says how many regions it opens, so the page names the right next step");
+}
+
+/** The light portal glazes every measured orange bar in one shade, which drew 4 to 8 and 9 to 15 in one colour (27 Dec 2026). */
+function aRangeKeepsItsOwnColour() {
+  const parts = stripComments(readFileSync("src/components/phoenix-crm/potential-ranges-parts.tsx", "utf8"));
+  assert.match(parts, /data-range=\{range\} style=\{\{ backgroundImage: "none", \.\.\.style \}\}/, "a range's bar is flat, whatever the portal glazes");
 }
 
 function theAddressesReadBack() {
@@ -194,6 +201,7 @@ function theDatabaseCountsTheSameVisits() {
 export function runPhoenixCrmPotentialRangesTests() {
   everyPotentialIsInOneRange();
   theTableAddsUp();
+  aRangeKeepsItsOwnColour();
   theAddressesReadBack();
   theCustomersAndTheirVisits();
   howSureAFakeIsIsMeasured();

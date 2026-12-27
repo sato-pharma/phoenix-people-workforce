@@ -323,8 +323,10 @@ export function PotentialRanges({ basePath, page }: { basePath: string; page: Po
   }
 
   if (at.step === "lines") {
+    // A district manager has one region, so his products open straight on his reps.
+    const next = at.lines.some((line) => line.products.some((entry) => entry.regions > 1)) ? "regions" : "reps";
     return (
-      <PotentialPanel note="Customers by prescriptions a month. Press a product for its regions, or a number to see who they are." title={at.lines.length === 1 ? `${at.lines[0].lineName} · ${repsText(at.lines[0].reps)}` : "By line"}>
+      <PotentialPanel note={`Customers by prescriptions a month. Press a product for its ${next}, or a number to see who they are.`} title={at.lines.length === 1 ? `${at.lines[0].lineName} · ${repsText(at.lines[0].reps)}` : "By line"}>
         <RangeBoard
           basePath={basePath}
           first="Line and product"

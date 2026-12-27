@@ -23,8 +23,9 @@ const RANGE_FILLS: Record<PotentialRange, string> = {
   "above-15": "bg-orange-900",
 };
 
+/** Flat on every ground: the light portal glazes every measured orange bar in one shade (src/styles/portal-light.css), which made two ranges one colour. */
 export function RangeMark({ className, range, style }: { className?: string; range: PotentialRange; style?: CSSProperties }) {
-  return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0", RANGE_FILLS[range], className)} data-range={range} style={style} />;
+  return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0", RANGE_FILLS[range], className)} data-range={range} style={{ backgroundImage: "none", ...style }} />;
 }
 
 /** How the filled customers split over the ranges, in one flat bar. */

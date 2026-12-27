@@ -146,7 +146,7 @@ export function byRange<Row extends { counts: RangeCounts }>(rows: ReadonlyArray
   return [...rows].sort((left, right) => right.counts[range] - left.counts[range] || nameOf(left).localeCompare(nameOf(right)));
 }
 
-export type RangeLine = { lineName: string; reps: number; products: Array<{ product: RangeProduct; counts: RangeCounts; filled: number }> };
+export type RangeLine = { lineName: string; reps: number; products: Array<{ product: RangeProduct; counts: RangeCounts; filled: number; regions: number }> };
 
 /** Every region of a product in one list of reps. */
 export const EVERY_TEAM = "all";
@@ -166,7 +166,7 @@ export function rangeStep(page: PotentialRangesPage, asked: { product: string | 
       step: "lines",
       lines: lines.map((lineName) => {
         const tables = page.products.filter((entry) => entry.lineName === lineName).map((entry) => ({ product: entry, table: rangeTable(page, entry) }));
-        return { lineName, reps: tables[0].table.reps, products: tables.map(({ product: entry, table }) => ({ product: entry, counts: table.counts, filled: table.filled })) };
+        return { lineName, reps: tables[0].table.reps, products: tables.map(({ product: entry, table }) => ({ product: entry, counts: table.counts, filled: table.filled, regions: table.teams.length })) };
       }),
     };
   }
