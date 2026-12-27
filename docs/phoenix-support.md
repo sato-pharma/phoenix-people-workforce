@@ -1407,7 +1407,8 @@ label-only rule, and "the bot reads no CRM data".
    the ticket to stage `assistant`. A private matter, asking for the owner, sign-in, payslip, leave, requests, a
    patient's reaction and a record correction never move: they keep their fixed texts.
 3. **Each message after that** goes straight to Claude with the thread (16 lines at most) and the facts Phoenix
-   reads for it at that moment: the matching customers of the rep's OWN List (`loadTerritoryList`, the List's own
+   reads for it at that moment: the matching customers of the rep's OWN List (`loadTerritoryList` for each territory
+   they hold, always named: with none it refuses everybody, which is how no customer was found until 27 Dec 2026; the List's own
    status words and its `?validate=` hand-off link), the owner's validation texts (wording groups validation, steps,
    reasons, no_sign), or the manager's published closing (`loadPublishedClosingRowsForViewer` → `supportClosingLines`,
    newest three published months per line; units only per product).
