@@ -23,6 +23,8 @@ import {
   rangeLabel,
   rangeOf,
   rangeStep,
+  rangeView,
+  rangeViewText,
   TOP_RANGE,
   type LeftOutSight,
   type RangeCounts,
@@ -129,10 +131,11 @@ function coverRows(rows: ReadonlyArray<readonly [string, string]>, sight: LeftOu
 const FIGURES_SAID: [string, string] = ["What a number is", "How many customers. The ranges are prescriptions (Rx) a month, as the rep set them. 0 Rx is the rep's own answer, not a customer nobody filled."];
 const NOT_VISITED_SAID: [string, string] = [NOT_VISITED_TEXT, `No visit by the rep or by a manager in the last ${NOT_VISITED_DAYS} days. A customer never visited is one of them.`];
 
-/** The summary he is on: the lines, a product's regions, or a region's reps, with everything under it. */
+/** The summary he is on: the lines, a product's regions, or a region's reps, with everything under it and nothing he filtered out. */
 export async function buildRangeSummaryWorkbook(file: PotentialRangeFile, preparedFor: string, generatedAtIso: string): Promise<Buffer> {
-  const { choice, customers, page, sight, today } = file;
-  const at = rangeStep(page, choice);
+  const { choice, customers, sight, today } = file;
+  const view = rangeView(file.page, choice);
+  const { at, page } = view;
   const team = at.step === "reps" ? at.team : null;
   const products: Array<{ product: RangeProduct; table: RangeTable }> =
     at.step === "lines" ? at.lines.flatMap((line) => line.products.map(({ product }) => rangeStep(page, { product: product.family, team: null })).flatMap((step) => (step.step === "lines" ? [] : [{ product: step.product, table: step.table }]))) : [{ product: at.product, table: at.table }];
@@ -152,7 +155,7 @@ export async function buildRangeSummaryWorkbook(file: PotentialRangeFile, prepar
     confidentialNote: CONFIDENTIAL,
     rows: coverRows(
       [
-        ["Chosen on the screen", [one ?? "Every product", at.step === "lines" ? null : at.product.lineName, team?.teamName].filter(Boolean).join(" · ")],
+        ["Chosen on the screen", rangeViewText(view)],
         ["Filled customers", customers.length.toLocaleString("en-GB")],
         [`Above 15 Rx, ${NOT_VISITED_TEXT.toLowerCase()}`, above.length.toLocaleString("en-GB")],
         FIGURES_SAID,

@@ -36,7 +36,7 @@ import {
   managerVisitFacts,
   rangeOf,
   rangeProducts,
-  rangeStep,
+  rangeView,
   TOP_RANGE,
   visitedSince,
   type LeftOutSight,
@@ -184,7 +184,7 @@ const NOT_VISITED_TTL_MS = 60_000;
 export async function loadPotentialRangeNotVisited(viewer: PhoenixCrmViewer): Promise<NotVisited | null> {
   try {
     const seats = await readerSeats(viewer);
-    if (seats.size === 0) return { bySeat: {}, customers: 0 };
+    if (seats.size === 0) return { bySeat: {}, customersBySeat: {} };
     const company = await heldCompanyCustomers(viewer, seats);
     const top = company.filter((row) => Object.values(row.potential).some((rx) => rangeOf(rx) === TOP_RANGE)).map((row) => row.customerId);
     const since = visitedSince(viewer.cairoToday);
@@ -352,7 +352,7 @@ export async function loadPotentialRangeCustomers(viewer: PhoenixCrmViewer, quer
     return products.length > 0 ? [{ customerId, seatId, products }] : [];
   });
   const carriers = new Set(carrying.map((entry) => seats.get(entry.seatId)?.lineName?.trim() || "No line"));
-  const chosen = places.filter((place) => place.repName !== null && (query.rep ? place.seatId === query.rep : query.team ? place.teamId === query.team : carriers.has(place.lineName)));
+  const chosen = places.filter((place) => place.repName !== null && (query.line === null || place.lineName === query.line) && (query.rep ? place.seatId === query.rep : query.team ? place.teamId === query.team : carriers.has(place.lineName)));
   if (chosen.length === 0) return null;
 
   const placeOf = new Map(chosen.map((place) => [place.seatId, place]));
@@ -373,7 +373,7 @@ export async function loadPotentialRangeCustomers(viewer: PhoenixCrmViewer, quer
     : query.team
       ? { kind: "team", name: first.teamName, note: [first.teamManager ?? "District manager seat vacant", reps].join(" · "), joinedOn: null }
       : { kind: "line", name: new Intl.ListFormat("en-GB").format([...new Set(chosen.map((place) => place.lineName))].sort()), note: reps, joinedOn: null };
-  return { product, range, team: query.rep ? null : query.team, rep: query.rep, who, counts, customers, today: viewer.cairoToday };
+  return { product, range, line: query.line, team: query.rep ? null : query.team, rep: query.rep, who, counts, customers, today: viewer.cairoToday };
 }
 
 /** What the summary's Excel file is written from: the table on the screen, and every filled customer under it. */
@@ -386,16 +386,17 @@ export type PotentialRangeFile = {
   today: string;
 };
 
-/** The same reads as the screen's, for the same reader, narrowed to the step he is on. */
+/** The same reads as the screen's, for the same reader, narrowed to the step he is on and to what he filtered by. */
 export async function loadPotentialRangeFile(viewer: PhoenixCrmViewer, choice: RangeSummaryChoice): Promise<PotentialRangeFile> {
   const seats = await readerSeats(viewer);
   const managersOwn = loadManagerVisitDaysOn([...seats.keys()]);
   managersOwn.catch(() => undefined);
   const [table, notVisited, places, states, joining] = await Promise.all([loadPotentialRanges(viewer), loadPotentialRangeNotVisited(viewer), loadPlaces(viewer, seats), heldRangeCustomers(viewer, seats), loadJoiningDays(seats)]);
   const page: PotentialRangesPage = { ...table, notVisited };
-  const at = rangeStep(page, choice);
+  const { at, page: shown } = rangeView(page, choice);
   const teamId = at.step === "reps" ? (at.team?.teamId ?? null) : null;
-  const chosen = places.filter((place) => place.repName !== null && (at.step === "lines" || place.lineName === at.product.lineName) && (teamId === null || place.teamId === teamId));
+  const seatsShown = new Set(shown.rows.map((row) => row.seatId));
+  const chosen = places.filter((place) => place.repName !== null && seatsShown.has(place.seatId) && (teamId === null || place.teamId === teamId));
   const placeOf = new Map(chosen.map((place) => [place.seatId, place]));
   const families = at.step === "lines" ? null : new Set([at.product.family]);
   const asked = states.flatMap(({ customerId, potential, seatId }): Asked[] => {

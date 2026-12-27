@@ -27,7 +27,7 @@ export default async function PotentialSummaryCustomersAdminPage({ searchParams 
     <div className="space-y-5">
       <AdminPageHero eyebrow="CRM" icon={<TableProperties className="h-3.5 w-3.5" />} title="Potential summary" />
       <CrmSurfaceProvider surface="admin">
-        <BackToPreviousPage fallbackHref={rangeSummaryHref(POTENTIAL_RANGES_PATHS.admin, { product: page.product, team: page.team })} />
+        <BackToPreviousPage fallbackHref={rangeSummaryHref(POTENTIAL_RANGES_PATHS.admin, { product: page.product, line: page.line, team: page.team })} />
         <PotentialRangeCustomers basePath={POTENTIAL_RANGES_PATHS.admin} page={page} />
       </CrmSurfaceProvider>
     </div>

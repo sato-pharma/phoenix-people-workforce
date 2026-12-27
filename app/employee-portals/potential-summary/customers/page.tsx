@@ -24,7 +24,7 @@ export default async function PotentialSummaryCustomersPortalPage({ searchParams
 
   return (
     <EmployeePortalPageShell badge="CRM" title="Potential summary">
-      <BackToPreviousPage fallbackHref={rangeSummaryHref(POTENTIAL_RANGES_PATHS.portal, { product: page.product, team: page.team })} />
+      <BackToPreviousPage fallbackHref={rangeSummaryHref(POTENTIAL_RANGES_PATHS.portal, { product: page.product, line: page.line, team: page.team })} />
       <PotentialRangeCustomers basePath={POTENTIAL_RANGES_PATHS.portal} page={page} />
     </EmployeePortalPageShell>
   );

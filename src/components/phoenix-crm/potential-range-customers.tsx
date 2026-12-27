@@ -113,7 +113,7 @@ export function PotentialRangeCustomers({ basePath, page }: { basePath: string; 
   const columns = everyProduct ? EVERY_PRODUCT_COLUMNS : COLUMNS;
   const widths = columns.map((column) => column.width);
   const typed = choice.find;
-  const here = { product: page.product, range: page.range, rep: page.rep, team: page.team };
+  const here = { product: page.product, range: page.range, line: page.line, rep: page.rep, team: page.team };
   const found = useMemo(() => listedCustomers(page, choice), [choice, page]);
   const notVisited = useMemo(() => listedCustomers(page, { ...choice, find: "", notVisited: true }).length, [choice, page]);
   const total = choice.notVisited ? notVisited : page.customers.length;

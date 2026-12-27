@@ -6,6 +6,9 @@
  * their products, then a product's regions with their managers, then a region's reps. Pressing a NAME goes one step down
  * in this tab; pressing a FIGURE opens its customers in a new one, at every step.
  *
+ * A line, a region and a rep are filtered over every step (`potential-ranges-filter.tsx`), and the figures, their links and
+ * the Excel file are all the filtered page, never the whole one.
+ *
  * Pressing a heading puts the rows by it, the most first. Every figure of every step is already here, so a step answers at
  * once. The customers above 15 whom nobody visited in 30 days (owner, the same evening: "build 1 and 2") are the one
  * figure that arrives after: the table never waits for the visits.
@@ -19,10 +22,12 @@ import { ArrowDown, ChevronRight } from "lucide-react";
 
 import { countText, percentText, plural } from "@/components/phoenix-crm/format";
 import { PotentialPanel } from "@/components/phoenix-crm/potential-parts";
+import { RangeFilters } from "@/components/phoenix-crm/potential-ranges-filter";
 import { ExcelButton, NewTabLink, RangeBar, RangeMark } from "@/components/phoenix-crm/potential-ranges-parts";
 import { CrmCardsOnPhone, CrmEmpty, CrmPanel, CrmTable, crmTdClassName } from "@/components/phoenix-crm/ui";
 import {
   byRange,
+  customersNotVisited,
   EVERY_TEAM,
   filledOf,
   NOT_VISITED_DAYS,
@@ -30,10 +35,11 @@ import {
   POTENTIAL_RANGES,
   RANGES_NOTE,
   rangeCustomersHref,
-  rangeStep,
   rangeSummaryFileHref,
   rangeSummaryHref,
   rangeText,
+  rangeView,
+  readRangeAsked,
   TOP_RANGE,
   type NotVisited,
   type PotentialRange,
@@ -343,12 +349,11 @@ const repsText = (count: number) => plural(count, "rep", "reps");
 const NOT_READ = "Who was not visited could not be read just now. Open the page again.";
 
 /** The one figure of the whole page (owner, 27 Dec 2026): the big customers nobody went to, of every product, each once. */
-function NotVisitedStrip({ href, notVisited }: { href: string; notVisited: NotVisited | null | undefined }) {
+function NotVisitedStrip({ customers, href }: { /** Undefined while it is read, null when it could not be. */ customers: number | null | undefined; href: string }) {
   const box = "flex min-h-18 min-w-0 items-center justify-between gap-4 border-b border-slate-200 px-4 py-3.5 sm:px-5";
-  if (!notVisited || notVisited.customers === 0) {
-    return <p className={cn(box, "text-sm font-semibold text-slate-600")}>{notVisited === undefined ? "Reading the visits" : notVisited === null ? NOT_READ : `Every customer above 15 Rx was visited in the last ${NOT_VISITED_DAYS} days.`}</p>;
+  if (!customers) {
+    return <p className={cn(box, "text-sm font-semibold text-slate-600")}>{customers === undefined ? "Reading the visits" : customers === null ? NOT_READ : `Every customer above 15 Rx was visited in the last ${NOT_VISITED_DAYS} days.`}</p>;
   }
-  const { customers } = notVisited;
   const said = `${customers === 1 ? "customer" : "customers"} above 15 Rx ${customers === 1 ? "was" : "were"} not visited in the last ${NOT_VISITED_DAYS} days`;
   return (
     <NewTabLink className={cn(box, PRESSED)} href={href} label={`${countText(customers)} ${said}`}>
@@ -380,13 +385,10 @@ function useWhenRead<T>(read: Promise<T>): T | undefined {
 export function PotentialRanges({ basePath, notVisited: read, page: drawn }: { basePath: string; notVisited: Promise<NotVisited | null>; page: PotentialRangesPage }) {
   const notVisited = useWhenRead(read);
   const reading = notVisited === undefined;
-  const page = useMemo((): PotentialRangesPage => ({ ...drawn, notVisited }), [drawn, notVisited]);
   // Read from the address and never kept twice, so Back, a reload and a shared link all show the step they name.
   const asked = useSearchParams();
-  const productAsked = asked.get("product");
-  const teamAsked = asked.get("team");
-  const at = useMemo(() => rangeStep(page, { product: productAsked, team: teamAsked }), [page, productAsked, teamAsked]);
-  const here = `${productAsked ?? ""}|${teamAsked ?? ""}`;
+  const { at, page, pick } = useMemo(() => rangeView({ ...drawn, notVisited }, readRangeAsked(Object.fromEntries(asked))), [asked, drawn, notVisited]);
+  const here = asked.toString();
   const [sorted, setSorted] = useState<{ here: string; by: RangeOrder } | null>(null);
   const order = sorted?.here === here ? sorted.by : null;
   const onOrder = (by: RangeOrder) => setSorted(order === by ? null : { here, by });
@@ -397,6 +399,9 @@ export function PotentialRanges({ basePath, notVisited: read, page: drawn }: { b
     window.history.pushState(null, "", href);
     window.scrollTo({ top: 0 });
   };
+
+  const filters = <RangeFilters onPick={(next) => window.history.pushState(null, "", rangeSummaryHref(basePath, next))} page={drawn} pick={pick} product={at.step === "lines" ? null : at.product} />;
+  const oneRep = pick.rep === null ? undefined : page.rows.find((row) => row.seatId === pick.rep);
 
   if (page.products.length === 0) {
     return (
@@ -409,24 +414,31 @@ export function PotentialRanges({ basePath, notVisited: read, page: drawn }: { b
   if (at.step === "lines") {
     // A district manager has one region, so his products open straight on his reps.
     const next = at.lines.some((line) => line.products.some((entry) => entry.regions > 1)) ? "regions" : "reps";
+    const press = oneRep ? "Press a number to see who they are." : `Press a product for its ${next}, or a number to see who they are.`;
+    const region = pick.team === null ? undefined : page.rows.find((row) => row.teamId === pick.team);
+    const whose: Whose = pick.rep !== null ? { rep: pick.rep } : pick.team !== null ? { team: pick.team } : {};
+    const title = oneRep ? `${oneRep.repName} · ${oneRep.areaName}` : region ? `${region.teamName} · ${managerText(region)} · ${repsText(at.lines[0].reps)}` : at.lines.length === 1 ? `${at.lines[0].lineName} · ${repsText(at.lines[0].reps)}` : "By line";
     return (
-      <PotentialPanel actions={<ExcelButton href={rangeSummaryFileHref({ product: null, team: null, order: null })} />} note={`${RANGES_NOTE} Press a product for its ${next}, or a number to see who they are.`} title={at.lines.length === 1 ? `${at.lines[0].lineName} · ${repsText(at.lines[0].reps)}` : "By line"}>
-        <NotVisitedStrip href={rangeCustomersHref(basePath, { range: TOP_RANGE }, { notVisited: true })} notVisited={notVisited} />
-        <RangeBoard
-          basePath={basePath}
-          first="Line and product"
-          foot={page.rows.some((row) => row.repName === null && Object.keys(row.products).length > 0) ? "Vacant areas are not counted here." : null}
-          groups={at.lines.map((line) => ({
-            key: line.lineName,
-            name: at.lines.length === 1 ? "" : line.lineName,
-            note: repsText(line.reps),
-            rows: line.products.map(({ counts, notVisited: missed, product }) => ({ key: product.family, name: product.family, product: product.family, counts, notVisited: missed, whose: {}, down: rangeSummaryHref(basePath, { product: product.family }) })),
-          }))}
-          onGo={onGo}
-          order={null}
-          reading={reading}
-        />
-      </PotentialPanel>
+      <div className="grid min-w-0 gap-4">
+        {filters}
+        <PotentialPanel actions={<ExcelButton href={rangeSummaryFileHref({ product: null, ...pick, order: null })} />} note={`${RANGES_NOTE} ${press}`} title={title}>
+          <NotVisitedStrip customers={notVisited ? customersNotVisited(notVisited, page.rows) : notVisited} href={rangeCustomersHref(basePath, { range: TOP_RANGE, line: pick.line, ...whose }, { notVisited: true })} />
+          <RangeBoard
+            basePath={basePath}
+            first="Line and product"
+            foot={page.rows.some((row) => row.repName === null && Object.keys(row.products).length > 0) ? "Vacant areas are not counted here." : null}
+            groups={at.lines.map((line) => ({
+              key: line.lineName,
+              name: at.lines.length === 1 ? "" : line.lineName,
+              note: repsText(line.reps),
+              rows: line.products.map(({ counts, notVisited: missed, product }) => ({ key: product.family, name: product.family, product: product.family, counts, notVisited: missed, whose, down: rangeSummaryHref(basePath, { product: product.family, team: pick.team, rep: pick.rep }) })),
+            }))}
+            onGo={onGo}
+            order={null}
+            reading={reading}
+          />
+        </PotentialPanel>
+      </div>
     );
   }
 
@@ -440,8 +452,10 @@ export function PotentialRanges({ basePath, notVisited: read, page: drawn }: { b
   const allReps = `All ${repsText(table.reps)}`;
   const vacant = vacantText(team && severalTeams ? team.vacant : table.vacant);
 
-  const total =
-    team && severalTeams
+  // Of one rep the total would say his own row twice.
+  const total = oneRep
+    ? undefined
+    : team && severalTeams
       ? { key: "total", name: team.teamName, note: `${managerText(team)} · ${repsText(team.reps.length)}`, counts: team.counts, notVisited: team.notVisited, whose: { team: team.teamId }, product: family }
       : { key: "total", name: allReps, counts: table.counts, notVisited: table.notVisited, whose: {}, product: family, down: at.step === "regions" ? rangeSummaryHref(basePath, { product: family, team: EVERY_TEAM }) : undefined };
   const groups: Group[] =
@@ -469,18 +483,19 @@ export function PotentialRanges({ basePath, notVisited: read, page: drawn }: { b
 
   const linesUp = { href: rangeSummaryHref(basePath), label: "All lines" };
   const lineUp = { href: regionsHref, label: product.lineName };
-  const oneLine = new Set(page.products.map((entry) => entry.lineName)).size === 1;
-  const top = oneLine ? { ...linesUp, label: "All products" } : linesUp;
+  const oneLine = new Set(drawn.products.map((entry) => entry.lineName)).size === 1;
+  const top = oneRep ? { href: rangeSummaryHref(basePath, { rep: pick.rep }), label: "All products" } : oneLine ? { ...linesUp, label: "All products" } : linesUp;
   return (
     <div className="grid min-w-0 gap-4">
+      {filters}
       <CrmPanel>
         <div className="grid min-w-0 gap-3 px-4 py-4 sm:px-5">
-          <Steps here={at.step === "reps" && severalTeams ? (team?.teamName ?? "All reps") : product.lineName} onGo={onGo} up={at.step === "reps" && severalTeams ? [top, lineUp] : [top]} />
-          <ProductTabs hrefOf={(entry) => rangeSummaryHref(basePath, { product: entry.family, team: teamAsked })} onGo={onGo} product={product} products={page.products.filter((entry) => entry.lineName === product.lineName)} />
+          <Steps here={oneRep?.repName ?? (at.step === "reps" && severalTeams ? (team?.teamName ?? "All reps") : product.lineName)} onGo={onGo} up={at.step === "reps" && severalTeams ? [top, lineUp] : [top]} />
+          <ProductTabs hrefOf={(entry) => rangeSummaryHref(basePath, { product: entry.family, team: asked.get("team"), rep: pick.rep })} onGo={onGo} product={product} products={page.products.filter((entry) => entry.lineName === product.lineName)} />
         </div>
       </CrmPanel>
       <PotentialPanel
-        actions={table.reps > 0 ? <ExcelButton href={rangeSummaryFileHref({ product: family, team: at.step === "reps" ? (team?.teamId ?? EVERY_TEAM) : null, order })} /> : undefined}
+        actions={table.reps > 0 ? <ExcelButton href={rangeSummaryFileHref({ product: family, line: pick.line, team: at.step === "reps" ? (team?.teamId ?? EVERY_TEAM) : null, rep: pick.rep, order })} /> : undefined}
         note={`${RANGES_NOTE} ${at.step === "regions" ? "Press a region for its reps, or a number to see who they are." : "Press a number to see who they are."}`}
         title={family}
       >
