@@ -242,6 +242,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     system_audit_daily: UNTIL_OPENED,
     tablet_fleet_watch: UNTIL_OPENED,
   },
+  training: { month_over: UNTIL_OPENED, reminder: UNTIL_OPENED },
   vacation: {
     "manager_review:approve": LEAVE,
     "manager_review:reject": LEAVE,

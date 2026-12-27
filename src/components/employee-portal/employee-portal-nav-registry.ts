@@ -60,6 +60,7 @@ import {
   WalletCards,
   Waypoints,
   Globe2,
+  GraduationCap,
 } from "lucide-react";
 
 import type { NavigationPermission, NavigationSectionItem } from "@/config/system-navigation";
@@ -146,6 +147,9 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // `showProductionPlanningTab` carrying `isNamedProductionPlanningPerson` in, and the page itself
   // re-asks the database. A matrix permission here would answer "yes" for the whole company.
   { label: "Production", fullLabel: "Production Planner", href: "/employee-portals/production-planning", icon: FlaskConical, flags: ["showProductionPlanningTab"] },
+  // My Training — the training video and assessment of the first month (owner, 27 Dec 2026). No `permission`: the door is the
+  // day the person joined (takesCourse), carried in by the flag.
+  { label: "Training", fullLabel: "My Training", href: "/employee-portals/my-training", icon: GraduationCap, flags: ["showMyTrainingTab"] },
   // PV Training Evidence — the signed PV training sheets (owner, 2026-11-09: "only in Dr. Sama account").
   // No `permission`: the door is the QPPV's HR id (canOpenPvTrainingEvidence), carried in by the flag.
   { label: "PV training", fullLabel: "PV Training Evidence", href: "/employee-portals/pv-training-evidence", icon: FileText, flags: ["showPvTrainingEvidenceTab"] },

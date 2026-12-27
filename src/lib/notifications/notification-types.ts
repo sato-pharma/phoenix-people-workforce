@@ -115,6 +115,11 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "rep_development", eventType: "appraisal_signed", label: "A Performance Appraisal was signed by HR / L&D", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "weekly_waiting_list", label: "The weekly list of Rep Development steps waiting on you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "coaching_report_owed", label: "The Field Coaching Reports you owe before your next weekly plan", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  // ── Training courses (src/lib/training-courses): the pharmacovigilance video and its assessment ──
+  { module: "training", eventType: "video_completed", label: "A new joiner completed the training video and is ready for the assessment", sentFrom: ["src/lib/training-courses/notices.ts"] },
+  { module: "training", eventType: "quiz_result", label: "The score of a training assessment", sentFrom: ["src/lib/training-courses/notices.ts"] },
+  { module: "training", eventType: "reminder", label: "The training of the first month is waiting for you, or for somebody in your team", sentFrom: ["src/lib/training-courses/notices.ts"] },
+  { module: "training", eventType: "month_over", label: "A first month ended with the training unfinished: a written warning to start", sentFrom: ["src/lib/training-courses/notices.ts"] },
   { module: "business_card_requests", eventType: "business_card_request_created", label: "A new business card request", sentFrom: ["src/lib/business-cards/request-service.ts"] },
   { module: "module_launch", eventType: "module_live", label: "A new page on your sidebar is now live", sentFrom: ["src/lib/navigation/module-launch-store.ts"] },
   { module: "support_requests", eventType: "support_request_created", label: "A new support request", sentFrom: ["src/lib/support-requests/service.ts"] },

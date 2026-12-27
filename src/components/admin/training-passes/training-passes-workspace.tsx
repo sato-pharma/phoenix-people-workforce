@@ -72,7 +72,8 @@ type SourceFilter = "all" | TrainingPassRow["source"];
 function sourceLine(row: TrainingPassRow): string {
   if (row.source === "pv_sheet") return "Signed PV training sheet";
   if (row.source === "project") return row.recordedByName ? `Awarded by ${row.recordedByName}` : "Awarded project";
-  return row.recordedByName ? `Recorded by ${row.recordedByName}` : "Recorded by HR";
+  // Nobody records a video training: the assessment does (src/lib/training-courses/service.ts).
+  return row.recordedByName ? `Recorded by ${row.recordedByName}` : "Video training and its assessment";
 }
 
 function dayLine(row: TrainingPassRow): string {

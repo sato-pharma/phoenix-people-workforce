@@ -39,6 +39,7 @@ import { approvedRequestsBlocksTelegramFallback } from "@/lib/notifications/appr
 import { closingPublishBlocksTelegramFallback } from "@/lib/notifications/closing-publish-channel-guard";
 import { operatorWatchBlocksTelegramFallback } from "@/lib/notifications/operator-watch-channel-guard";
 import { repDevelopmentOwedBlocksTelegramFallback } from "@/lib/notifications/rep-development-owed-channel-guard";
+import { trainingBlocksTelegramFallback } from "@/lib/notifications/training-channel-guard";
 import { enforceNeedsYouOwnerOnlyEmail } from "@/lib/notifications/needs-you-recipient-guard";
 import { enforceMarketingSlaEmailBlock } from "@/lib/notifications/marketing-sla-channel-guard";
 import { enforceOpsSuccessTelegramBlock } from "@/lib/notifications/ops-success-digest-channel-guard";
@@ -2021,6 +2022,7 @@ async function triggerTelegramRetryExhaustionFallback(input: {
   if (operatorWatchBlocksTelegramFallback(input.telegram.eventType)) return;
   // The Field Coaching Report morning reminder is never emailed; the bell already carries it.
   if (repDevelopmentOwedBlocksTelegramFallback(input.telegram.module, input.telegram.eventType)) return;
+  if (trainingBlocksTelegramFallback(input.telegram.module)) return;
   try {
     await createSystemNotification({
       actionUrl: input.telegram.actionUrl ?? null,
@@ -2542,7 +2544,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
           deliveries.push({ channel, idempotencyKey, reason: message, status: "skipped" });
           // Both of the channels this re-send adds are banned for some notices (the Phoenix CRM 06:55
           // digest), so for those it can only duplicate the in-app copy already delivered — skip it.
-          if (!emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType)) {
+          if (!emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType) && !trainingBlocksTelegramFallback(input.module)) {
             const fallback = await createSystemNotification({
               ...input,
               channels: ["email", "in_app", "push"],
@@ -2556,7 +2558,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
         // permanent-failure branch above). Worked out ONCE, because the retry payload stored here must
         // say what the send below does: stored as "not attempted", the retries running out sent the
         // same fallback a second time under another key.
-        const fallsBackNow = !leftToTheLiveServer && !emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType);
+        const fallsBackNow = !leftToTheLiveServer && !emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType) && !trainingBlocksTelegramFallback(input.module);
         await upsertDelivery({
           channel,
           eventId,

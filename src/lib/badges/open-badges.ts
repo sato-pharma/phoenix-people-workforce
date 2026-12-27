@@ -22,7 +22,7 @@ export const BADGE_ACHIEVEMENTS = {
   // HR records the pass on /admin/training-passes (owner, 15 Dec 2026: "both").
   "training-passed": {
     achievementType: "Achievement",
-    criteria: "Passed a Sato Pharma training, recorded by Human Resources in Phoenix.",
+    criteria: "Passed a Sato Pharma training, recorded in Phoenix.",
     description: "Awarded by Sato Pharma when an employee passes one of its trainings.",
     name: "Training passed",
   },

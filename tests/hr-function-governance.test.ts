@@ -517,6 +517,10 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // it GRANTS a READ of the territory map, company-wide — bricks, areas and seats, no money. Moving a pin
   // (sales:import) and publishing a link (sales:export) stay out of her bundle.
   "src/lib/territory-management/service.ts",
+  // Names HR Resourcing in trainingHrRecipients, added 2026-12-27 with the training courses: the owner named the seats of
+  // Human Resources that are copied. Reviewed verdict: it GRANTS nothing. It is an address list: the seat is told of a new
+  // joiner's pharmacovigilance training, and the page the notice opens (/admin/training-passes) keeps its own gate.
+  "src/lib/training-courses/notices.ts",
 ];
 
 /**

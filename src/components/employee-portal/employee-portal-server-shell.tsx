@@ -26,6 +26,7 @@ import { PATH_HEADER } from "@/lib/navigation/shell-headers";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { takesCourse } from "@/lib/training-courses/course";
 
 type EmployeePortalServerShellProps = {
   access: AccessContext;
@@ -141,6 +142,7 @@ export async function EmployeePortalServerShell({
     phoenixCrm.suspicious,
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
+    takesCourse(data.hrContract.hireDate),
   );
 
   // The tab stays in the sidebar wearing a padlock — taking it away would say "this was removed",

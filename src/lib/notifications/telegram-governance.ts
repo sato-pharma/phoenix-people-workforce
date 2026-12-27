@@ -41,6 +41,8 @@ const defaultTelegramPolicies: TelegramModulePolicy[] = [
   // waiting — what a manager has to know to act — and never a score, a rating or a comment
   // (src/lib/coaching/rep-development/notify.ts builds every word of it).
   { enabled: true, genericOnly: false, module: "rep_development", notes: "Rep Development reminders: a form shared, handed in or signed, and the weekly list of waiting steps. Names and steps only, never a score.", optional: false },
+  // Training courses (owner, 27 Dec 2026): the person, the QPPV, Human Resources and the managers above them, the score included.
+  { enabled: true, genericOnly: false, module: "training", notes: "Training courses: the video completed, each assessment with its score, and the reminders of the first month. The owner asked for the score on Telegram.", optional: false },
   { enabled: true, genericOnly: false, module: "excuse", notes: "Allowed for governed excuse/leave workflows.", optional: false },
   // "excuses" (plural) has no real caller under the current codebase (verified 2026-07-11 —
   // every excuses/service.ts call uses singular "excuse"), but an existing test

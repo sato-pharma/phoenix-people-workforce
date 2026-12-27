@@ -1,10 +1,14 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { Award } from "lucide-react";
 
 import { AdminPageHero } from "@/components/admin/admin-design-system";
 import { TrainingPassesWorkspace } from "@/components/admin/training-passes/training-passes-workspace";
+import { CourseRecordsSection } from "@/components/training-courses/course-records-section";
+import { LoadingLine } from "@/components/ui/loading-line";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { canReadCourseRecords } from "@/lib/training-courses/service";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +33,11 @@ export default async function TrainingPassesPage() {
           icon={<Award className="h-4 w-4" />}
           title="Training and Project Badges"
         />
+        {canReadCourseRecords(access) ? (
+          <Suspense fallback={<LoadingLine className="text-xs font-bold text-slate-500">Loading the training record</LoadingLine>}>
+            <CourseRecordsSection />
+          </Suspense>
+        ) : null}
         <TrainingPassesWorkspace canAwardProjects={canAwardProjects} canRecord={canRecord} />
       </div>
     </main>

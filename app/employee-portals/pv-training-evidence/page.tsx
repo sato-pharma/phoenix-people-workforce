@@ -1,7 +1,10 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { TrainingEvidenceSearch } from "@/components/pv-training/training-evidence-search";
+import { CourseRecordsSection } from "@/components/training-courses/course-records-section";
+import { LoadingLine } from "@/components/ui/loading-line";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canOpenPvTrainingEvidence } from "@/lib/pv-training/access";
 import { readPvTrainingSheetImage } from "@/lib/pv-training/server";
@@ -39,6 +42,11 @@ export default async function PvTrainingEvidencePage({
       errorBoundaryTitle="PV Training Evidence unavailable"
       title="PV Training Evidence"
     >
+      {/* The video training and its assessment (owner, 27 Dec 2026), above the signed sheets it comes after. */}
+      <Suspense fallback={<LoadingLine className="text-xs font-bold text-slate-500">Loading the training record</LoadingLine>}>
+        <CourseRecordsSection />
+      </Suspense>
+
       <section className="border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <TrainingEvidenceSearch options={options} selectedKey={person?.key ?? ""} />
         {requested && !person ? (
