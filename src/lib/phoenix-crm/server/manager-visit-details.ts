@@ -13,7 +13,7 @@ import { isManagerVisitEnteredForHim } from "@/lib/phoenix-crm/missed-records";
 import { countsAsPlannersVisitWithRep, managerSeniorPeople, parseManagerSeniorVisit, singleVisitHalfOfHour, type ManagerSeniorVisit } from "@/lib/phoenix-crm/manager-plan-rules";
 import { parseListType, PHARMACY_LIST_TYPE } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { personKey } from "@/lib/phoenix-crm/scope";
-import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
+import { chunk, dedupeIds, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import { visitIsArchiveHistory } from "@/lib/phoenix-crm/unplanned-rules";
 import { cairoHourOf } from "@/lib/phoenix-crm/server/manager-single-visit-cap";
@@ -210,6 +210,14 @@ export type ManagerVisitDetailInput = {
   /** Names a territory seat for the "which doctor's territory" line; omit to print none. */
   territoryNameOf?: (seatId: string) => string | null;
 };
+
+/**
+ * The visits managers made themselves to these customers, for the Potential summary (the CEO, 27 Dec 2026). They are
+ * history under the manager's own name, shown apart and in another colour, and join no figure of the rep's.
+ */
+export async function loadManagerVisitsToCustomers(customerIds: ReadonlyArray<string>): Promise<Row[]> {
+  return selectByIds<Row>("phoenix_crm_manager_visits", "id, customer_id, visit_date, captured_at, manager_hr_id, products, comment, detail_comment", "customer_id", customerIds, (reads) => reads.eq("is_test", false));
+}
 
 /**
  * The visits these managers logged themselves, one row each, with the customer and the place filled in — alone, or,

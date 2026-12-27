@@ -66,6 +66,7 @@ export async function GET(request: Request) {
       phoenixCrm.potentialSales,
       phoenixCrm.suspicious,
       phoenixCrm.prospection,
+      phoenixCrm.potentialSummary,
     );
 
     const activeLocks = await locksPromise;

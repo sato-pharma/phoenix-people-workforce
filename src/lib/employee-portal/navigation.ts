@@ -202,6 +202,8 @@ export type EmployeePortalNavVisibility = {
   showSuspiciousTab?: boolean;
   /** Prospection (owner, 25 Dec 2026), answered by the page's own `canReadProspection`. */
   showProspectionTab?: boolean;
+  /** The Potential summary (the CEO, 27 Dec 2026), answered by the page's own `canReadPotentialRanges`. */
+  showPotentialSummaryTab?: boolean;
   // Sales pages (Product / Group Product Managers): line- or product-scoped
   // analytics surfaces that mirror the admin dashboards inside the employee portal.
   showRoiIntelligenceTab?: boolean;
@@ -683,6 +685,7 @@ export function resolveEmployeePortalNavVisibility(
   hasPotentialSales?: boolean,
   hasSuspicious?: boolean,
   hasProspection?: boolean,
+  hasPotentialSummary?: boolean,
 ): EmployeePortalNavVisibility {
   const resolvedRole = resolvePortalRole(roleLabel, accessRole);
   const normalizedLine = String(employeeLineName ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1131,6 +1134,8 @@ export function resolveEmployeePortalNavVisibility(
     showSuspiciousTab: hasSuspicious === true,
     // And Prospection (owner, 25 Dec 2026), answered by the page's own `canReadProspection`.
     showProspectionTab: hasProspection === true,
+    // And the Potential summary (the CEO, 27 Dec 2026), answered by the page's own `canReadPotentialRanges`.
+    showPotentialSummaryTab: hasPotentialSummary === true,
     showRoiIntelligenceTab,
     // Mirrors PORTAL_SOS_ACTION_ROLES (portal-sos-dashboard.ts). Medical Rep added 2026-09-14 (owner):
     // he sees his own area's pharmacy action lists only, never the distributor dashboard.
