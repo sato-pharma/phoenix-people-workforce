@@ -470,6 +470,8 @@ const ROUTE_GATES: RouteGate[] = [
   exportGet("far-visit-week-report/export"),
   // The Customer potential board as a workbook (owner, 13 Dec 2026): the board's own reader gate inside the loader.
   exportGet("customer-potential/export"),
+  // The Potential summary as a workbook (owner, 27 Dec 2026): the summary's own reader gate inside each loader.
+  exportGet("potential-summary/export"),
   // The Visit report's saved views (owner, 2026-10-16): each reader's own named choices of fields. The
   // report's own `read` gate and 404 (`canReadVisitReport`); the service keys every call on the viewer's
   // HR id and takes no owner argument. A save and a delete write to the database, so both are audited as
@@ -1351,6 +1353,9 @@ const LATER_MIGRATIONS = [
   // The Potential summary's own counts (owner, 27 Dec 2026: "make the page faster its too slow"): one NEW read-only
   // function, phoenix_crm_potential_range_rows. It writes no row and replaces nothing.
   "supabase/migrations/20261227204637_phoenix_crm_potential_range_rows.sql",
+  // Who nobody visited in 30 days, of the customers above 15 (owner, 27 Dec 2026: "build 1 and 2"): one NEW read-only
+  // function, phoenix_crm_potential_not_visited. It writes no row and replaces nothing.
+  "supabase/migrations/20261227211845_phoenix_crm_potential_not_visited.sql",
 ];
 
 /**

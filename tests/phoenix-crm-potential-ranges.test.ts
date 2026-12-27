@@ -1,37 +1,50 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import ExcelJS from "exceljs";
+
 import { phoenixRoles } from "../src/lib/auth/permissions.ts";
 import { fakeVisitPercent } from "../src/lib/phoenix-crm/fake-visit-share.ts";
 import {
   agoText,
   byRange,
   countedVisits,
+  countNotVisited,
   countRanges,
   filledOf,
+  isNotVisited,
   leftOutCounts,
   leftOutMark,
   leftOutText,
+  listedCustomers,
   managersVisits,
   managerVisitFacts,
   orderCustomers,
   POTENTIAL_RANGES,
   RANGES_NOTE,
+  rangeCustomersFileHref,
   rangeCustomersHref,
   rangeOf,
   rangeProducts,
   rangeStep,
+  rangeSummaryFileHref,
   rangeSummaryHref,
   rangeTable,
   rangeVisitsHref,
+  readRangeListChoice,
   readRangeQuery,
+  readRangeSummaryChoice,
   readRangeVisitsQuery,
+  visitedSince,
   visitsListed,
   visitsMarked,
+  type PotentialRangesPage,
   type RangeCustomer,
+  type RangeCustomersPage,
   type RangeVisit,
 } from "../src/lib/phoenix-crm/potential-ranges-rules.ts";
 import { canReadPotentialRanges, leftOutSight, potentialRangesAudience } from "../src/lib/phoenix-crm/server/potential-ranges.ts";
+import { buildRangeCustomersWorkbook, buildRangeSummaryWorkbook } from "../src/lib/phoenix-crm/server/potential-ranges-workbook.ts";
 import { getOrLoadShared } from "../src/lib/cache/shared-read.ts";
 import { forgetPotentialSalesBasis, POTENTIAL_RANGE_CUSTOMERS_SHARED, POTENTIAL_SALES_BASIS_TTL_MS } from "../src/lib/phoenix-crm/server/potential-sales-basis-cache.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -73,7 +86,7 @@ function theTableAddsUp() {
   assert.equal(table.reps, 3, "another line's rep is in no row of this product");
   assert.deepEqual(table.vacant, { areas: 1, filled: 1 }, "an area with nobody on it is counted apart and in no total");
   assert.deepEqual(table.teams[0].reps.map((rep) => rep.repName), ["Rep A", "Rep B"]);
-  assert.deepEqual(table.teams[0].reps[1], { seatId: "A", repName: "Rep B", areaName: "Area A", customers: 3, filled: 2, counts: { "0": 1, "1-3": 0, "4-8": 1, "9-15": 0, "above-15": 0 } });
+  assert.deepEqual(table.teams[0].reps[1], { seatId: "A", repName: "Rep B", areaName: "Area A", customers: 3, filled: 2, counts: { "0": 1, "1-3": 0, "4-8": 1, "9-15": 0, "above-15": 0 }, notVisited: null }, "and who was not visited is not known yet, never a zero");
   assert.deepEqual(byRange(table.teams.flatMap((team) => team.reps), "above-15", (rep) => rep.repName).map((rep) => rep.repName), ["Rep A", "Rep B", "Rep D"], "a heading puts the most customers in its range first");
 
   // From the largest to the smallest (owner, 27 Dec 2026): the lines, a product's regions, a region's reps.
@@ -110,7 +123,7 @@ function theAddressesReadBack() {
   assert.equal(readRangeVisitsQuery({ customer: "c1" }).since, "joined", "the count he presses is the one since the rep joined");
 }
 
-const customer = (over: Partial<RangeCustomer>): RangeCustomer => ({ customerId: "c", name: "A", speciality: null, grade: null, brick: null, rx: 5, visits: 0, visitsSinceJoined: 0, managerVisits: 0, managerVisitsSinceJoined: 0, lastVisit: null, lastVisitByManager: false, fakeVisits: 0, fakeVisitsSinceJoined: 0, notCounted: 0, notCountedSinceJoined: 0, repName: "Rep", areaName: "Area", joinedOn: "2026-06-01", ...over });
+const customer = (over: Partial<RangeCustomer>): RangeCustomer => ({ customerId: "c", name: "A", speciality: null, grade: null, brick: null, rx: 5, products: [{ family: "Saginko", rx: 5 }], visits: 0, visitsSinceJoined: 0, managerVisits: 0, managerVisitsSinceJoined: 0, lastVisit: null, lastVisitByManager: false, fakeVisits: 0, fakeVisitsSinceJoined: 0, notCounted: 0, notCountedSinceJoined: 0, repName: "Rep", areaName: "Area", lineName: "CNS", joinedOn: "2026-06-01", ...over });
 const visit = (day: string, leftOut: RangeVisit["leftOut"] = null): RangeVisit => ({ visitId: day, day, at: null, kind: "single", by: "Rep", withPeople: [], products: [], objection: null, comment: null, detail: null, nextStep: null, nextStepOn: null, samples: [], offPlan: null, enteredByAdmin: false, leftOut });
 
 function theCustomersAndTheirVisits() {
@@ -203,8 +216,8 @@ function thePageAsksForLittleAndTogether() {
   const loader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-ranges.ts", "utf8"));
   assert.ok(!loader.includes("loadPotentialStates"), "never the dashboard's read again: 1.5 MB for about 100 numbers");
   assert.equal(loader.match(/\.rpc\("phoenix_crm_potential_range_rows"/g)?.length, 1, "the table and the list ask one read");
-  assert.equal(loader.match(/heldRangeCustomers\(viewer, seats\)[,\]]/g)?.length, 2, "and both through its held copy");
-  assert.match(loader, /return \(rows \?\? \[\]\)\.filter\(\(row\) => seats\.has\(row\.seatId\)\);/, "🔴 the copy is the company's, and a reader is given his own territories out of it and no other");
+  assert.equal(loader.match(/heldRangeCustomers\(viewer, seats\)[,\]]/g)?.length, 3, "and the table, the list and the Excel file all through its held copy");
+  assert.match(loader, /return \(await heldCompanyCustomers\(viewer, seats\)\)\.filter\(\(row\) => seats\.has\(row\.seatId\)\);/, "🔴 the copy is the company's, and a reader is given his own territories out of it and no other");
   assert.match(loader, /await Promise\.all\(\[loadPlaces\(viewer, seats\), heldRangeCustomers\(viewer, seats\), Promise\.all\(/, "the table: names, customers and products together");
   assert.match(loader, /await Promise\.all\(\[loadPlaces\(viewer, seats\), heldRangeCustomers\(viewer, seats\), loadJoiningDays\(seats\)\]\)/, "the list: names, customers and joining days together");
   assert.match(loader, /const \[customer, places, joining\] = await Promise\.all\(\[/, "one customer's visits: the same");
@@ -228,6 +241,120 @@ async function aSaveClearsTheHeldCopy() {
   forgetPotentialSalesBasis();
 }
 
+/** The second of my suggestions he took (owner, 27 Dec 2026: "build 1 and 2"): the customers above 15 nobody visited in 30 days. */
+function whoWasNotVisited() {
+  const today = "2026-12-27";
+  assert.equal(visitedSince(today), "2026-11-27");
+  assert.deepEqual([null, "2026-11-26", "2026-11-27", today].map((day) => isNotVisited(day, today)), [true, true, false, false], "a visit 30 days ago still counts, one of 31 days does not, and never visited is not visited");
+
+  const states: Array<{ customerId: string; seatId: string; potential: Record<string, number> }> = [
+    { customerId: "1", seatId: "A", potential: { Royafloxacin: 20, Saginko: 16 } },
+    { customerId: "2", seatId: "A", potential: { Royafloxacin: 20, Saginko: 15 } },
+    { customerId: "3", seatId: "A", potential: { Royafloxacin: 20 } },
+    { customerId: "4", seatId: "C", potential: { Royafloxacin: 20 } },
+    { customerId: "5", seatId: "A", potential: { Royafloxacin: 15 } },
+  ];
+  const held = countNotVisited(states, new Set(["1", "2", "4", "5"]), new Set(["A"]));
+  assert.deepEqual(held, { bySeat: { A: { Royafloxacin: 2, Saginko: 1 }, C: { Royafloxacin: 1 } }, customers: 2 }, "each customer once in the whole, once in each product he is above 15 for, and an area with nobody on it is not in the whole");
+  const rows = countRanges([place("A", "Rep B"), place("B", "Rep A"), place("C", null)], states);
+  const page: PotentialRangesPage = { products: rangeProducts(rows, { "Anti Infective": ["Royafloxacin", "Saginko"] }), rows, notVisited: held };
+  const table = rangeTable(page, page.products[0]);
+  assert.deepEqual([table.notVisited, table.teams[0].notVisited, table.teams[0].reps.map((rep) => [rep.repName, rep.notVisited])], [2, 2, [["Rep A", 0], ["Rep B", 2]]], "a rep, his region and the product add up");
+  assert.deepEqual(byRange(table.teams[0].reps, "not-visited", (rep) => rep.repName).map((rep) => rep.repName), ["Rep B", "Rep A"], "and its heading puts the most first");
+  assert.equal(rangeTable({ ...page, notVisited: null }, page.products[0]).notVisited, null, "🔴 visits that could not be read are never a zero");
+
+  const loader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-ranges.ts", "utf8"));
+  assert.match(loader, /if \(!Array\.isArray\(data\)\) throw new Error\("Could not read who was not visited/, "nor is a broken answer");
+  assert.match(loader, /countNotVisited\(company\.filter\(\(row\) => seats\.has\(row\.seatId\)\)/, "🔴 the read is the company's, and a reader is given his own territories out of it");
+  for (const file of ["app/employee-portals/potential-summary/page.tsx", "app/(admin)/admin/phoenix-crm/potential-summary/page.tsx"]) {
+    assert.match(stripComments(readFileSync(file, "utf8")), /const notVisited = loadPotentialRangeNotVisited\(viewer\);\s*const page = await loadPotentialRanges\(viewer\);/, `${file}: the table never waits for the visits`);
+  }
+  const sql = readFileSync("supabase/migrations/20261227211845_phoenix_crm_potential_not_visited.sql", "utf8");
+  assert.match(sql, /from public\.phoenix_crm_countable_visits_with_history v[\s\S]*?and v\.left_out_of_kpis = false/, "the visits behind the list's own Last visit: never a fake one");
+  assert.match(loader, /const byManager = new Set\(managersOwn\.filter\(\(row\) => String\(row\.visit_date \?\? ""\) >= since\)/, "and a customer a manager visited himself was visited, read through the managers' own reader and never in SQL");
+  assert.match(sql, /revoke execute on function public\.phoenix_crm_potential_not_visited\(uuid\[\], date\) from public, anon, authenticated;/);
+}
+
+const LIST: RangeCustomersPage = {
+  product: null,
+  range: "above-15",
+  team: null,
+  rep: null,
+  who: { kind: "line", name: "Anti Infective and CNS", note: "2 reps", joinedOn: null },
+  counts: { "0": 0, "1-3": 0, "4-8": 0, "9-15": 0, "above-15": 0 },
+  customers: [
+    customer({ customerId: "1", name: "أحمد سمير", rx: 40, products: [{ family: "Saginko", rx: 40 }, { family: "Royafloxacin", rx: 20 }], lastVisit: "2026-12-20", visits: 3 }),
+    customer({ customerId: "2", name: "Mona", rx: 30, products: [{ family: "Saginko", rx: 30 }], lastVisit: "2026-10-01", visits: 1, fakeVisits: 2, notCounted: 1 }),
+    customer({ customerId: "3", name: "Hany", rx: 50, products: [{ family: "Conviban", rx: 50 }] }),
+  ],
+  today: "2026-12-27",
+};
+
+function theListFollowsWhatIsChosen() {
+  const named = (params: Record<string, string>) => listedCustomers(LIST, readRangeListChoice(params)).map((row) => row.name);
+  assert.deepEqual(named({}), ["Hany", "أحمد سمير", "Mona"]);
+  assert.deepEqual(named({ visited: "no" }), ["Hany", "Mona"], "not visited in 30 days");
+  assert.deepEqual(named({ visited: "no", order: "last", turned: "yes" }), ["Hany", "Mona"]);
+  assert.deepEqual(named({ find: "احمد" }), ["أحمد سمير"], "the Arabic spelling is folded");
+  assert.deepEqual(named({ find: "royaflox" }), ["أحمد سمير"], "a product finds its customers");
+  const choice = { find: "mona", notVisited: true, order: "last" as const, turned: true };
+  const file = new URL(rangeCustomersFileHref({ range: "above-15", team: "T1" }, choice), "https://x");
+  assert.equal(file.pathname, "/api/phoenix-crm/potential-summary/export");
+  const params = Object.fromEntries(file.searchParams);
+  assert.deepEqual([readRangeListChoice(params), readRangeQuery(params)], [choice, { product: null, range: "above-15", team: "T1", rep: null }], "🔴 the Excel button carries the whole choice");
+  assert.deepEqual(readRangeListChoice({ order: "toString" }), { find: "", notVisited: false, order: "potential", turned: false }, "an order nobody offered is the usual one");
+  const summary = Object.fromEntries(new URL(rangeSummaryFileHref({ product: "Saginko", team: "all", order: "not-visited" }), "https://x").searchParams);
+  assert.deepEqual([readRangeSummaryChoice(summary), readRangeQuery(summary).range], [{ product: "Saginko", team: "all", order: "not-visited" }, null], "and the summary's button carries its step");
+}
+
+type Cells = unknown[][];
+async function sheetsOf(file: Buffer): Promise<Map<string, Cells>> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(file as unknown as ArrayBuffer);
+  return new Map(workbook.worksheets.map((sheet) => [sheet.name, (sheet.getSheetValues() as unknown[][]).slice(1).map((row) => (row ?? []).slice(1))]));
+}
+
+/** The first (owner, 27 Dec 2026: "build 1 and 2"): what is on the screen, as an Excel file. */
+async function theExcelFileIsTheScreen() {
+  const when = "2026-12-27T19:00:00Z";
+  const list = (await sheetsOf(await buildRangeCustomersWorkbook(LIST, readRangeListChoice({ visited: "no" }), ALL_FAKE, "Somebody", when))).get("Customers") as Cells;
+  assert.deepEqual(list.slice(2).map((row) => row[3]), ["Hany", "Mona"], "the list as it stands on the screen");
+  const headings = list[1];
+  assert.deepEqual([headings[7], list[2][7], list[3][7]], ["Rx a month", "Conviban 50", "Saginko 30"]);
+  const last = headings.indexOf("Last visit");
+  assert.deepEqual([list[2][last], list[3][last + 1], list[3][last + 2]], ["Not visited yet", 87, 1]);
+  assert.equal(new Date(list[3][last] as string).toISOString().slice(0, 10), "2026-10-01", "a day is a real date, so the column sorts and filters");
+  assert.deepEqual([headings.at(-1), list[3].at(-1)], ["Fake location, not counted", 2]);
+
+  // What a reader is not told of is in no heading, no cell and no line of the cover.
+  const district = await sheetsOf(await buildRangeCustomersWorkbook(LIST, readRangeListChoice({}), NO_FAKE, "Somebody", when));
+  assert.ok(![...district.values()].flat(2).some((cell) => /fake/i.test(String(cell ?? ""))), "🔴 a district manager's file never says fake");
+  assert.equal(district.get("Customers")?.[1].at(-1), "Not counted");
+
+  const rows = countRanges([place("A", "Rep B"), place("D", "Rep D", "T2"), place("C", null)], [{ seatId: "A", potential: { Saginko: 20 } }, { seatId: "A", potential: {} }, { seatId: "D", potential: { Saginko: 0 } }, { seatId: "C", potential: { Saginko: 3 } }]);
+  const page: PotentialRangesPage = { products: rangeProducts(rows, { "Anti Infective": ["Saginko"] }), rows, notVisited: { bySeat: { A: { Saginko: 1 } }, customers: 1 } };
+  const customers = [
+    { ...customer({ customerId: "1", name: "Hany", rx: 20, products: [{ family: "Saginko", rx: 20 }], lineName: "Anti Infective" }), seatId: "A" },
+    { ...customer({ customerId: "2", name: "Mona", rx: 0, products: [{ family: "Saginko", rx: 0 }], lineName: "Anti Infective" }), seatId: "D" },
+  ];
+  const build = (params: Record<string, string>) => buildRangeSummaryWorkbook({ page, choice: readRangeSummaryChoice(params), customers, sight: ALL_FAKE, today: "2026-12-27" }, "Somebody", when).then(sheetsOf);
+  const company = await build({});
+  assert.deepEqual([...company.keys()], ["Cover", "Lines and products", "Regions", "Reps", "Anti Infective customers", "Above 15, not visited"]);
+  assert.deepEqual(company.get("Lines and products")?.[2], ["Anti Infective", "Saginko", 2, 2, 1, 0, 0, 0, 1, 1, 2], "the screen's own row, the vacant area in none of it");
+  assert.deepEqual(company.get("Above 15, not visited")?.slice(2).map((row) => [row[3], row[7]]), [["Hany", "Saginko 20"]]);
+  const product = await build({ product: "Saginko" });
+  assert.deepEqual(product.get("Regions")?.at(-1), ["Saginko total", "", "", "", 2, 1, 0, 0, 0, 1, 1, 2], "one product has a total");
+  const region = await build({ product: "Saginko", team: "T2" });
+  assert.deepEqual([...region.keys()].slice(1, 3), ["Reps", "Anti Infective customers"], "inside one region there is no sheet of regions");
+  assert.deepEqual(region.get("Reps")?.slice(2).map((row) => row[4] || row[0]), ["Rep D", "Saginko total"], "🔴 and no rep of another");
+
+  const route = stripComments(readFileSync("app/api/phoenix-crm/potential-summary/export/route.ts", "utf8"));
+  const at = (words: string) => route.indexOf(words);
+  assert.ok(at('assertPermission(access, "phoenix_crm", "read")') > 0 && at("await assertExportRateLimit(") > at("assertPermission(access") && at("await loadPotentialRangeCustomers(") > at("await assertExportRateLimit("), "asked for the module, then metered, before any read");
+  assert.match(route, /loadPotentialRangeFile\(viewer, /, "🔴 both files are the screens' own loaders, which refuse and narrow the reader");
+  assert.match(route, /await writeAuditLog\(/);
+}
+
 function theDatabaseCountsTheSameVisits() {
   const sql = readFileSync("supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql", "utf8");
   assert.match(sql, /join public\.phoenix_crm_countable_visits_with_history v/);
@@ -249,5 +376,8 @@ export async function runPhoenixCrmPotentialRangesTests() {
   aFigureIsCustomers();
   thePageAsksForLittleAndTogether();
   await aSaveClearsTheHeldCopy();
+  whoWasNotVisited();
+  theListFollowsWhatIsChosen();
+  await theExcelFileIsTheScreen();
   theDatabaseCountsTheSameVisits();
 }
