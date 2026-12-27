@@ -2365,7 +2365,7 @@ const employeePortalNavigationSectionSeeds = [
       // boundary inside the page, and a roles list would hide it from an acting district manager.
       { href: "/employee-portals/my-map", icon: MapIcon, label: "My map", permissions: [{ resource: "phoenix_crm", action: "read" }] },
       // Prospection — hospitals, clinics and doctors of his area on none of our reps' lists (owner, 25 Dec 2026).
-      // NO `roles:` list: My map's own gate, `canReadMyMap`, is the boundary inside the page.
+      // NO `roles:` list: `canReadProspection` (My map's readers and the marketers) is the boundary inside the page.
       { href: "/employee-portals/prospection", icon: UserSearch, label: "Prospection", permissions: [{ resource: "phoenix_crm", action: "read" }] },
       // Far-visit week — each rep's week, clean or rejected day by day (owner, 28 Nov 2026). NO `roles:` list:
       // `canReadFarVisitWeekReport` (a District or National Sales Manager, his own scope) is the boundary inside the page.

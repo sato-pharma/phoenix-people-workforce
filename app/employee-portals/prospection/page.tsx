@@ -5,7 +5,8 @@ import { CrmSurfaceProvider } from "@/components/phoenix-crm/surface";
 import { ProspectionScreen } from "@/components/prospection/prospection-screen";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { canReadMyMap, resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { canReadProspection, marketerReach } from "@/lib/prospection/audience";
 import { loadProspection } from "@/lib/prospection/server";
 
 export const runtime = "nodejs";
@@ -16,13 +17,14 @@ type PageProps = { searchParams: Promise<Record<string, string | string[] | unde
 /**
  * Prospection — a map of the hospitals, clinics and doctors in the reader's own area who are on none of our reps'
  * lists, so a new rep knows where to start (owner, 25 Dec 2026). A rep reads his own territory; a manager picks one of
- * those he reads. Who opens it is My map's gate; anybody else is redirected rather than told the page exists.
+ * those he reads, and the marketers the territories of their lines (27 Dec 2026). Who opens it is `canReadProspection`;
+ * anybody else is redirected rather than told the page exists.
  */
 export default async function ProspectionPage({ searchParams }: PageProps) {
   const access = await resolveAccessContextFromPage();
   if (!(await canAccess(access, "phoenix_crm", "read"))) redirect("/employee-portals");
   const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
-  if (!viewer || !canReadMyMap(viewer)) redirect("/employee-portals");
+  if (!viewer || !canReadProspection(viewer)) redirect("/employee-portals");
 
   const { territory } = await searchParams;
   const view = await loadProspection(viewer, typeof territory === "string" ? territory : null);
@@ -30,7 +32,7 @@ export default async function ProspectionPage({ searchParams }: PageProps) {
   return (
     <EmployeePortalPageShell
       badge="CRM"
-      description="Hospitals, clinics and doctors in your area who are not on our reps' lists yet."
+      description={`Hospitals, clinics and doctors in ${marketerReach(viewer) ? "each rep's area" : "your area"} who are not on our reps' lists yet.`}
       title="Prospection"
     >
       <CrmSurfaceProvider surface="portal">
