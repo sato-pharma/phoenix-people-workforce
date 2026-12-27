@@ -56,4 +56,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (21):** `.claude/module-notes/hiring-documents.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (22):** `.claude/module-notes/hiring-documents.md` — open it before acting on anything this module's notes may cover.

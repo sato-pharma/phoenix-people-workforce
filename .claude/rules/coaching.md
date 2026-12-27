@@ -40,4 +40,4 @@ _No module rules yet. Add one here, in the PR that teaches it._
 - 🔴 **THE MORNING REMINDER SKIPS THE TELEGRAM FALLBACK TOO** (14 Dec 2026, found before the first reminder). Stripping email at the call site is not enough: a failed Telegram send is re-sent as email, in-app and push, which for a manager who never linked Telegram is every morning. `repDevelopmentOwedBlocksTelegramFallback` (`src/lib/notifications/rep-development-owed-channel-guard.ts`) makes all three fallback sites in `system.ts` skip it. Pinned by `tests/rep-development-coaching-polish.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (4):** `.claude/module-notes/coaching.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (5):** `.claude/module-notes/coaching.md` — open it before acting on anything this module's notes may cover.
