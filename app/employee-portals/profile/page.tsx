@@ -154,6 +154,7 @@ export default async function EmployeePortalProfilePage() {
     phoenixCrm.customerPotential,
     phoenixCrm.potentialSales,
     phoenixCrm.suspicious,
+    phoenixCrm.prospection,
   );
 
   const employmentRows: Array<{

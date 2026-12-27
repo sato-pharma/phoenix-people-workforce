@@ -91,6 +91,7 @@ export default async function PayslipsPage() {
     phoenixCrm.customerPotential,
     phoenixCrm.potentialSales,
     phoenixCrm.suspicious,
+    phoenixCrm.prospection,
   );
 
   if (navigationMode === "admin") {

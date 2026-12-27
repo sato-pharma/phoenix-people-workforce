@@ -1,7 +1,7 @@
 /**
  * Prospection — the page's reader (rules: `match.ts`, `scopes.ts`, `area-marks.ts`). One choice at a time: a rep's own territory, or
- * the region a manager holds, or one of the territories in it. Who opens it is My map's gate, `canReadMyMap`, asked by
- * the page.
+ * the region a manager holds, or one of the territories in it. Who opens it is `canReadProspection` (`audience.ts`),
+ * asked by the page.
  *
  * It writes nothing, and it never throws: a source that could not be read is said in words, never drawn as an empty area.
  */
@@ -11,11 +11,13 @@ import { unstable_cache } from "next/cache";
 import { loadBrickCentroids } from "@/lib/crm/brick-geo";
 import { districtAt } from "@/lib/geo/egypt-districts";
 import { logWarning } from "@/lib/observability/log";
-import { seatOccupants, territoryName } from "@/lib/phoenix-crm/scope";
+import { seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { canReadMyMap, readWorldFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { boardSeats } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { selectByIds } from "@/lib/phoenix-crm/server/db";
 import { mapSeats } from "@/lib/phoenix-crm/server/my-map";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { marketerReach } from "@/lib/prospection/audience";
 import { areaBox, buildProspects, withoutStrays, type ListedCustomer } from "@/lib/prospection/match";
 import type { ProspectChoice, ProspectionView, ProspectRow } from "@/lib/prospection/rules";
 import { areasOf, marksOf, pickScope, prospectScopes, seatsCovering, type LineArea } from "@/lib/prospection/scopes";
@@ -61,9 +63,25 @@ async function readPlacesWithin(box: NonNullable<ReturnType<typeof areaBox>>): P
   return (data ?? []) as ProspectRow[];
 }
 
+/**
+ * The territories this reader may put on the map: My map's own, or a marketer's lines, bounded by the Customer potential
+ * board's own reader so the two can never give a product manager different lines. The "Others" seat is no area.
+ */
+async function prospectionSeats(viewer: PhoenixCrmViewer): Promise<OrgSeat[]> {
+  if (canReadMyMap(viewer)) return mapSeats(viewer);
+  const reach = marketerReach(viewer);
+  if (!reach) return [];
+  const seats = await boardSeats(viewer, reach);
+  return mapSeats({ ...viewer, ownTerritories: [], scopeTerritories: seats });
+}
+
 export async function loadProspection(viewer: PhoenixCrmViewer, requestedId: string | null): Promise<ProspectionView> {
   const own = new Set(viewer.ownTerritories.map((seat) => seat.seatId));
-  const seats = canReadMyMap(viewer) ? mapSeats(viewer) : [];
+  const seats = await prospectionSeats(viewer).catch((error: unknown) => {
+    logWarning("Prospection's territories could not be read", { error, labels: { event: "prospection_unreadable" } });
+    return null;
+  });
+  if (!seats) return { choices: [], lineName: null, marks: [], onOurLists: 0, places: [], release: null, scope: "manager", shownId: null, unavailable: "map" };
   const scopes = prospectScopes(viewer, seats);
   const scope = pickScope(viewer, scopes, requestedId);
   const view: ProspectionView = {
@@ -73,7 +91,7 @@ export async function loadProspection(viewer: PhoenixCrmViewer, requestedId: str
     onOurLists: 0,
     places: [],
     release: null,
-    scope: seats.every((entry) => own.has(entry.seatId)) ? "rep" : "manager",
+    scope: marketerReach(viewer) === null && seats.every((entry) => own.has(entry.seatId)) ? "rep" : "manager",
     shownId: scope?.seat.seatId ?? null,
     unavailable: null,
   };
