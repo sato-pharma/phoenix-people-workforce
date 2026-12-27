@@ -168,6 +168,14 @@ const JOBS = {
     schedule: { hours: [11], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "training-reminders": {
+    title: "Phoenix — training reminders",
+    path: "/api/cron/training-reminders",
+    // 10:00, 14:00 and 18:00 Cairo every day, Fridays included (owner, 27 Dec 2026), matching JOB_SCHEDULES. Only the
+    // 10:00 run speaks on an ordinary day; the other two are for the last three days of a new joiner's month.
+    schedule: { hours: [10, 14, 18], minutes: [6], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "satoslim-meta-health": {
     title: "Phoenix — Satoslim Meta account health",
     path: "/api/cron/satoslim-meta-health",

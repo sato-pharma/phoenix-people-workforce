@@ -96,6 +96,7 @@ export const EMAIL_TEMPLATE_KEYS = {
   PRODUCTION_PLANNING_EXPIRY: "production_planning_expiry",
   REP_DEVELOPMENT_REMINDER: "rep_development_reminder",
   FAKE_LOCATION_REFUSED: "fake_location_refused",
+  TRAINING_COURSE: "training_course",
 } as const satisfies Record<string, EmailTemplateKey>;
 
 export const emailTemplateRecipientRoleOptions = [
@@ -506,6 +507,8 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   satoslim_returns_reminder: emptyRules([], []),
   // Its sender names the Super Admin alone (server/fake-location.ts); the template may add nobody.
   fake_location_refused: emptyRules([], []),
+  // Its sender names everybody (src/lib/training-courses/notices.ts); the template may add nobody.
+  training_course: emptyRules([], []),
   // The ONLY routing in this file written as explicit ADDRESSES rather than roles (owner,
   // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to AB, who runs
   // the module, with the CEO and the Finance and Admin Manager copied and the owner blind-copied.
@@ -875,6 +878,18 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     subject: "{{subject}}",
     templateKey: "fake_location_refused",
     templateName: "Fake Location Refused",
+  },
+  training_course: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}",
+    bodyText: "{{summary}}\n\n{{detailsTable}}",
+    closingText: "Every part watched and every assessment is kept on the training record.",
+    description: "The training course emails: the video completed, each assessment with its score, the reminders of the first month, and the month that ended unfinished. To the person, with Pharmacovigilance and Human Resources or the managers in copy, as the notice needs.",
+    greeting: "Dear {{honorific}}{{recipientName}},",
+    isActive: true,
+    previewText: "The training of the first month",
+    subject: "{{subject}}",
+    templateKey: "training_course",
+    templateName: "Training Course",
   },
   satoslim_returns_reminder: {
     bodyHtml: "<p>تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.</p><p>من صفحة Satoslim، في خانة <strong>Load the agency's returns sheet</strong>، يرجى اختيار ملف Excel أو CSV ثم الضغط على <strong>Load returns</strong>. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.</p>",
@@ -1405,6 +1420,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   production_planning_expiry: "Production",
   rep_development_reminder: "Coaching",
   fake_location_refused: "General",
+  training_course: "Coaching",
 };
 
 export const emailTemplateCategories = [

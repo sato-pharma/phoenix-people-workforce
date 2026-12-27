@@ -35,6 +35,8 @@ const ACKNOWLEDGED: ReadonlyArray<{ file: string; text: string } & ({ forwards: 
   { file: "src/lib/clinical-trials/notify.ts", text: "notice.eventType", values: ["trial_news", "confirm_names"] },
   // Market Watch: one loop sends the three kinds of notice marketNoticesFor writes.
   { file: "src/lib/market-watch/notify.ts", text: "notice.eventType", values: ["our_product", "competitor_product", "weekly_news"] },
+  // Training courses: one sender for the four notices of the first month's training (TrainingEventType).
+  { file: "src/lib/training-courses/notices.ts", text: "notice.eventType", values: ["video_completed", "quiz_result", "reminder", "month_over"] },
   // Rep Development: one sender for the save events (repDevelopmentEventTypes), the weekly list and the
   // morning reminder of the owed Field Coaching Reports.
   {

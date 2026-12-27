@@ -230,7 +230,8 @@ export async function runAegisStaffFeedTests() {
 
   const lib = stripComments(readFileSync(new URL("../src/lib/employees/aegis-staff-feed.ts", import.meta.url), "utf8"));
   assert.doesNotMatch(lib, /String\(error\)/, "errors never leave as String(error)");
-  assert.match(lib, /toApiError\(error, AEGIS_STAFF_FEED_FAILED\)/);
+  assert.match(lib, /toApiError\(error, feed\.failed\)/);
+  assert.match(lib, /failed: AEGIS_STAFF_FEED_FAILED,/);
   assert.match(lib, /timingSafeEqual\(sha256\(presented\), sha256\(expected\)\)/, "SHA-256 against SHA-256, in constant time");
   assert.doesNotMatch(lib, /\.eq\(\s*["']hr_id["']/, "never a plain .eq on an HR id");
   for (const column of ["salary", "national_id", "mobile_number", "personal_email", "bank"]) {

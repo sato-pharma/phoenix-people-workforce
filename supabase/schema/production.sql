@@ -83051,6 +83051,119 @@ COMMENT ON COLUMN public.territory_preview_links.line_code IS 'The line the link
 COMMENT ON COLUMN public.territory_preview_links.area_codes IS 'The literal area codes the creator could see AT CREATION. Every public request is intersected against this array, so a forged area code reaches nothing and a later promotion cannot widen a link that has already been sent. Never re-resolved from the creator''s live scope.';
 
 --
+-- Name: training_enrolments; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.training_enrolments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    course_key text NOT NULL,
+    hr_id text NOT NULL,
+    starts_on date NOT NULL,
+    due_on date NOT NULL,
+    video_completed_at timestamp with time zone,
+    passed_at timestamp with time zone,
+    passed_percent smallint,
+    late_told_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT training_enrolments_month CHECK ((due_on >= starts_on)),
+    CONSTRAINT training_enrolments_pass_after_video CHECK (((passed_at IS NULL) OR (video_completed_at IS NOT NULL)))
+);
+
+ALTER TABLE public.training_enrolments OWNER TO postgres;
+
+--
+-- Name: training_part_progress; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.training_part_progress (
+    enrolment_id uuid NOT NULL,
+    part_no smallint NOT NULL,
+    watched jsonb DEFAULT '[]'::jsonb NOT NULL,
+    watched_seconds numeric(8,1) DEFAULT 0 NOT NULL,
+    last_position numeric(8,1) DEFAULT 0 NOT NULL,
+    plays integer DEFAULT 0 NOT NULL,
+    skips integer DEFAULT 0 NOT NULL,
+    skipped_seconds numeric(9,1) DEFAULT 0 NOT NULL,
+    fast_seconds numeric(9,1) DEFAULT 0 NOT NULL,
+    top_speed numeric(4,2) DEFAULT 1 NOT NULL,
+    opened_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_beat_at timestamp with time zone DEFAULT now() NOT NULL,
+    completed_at timestamp with time zone,
+    version integer DEFAULT 0 NOT NULL,
+    CONSTRAINT training_part_progress_part CHECK (((part_no >= 1) AND (part_no <= 50)))
+);
+
+ALTER TABLE public.training_part_progress OWNER TO postgres;
+
+--
+-- Name: training_questions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.training_questions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    course_key text NOT NULL,
+    question_no smallint NOT NULL,
+    question text NOT NULL,
+    right_answer boolean NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT training_questions_text CHECK (((char_length(btrim(question)) >= 5) AND (char_length(btrim(question)) <= 500)))
+);
+
+ALTER TABLE public.training_questions OWNER TO postgres;
+
+--
+-- Name: training_quiz_attempts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.training_quiz_attempts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    enrolment_id uuid NOT NULL,
+    attempt_no smallint NOT NULL,
+    paper jsonb NOT NULL,
+    right_count smallint NOT NULL,
+    asked smallint NOT NULL,
+    percent smallint NOT NULL,
+    pass_mark smallint NOT NULL,
+    passed boolean NOT NULL,
+    submitted_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT training_quiz_attempts_counts CHECK (((asked > 0) AND ((right_count >= 0) AND (right_count <= asked)) AND ((percent >= 0) AND (percent <= 100))))
+);
+
+ALTER TABLE public.training_quiz_attempts OWNER TO postgres;
+
+--
+-- Name: training_watch_events; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.training_watch_events (
+    id bigint NOT NULL,
+    enrolment_id uuid NOT NULL,
+    part_no smallint NOT NULL,
+    kind text NOT NULL,
+    from_second numeric(8,1),
+    to_second numeric(8,1),
+    speed numeric(4,2),
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT training_watch_events_kind CHECK ((kind = ANY (ARRAY['play'::text, 'pause'::text, 'skip'::text, 'speed'::text, 'end'::text, 'complete'::text])))
+);
+
+ALTER TABLE public.training_watch_events OWNER TO postgres;
+
+--
+-- Name: training_watch_events_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.training_watch_events ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.training_watch_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: user_access_profiles; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -91134,6 +91247,55 @@ ALTER TABLE ONLY public.territory_preview_links
 
 ALTER TABLE ONLY public.territory_preview_links
     ADD CONSTRAINT territory_preview_links_token_key UNIQUE (token);
+
+--
+-- Name: training_enrolments training_enrolments_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_enrolments
+    ADD CONSTRAINT training_enrolments_once UNIQUE (course_key, hr_id);
+
+--
+-- Name: training_enrolments training_enrolments_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_enrolments
+    ADD CONSTRAINT training_enrolments_pkey PRIMARY KEY (id);
+
+--
+-- Name: training_part_progress training_part_progress_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_part_progress
+    ADD CONSTRAINT training_part_progress_pkey PRIMARY KEY (enrolment_id, part_no);
+
+--
+-- Name: training_questions training_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_questions
+    ADD CONSTRAINT training_questions_pkey PRIMARY KEY (id);
+
+--
+-- Name: training_quiz_attempts training_quiz_attempts_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_quiz_attempts
+    ADD CONSTRAINT training_quiz_attempts_once UNIQUE (enrolment_id, attempt_no);
+
+--
+-- Name: training_quiz_attempts training_quiz_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_quiz_attempts
+    ADD CONSTRAINT training_quiz_attempts_pkey PRIMARY KEY (id);
+
+--
+-- Name: training_watch_events training_watch_events_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_watch_events
+    ADD CONSTRAINT training_watch_events_pkey PRIMARY KEY (id);
 
 --
 -- Name: user_access_profiles user_access_profiles_hr_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -100195,6 +100357,24 @@ CREATE INDEX territory_preview_links_creator_idx ON public.territory_preview_lin
 CREATE UNIQUE INDEX territory_preview_links_token_hash_key ON public.territory_preview_links USING btree (token_hash);
 
 --
+-- Name: training_enrolments_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX training_enrolments_hr_id_idx ON public.training_enrolments USING btree (hr_id);
+
+--
+-- Name: training_questions_active_no_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX training_questions_active_no_idx ON public.training_questions USING btree (course_key, question_no) WHERE is_active;
+
+--
+-- Name: training_watch_events_enrolment_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX training_watch_events_enrolment_idx ON public.training_watch_events USING btree (enrolment_id, part_no, id);
+
+--
 -- Name: uq_company_devices_asset_tag; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -106122,6 +106302,34 @@ ALTER TABLE ONLY public.system_audit_status_history
 
 ALTER TABLE ONLY public.teams
     ADD CONSTRAINT teams_area_id_fkey FOREIGN KEY (area_id) REFERENCES public.areas(id) ON DELETE RESTRICT;
+
+--
+-- Name: training_enrolments training_enrolments_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_enrolments
+    ADD CONSTRAINT training_enrolments_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE;
+
+--
+-- Name: training_part_progress training_part_progress_enrolment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_part_progress
+    ADD CONSTRAINT training_part_progress_enrolment_id_fkey FOREIGN KEY (enrolment_id) REFERENCES public.training_enrolments(id);
+
+--
+-- Name: training_quiz_attempts training_quiz_attempts_enrolment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_quiz_attempts
+    ADD CONSTRAINT training_quiz_attempts_enrolment_id_fkey FOREIGN KEY (enrolment_id) REFERENCES public.training_enrolments(id);
+
+--
+-- Name: training_watch_events training_watch_events_enrolment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.training_watch_events
+    ADD CONSTRAINT training_watch_events_enrolment_id_fkey FOREIGN KEY (enrolment_id) REFERENCES public.training_enrolments(id);
 
 --
 -- Name: user_access_profiles user_access_profiles_auth_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -113645,6 +113853,36 @@ ALTER TABLE public.territory_preview_links ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY territory_preview_links_service_role_all ON public.territory_preview_links TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: training_enrolments; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.training_enrolments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: training_part_progress; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.training_part_progress ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: training_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.training_questions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: training_quiz_attempts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.training_quiz_attempts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: training_watch_events; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.training_watch_events ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: user_access_profiles; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -124655,6 +124893,42 @@ GRANT ALL ON TABLE public.territory_pharmacy_place_matches TO service_role;
 --
 
 GRANT ALL ON TABLE public.territory_preview_links TO service_role;
+
+--
+-- Name: TABLE training_enrolments; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.training_enrolments TO service_role;
+
+--
+-- Name: TABLE training_part_progress; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.training_part_progress TO service_role;
+
+--
+-- Name: TABLE training_questions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.training_questions TO service_role;
+
+--
+-- Name: TABLE training_quiz_attempts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT ON TABLE public.training_quiz_attempts TO service_role;
+
+--
+-- Name: TABLE training_watch_events; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT ON TABLE public.training_watch_events TO service_role;
+
+--
+-- Name: SEQUENCE training_watch_events_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.training_watch_events_id_seq TO service_role;
 
 --
 -- Name: TABLE user_access_profiles; Type: ACL; Schema: public; Owner: postgres

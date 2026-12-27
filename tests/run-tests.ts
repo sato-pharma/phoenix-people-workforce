@@ -3663,6 +3663,7 @@ import { runCalcomSelfBookingTests } from "./calcom-self-booking.test.ts";
 import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
 import { runOpenBadgesTests } from "./open-badges.test.ts";
 import { runProjectBadgeTests, runTrainingBadgesTests } from "./training-badges.test.ts";
+import { runTrainingCoursesTests } from "./training-courses.test.ts";
 import { runHomeScreenShortcutsTests } from "./home-screen-shortcuts.test.ts";
 import { runLookalikeNamesTests, runLookalikeWatchTests, runLookalikeWiringTests } from "./lookalike-domains.test.ts";
 import { runBadgeCertificateTests, runMyBadgesLinkedInTests, runMyBadgesReadTests } from "./my-badges.test.ts";
@@ -14520,6 +14521,7 @@ await runTest("the fingerprint lock's switch on Settings is the Super Admin's al
 await runTest("a visit is logged from a phone or a tablet, never from a computer: a rep's and a manager's, a phone in Desktop site is still a phone, and the fingerprint lock asks no computer", runPhoenixCrmVisitFromPhoneOnlyTests);
 await runTest("a marketing request or direct order on hold for a fake location: nobody decides it but the administrator, he alone reads why, he is told once, every queue leaves it out, and the requester never learns the reason", runFakeLocationHoldsTests);
 await runTest("the … of the top bar (26 Dec 2026): it carries how many requests wait on the pages behind it, red when one is late, each page in its list carries its own number, and the row leaves room for the button as it is drawn", runTopBarMoreButtonTests);
+await runTest("the first month's training: only seconds really played at normal speed count, the parts open in order, the assessment waits for the video and for all its questions, a pass gives the certificate, and each notice and reminder goes to exactly who the owner named", runTrainingCoursesTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

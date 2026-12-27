@@ -11,6 +11,7 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { takesCourse } from "@/lib/training-courses/course";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,6 +68,7 @@ export async function GET(request: Request) {
       phoenixCrm.suspicious,
       phoenixCrm.prospection,
       phoenixCrm.potentialSummary,
+      takesCourse(data.hrContract.hireDate),
     );
 
     const activeLocks = await locksPromise;
