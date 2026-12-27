@@ -344,6 +344,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
 export const API_NO_UI: Readonly<Record<string, string>> = {
   "/api/christmas-card": "The person's own Christmas card, opened from the top bar and the account menu of every page until 10 January 2027",
   "/api/cron": "Scheduled job",
+  "/api/fino": "Fino, the phoenix who stands on every page and answers from the person's own pages (never one screen's own)",
   "/api/telegram/mini-app": "The Telegram Mini App (/telegram-app), opened from the Phoenix bot inside Telegram, never from a Phoenix page",
   "/api/webhooks": "Webhook from an outside service",
   "/api/integrations": "Outside integration callback",

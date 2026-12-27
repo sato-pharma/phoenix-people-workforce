@@ -2339,6 +2339,23 @@ const HAND_MODULES = [
     keywords: ["my training", "training course", "training video", "pv video", "pharmacovigilance video", "training reminder", "training assessment", "training quiz"],
     tables: ["training_enrolments", "training_part_progress", "training_watch_events", "training_questions", "training_quiz_attempts"],
   },
+  // Fino (owner, 27 Dec 2026): the phoenix at the foot of the screen, who answers from each account's own data, free.
+  {
+    id: "fino",
+    title: "Fino — the phoenix who answers from the person's own data",
+    scope: "Fino at the foot of the screen: where he stands and how he is carried, what he says, the questions he answers and the gate of each, the morning news, the birthday, the stars, and the three tables he keeps.",
+    globs: [
+      "src/lib/fino/**",
+      "src/components/fino/**",
+      "app/api/fino/**",
+      "public/fino/**",
+      "docs/fino.md",
+      "tests/fino*",
+      "supabase/migrations/*_fino*",
+    ],
+    keywords: ["fino", "فينو", "phoenix assistant", "assistant bird"],
+    tables: ["fino_people", "fino_ratings", "fino_missed_questions"],
+  },
   {
     id: "probation",
     title: "Probation and employee milestones",

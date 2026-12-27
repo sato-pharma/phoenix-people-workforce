@@ -46,3 +46,37 @@ export async function getOwnLatestLeaveRequests(employeeHrId: string, limit = 5)
     typeLabel: vacationTypeLabel(String(row.vacation_type ?? "")),
   }));
 }
+
+export type OwnLeaveRequestStep = {
+  approverHrId: string | null;
+  decidedAt: string | null;
+  order: number;
+  status: string;
+  stepKey: string;
+};
+
+/**
+ * Who a request of the person's OWN waits for, step by step. Sick leave has no ordered steps, so an empty list means
+ * "no steps", and a failed read throws. A request that is not theirs answers as one that does not exist.
+ */
+export async function getOwnLeaveRequestSteps(employeeHrId: string, requestId: string): Promise<OwnLeaveRequestStep[]> {
+  const hrIds = ownAndEarlierRecordHrIds(hrIdForStorage(employeeHrId));
+  if (hrIds.length === 0) return [];
+  const db = getSupabaseAdmin();
+  const own = await db.from("v2_vacation_requests").select("id").eq("id", requestId).in("employee_hr_id", hrIds).maybeSingle();
+  if (own.error) throw own.error;
+  if (!own.data) return [];
+  const { data, error } = await db
+    .from("v2_vacation_approval_steps")
+    .select("step_order,step_key,status,approver_hr_id,decided_at")
+    .eq("request_id", requestId)
+    .order("step_order", { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    approverHrId: row.approver_hr_id ? String(row.approver_hr_id) : null,
+    decidedAt: row.decided_at ? String(row.decided_at) : null,
+    order: Number(row.step_order ?? 0),
+    status: String(row.status ?? ""),
+    stepKey: String(row.step_key ?? ""),
+  }));
+}

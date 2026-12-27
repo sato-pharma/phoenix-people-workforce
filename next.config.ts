@@ -633,6 +633,11 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
         source: "/:path*",
       },
+      // Fino's drawings: a file never changes under its name (a new set goes in a new folder), so a browser asks once.
+      {
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+        source: "/fino/art/:path*",
+      },
       // /whatsapp-connect — the WhatsApp coexistence onboarding page. Two per-key overrides of the
       // site-wide security headers, and ONLY for this one path:
       //   - Content-Security-Policy -> whatsappConnectCsp, which permits Facebook's JS SDK + graph

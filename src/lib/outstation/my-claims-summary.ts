@@ -54,3 +54,28 @@ export function summarizeMyClaims(claims: readonly MyClaimForSummary[]): MyClaim
 export function claimsLabel(count: number): string {
   return `${count} ${count === 1 ? "claim" : "claims"}`;
 }
+
+export type MyClaimStanding =
+  | "arrival_photo"
+  | "departure_photo"
+  | "inconsistent"
+  | "paid"
+  | "passed"
+  | "rejected"
+  | "review"
+  | "workload";
+
+/**
+ * Where a claim stands, for the person who sent it. Whatever is actually blocking the payment wins over an approval:
+ * "Approved" beside a missing photo tells them their money is coming when nothing is moving.
+ */
+export function myClaimStanding(claim: {
+  decision: { hrApproved: boolean | null; paidAt?: string | null } | null;
+  gateBlocker: "arrival_photo" | "departure_photo" | "inconsistent" | "workload" | null;
+  status: string;
+}): MyClaimStanding {
+  if (claim.decision?.paidAt) return "paid";
+  if (claim.status.toLowerCase().includes("reject")) return "rejected";
+  if (claim.gateBlocker) return claim.gateBlocker;
+  return claim.decision?.hrApproved === true ? "passed" : "review";
+}
