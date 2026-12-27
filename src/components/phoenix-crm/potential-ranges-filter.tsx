@@ -8,7 +8,7 @@
 
 import { SmallLabel } from "@/components/phoenix-crm/potential-parts";
 import { CrmChoice, CrmField, CrmPanel, CrmSelect } from "@/components/phoenix-crm/ui";
-import type { PotentialRangesPage, RangeAsked, RangePick, RangeProduct } from "@/lib/phoenix-crm/potential-ranges-rules";
+import type { PotentialRangesPage, RangeAsked, RangePick, RangeProduct, RangeRow } from "@/lib/phoenix-crm/potential-ranges-rules";
 
 const EVERY = "";
 
@@ -21,6 +21,10 @@ export function RangeFilters({ onPick, page, pick, product }: { onPick: (asked: 
   if (lines.length <= 1 && teams.length <= 1 && worked.length <= 1) return null;
 
   const family = product?.family ?? null;
+  const teamText = (team: RangeRow) => [team.teamName, several ? team.lineName : null, team.teamManager ?? "Seat vacant"].filter(Boolean).join(" · ");
+  const repText = (rep: RangeRow) => [rep.repName, rep.areaName, several ? rep.lineName : null].filter(Boolean).join(" · ");
+  const team = teams.find((entry) => entry.teamId === pick.team);
+  const rep = reps.find((entry) => entry.seatId === pick.rep);
   return (
     <CrmPanel>
       <div className="grid min-w-0 gap-4 px-4 py-4 sm:px-5 lg:grid-cols-2">
@@ -38,11 +42,11 @@ export function RangeFilters({ onPick, page, pick, product }: { onPick: (asked: 
         ) : null}
         {teams.length > 1 ? (
           <CrmField htmlFor="potential-summary-region" label="Region and manager">
-            <CrmSelect id="potential-summary-region" onChange={(event) => onPick({ product: family, line: pick.line, team: event.target.value || null, rep: null })} value={pick.team ?? EVERY}>
+            <CrmSelect id="potential-summary-region" onChange={(event) => onPick({ product: family, line: pick.line, team: event.target.value || null, rep: null })} value={pick.team ?? EVERY} wrapped={team ? teamText(team) : "Every region"}>
               <option value={EVERY}>Every region</option>
-              {teams.map((team) => (
-                <option key={team.teamId} value={team.teamId}>
-                  {[team.teamName, several ? team.lineName : null, team.teamManager ?? "Seat vacant"].filter(Boolean).join(" · ")}
+              {teams.map((entry) => (
+                <option key={entry.teamId} value={entry.teamId}>
+                  {teamText(entry)}
                 </option>
               ))}
             </CrmSelect>
@@ -50,11 +54,11 @@ export function RangeFilters({ onPick, page, pick, product }: { onPick: (asked: 
         ) : null}
         {worked.length > 1 ? (
           <CrmField htmlFor="potential-summary-rep" label="Medical rep">
-            <CrmSelect id="potential-summary-rep" onChange={(event) => onPick({ product: family, line: pick.line, team: pick.team, rep: event.target.value || null })} value={pick.rep ?? EVERY}>
+            <CrmSelect id="potential-summary-rep" onChange={(event) => onPick({ product: family, line: pick.line, team: pick.team, rep: event.target.value || null })} value={pick.rep ?? EVERY} wrapped={rep ? repText(rep) : "Every rep"}>
               <option value={EVERY}>Every rep</option>
-              {reps.map((rep) => (
-                <option key={rep.seatId} value={rep.seatId}>
-                  {[rep.repName, rep.areaName, several ? rep.lineName : null].filter(Boolean).join(" · ")}
+              {reps.map((entry) => (
+                <option key={entry.seatId} value={entry.seatId}>
+                  {repText(entry)}
                 </option>
               ))}
             </CrmSelect>
