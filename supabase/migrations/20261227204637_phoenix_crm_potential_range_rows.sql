@@ -20,16 +20,12 @@
 -- SECURITY DEFINER (search_path 'public'), executable by the service role only. The app asks for the whole company, keeps
 -- the answer in the server's memory, and gives each reader his own territories (potentialRangesAudience, boardSeats).
 --
--- It takes the place of a one-argument draft, applied the same evening and never read by a released version.
---
 -- ROLLBACK:
 --   drop function if exists public.phoenix_crm_potential_range_rows(text[], text);
 
 begin;
 
 set local lock_timeout = '5s';
-
-drop function if exists public.phoenix_crm_potential_range_rows(text[]);
 
 create or replace function public.phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text)
 returns jsonb
