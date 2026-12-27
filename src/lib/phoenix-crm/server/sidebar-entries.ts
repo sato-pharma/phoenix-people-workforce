@@ -28,6 +28,7 @@ import { canReadFarVisitWeekReport } from "@/lib/phoenix-crm/server/far-visit-we
 import { canReadPotentialBoard } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { canReadPotentialSales } from "@/lib/phoenix-crm/server/potential-sales";
 import { canReadSuspiciousVisits } from "@/lib/phoenix-crm/server/suspicious-visits";
+import { canReadProspection } from "@/lib/prospection/audience";
 
 /**
  * Has the module anything to say to this person — a territory to work, or a date to wait for?
@@ -74,6 +75,7 @@ export type PhoenixCrmSidebarEntries = {
   customerPotential: boolean;
   potentialSales: boolean;
   suspicious: boolean;
+  prospection: boolean;
 };
 
 /** No row at all — what a failed, refused or seatless lookup answers. */
@@ -87,6 +89,7 @@ export const NO_PHOENIX_CRM_ENTRIES: PhoenixCrmSidebarEntries = {
   customerPotential: false,
   potentialSales: false,
   suspicious: false,
+  prospection: false,
 };
 
 /**
@@ -152,6 +155,8 @@ export async function phoenixCrmSidebarEntries(access: AccessContext): Promise<P
       potentialSales: canReadPotentialSales(viewer),
       // The Suspicious report (owner, 26 Dec 2026) — whoever holds a manager seat, and HR. The page's own predicate.
       suspicious: canReadSuspiciousVisits(viewer),
+      // Prospection (owner, 25 Dec 2026) — My map's readers and, since 27 Dec, the marketers. The page's own predicate.
+      prospection: canReadProspection(viewer),
       // No plan-switch answer here any more (2026-10-23): the Plans tab stopped reading it on 2026-10-17,
       // and asking it cost every district manager a third sequential wave on every portal page.
     };

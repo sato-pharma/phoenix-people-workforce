@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { phoenixRoles } from "@/lib/auth/permissions";
 import { buildOrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { nameFinder, samePersonNameWord } from "@/lib/phoenix-crm/signboard-name-spelling";
 import { doctorFullNameProblem } from "@/lib/phoenix-crm/pm-name-rules";
 import { areaMark, type AreaPolygon } from "@/lib/prospection/area-marks";
+import { canReadProspection, marketerReach } from "@/lib/prospection/audience";
 import { doctorNameOnMap, newCustomerStart } from "@/lib/prospection/new-customer-start";
 import { prospectAddHref, readProspectHandOff, writeProspectHandOff, type ProspectHandOff } from "@/lib/prospection/hand-off";
 import { areaBox, buildProspects, kmBetween, ourListsMatcher, ownBrick, PROSPECT_REACH_KM, withoutStrays, type ListedCustomer, type ProspectBrick } from "@/lib/prospection/match";
@@ -141,18 +144,30 @@ function wholeArea() {
 }
 
 function theDoorAndTheReader() {
-  // Whoever My map opens for, on both pages, before anything is read.
-  for (const file of ["app/employee-portals/prospection/page.tsx", "app/(admin)/admin/phoenix-crm/prospection/page.tsx"]) {
+  // My map's readers and the marketers in the portal, My map's alone in the admin shell, before anything is read.
+  for (const [file, reader] of [["app/employee-portals/prospection/page.tsx", "canReadProspection"], ["app/(admin)/admin/phoenix-crm/prospection/page.tsx", "canReadMyMap"]]) {
     const page = stripComments(readFileSync(file, "utf8"));
-    const gate = page.search(/if \(!viewer \|\| !canReadMyMap\(viewer\)\) redirect\(/);
+    const gate = page.indexOf(`if (!viewer || !${reader}(viewer)) redirect(`);
     assert.ok(gate > page.indexOf('canAccess(access, "phoenix_crm", "read")') && gate < page.indexOf("await loadProspection("), `${file} turns away anyone the gate refuses`);
   }
   for (const [file, row] of [
-    ["src/components/employee-portal/employee-portal-layout.tsx", 'showMyMapTab ? [{ href: "/employee-portals/prospection"'],
-    ["src/components/employee-portal/employee-portal-nav-registry.ts", 'href: "/employee-portals/prospection", icon: UserSearch, flags: ["showMyMapTab"]'],
+    ["src/components/employee-portal/employee-portal-layout.tsx", 'showProspectionTab ? [{ href: "/employee-portals/prospection"'],
+    ["src/components/employee-portal/employee-portal-nav-registry.ts", 'href: "/employee-portals/prospection", icon: UserSearch, flags: ["showProspectionTab"]'],
     ["src/lib/employee-portal/sidebar-rows.ts", 'href: "/employee-portals/prospection", label: "Prospection"'],
+    ["src/lib/employee-portal/navigation.ts", "showProspectionTab: hasProspection === true"],
+    ["src/lib/phoenix-crm/server/sidebar-entries.ts", "prospection: canReadProspection(viewer)"],
   ] as const)
-    assert.ok(readFileSync(file, "utf8").includes(row), `${file} carries the row under My map's own flag`);
+    assert.ok(readFileSync(file, "utf8").includes(row), `${file} carries the row under the page's own gate`);
+
+  // The marketers (owner, 27 Dec 2026): the Marketing Manager every line, a Product or Group Product Manager his own.
+  const reader = (role: string) => ({ basis: null, managerSeats: [], ownTerritories: [], role, scopeTerritories: [] }) as unknown as PhoenixCrmViewer;
+  assert.deepEqual(
+    phoenixRoles.filter((role) => canReadProspection(reader(role))).map((role) => [role, marketerReach(reader(role))]).sort(),
+    [["Group Product Manager", "line"], ["Marketing Manager", "company"], ["Product Manager", "line"]],
+    "🔴 with no territory and no team, these three roles and nobody else",
+  );
+  const loader = stripComments(readFileSync("src/lib/prospection/server.ts", "utf8"));
+  assert.match(loader, /if \(canReadMyMap\(viewer\)\) return mapSeats\(viewer\);[\s\S]*?await boardSeats\(viewer, reach\)/, "🔴 a marketer's territories are his lines, never the company by default");
 
   // 🔴 Every line's list of that area is read, validated or waiting, and it is read only to leave people out.
   const server = stripComments(readFileSync("src/lib/prospection/server.ts", "utf8"));
