@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { CheckTile, FormActions, FormError } from "@/components/ui/form-kit";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { MyAttempt, MyCourse, QuizResult } from "@/lib/training-courses/service";
 
 type Question = NonNullable<MyCourse["questions"]>[number];
@@ -28,8 +29,7 @@ export function CourseQuiz({ last, onResult, passMark, preview, questions }: { l
       setAnswers({});
       onResult(body);
     } catch (problem) {
-      const message = problem instanceof Error && !(problem instanceof TypeError) ? problem.message : "";
-      setError(message || "The assessment could not be sent. Check the internet and press Send again.");
+      setError(saveFailureMessage(problem, "The assessment could not be sent. Check the internet and press Send again."));
     } finally {
       setSending(false);
     }

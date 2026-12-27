@@ -6,6 +6,7 @@ import { Maximize2, Pause, Play, RotateCcw } from "lucide-react";
 import { FormError } from "@/components/ui/form-kit";
 import { phxButtonAccentClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { isConnectionFailure, saveFailureMessage } from "@/lib/http/connection-words";
 import type { BeatResult, MyPart } from "@/lib/training-courses/service";
 import { WatchLog } from "@/lib/training-courses/watch-log";
 import { clockLabel, gapsOf, mergeSpans, NORMAL_SPEED, type Span } from "@/lib/training-courses/watching";
@@ -18,6 +19,7 @@ import { clockLabel, gapsOf, mergeSpans, NORMAL_SPEED, type Span } from "@/lib/t
 
 const SAVE_EVERY_MS = 10_000;
 const BACK_SECONDS = 10;
+const NOT_SAVED_YET = "What you watched is not saved yet. Phoenix tries again by itself, so keep this page open.";
 
 /** Its own colours, not a class: both themes repaint an orange bar with a width, and the dark one paints white black. */
 const WATCHED = "#ea580c";
@@ -66,8 +68,8 @@ export function CoursePlayer({ onSaved, part, preview }: { onSaved: (partNo: num
           onSaved(no, body, beat.position);
         } catch (error) {
           log.putBack(beat);
-          const message = error instanceof Error && !(error instanceof TypeError) ? error.message : "";
-          setSaveError(message || "What you watched is not saved yet. Phoenix tries again by itself, so keep this page open.");
+          // A dropped connection loses nothing here: what was watched is kept and sent again, so it has a sentence of its own.
+          setSaveError(isConnectionFailure(error) ? NOT_SAVED_YET : saveFailureMessage(error, NOT_SAVED_YET));
           break;
         }
       } while (sendAgain.current);
