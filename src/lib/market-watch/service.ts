@@ -11,16 +11,19 @@ import { todayInCairo } from "@/lib/date-only";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { logStructured } from "@/lib/observability/log";
+import { loadProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { readArticle } from "./article";
 import { fetchLetter, fetchNotices, fetchWarningLetters, letterDate } from "./authority-page";
-import { buildFeeds, buildPriceTables, listFeed, type FeedList, type FeedSources, type PriceTable, type ProductFeed } from "./feed";
+import { buildFeeds, listFeed, type FeedList, type FeedSources, type ProductFeed } from "./feed";
 import { readLetter } from "./letter";
 import { brandsFromPacks, newsMentions } from "./names";
 import { readNews } from "./news-feed";
 import { newsTopic } from "./news-topics";
+import { BOXES_OF_OURS, type PricedBox } from "./our-boxes";
+import { buildPriceTables, type PriceTable } from "./price-tables";
 import { addDays, buildNoticeBoard, isOwnDay, readFilters, weekStories, weeksWithNews, withMentions, type MarketFilters, type NewsRow, type NoticeBoard } from "./rules";
 import { writtenNamesOf } from "./written-names";
 import { MarketWatchError, type KeptNews, type ListedNotice, type PriceChange, type StoredNews, type StoredNotice, type StoredPrice, type StoredReport, type WatchedProduct } from "./types";
@@ -96,8 +99,8 @@ export async function listReports(): Promise<StoredReport[]> {
 
 /** Postgres hands a numeric over as text. */
 async function listPacks(): Promise<StoredPrice[]> {
-  const rows = await fetchAllRows<{ id: number; name: string; name_ar: string; contents: string; price: number | string }>(() => getSupabaseAdmin().from("market_prices").select("id, name, name_ar, contents, price"), "id");
-  return rows.map((row) => ({ contents: row.contents, id: row.id, name: row.name, nameAr: row.name_ar, price: Number(row.price) }));
+  const rows = await fetchAllRows<{ id: number; name: string; name_ar: string; contents: string; price: number | string; first_seen_at: string }>(() => getSupabaseAdmin().from("market_prices").select("id, name, name_ar, contents, price, first_seen_at"), "id");
+  return rows.map((row) => ({ contents: row.contents, firstSeenOn: todayInCairo(new Date(row.first_seen_at)), id: row.id, name: row.name, nameAr: row.name_ar, price: Number(row.price) }));
 }
 
 export async function listPrices(): Promise<{ packs: StoredPrice[]; changes: PriceChange[] }> {
@@ -111,7 +114,15 @@ export async function listPrices(): Promise<{ packs: StoredPrice[]; changes: Pri
   };
 }
 
-/** Everything the product-by-product page and the weekly bell are built from. */
+/** Our boxes with their prices in force: the public one from our own list, where it holds one. */
+async function listOurBoxes(today: string): Promise<PricedBox[]> {
+  const [{ data, error }, factory] = await Promise.all([getSupabaseAdmin().from("source_of_sales_products").select("product_code, public_price"), loadProductPeriodPrices()]);
+  if (error) throw error;
+  const known = new Map(((data ?? []) as { product_code: string; public_price: number | string | null }[]).map((row) => [row.product_code, Number(row.public_price) || null]));
+  return BOXES_OF_OURS.filter((box) => known.has(box.code)).map((box) => ({ ...box, factoryPrice: factory.priceFor(box.code, today.slice(0, 7)) || null, publicPrice: known.get(box.code)! }));
+}
+
+/** Everything the product-by-product page and the bell are built from. */
 export async function listFeedSources(sinceDay: string): Promise<FeedSources> {
   const [news, notices, reports, { changes, packs }] = await Promise.all([listNews(`${addDays(sinceDay, -1)}T00:00:00Z`), listNotices(), listReports(), listPrices()]);
   return { changes, news, notices, packs, reports };
@@ -209,7 +220,7 @@ export type MarketWatchPage = {
 /** Each marketer's page holds their own products alone: nothing of a colleague's leaves the server (owner, 2026-12-27). */
 export async function loadMarketWatchPage(access: AccessContext, params: Record<string, string | string[] | undefined>, now: Date = new Date()): Promise<MarketWatchPage> {
   const today = todayInCairo(now);
-  const [sources, every, { names, watches }, states] = await Promise.all([listFeedSources(addDays(today, -DAYS_SHOWN)), listWatchedProducts(), listProductNames(), readStates()]);
+  const [sources, every, { names, watches }, states, boxes] = await Promise.all([listFeedSources(addDays(today, -DAYS_SHOWN)), listWatchedProducts(), listProductNames(), readStates(), listOurBoxes(today)]);
   const own = await ownProductWatchIds(access, [...watches.values()]);
   const seen = own ? every.filter((product) => product.watchId !== null && own.has(product.watchId)) : every;
   const years = [...new Set(sources.notices.map((notice) => notice.year))].sort((left, right) => right - left);
@@ -221,7 +232,7 @@ export async function loadMarketWatchPage(access: AccessContext, params: Record<
   const theirs = (watchId: string | null) => !own || (watchId !== null && own.has(watchId));
   const chosen = (watchId: string | null) => (filters.product === "all" ? theirs(watchId) : watchId === filters.product);
   const feeds = buildFeeds(sources, every, addDays(today, -filters.days), today).filter((feed) => theirs(feed.watchId));
-  const prices = buildPriceTables(sources.packs, sources.changes, every).filter((table) => theirs(table.watchId));
+  const prices = buildPriceTables(sources.packs, sources.changes, every, boxes).filter((table) => theirs(table.watchId));
   return {
     board: buildNoticeBoard(withMentions(sources.notices, every, today).map((notice) => ({ ...notice, mentions: notice.mentions.filter((mention) => chosen(mention.watchId)) })), filters),
     feeds,
@@ -229,7 +240,7 @@ export async function loadMarketWatchPage(access: AccessContext, params: Record<
     list: listFeed(filters.product === "all" ? feeds : feeds.filter((feed) => feed.watchId === filters.product), filters.topic, filters.page),
     names: names.filter((item) => !own || own.has(item.watchId)).map((item) => ({ ...item, foundByItself: (every.find((product) => product.watchId === item.watchId)?.sameIngredient ?? []).map((other) => other.name) })),
     ownOnly: own !== null,
-    packs: new Map(prices.flatMap((table) => (table.watchId ? [[table.watchId, table.rows.length] as const] : []))),
+    packs: new Map(prices.flatMap((table) => (table.watchId ? [[table.watchId, table.packs] as const] : []))),
     prices: filters.product === "all" ? prices : prices.filter((table) => table.watchId === filters.product),
     products: seen.flatMap(({ productName, watchId }) => (watchId ? [{ productName, watchId }] : [])).sort((left, right) => left.productName.localeCompare(right.productName)),
     states,

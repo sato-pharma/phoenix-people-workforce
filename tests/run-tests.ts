@@ -3709,6 +3709,7 @@ import {
   runMarketWatchSpellingTests,
   runMarketWatchWrittenNamesTests,
 } from "./market-watch-by-product.test.ts";
+import { runMarketWatchFoundBellTests, runMarketWatchNewPackTests, runMarketWatchPackSizeTests, runMarketWatchPriceOfOneTests } from "./market-watch-prices.test.ts";
 import { runModuleLaunchRuleTests, runModuleLaunchSidebarTests, runModuleLaunchStoreTests } from "./module-launches.test.ts";
 import { runNoticeAsksRuleTests, runNoticeStillAsksTests } from "./notice-asks.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
@@ -14445,6 +14446,10 @@ await runTest("market watch: three regulators abroad are read, and only what is 
 await runTest("market watch: every item says its product, why, and what happened, one event once", runMarketWatchFeedTests);
 await runTest("market watch: a marketer's page holds their own products and nothing of a colleague's", runMarketWatchOwnProductsTests);
 await runTest("market watch: prices are asked in turn, guesses are not kept, and an article is opened once", runMarketWatchMoreSourcesTests);
+await runTest("market watch: a pack's printed name says how many it holds, or no price of one is given", runMarketWatchPackSizeTests);
+await runTest("market watch: one tablet is compared with one tablet of its own strength, ours at our own price", runMarketWatchPriceOfOneTests);
+await runTest("market watch: a new competitor is a pack the site added, not one it numbered again", runMarketWatchNewPackTests);
+await runTest("market watch: a price change and a new competitor ring the day they are found, once each", runMarketWatchFoundBellTests);
 await runTest("new pages: the dot lasts 72 hours, and only a page nobody had is new", runModuleLaunchRuleTests);
 await runTest("new pages: the first page served live records them, and each person is told once, in the bell only", runModuleLaunchStoreTests);
 await runTest("new pages: every sidebar row can be new, and every surface that draws a row draws the dot", runModuleLaunchSidebarTests);

@@ -81,7 +81,7 @@ export type MarketFilters = {
   view: (typeof VIEWS)[number];
   /** A watch id, or "all" the products this person sees. */
   product: string;
-  topic: "all" | "price" | "recall" | "shortage" | "safety" | "market";
+  topic: "all" | "price" | "launch" | "recall" | "shortage" | "safety" | "market";
   days: number;
   about: "all" | "ours" | "competitor" | "named";
   kind: "all" | NoticeKind;
@@ -125,7 +125,7 @@ export function readFilters(params: Params, { ownOnly, products, weeks, years }:
     page: Math.max(1, Math.floor(Number(one(params, "page"))) || 1),
     product: products.some((item) => item.watchId !== null && item.watchId === product) ? product : "all",
     search: one(params, "q").slice(0, 80),
-    topic: topic === "price" || topic === "recall" || topic === "shortage" || topic === "safety" || topic === "market" ? topic : "all",
+    topic: topic === "price" || topic === "launch" || topic === "recall" || topic === "shortage" || topic === "safety" || topic === "market" ? topic : "all",
     // The whole market names no product, so nobody who answers for some products only is shown it.
     view: ownOnly && view === "market" ? "feed" : view,
     week: weeks.includes(week) ? week : (weeks[0] ?? weekStart(todayIso)),

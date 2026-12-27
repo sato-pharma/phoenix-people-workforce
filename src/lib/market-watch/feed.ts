@@ -9,14 +9,16 @@ import { utcDate } from "@/lib/format/cairo-datetime";
 import { bestSentence, priceMoves, type PriceMove } from "./article";
 import { foldText } from "./fold";
 import { newsMentions, noticeMentions, priceMentions, reportMentions } from "./names";
+import { egp, egpNumber, packName, packSize, samePack } from "./packs";
 import { packUrl } from "./price-site";
 import { addDays, newsDay, noticeDate, noticeDay } from "./rules";
 import type { Mention, NewsTopic, PriceChange, StoredNews, StoredNotice, StoredPrice, StoredReport, WatchedProduct } from "./types";
 
-export const FEED_TOPICS = ["price", "recall", "shortage", "safety", "market"] as const;
+export const FEED_TOPICS = ["price", "launch", "recall", "shortage", "safety", "market"] as const;
 export type FeedTopic = (typeof FEED_TOPICS)[number];
 
 export const FEED_TOPIC_LABELS: Record<FeedTopic, string> = {
+  launch: "New competitors",
   market: "Company news",
   price: "Prices",
   recall: "Recalls and fake packs",
@@ -47,6 +49,8 @@ export type FeedItem = {
   source: string;
   url: string;
   alsoIn: { url: string; source: string }[];
+  /** What the bell remembers it by, the same in every paper and at every run. Empty: it does not ring the day it is found. */
+  tellKeys: string[];
 };
 
 export type ProductFeed = { watchId: string | null; productName: string; ingredients: string[]; items: FeedItem[] };
@@ -59,21 +63,16 @@ export type FeedSources = {
   changes: readonly PriceChange[];
 };
 
-const EGP = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-
-export function egp(value: number): string {
-  return `${EGP.format(value)} EGP`;
-}
-
 /** "price cut from 54 to 27 EGP (50% lower)" */
 export function priceMoveText({ from, to }: Pick<PriceMove, "from" | "to">): string {
   const share = Math.round((Math.abs(to - from) / from) * 100);
   const size = share === 0 ? "" : ` (${share}% ${to < from ? "lower" : "higher"})`;
-  return `price ${to < from ? "cut" : "up"} from ${EGP.format(from)} to ${egp(to)}${size}`;
+  return `price ${to < from ? "cut" : "up"} from ${egpNumber(from)} to ${egp(to)}${size}`;
 }
 
 const NEWS_FEED_TOPIC: Record<NewsTopic, FeedTopic> = { competitor: "market", price: "price", recall: "recall", shortage: "shortage" };
 const STORY_ABOUT: Record<FeedTopic, string> = {
+  launch: "new medicines",
   market: "the medicine market",
   price: "medicine prices",
   recall: "recalls and fake packs",
@@ -111,6 +110,7 @@ function noticeMade(notice: StoredNotice): Made {
     headline: `${recall ? "Recall of" : "Fake packs of"} ${notice.product}`,
     id: `notice:${notice.id}`,
     source: `Egyptian Drug Authority, ${notice.kind === "alert" ? "warning letter" : "notice"} ${notice.number} of ${notice.year}`,
+    tellKeys: [],
     topic: "recall",
     url: notice.letterUrl,
   };
@@ -132,6 +132,7 @@ function reportMade(report: StoredReport): Made {
     headline: report.source === "fda" ? `Recalled in the ${place}: ${report.title}` : `${place}: ${report.title}`,
     id: `report:${report.id}`,
     source: name,
+    tellKeys: [],
     topic: report.kind,
     url: report.url,
   };
@@ -140,6 +141,11 @@ function reportMade(report: StoredReport): Made {
 /** The names that lead to this product, for reading an article's own sentences. */
 function namesOf(product: WatchedProduct, mention: Mention): string[] {
   return mention.kind === "ours" ? product.ownNames : [...product.competitorNames, ...product.sameIngredient.map((other) => other.name), ...product.ingredients];
+}
+
+/** "Dopaminect 54>27" */
+function moveKey(mention: Mention, { from, to }: Pick<PriceMove, "from" | "to">): string {
+  return `${mention.productName} ${from}>${to}`;
 }
 
 type NewsMade = { made: Made; moves: number };
@@ -160,6 +166,8 @@ function newsMade(news: StoredNews, mention: Mention, product: WatchedProduct): 
       headline: moves.length > 0 ? moves.map((move) => `${move.label}: ${priceMoveText(move)}`).join(". ") : `A story on ${STORY_ABOUT[topic]} names ${mention.kind === "ours" ? mention.productName : mention.name}`,
       id: `news:${news.url}`,
       source: news.source,
+      // Ours by its figures alone: the price site records the same change some days after the papers.
+      tellKeys: moves.map((move) => (mention.kind === "ours" ? moveKey(mention, move) : `${mention.productName} ${foldText(move.label)} ${move.from}>${move.to}`)),
       topic,
       url: news.url,
     },
@@ -184,7 +192,7 @@ function mergeNews(stories: readonly NewsMade[]): Made[] {
   });
 }
 
-function changeMade(change: PriceChange, pack: StoredPrice | undefined): Made {
+function changeMade(change: PriceChange, pack: StoredPrice | undefined, mention: Mention): Made {
   return {
     alsoIn: [],
     day: change.changedOn,
@@ -193,8 +201,48 @@ function changeMade(change: PriceChange, pack: StoredPrice | undefined): Made {
     headline: `${pack ? packName(pack.name) : change.name}: ${priceMoveText({ from: change.oldPrice, to: change.newPrice })}`,
     id: `price:${change.itemId}:${change.changedOn}`,
     source: "egyptdwa.com",
+    tellKeys: [mention.kind === "ours" ? moveKey(mention, { from: change.oldPrice, to: change.newPrice }) : `pack ${change.itemId} ${change.changedOn}`],
     topic: "price",
     url: packUrl(change.itemId),
+  };
+}
+
+/** The last pack on the price site on 27 December 2026. It numbers them in the order it adds them, so a later one is new. */
+export const LAST_PACK_BEFORE = 30_071;
+
+type NewPack = { pack: StoredPrice; brandKnown: boolean };
+
+/**
+ * The packs the site added since. A pack it already had is not new: the site has loaded its whole list twice, and would
+ * number every old pack again at a third time. `brandKnown`: another pack of the same brand was there before.
+ */
+export function newPacks(packs: readonly StoredPrice[]): NewPack[] {
+  const brand = (pack: StoredPrice) => foldText(pack.name).split(" ")[0]!;
+  const before = packs.filter((pack) => pack.id <= LAST_PACK_BEFORE);
+  const known = new Set(before.map((pack) => samePack(pack.name)));
+  const brands = new Set(before.map(brand));
+  const added: NewPack[] = [];
+  for (const pack of [...packs].sort((left, right) => left.id - right.id)) {
+    if (known.has(samePack(pack.name))) continue;
+    known.add(samePack(pack.name));
+    added.push({ brandKnown: brands.has(brand(pack)), pack });
+  }
+  return added;
+}
+
+function launchMade({ brandKnown, pack }: NewPack, day: string): Made {
+  const size = packSize(pack);
+  return {
+    alsoIn: [],
+    day,
+    dayLabel: utcDate(day),
+    detail: joined(size ? sentence(`${egp(pack.price / size.count)} per ${size.unit}`) : "", sentence(pack.contents.split(" · ").at(-1), "Made by ")),
+    headline: `${brandKnown ? "New pack of a competitor" : "New competitor"}: ${packName(pack.name)}, ${egp(pack.price)}`,
+    id: `pack:${pack.id}`,
+    source: "egyptdwa.com",
+    tellKeys: [`pack ${pack.id}`],
+    topic: "launch",
+    url: packUrl(pack.id),
   };
 }
 
@@ -215,7 +263,11 @@ export function buildFeeds(sources: FeedSources, products: readonly WatchedProdu
   const packs = new Map(sources.packs.map((pack) => [pack.id, pack]));
   for (const change of sources.changes) {
     const pack = packs.get(change.itemId);
-    for (const mention of priceMentions(pack ?? { contents: "", name: change.name, nameAr: change.name }, products)) add(mention, changeMade(change, pack));
+    for (const mention of priceMentions(pack ?? { contents: "", name: change.name, nameAr: change.name }, products)) add(mention, changeMade(change, pack, mention));
+  }
+  for (const added of newPacks(sources.packs)) {
+    if (!added.pack.firstSeenOn) continue;
+    for (const mention of priceMentions(added.pack, products)) if (mention.kind === "competitor") add(mention, launchMade(added, added.pack.firstSeenOn));
   }
   const stories = new Map<string, { mention: Mention; made: NewsMade[] }>();
   for (const news of sources.news) {
@@ -254,70 +306,4 @@ export function listFeed(feeds: readonly ProductFeed[], topic: FeedTopic | "all"
     pages,
     total: shown.length,
   };
-}
-
-/** "tavanic 500mg 5 f.c.tab" → "Tavanic 500 mg 5 film-coated tablets": the site's shorthand in whole words. */
-export function packName(name: string): string {
-  const written = name
-    .replace(/(\d)\s*(mg|mcg|gm|g|ml|iu|i\.u\.)\b/gi, (_, digit: string, unit: string) => `${digit} ${unit.toLowerCase()}`)
-    .replace(/\b(?:scored\s+|s\.\s?)(?=f)/gi, "")
-    .replace(/(\d)[.,](\d{3})\s*i\.?\s?u\b\.?/gi, "$1,$2 IU")
-    .replace(/\bi\.\s?([mv])\b\.?/gi, (_, way: string) => `I${way.toUpperCase()}`)
-    .replace(/\binj\b\.?/gi, "injection")
-    .replace(/\binf\b\.?/gi, "infusion")
-    .replace(/\bsol\b\.?/gi, "solution")
-    .replace(/\beff\b\.?/gi, "effervescent")
-    .replace(/\bdis\.\s?(?=tab)/gi, "dissolving ")
-    .replace(/\bh\.\s?g\.\s?(?=cap)/gi, "hard gelatin ")
-    .replace(/\bpaed\.?\s?supp\b\.?/gi, "children's suppositories")
-    .replace(/(\d)\s*gm\b/gi, "$1 g")
-    .replace(/\bf\.?\s?c\.?\s*tab(?:let)?s?\b\.?/gi, "film-coated tablets")
-    .replace(/(\d)\s*\/\s*(?=(?:tab|cap)s?\b)/gi, "$1 ")
-    .replace(/\btabs?\b\.?/gi, "tablets")
-    .replace(/\bcaps?\b\.?/gi, "capsules")
-    .replace(/\bsyp\b\.?|\bsyrp\b/gi, "syrup")
-    .replace(/\bsoln\b\.?|\bsloution\b/gi, "solution")
-    .replace(/(\d)(?=[a-z]{3})/gi, "$1 ")
-    .replace(/\bvitamin ([a-ek])(?=\d|\b)-?/gi, (_, letter: string) => `vitamin ${letter.toUpperCase()}`)
-    .replace(/\s+/g, " ")
-    .replace(/[\s.]+$/, "")
-    .trim();
-  return written.charAt(0).toUpperCase() + written.slice(1);
-}
-
-export type PackRow = { id: number; name: string; maker: string; price: number; ours: boolean; url: string; change: { from: number; day: string } | null };
-export type PriceTable = { watchId: string | null; productName: string; ingredients: string[]; rows: PackRow[] };
-
-/** The same pack listed twice carries the same numbers; the site's prices only rise, so the higher one is the later one. */
-function samePack(row: PackRow): string {
-  const folded = foldText(row.name);
-  return `${folded.split(" ")[0]} ${/drop|syrup|solution|vial|inj|amp|sachet|cream|gel|milk/.exec(folded)?.[0] ?? ""} ${folded.match(/\d+/g)?.join(" ") ?? folded}`;
-}
-
-export function buildPriceTables(packs: readonly StoredPrice[], changes: readonly PriceChange[], products: readonly WatchedProduct[]): PriceTable[] {
-  const tables = new Map<string, PriceTable>(products.filter((product) => product.watchId !== null).map((product) => [product.productName, { ingredients: product.ingredients, productName: product.productName, rows: [], watchId: product.watchId }]));
-  const latest = new Map<number, PriceChange>();
-  for (const change of changes) if ((latest.get(change.itemId)?.changedOn ?? "") < change.changedOn) latest.set(change.itemId, change);
-  for (const pack of packs) {
-    const change = latest.get(pack.id);
-    for (const mention of priceMentions(pack, products)) {
-      tables.get(mention.productName)?.rows.push({
-        change: change ? { day: change.changedOn, from: change.oldPrice } : null,
-        id: pack.id,
-        maker: pack.contents.split(" · ").at(-1)!.trim(),
-        name: packName(pack.name),
-        ours: mention.kind === "ours",
-        price: pack.price,
-        url: packUrl(pack.id),
-      });
-    }
-  }
-  return [...tables.values()].map((table) => {
-    const single = new Map<string, PackRow>();
-    for (const row of table.rows) {
-      const known = single.get(samePack(row));
-      if (!known || row.price > known.price) single.set(samePack(row), row);
-    }
-    return { ...table, rows: [...single.values()].sort((left, right) => Number(right.ours) - Number(left.ours) || left.name.localeCompare(right.name, "en", { numeric: true })) };
-  });
 }

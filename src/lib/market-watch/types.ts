@@ -66,7 +66,15 @@ export type StoredReport = {
 };
 
 /** One pack on egyptdwa.com. Its page is /m/<id>. */
-export type StoredPrice = { id: number; name: string; nameAr: string; contents: string; price: number };
+export type StoredPrice = {
+  id: number;
+  name: string;
+  nameAr: string;
+  contents: string;
+  price: number;
+  /** The day Phoenix first saw it, in Cairo. */
+  firstSeenOn?: string;
+};
 /** A price the site recorded as changed, and the day it recorded it. */
 export type PriceChange = { itemId: number; name: string; changedOn: string; oldPrice: number; newPrice: number };
 

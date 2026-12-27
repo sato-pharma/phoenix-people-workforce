@@ -19,13 +19,13 @@ const PERIOD_LABELS: Record<(typeof PERIODS)[number], string> = { 7: "7 days", 3
 function Topics({ data, basePath }: Props) {
   const { filters, list } = data;
   return (
-    <div className={cn("grid grid-cols-2 border-l border-t border-slate-200 bg-white @2xl:grid-cols-5", adminPanelDepthClassName)}>
+    <div className={cn("grid grid-cols-2 border-l border-t border-slate-200 bg-white @2xl:grid-cols-3 @4xl:grid-cols-6", adminPanelDepthClassName)}>
       {FEED_TOPICS.map((topic) => {
         const chosen = filters.topic === topic;
         return (
           <Link
             aria-current={chosen ? "true" : undefined}
-            className={cn("block border-b border-r border-slate-200 p-4 transition first:col-span-2 hover:bg-slate-50 @2xl:first:col-span-1", chosen && "border-b-[3px] border-b-orange-600 bg-slate-50 pb-3.5")}
+            className={cn("block border-b border-r border-slate-200 p-4 transition hover:bg-slate-50", chosen && "border-b-[3px] border-b-orange-600 bg-slate-50 pb-3.5")}
             href={`${basePath}?${filterQuery(filters, { topic: chosen ? "all" : topic })}`}
             key={topic}
           >

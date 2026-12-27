@@ -4,10 +4,11 @@ import type { AccessContext } from "../src/lib/auth/permissions.ts";
 import { fetchEmaReports, fetchFdaRecalls, fetchMhraAlerts } from "../src/lib/market-watch/abroad.ts";
 import { bestSentence, namedSentences, priceMoves, wholeSummary } from "../src/lib/market-watch/article.ts";
 import { readWarningLettersPage } from "../src/lib/market-watch/authority-page.ts";
-import { buildFeeds, buildPriceTables, listFeed, packName, priceMoveText, type FeedSources } from "../src/lib/market-watch/feed.ts";
+import { buildFeeds, listFeed, priceMoveText, type FeedSources } from "../src/lib/market-watch/feed.ts";
 import { foldText } from "../src/lib/market-watch/fold.ts";
 import { namesToPrice, refreshAbroad, refreshPrices } from "../src/lib/market-watch/more-sources.ts";
 import { brandsFromPacks, newsMentions, noticeMentions, priceMentions, reportMentions } from "../src/lib/market-watch/names.ts";
+import { packName } from "../src/lib/market-watch/packs.ts";
 import { fetchPriceLog, findPacks, readPacks, readPriceLog } from "../src/lib/market-watch/price-site.ts";
 import { loadMarketWatchPage, readArticles } from "../src/lib/market-watch/service.ts";
 import { heardNames, soundsLike, spellingBook } from "../src/lib/market-watch/spelling.ts";
@@ -226,10 +227,8 @@ export function runMarketWatchFeedTests() {
   assert.equal(untold.find((feed) => feed.productName === "Dopaminect")!.items[0]!.detail, "نقص Dopaminect في الصيدليات", "a story with no price brings the paper's own sentence");
   assert.deepEqual(of("Royafloxacin").map((item) => [item.headline, item.detail, item.why]), [["Fake packs of Tavanic 500 mg", "The company reports copies of this product on the market. Batches A1, A2. Expiry 05/2027.", "Competitor: Tavanic"]]);
   assert.deepEqual(of("Saginko"), [], "a story that names no product of ours is under none");
-  assert.deepEqual([listFeed(feeds, "price", 1).total, listFeed(feeds, "all", 9).counts], [2, { market: 0, price: 2, recall: 1, safety: 0, shortage: 1 }], "each subject's number is what it lists");
+  assert.deepEqual([listFeed(feeds, "price", 1).total, listFeed(feeds, "all", 9).counts], [2, { launch: 0, market: 0, price: 2, recall: 1, safety: 0, shortage: 1 }], "each subject's number is what it lists");
 
-  const table = buildPriceTables(packs, changes, PRODUCTS).find((item) => item.productName === "Dopaminect")!;
-  assert.deepEqual(table.rows.map((row) => [row.name, row.ours, row.price, row.change]), [["Dopaminect 1 mg 20 film-coated tablets", true, 54, null], ["Parkintreat 1 mg 10 tablets", false, 60, { day: "2026-12-20", from: 50 }]], "ours first; one pack listed twice is one row, at its later price");
   for (const [printed, shown] of [["tavanic 500mg 5 f.c.tab", "Tavanic 500 mg 5 film-coated tablets"], ["octovent plus syrup 100 ml", "Octovent plus syrup 100 ml"], ["limitless vitamin k2 30 caps.", "Limitless vitamin K2 30 capsules"], ["alfaspect 500 mg 5 s.f.c.tab", "Alfaspect 500 mg 5 film-coated tablets"], ["alfacef 500mg/100ml vial for i.v. inf.", "Alfacef 500 mg/100 ml vial for IV infusion"], ["ossofortin 0.25 mg (10.000 i.u.) 30 tab", "Ossofortin 0.25 mg (10,000 IU) 30 tablets"], ["s-26 gold 1 milk 400 gm", "S-26 gold 1 milk 400 g"]] as const) assert.equal(packName(printed), shown);
 }
 
@@ -248,8 +247,8 @@ function database(): StandIn {
       market_price_changes: [],
       market_price_lookups: [],
       market_prices: [
-        { contents: "Rasagiline 1 مجم · Sedico", id: 9647, name: "parkintreat 1 mg 10 tabs", name_ar: "باركنتريت", price: "54.00" },
-        { contents: "Levofloxacin 500 مجم · Sanofi", id: 7, name: "tavanic 500 mg 5 tab", name_ar: "تافانيك", price: "120.00" },
+        { contents: "Rasagiline 1 مجم · Sedico", first_seen_at: "2026-12-27T00:00:00Z", id: 9647, name: "parkintreat 1 mg 10 tabs", name_ar: "باركنتريت", price: "54.00" },
+        { contents: "Levofloxacin 500 مجم · Sanofi", first_seen_at: "2026-12-27T00:00:00Z", id: 7, name: "tavanic 500 mg 5 tab", name_ar: "تافانيك", price: "120.00" },
       ],
       market_reports: [],
       market_watch_names: [],
@@ -293,7 +292,7 @@ export async function runMarketWatchOwnProductsTests() {
 }
 
 export async function runMarketWatchMoreSourcesTests() {
-  assert.deepEqual(namesToPrice([product("Conviban", { competitorNames: ["توباماكس", "Topamax 25"], ingredients: ["topiramate"] }), product("Lacto Basic", { watchId: null })]), ["conviban", "topamax 25", "topiramate"], "the site is asked in English letters, for followed products");
+  assert.deepEqual(namesToPrice([product("Conviban", { competitorNames: ["توباماكس", "Topamax 25"], ingredients: ["topiramate"] }), product("Lacto Basic", { watchId: null })]), [{ daily: false, name: "conviban" }, { daily: false, name: "topamax 25" }, { daily: true, name: "topiramate" }], "the site is asked in English letters, for followed products, and for an ingredient every day");
 
   const standIn = database();
   const pause = async () => undefined;
@@ -315,9 +314,12 @@ export async function runMarketWatchMoreSourcesTests() {
     assert.equal(standIn.tables.market_prices!.find((row) => row.id === 9647)?.price, 60);
     assert.ok(!standIn.tables.market_prices!.some((row) => row.id === 99), "the site's nearest guesses are not kept");
     assert.deepEqual(standIn.tables.market_price_changes!.map((row) => row.changed_on), ["2026-12-22"], "the log before October 2026 is the site's own loading, not prices");
+    await refreshPrices({ fetchImpl, now: new Date("2026-12-27T14:00:00Z"), pause });
     const first = asked.length;
     await refreshPrices({ fetchImpl, now: new Date("2026-12-28T07:00:00Z"), pause });
-    assert.equal(asked.length, first, "a name asked yesterday is not asked again");
+    const again = asked.slice(first);
+    assert.ok(again.includes("rasagiline") && again.includes("levofloxacin") && !again.includes("dopaminect"), "an ingredient is asked every day, so a new competitor is seen the day after it is listed; a name waits five days");
+    asked.length = first;
     up = false;
     const down = await refreshPrices({ fetchImpl, now: new Date("2027-01-03T07:00:00Z"), pause });
     assert.match(down.problem ?? "", /503/, "a site that stops answering says so");

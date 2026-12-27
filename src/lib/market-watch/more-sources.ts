@@ -18,6 +18,8 @@ const DAY = 86_400_000;
 /** One run asks the price site for this many names, the ones asked longest ago; two runs a day see them all in two. */
 const NAMES_PER_RUN = 40;
 const ASK_AGAIN_AFTER_MS = 5 * DAY;
+/** An ingredient brings every pack made of it, so it is asked each day: a new competitor is seen the day after the site adds it. */
+const ASK_INGREDIENT_AFTER_MS = 20 * 3_600_000;
 /** The site loaded its old prices in the last days of September 2026: those dates are the load's, not the prices'. */
 const LOG_BEGINS = "2026-10-01";
 const LOG_PAGES = 4;
@@ -35,11 +37,12 @@ const ARABIC = /[\u0600-\u06ff]/;
  * What to ask the price site: each ingredient, which brings every competitor's pack whether anybody named it or not, and
  * our own and Marketing's names, in English letters: the lists carry each Arabic name beside its English one.
  */
-export function namesToPrice(products: readonly WatchedProduct[]): string[] {
-  const names = products.flatMap((product) =>
-    product.watchId === null ? [] : [...product.ownNames, ...product.competitorNames, ...product.ingredients, ...writtenNamesOf(product.ingredients).flatMap((written) => written.onPacks.ask)],
-  );
-  return [...new Set(names.filter((name) => !ARABIC.test(name)).map((name) => foldText(name)))].filter((name) => name.length >= 3).sort();
+export function namesToPrice(products: readonly WatchedProduct[]): { name: string; daily: boolean }[] {
+  const followed = products.filter((product) => product.watchId !== null);
+  const written = (names: readonly string[]) => new Set(names.filter((name) => !ARABIC.test(name)).map(foldText).filter((name) => name.length >= 3));
+  const daily = written(followed.flatMap((product) => [...product.ingredients, ...writtenNamesOf(product.ingredients).flatMap((item) => item.onPacks.ask)]));
+  const others = written(followed.flatMap((product) => [...product.ownNames, ...product.competitorNames]));
+  return [...new Set([...daily, ...others])].sort().map((name) => ({ daily: daily.has(name), name }));
 }
 
 export type PricesResult = { asked: number; packs: number; changes: number; problem: string | null };
@@ -59,9 +62,10 @@ export async function refreshPrices({ dryRun = false, fetchImpl = fetch, now = n
   const askedAt = new Map(((data ?? []) as { name: string; read_at: string }[]).map((row) => [row.name, Date.parse(row.read_at)]));
   const products = await listWatchedProducts();
   const due = namesToPrice(products)
-    .filter((name) => (askedAt.get(name) ?? 0) < now.getTime() - ASK_AGAIN_AFTER_MS)
-    .sort((left, right) => (askedAt.get(left) ?? 0) - (askedAt.get(right) ?? 0))
-    .slice(0, limit);
+    .filter(({ daily, name }) => (askedAt.get(name) ?? 0) < now.getTime() - (daily ? ASK_INGREDIENT_AFTER_MS : ASK_AGAIN_AFTER_MS))
+    .sort((left, right) => Number(right.daily) - Number(left.daily) || (askedAt.get(left.name) ?? 0) - (askedAt.get(right.name) ?? 0))
+    .slice(0, limit)
+    .map(({ name }) => name);
 
   const packs = new Map<number, Record<string, unknown>>();
   const lookups: Record<string, unknown>[] = [];
