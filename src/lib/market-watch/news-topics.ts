@@ -3,7 +3,7 @@
 // Written against the real week of 17 to 23 Dec 2026: 91 Egyptian headlines with a medicine word, of which about
 // half are business a marketing team follows and the rest are health advice, crime, aid and shops for sale.
 
-import { foldText } from "./names";
+import { foldText } from "./fold";
 import type { NewsHeadline, NewsTopic } from "./types";
 
 /** The letters Arabic writes joined to the front of a word. */
@@ -31,7 +31,14 @@ const BUSINESS = start(
   "شركه|شركات|مصنع|مصانع|تطلق|اطلاق|طرح|استثمار|صادرات|تصدير|تصدر|استيراد|توطين|تصنيع|صناعه|صناعات|القابضه|سوق|استحواذ|توسع|اندماج|بورصه|ارباح|شراك|تعاون",
   "compan|factor|plant|launch|invest|export|import|locali|manufactur|industr|market|acqui|merger|expan|profit|partner|agreement",
 );
-const RAID = start("ضبط|تضبط", "seiz|raid");
+const RAID = start("ضبط|تضبط|غلق|تشميع", "seiz|raid");
+/** An official met another, praised, toured or asked: on 27 Dec 2026 half of the business headlines, and no market news. */
+const OFFICIALS = start(
+  "يبحث|تبحث|بحثت|يبحثان|تبحثان|يستقبل|يلتقي|سفير|نظيره|موريتاني|اندونيسيا|التشيك|البحرين|يستعرض|تعلن استعدادها|نائب|النائب|وكيل|حريصه|يتفقد|جوله تفقديه|مدبولي من",
+  "ambassador|counterpart|delegation",
+);
+
+const TOUR = start("يتفقد|جوله تفقديه|يجري جوله", "tours ");
 
 /**
  * Null: not for this screen. The headline itself must be about medicine and business; what the page says under it
@@ -43,9 +50,10 @@ export function newsTopic(news: Pick<NewsHeadline, "title" | "about">, named: bo
   if (ELSEWHERE.test(title) && !EGYPT.test(title)) return null;
   if (!MEDICINE.test(title) && !named) return null;
   if (PRICE.test(title)) return "price";
-  if (RECALL.test(title)) return "recall";
-  if (SHORTAGE.test(title)) return "shortage";
-  if (BUSINESS.test(title) && !RAID.test(title)) return "competitor";
+  if (RECALL.test(title)) return RAID.test(title) && !named ? null : "recall";
+  // A member of parliament who asks about a shortage is shortage news; a tour of a hospital's store is not.
+  if (SHORTAGE.test(title)) return TOUR.test(title) && !named ? null : "shortage";
+  if (BUSINESS.test(title) && !RAID.test(title) && (named || !OFFICIALS.test(title))) return "competitor";
   return named ? "competitor" : null;
 }
 
@@ -63,26 +71,38 @@ function storyWords(title: string): Set<string> {
 const SAME_STORY_DAYS = 3;
 const SAME_STORY_SHARE = 0.6;
 
+/** The figures a headline carries, years left out: "أكثر من 40 مستحضرًا" is the same event in every paper that says 40. */
+function storyNumbers(title: string): string[] {
+  return (foldText(title).match(/(?<![\p{L}\p{N}])\d{2,}(?![\p{L}\p{N}])/gu) ?? []).filter((number) => !/^(?:19|20)\d\d$/.test(number));
+}
+
 export type Story<T> = { news: T; alsoIn: T[] };
 
-/** One event, one row: headlines that share most of their words within three days are one story, the first one leading. */
+/**
+ * One event, one row, the first headline leading: within three days, headlines on one subject that share most of their
+ * words, or one figure and a word. Two that carry different figures are two events.
+ */
 export function groupStories<T extends Pick<NewsHeadline, "title" | "publishedAt" | "source"> & { topic: NewsTopic }>(items: readonly T[]): Story<T>[] {
-  const stories: (Story<T> & { words: Set<string>[] })[] = [];
+  const stories: (Story<T> & { words: Set<string>[]; numbers: Set<string> })[] = [];
   for (const news of [...items].sort((left, right) => left.publishedAt.localeCompare(right.publishedAt))) {
     const words = storyWords(news.title);
-    const same = stories.find(
-      (story) =>
-        story.news.topic === news.topic &&
-        Date.parse(news.publishedAt) - Date.parse(story.news.publishedAt) <= SAME_STORY_DAYS * 86_400_000 &&
-        story.words.some((other) => {
-          const smaller = Math.min(words.size, other.size);
-          return smaller >= 3 && [...words].filter((item) => other.has(item)).length / smaller >= SAME_STORY_SHARE;
-        }),
-    );
+    const numbers = storyNumbers(news.title);
+    const same = stories.find((story) => {
+      if (story.news.topic !== news.topic || Date.parse(news.publishedAt) - Date.parse(story.news.publishedAt) > SAME_STORY_DAYS * 86_400_000) return false;
+      const sameFigure = numbers.some((number) => story.numbers.has(number));
+      // Two figures, two events: 40 medicines made cheaper are not 50 made dearer.
+      if (!sameFigure && numbers.length > 0 && story.numbers.size > 0) return false;
+      return story.words.some((other) => {
+        const smaller = Math.min(words.size, other.size);
+        const shared = [...words].filter((item) => other.has(item)).length;
+        return (smaller >= 3 && shared / smaller >= SAME_STORY_SHARE) || (sameFigure && shared > 0);
+      });
+    });
     if (same) {
       same.alsoIn.push(news);
       same.words.push(words);
-    } else stories.push({ alsoIn: [], news, words: [words] });
+      for (const number of numbers) same.numbers.add(number);
+    } else stories.push({ alsoIn: [], news, numbers: new Set(numbers), words: [words] });
   }
   return stories.map(({ alsoIn, news }) => ({ alsoIn, news }));
 }

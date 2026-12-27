@@ -10,7 +10,10 @@ import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import type { ListedNotice, NoticeKind } from "./types";
 
 const SITE = "https://edaegypt.gov.eg";
-const LIST_PATH = "/ar/التوعية/منشورات-السحب-والغش-الدوائي-خطابات-التوعية/منشورات-دورية-للسحب-والغش-التجاري/";
+const SECTION = "/ar/التوعية/منشورات-السحب-والغش-الدوائي-خطابات-التوعية/";
+const LIST_PATH = `${SECTION}منشورات-دورية-للسحب-والغش-التجاري/`;
+/** Beside its notices the Authority numbers its warning letters, from 1 each year: fake packs of one named medicine. */
+const LETTERS_PATH = `${SECTION}خطابات-توعية/`;
 /** It says what it is, not whose it is. */
 const HEADERS = { "user-agent": "drug-notice-reader/1.0" };
 const PAGE_TIMEOUT_MS = 30_000;
@@ -63,14 +66,39 @@ export function readNoticesPage(html: string, year: number): { notices: ListedNo
   return { broken, notices: [...notices.values()] };
 }
 
+/** Every warning letter in its own yearly table: number, month, product, and the link on the number. */
+export function readWarningLettersPage(html: string, year: number): ListedNotice[] {
+  const letters = new Map<string, ListedNotice>();
+  for (const [row] of html.matchAll(/<tr[\s>][\s\S]*?<\/tr>/gi)) {
+    const link = /href="((?:https:\/\/(?:www\.)?edaegypt\.gov\.eg)?\/media\/[^"]+)"/i.exec(row)?.[1];
+    const cells = [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((match) => cellText(match[1]));
+    const number = Number(/\(\s*(\d{1,4})\s*\)/.exec(cells.find((cell) => cell.includes("خطاب")) ?? "")?.[1]);
+    const product = cells.at(-1) ?? "";
+    if (!link || !number || cells.length < 3 || !product) continue;
+    const id = `${year}-A${number}`;
+    letters.set(id, { id, kind: "alert", letterUrl: new URL(link, SITE).href, number, product: unglue(product).slice(0, 400), recallClass: null, year });
+  }
+  return [...letters.values()];
+}
+
 /** The year's page. A year that has no page yet is a page with no table, not an error. */
 export async function fetchNotices(year: number, fetchImpl: typeof fetch = fetch): Promise<{ notices: ListedNotice[]; broken: number }> {
-  const response = await fetchImpl(noticesPageUrl(year), { cache: "no-store", headers: HEADERS, signal: AbortSignal.timeout(PAGE_TIMEOUT_MS) }).catch((error: unknown) => {
+  const html = await fetchYear(noticesPageUrl(year), fetchImpl);
+  return html === null ? { broken: 0, notices: [] } : readNoticesPage(html, year);
+}
+
+export async function fetchWarningLetters(year: number, fetchImpl: typeof fetch = fetch): Promise<ListedNotice[]> {
+  const html = await fetchYear(encodeURI(`${SITE}${LETTERS_PATH}${year}/`), fetchImpl);
+  return html === null ? [] : readWarningLettersPage(html, year);
+}
+
+async function fetchYear(url: string, fetchImpl: typeof fetch): Promise<string | null> {
+  const response = await fetchImpl(url, { cache: "no-store", headers: HEADERS, signal: AbortSignal.timeout(PAGE_TIMEOUT_MS) }).catch((error: unknown) => {
     throw new Error(`The Drug Authority page did not answer (${describeThrown(error)})`);
   });
-  if (response.status === 404) return { broken: 0, notices: [] };
+  if (response.status === 404) return null;
   if (!response.ok) throw new Error(`The Drug Authority page answered ${response.status}`);
-  return readNoticesPage(await response.text(), year);
+  return response.text();
 }
 
 /** The Cairo day the letter's file was put up, or null when the site does not say. */

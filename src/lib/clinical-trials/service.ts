@@ -2,7 +2,7 @@
 // route that has already asserted `marketing_functions`, or the weekly job behind the cron secret.
 
 import { writeAuditLog } from "@/lib/admin/audit";
-import type { AccessContext } from "@/lib/auth/permissions";
+import type { AccessContext, PhoenixRole } from "@/lib/auth/permissions";
 import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";
 import { todayInCairo } from "@/lib/date-only";
 import { listPmProductOptions } from "@/lib/employee-360/pm-products";
@@ -14,7 +14,7 @@ import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { carriesTerm, findTrialsForWatch, isLeftOut, isLiveStatus, isYardstickStudy, readTrialsById, type FoundTrials, type RegistryReader } from "./registry-api";
+import { carriesTerm, findTrialsForWatch, isLeftOut, isLiveStatus, isYardstickStudy, namesIngredient, readTrialsById, trialNamesOf, type FoundTrials, type RegistryReader } from "./registry-api";
 import { buildBoard, ownedWatchIds, readFilters, type TrialBoard, type TrialFilters, type WatchInput } from "./rules";
 import { ClinicalTrialsError, NOT_ON_THE_LIST, type RegistryTrial, type StoredTrial, type TrialMatchKind, type TrialWatch } from "./types";
 
@@ -124,14 +124,33 @@ export async function listStoredTrials(): Promise<StoredTrial[]> {
   return (await fetchAllRows<TrialRowDb>(() => getSupabaseAdmin().from("clinical_trials").select(TRIAL_COLUMNS), "nct_id")).map(toTrial);
 }
 
+/** These two answer for some products and see nothing else; the Marketing Manager, the CEO and the Super Admin see all. */
+const OWN_PRODUCTS_ONLY: readonly string[] = ["Product Manager", "Group Product Manager"] satisfies PhoenixRole[];
+
+/**
+ * The products this person sees on Clinical Trials and Market Watch (owner, 2026-12-27: "each marketer sees the
+ * products that are theirs, only"): the ones named on the login (Scope & Visibility), else those of the login's lines.
+ * Null: every product. An empty set is a login with no product, which sees none.
+ */
+export async function ownProductWatchIds(access: AccessContext, watches: readonly TrialWatch[]): Promise<ReadonlySet<string> | null> {
+  if (!OWN_PRODUCTS_ONLY.includes(access.role)) return null;
+  return ownedWatchIds(watches, await resolveSalesAccessScope(access));
+}
+
 /** A product as the page lists it: who confirmed its names is a person's name, never an HR id. */
-export type WatchOnPage = Omit<TrialWatch, "confirmedByHrId"> & { confirmedBy: string | null; liveTrials: number };
+export type WatchOnPage = Omit<TrialWatch, "confirmedByHrId"> & {
+  confirmedBy: string | null;
+  liveTrials: number;
+  /** The other names Phoenix looks up with the ingredient: codes, foreign brands. */
+  alsoWritten: string[];
+};
 
 export type ClinicalTrialsPage = {
   board: TrialBoard;
   filters: TrialFilters;
   watches: WatchOnPage[];
-  hasOwnProducts: boolean;
+  /** True for somebody who sees their own products only. */
+  ownOnly: boolean;
   /** The oldest of the products' last checks: "everything here was read since then". */
   lastCheckedAt: string | null;
 };
@@ -140,16 +159,13 @@ export async function loadClinicalTrialsPage(
   access: AccessContext,
   params: Record<string, string | string[] | undefined>,
 ): Promise<ClinicalTrialsPage> {
-  const [watches, trials, scope] = await Promise.all([
-    listWatches(),
-    listStoredTrials(),
-    // The products on his login (Scope & Visibility), the same list Sales Analytics and Source of Sales read.
-    access.role === "Product Manager" ? resolveSalesAccessScope(access) : Promise.resolve(null),
-  ]);
+  const [every, trials] = await Promise.all([listWatches(), listStoredTrials()]);
+  const own = await ownProductWatchIds(access, every);
+  // Narrowed here, before anything is counted: no figure, list or name on the page is another marketer's.
+  const watches = own ? every.filter((watch) => own.has(watch.id)) : every;
   const names = await namesByHrId(watches.map((watch) => watch.confirmedByHrId));
   const active = watches.filter((watch) => watch.active);
-  const ownWatchIds = scope ? ownedWatchIds(active, scope) : new Set<string>();
-  const filters = readFilters(params, active, ownWatchIds.size > 0);
+  const filters = readFilters(params, active);
 
   const live = new Map<string, number>();
   for (const trial of trials) {
@@ -158,11 +174,11 @@ export async function loadClinicalTrialsPage(
   }
   const checks = active.map((watch) => watch.lastCheckedAt).filter((value): value is string => Boolean(value));
   return {
-    board: buildBoard({ filters, ownWatchIds, todayIso: todayInCairo(), trials, watches }),
+    board: buildBoard({ filters, todayIso: todayInCairo(), trials, watches }),
     filters,
-    hasOwnProducts: ownWatchIds.size > 0,
+    ownOnly: own !== null,
     lastCheckedAt: checks.length > 0 ? checks.reduce((left, right) => (left < right ? left : right)) : null,
-    watches: watches.map(({ confirmedByHrId, ...watch }) => ({ ...watch, confirmedBy: names.get(confirmedByHrId), liveTrials: live.get(watch.id) ?? 0 })),
+    watches: watches.map(({ confirmedByHrId, ...watch }) => ({ ...watch, alsoWritten: trialNamesOf(watch.ingredientTerms).filter((name) => !watch.ingredientTerms.includes(name)), confirmedBy: names.get(confirmedByHrId), liveTrials: live.get(watch.id) ?? 0 })),
   };
 }
 
@@ -293,7 +309,7 @@ export async function refreshClinicalTrials(options: RefreshOptions = {}): Promi
     const interventions = row.interventions ?? [];
     if (isLeftOut({ conditions, interventions, title: row.title }, watch.leaveOutTerms)) return true;
     return match.kind === "ingredient"
-      ? !carriesTerm([row.title, ...interventions], watch.ingredientTerms) || isYardstickStudy({ conditions, interventions, title: row.title }, watch.ingredientTerms)
+      ? !namesIngredient([row.title, ...interventions], watch.ingredientTerms) || isYardstickStudy({ conditions, interventions, title: row.title }, watch.ingredientTerms)
       : !carriesTerm([row.title, ...conditions], watch.diseaseTerms);
   };
   const stale = new Map<string, string[]>();
@@ -356,7 +372,9 @@ function auditWords(watch: Pick<TrialWatch, "productName" | "ingredientTerms" | 
 /** Marketing says a product's names are right as they stand. Nothing is read again: the words did not change. */
 export async function confirmTrialWatch(access: AccessContext, id: string): Promise<void> {
   await assertTestAccountWriteIsDryRun(access);
-  const watch = (await listWatches()).find((item) => item.id === id);
+  const watches = await listWatches();
+  const own = await ownProductWatchIds(access, watches);
+  const watch = watches.find((item) => item.id === id && (!own || own.has(id)));
   if (!watch) throw new ClinicalTrialsError(NOT_ON_THE_LIST, 404);
   const { error } = await getSupabaseAdmin()
     .from("clinical_trial_watches")
@@ -382,8 +400,11 @@ export async function saveTrialWatch(access: AccessContext, input: WatchInput, r
   await assertTestAccountWriteIsDryRun(access);
   const supabase = getSupabaseAdmin();
   const watches = await listWatches();
-  const existing = input.id ? watches.find((watch) => watch.id === input.id) : undefined;
+  const own = await ownProductWatchIds(access, watches);
+  const existing = input.id ? watches.find((watch) => watch.id === input.id && (!own || own.has(watch.id))) : undefined;
   if (input.id && !existing) throw new ClinicalTrialsError(NOT_ON_THE_LIST, 404);
+  // One they add would be on nobody's login yet, so they would not see it themselves.
+  if (!input.id && own) throw new ClinicalTrialsError("Ask the Marketing Manager to add a product.", 403);
   if (watches.some((watch) => watch.id !== input.id && watch.productName.toLowerCase() === input.productName.toLowerCase())) {
     throw new ClinicalTrialsError(`${input.productName} is already on the list.`, 409);
   }

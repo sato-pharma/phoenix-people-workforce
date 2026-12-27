@@ -1853,7 +1853,7 @@ const HAND_MODULES = [
   {
     id: "market-watch",
     title: "Market Watch — Drug Authority notices and medicine news",
-    scope: "The twice-daily read of the Egyptian Drug Authority's recall and fake-pack notices and of GDELT's open news files, the names looked for around each product, the bell, and the Market Watch screen in both shells.",
+    scope: "The twice-daily read of the Egyptian Drug Authority's notices, GDELT's news files and their articles, Egypt's medicine prices and three regulators abroad; the names looked for around each product, however they are written; the bell, and the Market Watch screen in both shells, product by product.",
     globs: [
       "src/lib/market-watch/**",
       "src/components/market-watch/**",
@@ -1861,8 +1861,8 @@ const HAND_MODULES = [
       "tests/market-watch*",
       "supabase/migrations/*market_watch*",
     ],
-    keywords: ["market watch", "drug authority", "recall notice", "gdelt", "medicine news", "fake packs"],
-    tables: ["drug_authority_notices", "market_news", "market_watch_names", "market_watch_reads"],
+    keywords: ["market watch", "drug authority", "recall notice", "gdelt", "medicine news", "fake packs", "medicine price", "competitor price", "egyptdwa"],
+    tables: ["drug_authority_notices", "market_news", "market_watch_names", "market_watch_reads", "market_prices", "market_price_changes", "market_price_lookups", "market_reports"],
   },
   // 🔴 SPLIT 2026-10-16, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `marketing` had 85 bytes
   // of pointer left under the 4,000-byte margin `tests/module-memory.test.ts` holds (3,915), and the
