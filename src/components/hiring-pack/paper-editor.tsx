@@ -102,6 +102,7 @@ import {
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
+import { putHiringPackRecord } from "@/components/hiring-pack/save-employee-facts";
 
 /**
  * Turn "type anywhere" on or off inside the framed document.
@@ -922,11 +923,11 @@ export function HiringPackPaperEditor({
       setNotice(null);
       element?.setAttribute("data-hp-saving", "true");
       try {
-        const response = await fetch(paperStoreUrl(patch.store, hrId), {
-          body: JSON.stringify(patch.body),
-          headers: { "Content-Type": "application/json" },
-          method: "PUT",
-        });
+        const response = await putHiringPackRecord(paperStoreUrl(patch.store, hrId), patch.body);
+        if (!response) {
+          setNotice("Nothing was saved. The salary stays as it was.");
+          return;
+        }
         if (!response.ok) {
           let message = `Could not save (${response.status}).`;
           try {

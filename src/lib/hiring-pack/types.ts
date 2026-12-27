@@ -503,6 +503,11 @@ export type HiringPackEmployeeFactsInput = {
   socialInsuranceNumber?: string | null;
   /** «الأجر الأساسي» — the figure the contract prints and the insurance wage is derived from. */
   baseSalary?: number | null;
+  /**
+   * The monthly pay the person saving has been shown and agreed to. Required only when `baseSalary`
+   * differs from the record, because that changes what payroll pays (`pay-change.ts`).
+   */
+  confirmedMonthlyPay?: number | null;
   birthDate?: string | null;
   hireDate?: string | null;
   jobTitle?: string | null;

@@ -27,6 +27,7 @@ import { loadReferenceLines } from "@/lib/reference/reference-lists";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { arabicDepartmentName } from "@/lib/hiring-pack/department-names";
+import { assertPayChangeConfirmed } from "@/lib/hiring-pack/pay-change";
 import { isRenewalObjectiveReasonCode } from "@/lib/hiring-pack/renewal-reasons";
 import { currentTemplateVersion } from "@/lib/hiring-pack/template-registry";
 import {
@@ -1473,6 +1474,10 @@ export async function saveHiringPackEmployeeFacts(
   const directory = await getEmployeeDirectory();
   const current = directory.employees.find((row) => hrIdsMatch(row.hrId, hrId));
   if (!current) throw new HiringPackEmployeeNotFoundError(hrId);
+
+  // The base printed on the contract is the base payroll pays. Nothing on this screen may move it
+  // without the person saving having seen the new monthly pay.
+  assertPayChangeConfirmed(current, toNumber(input.baseSalary), input.confirmedMonthlyPay);
 
   const merged = hiringFactsEmployeeMutation(current, input);
 

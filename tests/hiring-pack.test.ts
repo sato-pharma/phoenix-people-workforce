@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
 
 import { systemContractDefaults, systemLegalEntity } from "../src/config/system-settings.ts";
 import { COMPANY_DETAILS_DEFAULT } from "../src/lib/hiring-pack/company-details.ts";
@@ -29,6 +30,12 @@ import {
   DEFAULT_NATIONALITY_AR,
   DEFAULT_NATIONALITY_AR_FEMALE,
 } from "../src/lib/hiring-pack/nationality.ts";
+import {
+  assertPayChangeConfirmed,
+  HiringPackPayChangeUnconfirmedError,
+  payChangeFromBaseEdit,
+  payChangeQuestion,
+} from "../src/lib/hiring-pack/pay-change.ts";
 import { resolveFixedSalaryAmounts } from "../src/lib/payroll/policy.ts";
 import {
   addMonthsToIsoDate,
@@ -989,7 +996,57 @@ function testFactsSaveCarriesEveryEmployeeMasterField() {
   assert.equal(merged.areaId, 1109, "an edit never empties the area of someone who holds a seat");
 }
 
+/**
+ * A base typed over the contract's salary changed four joiners' pay in Nov-Dec 2026: the offer's
+ * all-in figure went in as the BASE and payroll added the allowances again on top. The save must be
+ * refused until the caller sends back the monthly pay it produces.
+ */
+function testABaseSalaryEditIsRefusedUntilItsMonthlyPayIsConfirmed() {
+  const record = { baseSalary: 20000, extraCostOfLiving: 3000, fuelAllowance: 500, fullName: "Test Joiner" };
+
+  const change = payChangeFromBaseEdit(record, 23500);
+  assert.ok(change);
+  assert.equal(change.fromMonthly, 23500);
+  assert.equal(change.toMonthly, 27000, "payroll adds the allowances on top of whatever base is saved");
+
+  const question = payChangeQuestion(change);
+  assert.ok(question.includes("from EGP 23,500 to EGP 27,000"), question);
+  assert.ok(question.includes("leave the base at 20,000"), "typing the all-in figure is named as the mistake it is");
+  const raise = payChangeFromBaseEdit(record, 22000);
+  assert.ok(raise && !payChangeQuestion(raise).includes("already the full monthly pay"));
+
+  assert.throws(
+    () => assertPayChangeConfirmed(record, 23500, undefined),
+    (error: unknown) => error instanceof HiringPackPayChangeUnconfirmedError && error.change.toMonthly === 27000,
+  );
+  // The figure is what is confirmed, never a bare yes: a page left open since before a correction
+  // must not put the old pay back.
+  assert.throws(() => assertPayChangeConfirmed(record, 23500, true), HiringPackPayChangeUnconfirmedError);
+  assert.throws(() => assertPayChangeConfirmed(record, 23500, 23500), HiringPackPayChangeUnconfirmedError);
+  assert.doesNotThrow(() => assertPayChangeConfirmed(record, 23500, 27000));
+
+  // Saving any other fact resends the salary on record, and a blank box keeps it: neither asks.
+  assert.doesNotThrow(() => assertPayChangeConfirmed(record, 20000, undefined));
+  assert.doesNotThrow(() => assertPayChangeConfirmed(record, null, undefined));
+
+  // A first salary is a change of pay too: the all-in figure typed there would double-count the same way.
+  const first = payChangeFromBaseEdit({ ...record, baseSalary: null }, 23500);
+  assert.equal(first?.fromMonthly, null);
+  assert.equal(first?.toMonthly, 27000);
+
+  // The guard runs before the one write, and both screens send through the door that asks.
+  const service = readFileSync("src/lib/hiring-pack/service.ts", "utf8");
+  const save = service.slice(service.indexOf("export async function saveHiringPackEmployeeFacts("));
+  const guard = save.indexOf("assertPayChangeConfirmed(current,");
+  assert.ok(guard > 0 && guard < save.indexOf("await upsertEmployee("), "asked before the record is written");
+  for (const screen of ["hiring-pack-manager", "paper-editor"]) {
+    const source = readFileSync(`src/components/hiring-pack/${screen}.tsx`, "utf8");
+    assert.ok(source.includes("await putHiringPackRecord("), `${screen} must ask before it changes pay`);
+  }
+}
+
 export function runHiringPackTests() {
+  testABaseSalaryEditIsRefusedUntilItsMonthlyPayIsConfirmed();
   testFactsSaveCarriesEveryEmployeeMasterField();
   testForm1LayoutIsTheMeasuredForm();
   testWagePoundsAreOnTheLeft();
