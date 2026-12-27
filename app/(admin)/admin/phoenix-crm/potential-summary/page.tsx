@@ -7,7 +7,7 @@ import { CrmSurfaceProvider } from "@/components/phoenix-crm/surface";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { canReadPotentialRanges, loadPotentialRanges, POTENTIAL_RANGES_PATHS } from "@/lib/phoenix-crm/server/potential-ranges";
+import { canReadPotentialRanges, loadPotentialRangeNotVisited, loadPotentialRanges, POTENTIAL_RANGES_PATHS } from "@/lib/phoenix-crm/server/potential-ranges";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +23,15 @@ export default async function PotentialSummaryAdminPage() {
   const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
   if (!viewer || !canReadPotentialRanges(viewer)) redirect("/admin");
 
+  // Started beside the table and never waited for: the page draws, and who was not visited arrives after.
+  const notVisited = loadPotentialRangeNotVisited(viewer);
   const page = await loadPotentialRanges(viewer);
 
   return (
     <div className="space-y-5">
       <AdminPageHero eyebrow="CRM" icon={<TableProperties className="h-3.5 w-3.5" />} title="Potential summary" />
       <CrmSurfaceProvider surface="admin">
-        <PotentialRanges basePath={POTENTIAL_RANGES_PATHS.admin} page={page} />
+        <PotentialRanges basePath={POTENTIAL_RANGES_PATHS.admin} notVisited={notVisited} page={page} />
       </CrmSurfaceProvider>
     </div>
   );

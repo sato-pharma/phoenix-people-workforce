@@ -16105,6 +16105,39 @@ ALTER FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[],
 COMMENT ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) IS 'The customers behind one figure of the Potential summary: [customer_id, name, customer type, speciality, grade, brick, visits, visits since the date given, last visit day, visits left out, left out since the date, left out with a manager on them, those since the date], one tuple per customer asked about. Visits are the countable ones; the ones left out of the KPIs are counted apart. Read by loadPotentialRangeCustomers (src/lib/phoenix-crm/server/potential-ranges.ts). See supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql.';
 
 --
+-- Name: phoenix_crm_potential_not_visited(uuid[], date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_potential_not_visited(p_customer_ids uuid[], p_since date) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with asked as materialized (
+    select distinct a.customer_id
+    from unnest(p_customer_ids) as a (customer_id)
+  ),
+  seen as materialized (
+    select distinct v.customer_id
+    from public.phoenix_crm_countable_visits_with_history v
+    join asked a on a.customer_id = v.customer_id
+    where v.visit_date >= p_since
+      and v.is_test = false
+      and v.left_out_of_kpis = false
+  )
+  select coalesce(jsonb_agg(a.customer_id order by a.customer_id), '[]'::jsonb)
+  from asked a
+  where not exists (select 1 from seen s where s.customer_id = a.customer_id);
+$$;
+
+ALTER FUNCTION public.phoenix_crm_potential_not_visited(p_customer_ids uuid[], p_since date) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_not_visited(p_customer_ids uuid[], p_since date); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_potential_not_visited(p_customer_ids uuid[], p_since date) IS 'Of the customers named, the ones with no countable visit of a rep on or after the day given, as one jsonb array of ids. A visit left out of the KPIs is no visit. Read by loadPotentialRangeNotVisited (src/lib/phoenix-crm/server/potential-ranges.ts). See supabase/migrations/20261227211845_phoenix_crm_potential_not_visited.sql.';
+
+--
 -- Name: phoenix_crm_potential_range_rows(text[], text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -115888,6 +115921,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test b
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_not_visited(p_customer_ids uuid[], p_since date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_potential_not_visited(p_customer_ids uuid[], p_since date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_potential_not_visited(p_customer_ids uuid[], p_since date) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_potential_range_rows(p_seat_ids text[], p_known text); Type: ACL; Schema: public; Owner: postgres

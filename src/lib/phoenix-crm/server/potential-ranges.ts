@@ -15,16 +15,20 @@
  * `leftOutSight` says who is shown it, and as what.
  */
 
+import { createHash } from "node:crypto";
+
 import { getOrLoadShared, sharedReadKey } from "@/lib/cache/shared-read";
 import { forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { hrIdLookupKeys } from "@/lib/hr-id";
 import type { PotentialBoardAudience } from "@/lib/phoenix-crm/customer-potential-rules";
+import type { PotentialPlace } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { buildCustomerTimeline } from "@/lib/phoenix-crm/customer-timeline";
 import { fakeVisitPercent } from "@/lib/phoenix-crm/fake-visit-share";
 import { isEnteredForRep } from "@/lib/phoenix-crm/missed-records";
 import { parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import {
+  countNotVisited,
   countRanges,
   emptyRanges,
   leftOutCounts,
@@ -32,11 +36,16 @@ import {
   managerVisitFacts,
   rangeOf,
   rangeProducts,
+  rangeStep,
+  TOP_RANGE,
+  visitedSince,
   type LeftOutSight,
+  type NotVisited,
   type PotentialRangesPage,
   type RangeCustomer,
   type RangeCustomersPage,
   type RangeQuery,
+  type RangeSummaryChoice,
   type RangeVisit,
   type RangeVisitsPage,
   type RangeVisitsQuery,
@@ -153,12 +162,55 @@ async function readRangeCustomers(key: string, seatIds: ReadonlyArray<string>): 
  * 2026), and a rep's save ends them at once (`forgetPotentialSalesBasis`); a customer taken off a list may lag by the
  * five minutes. After them the database is only asked whether anything changed.
  */
-async function heldRangeCustomers(viewer: PhoenixCrmViewer, seats: ReadonlyMap<string, OrgSeat>): Promise<RangeState[]> {
-  if (seats.size === 0) return [];
+async function heldCompanyCustomers(viewer: PhoenixCrmViewer, seats: ReadonlyMap<string, OrgSeat>): Promise<ReadonlyArray<RangeState>> {
   const company = [...new Set([...viewer.org.territories.map((seat) => seat.seatId), ...seats.keys()])].sort();
   const key = sharedReadKey({ company });
   const { rows } = await getOrLoadShared(POTENTIAL_RANGE_CUSTOMERS_SHARED, key, () => readRangeCustomers(key, company), { maxEntries: 2, maxRowsTotal: 60_000, ttlMs: POTENTIAL_SALES_BASIS_TTL_MS, frozen: true });
-  return (rows ?? []).filter((row) => seats.has(row.seatId));
+  return rows ?? [];
+}
+
+async function heldRangeCustomers(viewer: PhoenixCrmViewer, seats: ReadonlyMap<string, OrgSeat>): Promise<RangeState[]> {
+  if (seats.size === 0) return [];
+  return (await heldCompanyCustomers(viewer, seats)).filter((row) => seats.has(row.seatId));
+}
+
+/** A visit saved now is in the figure within the minute; the list behind it is read as it is opened. */
+const NOT_VISITED_TTL_MS = 60_000;
+
+/**
+ * How many customers above 15 nobody visited in the last 30 days (owner, 27 Dec 2026). The table never waits for it: the
+ * page draws first and this arrives after. Null when the visits could not be read, which is said and is never a zero.
+ */
+export async function loadPotentialRangeNotVisited(viewer: PhoenixCrmViewer): Promise<NotVisited | null> {
+  try {
+    const seats = await readerSeats(viewer);
+    if (seats.size === 0) return { bySeat: {}, customers: 0 };
+    const company = await heldCompanyCustomers(viewer, seats);
+    const top = company.filter((row) => Object.values(row.potential).some((rx) => rangeOf(rx) === TOP_RANGE)).map((row) => row.customerId);
+    const since = visitedSince(viewer.cairoToday);
+    const { rows } = await getOrLoadShared(
+      "phoenix-crm-potential-not-visited",
+      sharedReadKey({ since, top: createHash("sha1").update(top.join()).digest("hex") }),
+      async () => {
+        const [{ data, error }, managersOwn] = await Promise.all([
+          getSupabaseAdmin().rpc("phoenix_crm_potential_not_visited", { p_customer_ids: top, p_since: since }),
+          loadManagerVisitDaysOn([...new Set(company.map((row) => row.seatId))]),
+        ]);
+        if (error) throw new Error(`Could not read who was not visited: ${error.message}`);
+        // Anything but a list is a broken answer, never "everybody was visited".
+        if (!Array.isArray(data)) throw new Error("Could not read who was not visited: the answer was not a list.");
+        // A manager who went himself did see the customer, as the list's own "Last visit" says.
+        const byManager = new Set(managersOwn.filter((row) => String(row.visit_date ?? "") >= since).map((row) => String(row.customer_id)));
+        return data.map(String).flatMap((customerId) => (byManager.has(customerId) ? [] : [{ customerId }]));
+      },
+      { maxEntries: 4, maxRowsTotal: 20_000, ttlMs: NOT_VISITED_TTL_MS, frozen: true },
+    );
+    const worked = new Set([...seats.values()].filter((seat) => seatOccupants(seat).length > 0).map((seat) => seat.seatId));
+    return countNotVisited(company.filter((row) => seats.has(row.seatId)), new Set((rows ?? []).map((row) => row.customerId)), worked);
+  } catch (error) {
+    console.error("[potential-summary] who was not visited could not be read:", error);
+    return null;
+  }
 }
 
 export async function loadPotentialRanges(viewer: PhoenixCrmViewer): Promise<PotentialRangesPage> {
@@ -199,7 +251,7 @@ function joinedOnOf(seat: OrgSeat | undefined, days: ReadonlyMap<string, string>
   return known.sort()[0] ?? null;
 }
 
-type CustomerFacts = Omit<RangeCustomer, "rx" | "repName" | "areaName" | "joinedOn">;
+type CustomerFacts = Omit<RangeCustomer, "rx" | "products" | "repName" | "areaName" | "lineName" | "joinedOn">;
 
 /** `phoenix_crm_potential_customer_rows`: each customer with the visits counted from the day given, and his managers' own beside them. */
 async function readCustomerFacts(asked: ReadonlyArray<{ customerId: string; since: string | null; sight: LeftOutSight }>, managersOwnRead: Promise<Row[]>): Promise<Map<string, CustomerFacts>> {
@@ -252,48 +304,105 @@ function leftOutSightOn(viewer: PhoenixCrmViewer, seat: OrgSeat): LeftOutSight {
   return isLocationBlind(viewer, seat) ? HIDDEN : leftOutSight(viewer);
 }
 
-/** The customers behind one figure. Null when the address names nothing in the reader's reach. */
+type Asked = { customerId: string; seatId: string; products: RangeCustomer["products"] };
+
+/** What a customer is down for among the products and the figures asked, the most first. Empty is a customer who is not asked about. */
+function productsAsked(potential: RangeState["potential"], families: ReadonlySet<string> | null, wanted: (rx: number) => boolean): RangeCustomer["products"] {
+  return Object.entries(potential)
+    .filter(([family, rx]) => (families === null || families.has(family)) && wanted(rx))
+    .map(([family, rx]) => ({ family, rx }))
+    .sort((left, right) => right.rx - left.rx || left.family.localeCompare(right.family));
+}
+
+/** The customers asked about, each with his visits, on the territories of `placeOf`. */
+async function customersWithVisits(
+  viewer: PhoenixCrmViewer,
+  seats: ReadonlyMap<string, OrgSeat>,
+  placeOf: ReadonlyMap<string, PotentialPlace>,
+  joining: ReadonlyMap<string, string>,
+  asked: ReadonlyArray<Asked>,
+  managersOwn: Promise<Row[]>,
+): Promise<Array<RangeCustomer & { seatId: string }>> {
+  if (asked.length === 0) return [];
+  const joinedOn = new Map([...placeOf.keys()].map((seatId) => [seatId, joinedOnOf(seats.get(seatId), joining)]));
+  const sights = new Map([...placeOf.keys()].map((seatId) => [seatId, leftOutSightOn(viewer, seats.get(seatId) as OrgSeat)]));
+  const facts = await readCustomerFacts(
+    asked.map(({ customerId, seatId }) => ({ customerId, since: joinedOn.get(seatId) ?? null, sight: sights.get(seatId) ?? HIDDEN })),
+    managersOwn,
+  );
+  return asked.flatMap(({ customerId, products, seatId }) => {
+    const fact = facts.get(customerId);
+    const place = placeOf.get(seatId);
+    return fact && place ? [{ ...fact, seatId, rx: products[0]?.rx ?? 0, products, repName: place.repName ?? "", areaName: place.areaName, lineName: place.lineName, joinedOn: joinedOn.get(seatId) ?? null }] : [];
+  });
+}
+
+/** The customers behind one figure, or behind one range of every product. Null when the address names nothing in the reader's reach. */
 export async function loadPotentialRangeCustomers(viewer: PhoenixCrmViewer, query: RangeQuery): Promise<RangeCustomersPage | null> {
   const seats = await readerSeats(viewer);
   const { product, range } = query;
-  if (!product || !range) return null;
+  if (!range) return null;
   // Asked for now and waited for beside the visits; a failure is thrown there.
   const managersOwn = loadManagerVisitDaysOn([...seats.keys()]);
   managersOwn.catch(() => undefined);
   const [places, states, joining] = await Promise.all([loadPlaces(viewer, seats), heldRangeCustomers(viewer, seats), loadJoiningDays(seats)]);
-  const carrying = states.flatMap(({ customerId, potential, seatId }) => (Object.hasOwn(potential, product) ? [{ customerId, seatId, rx: potential[product] }] : []));
-  const carriers = new Set(carrying.map((entry) => seats.get(entry.seatId)?.lineName?.trim() ?? ""));
+  const families = product ? new Set([product]) : null;
+  const carrying = states.flatMap(({ customerId, potential, seatId }): Asked[] => {
+    const products = productsAsked(potential, families, () => true);
+    return products.length > 0 ? [{ customerId, seatId, products }] : [];
+  });
+  const carriers = new Set(carrying.map((entry) => seats.get(entry.seatId)?.lineName?.trim() || "No line"));
   const chosen = places.filter((place) => place.repName !== null && (query.rep ? place.seatId === query.rep : query.team ? place.teamId === query.team : carriers.has(place.lineName)));
   if (chosen.length === 0) return null;
 
   const placeOf = new Map(chosen.map((place) => [place.seatId, place]));
   const filled = carrying.filter((entry) => placeOf.has(entry.seatId));
+  // Of one product each customer is in one range alone, so the five add up; of every product they would not, and are not said.
   const counts = emptyRanges();
-  for (const entry of filled) counts[rangeOf(entry.rx)] += 1;
-  const wanted = filled.filter((entry) => rangeOf(entry.rx) === range);
-
-  const joinedOn = (seatId: string) => joinedOnOf(seats.get(seatId), joining);
-  const facts =
-    wanted.length === 0
-      ? new Map<string, CustomerFacts>()
-      : await readCustomerFacts(
-          wanted.map((entry) => ({ customerId: entry.customerId, since: joinedOn(entry.seatId), sight: leftOutSightOn(viewer, seats.get(entry.seatId) as OrgSeat) })),
-          managersOwn,
-        );
-  const customers = wanted.flatMap((entry): RangeCustomer[] => {
-    const fact = facts.get(entry.customerId);
-    const place = placeOf.get(entry.seatId);
-    return fact && place ? [{ ...fact, rx: entry.rx, repName: place.repName ?? "", areaName: place.areaName, joinedOn: joinedOn(entry.seatId) }] : [];
+  if (product) for (const entry of filled) counts[rangeOf(entry.products[0].rx)] += 1;
+  const wanted = filled.flatMap((entry) => {
+    const products = entry.products.filter(({ rx }) => rangeOf(rx) === range);
+    return products.length > 0 ? [{ ...entry, products }] : [];
   });
+  const customers = (await customersWithVisits(viewer, seats, placeOf, joining, wanted, managersOwn)).map(({ seatId: _seatId, ...customer }): RangeCustomer => customer);
 
   const first = chosen[0];
   const reps = `${chosen.length} ${chosen.length === 1 ? "rep" : "reps"}`;
   const who: RangeCustomersPage["who"] = query.rep
-    ? { kind: "rep", name: first.repName ?? "", note: `${first.areaName} · ${first.lineName}`, joinedOn: joinedOn(first.seatId) }
+    ? { kind: "rep", name: first.repName ?? "", note: `${first.areaName} · ${first.lineName}`, joinedOn: joinedOnOf(seats.get(first.seatId), joining) }
     : query.team
       ? { kind: "team", name: first.teamName, note: [first.teamManager ?? "District manager seat vacant", reps].join(" · "), joinedOn: null }
-      : { kind: "line", name: [...new Set(chosen.map((place) => place.lineName))].join(" and "), note: reps, joinedOn: null };
+      : { kind: "line", name: new Intl.ListFormat("en-GB").format([...new Set(chosen.map((place) => place.lineName))].sort()), note: reps, joinedOn: null };
   return { product, range, team: query.rep ? null : query.team, rep: query.rep, who, counts, customers, today: viewer.cairoToday };
+}
+
+/** What the summary's Excel file is written from: the table on the screen, and every filled customer under it. */
+export type PotentialRangeFile = {
+  page: PotentialRangesPage;
+  choice: RangeSummaryChoice;
+  customers: Array<RangeCustomer & { seatId: string }>;
+  /** What this reader is told of the visits left out of the KPIs: which of the two columns his file has at all. */
+  sight: LeftOutSight;
+  today: string;
+};
+
+/** The same reads as the screen's, for the same reader, narrowed to the step he is on. */
+export async function loadPotentialRangeFile(viewer: PhoenixCrmViewer, choice: RangeSummaryChoice): Promise<PotentialRangeFile> {
+  const seats = await readerSeats(viewer);
+  const managersOwn = loadManagerVisitDaysOn([...seats.keys()]);
+  managersOwn.catch(() => undefined);
+  const [table, notVisited, places, states, joining] = await Promise.all([loadPotentialRanges(viewer), loadPotentialRangeNotVisited(viewer), loadPlaces(viewer, seats), heldRangeCustomers(viewer, seats), loadJoiningDays(seats)]);
+  const page: PotentialRangesPage = { ...table, notVisited };
+  const at = rangeStep(page, choice);
+  const teamId = at.step === "reps" ? (at.team?.teamId ?? null) : null;
+  const chosen = places.filter((place) => place.repName !== null && (at.step === "lines" || place.lineName === at.product.lineName) && (teamId === null || place.teamId === teamId));
+  const placeOf = new Map(chosen.map((place) => [place.seatId, place]));
+  const families = at.step === "lines" ? null : new Set([at.product.family]);
+  const asked = states.flatMap(({ customerId, potential, seatId }): Asked[] => {
+    const products = placeOf.has(seatId) ? productsAsked(potential, families, () => true) : [];
+    return products.length > 0 ? [{ customerId, seatId, products }] : [];
+  });
+  return { page, choice, customers: await customersWithVisits(viewer, seats, placeOf, joining, asked, managersOwn), sight: leftOutSight(viewer), today: viewer.cairoToday };
 }
 
 /** What a visit is read for: the day, who, the products and the words. Never a position, a distance, an accuracy or a photo. */
@@ -414,7 +523,7 @@ export async function loadPotentialRangeVisits(viewer: PhoenixCrmViewer, query: 
     };
   });
   return {
-    customer: { ...fact, repName: place.repName ?? "Vacant territory", areaName: place.areaName, joinedOn },
+    customer: { ...fact, repName: place.repName ?? "Vacant territory", areaName: place.areaName, lineName: place.lineName, joinedOn },
     potential: ((potentials.data ?? []) as Row[]).map((row) => ({ family: String(row.product_family), rx: Number(row.rx_per_month) })),
     since: query.since,
     visits: listed,

@@ -2,14 +2,15 @@
 
 /**
  * Phoenix CRM — what the three Potential summary screens share: each range's one colour, the bar a rep's customers make
- * across the ranges, and the figure that opens a page of its own.
+ * across the ranges, the figure that opens a page of its own, and the Excel button.
  *
  * ONE COLOUR IS ONE RANGE on every screen, pale to deep as the prescriptions grow, and slate for a zero. On the dark
  * portal the pale and the deepest ends would sink into the ground, so `data-range` carries its own five there
  * (src/styles/portal-dark-design.css).
  */
 
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { Download } from "lucide-react";
 
 import { countText } from "@/components/phoenix-crm/format";
 import { POTENTIAL_RANGES, type PotentialRange, type RangeCounts } from "@/lib/phoenix-crm/potential-ranges-rules";
@@ -43,6 +44,58 @@ export function NewTabLink({ children, className, href, label }: { children: Rea
     <a aria-label={`${label}. Opens in a new tab`} className={className} href={href} rel="noopener" target="_blank">
       {children}
     </a>
+  );
+}
+
+/**
+ * What is on the screen, as an Excel file. The whole company takes a few seconds to write, so the button says it is being
+ * made and cannot be pressed twice, and a file that could not be made says so here.
+ */
+export function ExcelButton({ href }: { href: string }) {
+  const [making, setMaking] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const take = async () => {
+    setMaking(true);
+    setFailed(null);
+    try {
+      const response = await fetch(href);
+      if (!response.ok) {
+        const said = (await response.json().catch(() => null)) as { message?: string } | null;
+        setFailed(said?.message ?? "The file could not be made. Press again.");
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "potential-summary.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setFailed("The file could not be made. Check the connection and press again.");
+    } finally {
+      setMaking(false);
+    }
+  };
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
+      {failed ? (
+        <p className="min-w-0 break-words text-xs font-bold text-orange-200" role="alert">
+          {failed}
+        </p>
+      ) : null}
+      <button
+        aria-busy={making}
+        className="inline-flex min-h-11 items-center gap-2 rounded-none border border-white bg-white px-3.5 py-1.5 text-xs font-black text-slate-900 transition-colors hover:border-orange-200 hover:bg-orange-50 disabled:cursor-progress disabled:hover:bg-white md:min-h-9"
+        disabled={making}
+        onClick={take}
+        type="button"
+      >
+        <Download aria-hidden className="h-4 w-4" />
+        {making ? "Making the file" : "Excel"}
+      </button>
+    </div>
   );
 }
 
