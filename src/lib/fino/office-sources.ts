@@ -421,7 +421,10 @@ export const OFFICE_SOURCES: Record<FinoOfficeQuestionId, Source> = {
   roi: {
     answer: async (ask) => {
       const [{ getMarketingRoiTracker }, { emptyRoiFilterState }, { normalizeHrId }] = await Promise.all([import("@/lib/marketing-requests/roi-tracker-service"), import("@/lib/marketing-requests/roi-report-types"), import("@/lib/auth/permissions")]);
-      const report = await getMarketingRoiTracker(ask.access, { ...emptyRoiFilterState(), requester: [normalizeHrId(ask.hrId)] }, new Date().toISOString());
+      const me = normalizeHrId(ask.hrId);
+      // A seat with nobody in it has no requests of its own, and a tracker asked for nobody would answer for everybody.
+      if (!me) return returnAnswer({ cost: 0, href: ask.page("roi"), requests: [], sales: 0, salesUntil: null, today: ask.today });
+      const report = await getMarketingRoiTracker(ask.access, { ...emptyRoiFilterState(), requester: [me] }, new Date().toISOString());
       return returnAnswer({
         cost: report.kpi.totalEstimatedCost,
         href: ask.page("roi"),

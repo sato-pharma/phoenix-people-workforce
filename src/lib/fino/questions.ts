@@ -131,6 +131,9 @@ export const FINO_QUESTIONS = [
 
 export type FinoQuestionId = (typeof FINO_QUESTIONS)[number]["id"];
 
+/** The same list with every line's optional parts in its type (`seats`, `portalName`). */
+export const FINO_LINES: ReadonlyArray<FinoLine & { id: FinoQuestionId }> = FINO_QUESTIONS;
+
 /** Answered in sales-sources.ts. */
 export type FinoSalesQuestionId = Extract<FinoQuestionId, "best" | "close" | "dist" | "inc" | "needs" | "nocoach" | "pclose" | "slim" | "stock" | "stopped" | "survey" | "tar" | "tprob" | "trep" | "vacc" | "vacp" | "weeks">;
 /** Answered in field-sources.ts. */

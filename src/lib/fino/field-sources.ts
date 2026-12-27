@@ -256,7 +256,7 @@ async function readNationalYesterday(ask: Ask): Promise<FinoAnswer> {
  */
 async function readZeroPotential(ask: Ask, id: "zline" | "zreg" | "zrep", by: "line" | "region" | "rep"): Promise<FinoAnswer> {
   const [viewer, { loadPotentialRangeCustomers, loadPotentialRanges }, people] = await Promise.all([readViewer(ask.access), import("@/lib/phoenix-crm/server/potential-ranges"), loadPeople(ask.access)]);
-  const [page, zero] = await Promise.all([loadPotentialRanges(viewer), loadPotentialRangeCustomers(viewer, { product: null, range: "0", rep: null, team: null })]);
+  const [page, zero] = await Promise.all([loadPotentialRanges(viewer), loadPotentialRangeCustomers(viewer, { line: null, product: null, range: "0", rep: null, team: null })]);
   const place = (row: { areaName: string; lineName: string }) => `${row.lineName}|${row.areaName}`;
   type Group = { customers: number; name: FinoText; note: FinoText | null; zero: number };
   const groups = new Map<string, Group>();
@@ -429,7 +429,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
         today: ask.today,
       });
     },
-    may: async (access) => isRole(access, ["CEO", "HR Resourcing", "SFE Manager", "Super Admin"]) && (await mayReadKpis(access)),
+    may: async (access) => isRole(access, ["SFE Manager", "Super Admin"]) && (await mayReadKpis(access)),
   },
   nval: {
     answer: async (ask) => {

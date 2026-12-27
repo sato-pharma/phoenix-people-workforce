@@ -36,7 +36,7 @@ import {
 import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigureKey, type FinoFigures } from "./news.ts";
 import { answerCustomer, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
-import { FINO_QUESTIONS, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId } from "./questions.ts";
+import { FINO_LINES, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId } from "./questions.ts";
 import { readOtherQueues } from "./queues.ts";
 import { SALES_SOURCES } from "./sales-sources.ts";
 import { cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
@@ -459,7 +459,7 @@ async function askFor(access: AccessContext): Promise<Ask> {
   return {
     access,
     hrId,
-    page: (id) => pageOf(access, FINO_QUESTIONS.find((question) => question.id === id)!) ?? "",
+    page: (id) => pageOf(access, FINO_LINES.find((question) => question.id === id)!) ?? "",
     today: currentCairoDateOnlyIso(),
   };
 }
@@ -472,8 +472,8 @@ const pageOf = (access: AccessContext, question: FinoLine): string | null => (in
  * side of Phoenix has its page, the page is not one the owner fenced the seat off, and the page's own gate opens.
  * The owner may ask the questions of every seat whose page he can open.
  */
-async function mayAsk(access: AccessContext, question: FinoLine): Promise<boolean> {
-  const seats: readonly string[] | undefined = question.seats;
+async function mayAsk(access: AccessContext, question: (typeof FINO_LINES)[number]): Promise<boolean> {
+  const { seats } = question;
   if (seats && !seats.includes(access.role) && access.role !== "Super Admin") return false;
   if (question.section === "mine" && !access.hrId?.trim()) return false;
   const href = pageOf(access, question);
@@ -485,12 +485,11 @@ async function mayAsk(access: AccessContext, question: FinoLine): Promise<boolea
 }
 
 /** The person's own list, as the box shows it: their seat's questions first, and the other seats' behind one press. */
-async function allowedQuestions(access: AccessContext): Promise<FinoQuestion[]> {
-  const allowed = await Promise.all(FINO_QUESTIONS.map(async (question) => ((await mayAsk(access, question)) ? question : null)));
+async function allowedQuestions(access: AccessContext): Promise<Array<FinoQuestion & { id: FinoQuestionId }>> {
+  const allowed = await Promise.all(FINO_LINES.map(async (question) => ((await mayAsk(access, question)) ? question : null)));
   return allowed.flatMap((question) => {
     if (!question) return [];
-    const { ar, i, id, k, t } = question;
-    const seats: readonly string[] | undefined = question.seats;
+    const { ar, i, id, k, seats, t } = question;
     const section = question.section === "job" && seats && !seats.includes(access.role) ? "more" : question.section;
     return [{ ar, href: pageOf(access, question) ?? "", i, id, k, p: (inPortal(access) && question.portalName) || question.p, section, t }];
   });
@@ -500,7 +499,7 @@ async function allowedQuestions(access: AccessContext): Promise<FinoQuestion[]> 
 export async function answerFinoQuestion(access: AccessContext, id: string): Promise<FinoAnswer> {
   const ask = await askFor(access);
   if (id.startsWith("@")) return isCustomerKey(id.slice(1)) ? answerOwnCustomer(ask, id.slice(1)) : answerPerson(ask, id.slice(1));
-  const question = FINO_QUESTIONS.find((entry) => entry.id === id);
+  const question = FINO_LINES.find((entry) => entry.id === id);
   if (!question || !(await mayAsk(access, question))) throw forbiddenError("This question is not on your list.");
   return SOURCES[question.id].answer(ask);
 }
@@ -512,7 +511,7 @@ async function answerOwnCustomer(ask: Ask, key: string): Promise<FinoAnswer> {
   return answer;
 }
 
-const CUSTOMERS = FINO_QUESTIONS.find((question) => question.id === "doc")!;
+const CUSTOMERS = FINO_LINES.find((question) => question.id === "doc")!;
 const mayAskAboutCustomers = (access: AccessContext) => mayAsk(access, CUSTOMERS);
 
 /** The rep's customers by name. Without them he still answers, so a failed read costs the names and nothing else. */
