@@ -3664,6 +3664,7 @@ import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
 import { runOpenBadgesTests } from "./open-badges.test.ts";
 import { runProjectBadgeTests, runTrainingBadgesTests } from "./training-badges.test.ts";
 import { runTrainingCoursesTests } from "./training-courses.test.ts";
+import { runFinoJobsTests } from "./fino-jobs.test.ts";
 import { runFinoPlaceTests } from "./fino-place.test.ts";
 import { runFinoTests } from "./fino.test.ts";
 import { runHomeScreenShortcutsTests } from "./home-screen-shortcuts.test.ts";
@@ -14550,6 +14551,7 @@ await runTest("a marketing request or direct order on hold for a fake location: 
 await runTest("the … of the top bar (26 Dec 2026): it carries how many requests wait on the pages behind it, red when one is late, each page in its list carries its own number, and the row leaves room for the button as it is drawn", runTopBarMoreButtonTests);
 await runTest("the first month's training: only seconds really played at normal speed count, the parts open in order, the assessment waits for the video and for all its questions, a pass gives the certificate, and each notice and reminder goes to exactly who the owner named", runTrainingCoursesTests);
 await runTest("Fino, the phoenix who answers: only what the person may open, a figure nobody could read is said and never a zero, no salary figure in his box, news against the last day the person really came, only the signed-in person's own row, and every drawing in its folder", runFinoTests);
+await runTest("Fino's questions for every job: a seat is offered its own and no other seat's, a page that names its readers stays theirs, no pay, AM and PM never added, and what could not be read is said", runFinoJobsTests);
 await runTest("Fino stands on the ground wherever he is carried: on every screen, all of him, his words, his news and his question box stay on the screen, and nothing of his covers him", runFinoPlaceTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);

@@ -517,6 +517,11 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // it GRANTS a READ of the territory map, company-wide — bricks, areas and seats, no money. Moving a pin
   // (sales:import) and publishing a link (sales:export) stay out of her bundle.
   "src/lib/territory-management/service.ts",
+  // Names HR Resourcing in HIRING, added 2026-12-28 with Fino's questions for every job. Reviewed verdict: it GRANTS
+  // nothing. It says which six ready questions the hiring seat is offered (its interviews, CVs to screen, offers, joiners'
+  // papers, the managers who did not answer a CV, the vacancies); each question's own page gate is asked on top, when the
+  // list is built and again before every answer, so a page closed to the seat closes its question too.
+  "src/lib/fino/questions.ts",
   // Names HR Resourcing in trainingHrRecipients, added 2026-12-27 with the training courses: the owner named the seats of
   // Human Resources that are copied. Reviewed verdict: it GRANTS nothing. It is an address list: the seat is told of a new
   // joiner's pharmacovigilance training, and the page the notice opens (/admin/training-passes) keeps its own gate.

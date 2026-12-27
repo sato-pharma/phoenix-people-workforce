@@ -11,8 +11,8 @@ import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { forbiddenError } from "@/lib/http/api-errors";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { getEmployeeDirectory, getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
-import { logStructured } from "@/lib/observability/log";
 
+import { finoKeeps } from "./access.ts";
 import {
   contractsAnswer,
   deductionText,
@@ -32,53 +32,20 @@ import {
   probationAnswer,
   recordGapsAnswer,
   waitingAnswer,
-  type FinoQueue,
-  type FinoWho,
 } from "./answers.ts";
 import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigureKey, type FinoFigures } from "./news.ts";
-import { FINO_QUESTIONS, type FinoQuestionId } from "./questions.ts";
+import { lockedAnswer } from "./field-answers.ts";
+import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
+import { OFFICE_SOURCES } from "./office-sources.ts";
+import { FINO_LINES, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId } from "./questions.ts";
+import { readOtherQueues } from "./queues.ts";
+import { SALES_SOURCES } from "./sales-sources.ts";
+import { cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
 import { keepFinoDay, readFinoState, type FinoPersonState } from "./store.ts";
-import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart, FinoText } from "./types.ts";
-import { callText, isWoman, jobText, shiftDay } from "./words.ts";
+import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart } from "./types.ts";
+import { callText, isWoman, shiftDay } from "./words.ts";
 
 const DAYS_AHEAD = 30;
-
-// ── who is who ──────────────────────────────────────────────────────────────────────────────────
-
-type People = {
-  /** A person by HR ID. `fallback` is the name the page holds, for somebody who is not in the directory. */
-  who: (hrId: string | null | undefined, fallback?: { job?: string | null; name?: string | null }) => FinoWho;
-  /** The Arabic name of somebody the page names by display name only. */
-  named: (name: string | null | undefined) => FinoText | null;
-};
-
-async function loadPeople(): Promise<People> {
-  const rows = await getEmployeeDirectoryRows({ includeInactive: true });
-  const byId = new Map<string, EmployeeDirectoryRow>();
-  const byName = new Map<string, FinoText>();
-  for (const row of rows) {
-    const key = canonicalHrIdKey(row.hrId);
-    if (key) byId.set(key, row);
-    byName.set(row.displayName.trim().toLowerCase(), nameOf(row));
-  }
-  return {
-    named: (name) => {
-      const text = String(name ?? "").trim();
-      return text ? byName.get(text.toLowerCase()) ?? { ar: text, en: text } : null;
-    },
-    who: (hrId, fallback) => {
-      const row = byId.get(canonicalHrIdKey(hrId) ?? "");
-      if (row) return { href: profileHref(row.hrId), job: jobText(row.jobTitle, row.gender), name: nameOf(row) };
-      const name = fallback?.name?.trim() || "—";
-      return { href: null, job: jobText(fallback?.job), name: { ar: name, en: name } };
-    },
-  };
-}
-
-const nameOf = (row: Pick<EmployeeDirectoryRow, "displayName" | "nameAr">): FinoText => ({ ar: row.nameAr?.trim() || row.displayName, en: row.displayName });
-const profileHref = (hrId: string) => `/employee-360/${encodeURIComponent(hrId)}`;
-
-type Ask = { access: AccessContext; hrId: string; today: string };
 
 // ── the figures more than one answer needs ──────────────────────────────────────────────────────
 
@@ -160,65 +127,15 @@ async function readMyDisputes({ access }: Ask) {
   return { cases, unread: settled.filter((read) => read.status === "rejected").length };
 }
 
-/** The Cairo day of a stored moment; a plain day stays the day it is. */
-const cairoDay = (moment: string) => (/^\d{4}-\d{2}-\d{2}$/.test(moment) ? moment : currentCairoDateOnlyIso(new Date(moment)));
-
 // ── one question, one page ──────────────────────────────────────────────────────────────────────
 
-type Source = { answer: (ask: Ask) => Promise<FinoAnswer>; may: (access: AccessContext) => Promise<boolean> };
-
-/** Every other queue that waits for this person, each behind its own page's gate. A failed one says so. */
-async function readOtherQueues(access: AccessContext): Promise<FinoQueue[]> {
-  const [hub, actions, orders, marketing, awareness] = await Promise.all([
-    import("@/lib/approvals-hub/service"),
-    import("@/lib/action-center/service"),
-    import("@/lib/direct-orders/service"),
-    import("@/lib/marketing-requests/service"),
-    import("@/lib/market-awareness/service"),
-  ]);
-  const badge = async (read: Promise<{ available: boolean; count: number }>) => {
-    const value = await read;
-    if (!value.available) throw new Error("The queue could not be read.");
-    return value.count;
-  };
-  const queues: Array<{ count: () => Promise<number>; href: string; may: () => Promise<boolean>; name: FinoText; page: string }> = [
-    { count: () => badge(hub.getExcuseAwaitingBadge(access)), href: "/admin/approvals/excuse", may: () => canAccess(access, "leave"), name: { ar: "الأذونات", en: "Excuses" }, page: "Excuse Approvals" },
-    { count: () => badge(hub.getPlanAwaitingBadge(access)), href: "/admin/approvals/plan", may: () => canAccess(access, "weekly_plans"), name: { ar: "الخطط", en: "Plans" }, page: "Plan Approvals" },
-    { count: () => orders.countDirectOrderAwaitingFast(access), href: "/admin/direct-orders?view=needs-action", may: () => canAccess(access, "direct_orders"), name: { ar: "دايركت أوردرز", en: "Direct orders" }, page: "D.Orders Approvals" },
-    { count: async () => (await marketing.getMarketingApproverBadge(access)).count, href: "/admin/marketing-requests/inbox", may: async () => true, name: { ar: "طلبات ماركتنج", en: "Marketing requests" }, page: "Marketing Inbox" },
-    { count: async () => (await awareness.getMarketAwarenessDecisionBadge(access)).count, href: "/admin/market-awareness/inbox", may: () => canAccess(access, "market_awareness"), name: { ar: "أنشطة توعية", en: "Awareness activities" }, page: "Awareness Inbox" },
-    { count: () => actions.countAwaitingMyActionItems(access, "admin", { strict: true }), href: "/admin/approvals-hub", may: () => canAccess(access, "leave"), name: { ar: "موافقات تانية", en: "Other approvals" }, page: "Other Approvals" },
-  ];
-  const read = await Promise.all(
-    queues.map(async ({ count, href, may, name, page }): Promise<FinoQueue | null> => {
-      if (!(await may())) return null;
-      try {
-        return { count: await count(), href, name, page };
-      } catch (error) {
-        unreadable(`queue ${page}`, error);
-        return { count: null, href, name, page };
-      }
-    }),
-  );
-  return read.filter((queue): queue is FinoQueue => queue !== null);
-}
-
-/** A page that did not answer. The person is told; this line is for whoever looks at why. */
-function unreadable(what: string, error: unknown) {
-  logStructured("WARNING", "Fino could not read a page", {
-    context: { reason: String((error as { message?: unknown } | null)?.message ?? error), what },
-    labels: { event: "fino_source_unreadable" },
-  });
-}
-
-const everyone = async () => true;
-
-const SOURCES: Record<FinoQuestionId, Source> = {
+/** The questions of the HR Manager's seat, and everybody's about themselves. The other seats' are in the three files beside this one. */
+const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId>, Source> = {
   contract: {
     answer: async (ask) => {
-      const [people, rows] = await Promise.all([loadPeople(), readContracts(ask)]);
+      const [people, rows] = await Promise.all([loadPeople(ask.access), readContracts(ask)]);
       return contractsAnswer({
-        href: "/contracts",
+        href: ask.page("contract"),
         people: rows.map((row) => ({ date: row.date, opinion: row.opinion, who: people.who(row.hrId, { name: row.name }) })),
         today: ask.today,
         until: shiftDay(ask.today, DAYS_AHEAD),
@@ -227,12 +144,12 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     may: (access) => canAccess(access, "contracts"),
   },
   ded: {
-    answer: async ({ access, today }) => {
+    answer: async ({ access, page, today }) => {
       const [{ getPortalDeductionLedger }, { deductionCategoryName }] = await Promise.all([import("@/lib/deductions/portal"), import("@/lib/deductions/types")]);
       const month = today.slice(0, 7);
       const { rows } = await getPortalDeductionLedger({ access });
       return myDeductionsAnswer({
-        href: "/workspace/deductions",
+        href: page("ded"),
         month,
         rows: rows.filter((row) => row.monthKey === month).map((row) => ({ category: deductionCategoryName(row.category), dates: row.dates, outcome: row.outcome })),
         today,
@@ -243,12 +160,12 @@ const SOURCES: Record<FinoQuestionId, Source> = {
   disp: {
     answer: async (ask) => {
       const { cases, unread } = await readMyDisputes(ask);
-      return myDisputeAnswer({ cases, href: "/admin/disputes", today: ask.today, unread });
+      return myDisputeAnswer({ cases, href: ask.page("disp"), today: ask.today, unread });
     },
     may: (access) => canAccess(access, "attendance"),
   },
   disputes: {
-    answer: async ({ access, today }) => {
+    answer: async ({ access, page, today }) => {
       const [{ listPublishedDeductionCommentThreads }, { deductionDisputeAwaitsHr }, { isDeductionsDecisionActor }, { listDailyCases }, { dailyDisputeInInbox, disputeWaitsOnReviewer }] = await Promise.all([
         import("@/lib/deductions/portal"),
         import("@/lib/deductions/dispute-waiting"),
@@ -256,7 +173,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
         import("@/lib/dispute-center/daily"),
         import("@/lib/dispute-center/state"),
       ]);
-      const [people, threads, daily] = await Promise.all([loadPeople(), listPublishedDeductionCommentThreads(), listDailyCases(access)]);
+      const [people, threads, daily] = await Promise.all([loadPeople(access), listPublishedDeductionCommentThreads(), listDailyCases(access)]);
       const { deductionCategoryName } = await import("@/lib/deductions/types");
       const month = threads.flatMap((thread) => {
         const newest = thread.comments[0];
@@ -284,7 +201,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
           who: people.who(dispute.employeeHrId, { name: dispute.employeeName }),
         }));
       const waiting = [...month, ...days].sort((a, b) => a.since.localeCompare(b.since));
-      return disputesAnswer({ count: waiting.length, href: "/admin/deductions?tab=disputes", people: waiting, today });
+      return disputesAnswer({ count: waiting.length, href: page("disputes"), people: waiting, today });
     },
     may: async (access) => {
       const { isDeductionsReadActor } = await import("@/lib/deductions/permissions");
@@ -293,20 +210,20 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     },
   },
   exp: {
-    answer: async (ask) => myExpenseAnswer({ claims: await readMyClaims(ask), href: "/workspace/submit-expense", today: ask.today }),
+    answer: async (ask) => myExpenseAnswer({ claims: await readMyClaims(ask), href: ask.page("exp"), today: ask.today }),
     may: (access) => canAccess(access, "outstation", "create"),
   },
   gaps: {
-    answer: async ({ access }) => {
+    answer: async ({ access, page }) => {
       const [{ getEmployeeRecordGaps }, logic, people] = await Promise.all([
         import("@/lib/employees/record-gaps"),
         import("@/lib/employees/record-gaps-logic"),
-        loadPeople(),
+        loadPeople(access),
       ]);
       const { rows } = await getEmployeeRecordGaps(access);
       return recordGapsAnswer({
         counts: logic.recordGapCounts(rows),
-        href: "/employees/record-gaps",
+        href: page("gaps"),
         people: rows
           .filter((row) => logic.rowHasRecordGap(row, "all"))
           .sort((a, b) => b.gaps - a.gaps || a.displayName.localeCompare(b.displayName))
@@ -321,7 +238,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     may: (access) => canAccess(access, "employees"),
   },
   hol: {
-    answer: async ({ today }) => {
+    answer: async ({ page, today }) => {
       const [{ getConfirmedNationalHolidaysForPeriods }, { employeeHolidayList }] = await Promise.all([
         import("@/lib/vacation/national-holidays"),
         import("@/lib/vacation/employee-holiday-list"),
@@ -335,7 +252,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
           .filter((holiday) => (holiday.endDate ?? holiday.startDate) >= today)
           .sort((a, b) => a.startDate.localeCompare(b.startDate))
           .map((holiday) => ({ end: holiday.endDate, name: holiday.name, start: holiday.startDate })),
-        href: "/workspace/leave-management/vacation-request",
+        href: page("hol"),
         reachable: calendarReachable,
         today,
       });
@@ -343,12 +260,12 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     may: (access) => canAccess(access, "leave"),
   },
   holds: {
-    answer: async ({ today }) => {
-      const [{ getDeviceRegisterData }, people] = await Promise.all([import("@/lib/devices/service"), loadPeople()]);
+    answer: async ({ access, page, today }) => {
+      const [{ getDeviceRegisterData }, people] = await Promise.all([import("@/lib/devices/service"), loadPeople(access)]);
       const register = await getDeviceRegisterData();
       return leaversHoldingAnswer({
         devices: register.stats.heldByLeavers,
-        href: "/devices",
+        href: page("holds"),
         people: register.leaversHolding.map((leaver) => ({
           devices: leaver.devices.map((device) => device.category),
           lastDay: leaver.lastWorkingDate,
@@ -362,13 +279,13 @@ const SOURCES: Record<FinoQuestionId, Source> = {
   inb: {
     answer: async (ask) => {
       const [people, leave, others, { vacationTypeLabel }] = await Promise.all([
-        loadPeople(),
+        loadPeople(ask.access),
         readWaitingLeave(ask),
         readOtherQueues(ask.access),
         import("@/lib/vacation/calculations"),
       ]);
       return waitingAnswer({
-        href: "/admin/approvals/vacation",
+        href: ask.page("inb"),
         leave: leave.map((row) => ({
           days: row.durationDays,
           end: row.endDate,
@@ -384,9 +301,9 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     may: (access) => canAccess(access, "leave"),
   },
   join: {
-    answer: async ({ today }) => {
+    answer: async ({ access, page, today }) => {
       const { peopleWhoWorked } = await import("@/lib/retention/leaving");
-      const [people, rows] = await Promise.all([loadPeople(), getEmployeeDirectoryRows({ includeInactive: true })]);
+      const [people, rows] = await Promise.all([loadPeople(access), getEmployeeDirectoryRows({ includeInactive: true })]);
       const month = today.slice(0, 7);
       const worked = peopleWhoWorked(rows, today);
       const during = (day: string | null): day is string => Boolean(day?.startsWith(month));
@@ -396,7 +313,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
           return during(day) ? [{ day, who: people.who(row.hrId, { job: row.jobTitle, name: row.name }) }] : [];
         });
       return joinedLeftAnswer({
-        href: "/retention/leaving",
+        href: page("join"),
         joined: pick("joinedOn"),
         left: pick("leftOn"),
         month,
@@ -407,7 +324,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     may: (access) => canAccess(access, "retention"),
   },
   left: {
-    answer: async ({ access }) => {
+    answer: async ({ access, page: at }) => {
       const [{ getVacationRequestPageData }, { availableBalanceAfterPending }] = await Promise.all([
         import("@/lib/vacation/service"),
         import("@/lib/vacation/calculations"),
@@ -424,8 +341,8 @@ const SOURCES: Record<FinoQuestionId, Source> = {
             }
           : null,
         firstSixMonths: page.balance?.unpaidReason === "first_six_months",
-        reportHref: "/workspace/leave-management/vacation-report",
-        requestHref: "/workspace/leave-management/vacation-request",
+        reportHref: at("reqw"),
+        requestHref: at("left"),
         waiting,
       });
     },
@@ -437,17 +354,18 @@ const SOURCES: Record<FinoQuestionId, Source> = {
       const { lines, since, unread } = await readDay(ask, state, allowed, rows);
       return newsAnswer({ lines, since, today: ask.today, unread });
     },
-    may: everyone,
+    // The news compares with what he kept, and he keeps nothing while the owner looks at a seat.
+    may: async (access) => finoKeeps(access),
   },
   norec: {
-    answer: async ({ access, today }) => {
-      const [{ loadFieldAbsencePage }, people] = await Promise.all([import("@/lib/field-absence/server/service"), loadPeople()]);
+    answer: async ({ access, page, today }) => {
+      const [{ loadFieldAbsencePage }, people] = await Promise.all([import("@/lib/field-absence/server/service"), loadPeople(access)]);
       const { calendar } = await loadFieldAbsencePage(access, { view: "week", week: today });
       const day = calendar.days.find((row) => row.date === calendar.today);
       if (!day) throw new Error("The absence calendar has no day for today.");
       return noRecordAnswer({
         expected: day.expected,
-        href: "/admin/field-absence",
+        href: page("norec"),
         kind: day.kind,
         people: day.notSeen.map((entry) => ({
           area: entry.areaName ?? entry.regionName,
@@ -464,12 +382,12 @@ const SOURCES: Record<FinoQuestionId, Source> = {
     },
   },
   off: {
-    answer: async ({ today }) => {
-      const [{ listOnVacationToday }, people] = await Promise.all([import("@/lib/vacation/on-vacation-today"), loadPeople()]);
+    answer: async ({ access, page, today }) => {
+      const [{ listOnVacationToday }, people] = await Promise.all([import("@/lib/vacation/on-vacation-today"), loadPeople(access)]);
       const rows = await listOnVacationToday(today);
       return onLeaveAnswer({
         // The page opens on the same people: approved, today, applied.
-        href: `/admin/vacation-report?startDate=${today}&endDate=${today}&source=HR%20Approved&applied=1`,
+        href: `${page("off")}?startDate=${today}&endDate=${today}&source=HR%20Approved&applied=1`,
         people: rows.map((row) => ({ lastDay: row.endDate, part: row.dayPartLabel, type: row.typeLabel, who: people.who(row.hrId, { name: row.name }) })),
         today,
       });
@@ -479,12 +397,12 @@ const SOURCES: Record<FinoQuestionId, Source> = {
       return canReadCompanyVacationReport(access) && (await canAccess(access, "leave"));
     },
   },
-  pay: { answer: async () => payslipAnswer("/workspace/payslips"), may: (access) => canAccess(access, "payslips") },
+  pay: { answer: async ({ page }) => payslipAnswer(page("pay")), may: (access) => canAccess(access, "payslips") },
   prob: {
     answer: async (ask) => {
-      const [people, rows] = await Promise.all([loadPeople(), readProbation(ask)]);
+      const [people, rows] = await Promise.all([loadPeople(ask.access), readProbation(ask)]);
       return probationAnswer({
-        href: "/probation",
+        href: ask.page("prob"),
         people: rows.map((row) => ({ daysLeft: row.days_remaining, end: row.probation_end_date, who: people.who(row.hr_id, { job: row.job_title, name: row.full_name }) })),
         today: ask.today,
         until: shiftDay(ask.today, DAYS_AHEAD),
@@ -502,7 +420,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
       if (request) {
         const { getOwnLeaveRequestSteps } = await import("@/lib/vacation/own-latest-requests");
         try {
-          const [rows, people] = await Promise.all([getOwnLeaveRequestSteps(ask.hrId, request.id), loadPeople()]);
+          const [rows, people] = await Promise.all([getOwnLeaveRequestSteps(ask.hrId, request.id), loadPeople(ask.access)]);
           steps = rows.map((step) => ({
             decidedOn: step.decidedAt ? cairoDay(step.decidedAt) : null,
             hr: step.stepKey === "hr",
@@ -516,7 +434,7 @@ const SOURCES: Record<FinoQuestionId, Source> = {
         }
       }
       return myRequestAnswer({
-        href: "/workspace/leave-management/vacation-report",
+        href: ask.page("reqw"),
         request: request && {
           days: request.durationDays,
           end: request.endDate,
@@ -533,40 +451,92 @@ const SOURCES: Record<FinoQuestionId, Source> = {
   },
 };
 
+const SOURCES: Record<FinoQuestionId, Source> = { ...OWN_SOURCES, ...FIELD_SOURCES, ...OFFICE_SOURCES, ...SALES_SOURCES };
+
 async function askFor(access: AccessContext): Promise<Ask> {
-  const hrId = access.hrId?.trim();
-  if (!hrId) throw forbiddenError("This account has no employee record.");
-  return { access, hrId, today: currentCairoDateOnlyIso() };
+  const hrId = access.hrId?.trim() ?? "";
+  // Only the owner, looking at an office seat, stands on a page with nobody in the seat.
+  if (!hrId && !access.seatView) throw forbiddenError("This account has no employee record.");
+  return {
+    access,
+    hrId,
+    page: (id) => pageOf(access, FINO_LINES.find((question) => question.id === id)!) ?? "",
+    today: currentCairoDateOnlyIso(),
+  };
 }
 
-/** The page's gate, and the pages the owner fenced this seat off although a key of theirs would open them. */
-const mayAsk = async (access: AccessContext, question: (typeof FINO_QUESTIONS)[number]) =>
-  !isPageFencedForRole(access.role, question.href) && (await SOURCES[question.id].may(access));
+/** The address of the question's page on this person's own side of Phoenix; null when that side has no such page. */
+const pageOf = (access: AccessContext, question: FinoLine): string | null => (inPortal(access) ? question.portal : question.admin);
 
-async function allowedQuestions(access: AccessContext) {
-  const allowed = await Promise.all(FINO_QUESTIONS.map(async (question) => ((await mayAsk(access, question)) ? question : null)));
-  return allowed.filter((question) => question !== null);
+/**
+ * Whether this person is offered the question, and answered when they ask it: it is one of their seat's own, their
+ * side of Phoenix has its page, the page is not one the owner fenced the seat off, and the page's own gate opens.
+ * The owner may ask the questions of every seat whose page he can open.
+ */
+async function mayAsk(access: AccessContext, question: (typeof FINO_LINES)[number]): Promise<boolean> {
+  const { seats } = question;
+  if (seats && !seats.includes(access.role) && access.role !== "Super Admin") return false;
+  if (question.section === "mine" && !access.hrId?.trim()) return false;
+  const href = pageOf(access, question);
+  if (href === null || isPageFencedForRole(access.role, href)) return false;
+  const [{ resolveModuleLocksForAccess }, { resolveLockedModuleForPath }] = await Promise.all([import("@/lib/auth/module-locks"), import("@/lib/navigation/module-catalog")]);
+  const locks = await resolveModuleLocksForAccess(access);
+  if (locks.length && resolveLockedModuleForPath(href.split("?")[0], locks.map((lock) => lock.moduleKey))) return false;
+  return SOURCES[question.id].may(access);
 }
 
-const mayFindPeople = async (access: AccessContext) => !isPageFencedForRole(access.role, "/employee-360") && (await canAccess(access, "employees"));
+/** The person's own list, as the box shows it: their seat's questions first, and the other seats' behind one press. */
+async function allowedQuestions(access: AccessContext): Promise<Array<FinoQuestion & { id: FinoQuestionId }>> {
+  const allowed = await Promise.all(FINO_LINES.map(async (question) => ((await mayAsk(access, question)) ? question : null)));
+  return allowed.flatMap((question) => {
+    if (!question) return [];
+    const { ar, i, id, k, seats, t } = question;
+    const section = question.section === "job" && seats && !seats.includes(access.role) ? "more" : question.section;
+    return [{ ar, href: pageOf(access, question) ?? "", i, id, k, p: (inPortal(access) && question.portalName) || question.p, section, t }];
+  });
+}
+
+/** The pages that ask a phone for its owner's fingerprint before they open. */
+const CRM_PAGES = "/employee-portals/field-crm";
 
 /** One answer. A question outside the person's own access is refused, whatever the browser asks for. */
 export async function answerFinoQuestion(access: AccessContext, id: string): Promise<FinoAnswer> {
   const ask = await askFor(access);
-  if (id.startsWith("@")) return answerPerson(ask, id.slice(1));
-  const question = FINO_QUESTIONS.find((entry) => entry.id === id);
+  if (id.startsWith("@")) return isCustomerKey(id.slice(1)) ? answerOwnCustomer(ask, id.slice(1)) : answerPerson(ask, id.slice(1));
+  const question = FINO_LINES.find((entry) => entry.id === id);
   if (!question || !(await mayAsk(access, question))) throw forbiddenError("This question is not on your list.");
+  const page = pageOf(access, question) ?? "";
+  if (page.startsWith(CRM_PAGES) && (await crmClosedOnThisPhone(access))) return lockedAnswer(page);
   return SOURCES[question.id].answer(ask);
+}
+
+/** The rep's own customer: the same gate as the question about customers, and never one of another territory. */
+async function answerOwnCustomer(ask: Ask, key: string): Promise<FinoAnswer> {
+  const answer = (await mayAskAboutCustomers(ask.access)) ? await answerCustomer(ask, key) : null;
+  if (!answer) throw forbiddenError("This customer is not on your list.");
+  return answer;
+}
+
+const CUSTOMERS = FINO_LINES.find((question) => question.id === "doc")!;
+const mayAskAboutCustomers = (access: AccessContext) => mayAsk(access, CUSTOMERS);
+
+/** The rep's customers by name. Without them he still answers, so a failed read costs the names and nothing else. */
+async function customersByName(ask: Ask): Promise<FinoPerson[]> {
+  if (!(await mayAskAboutCustomers(ask.access))) return [];
+  return customersToAsk(ask.access, ask.page("doc")).catch((error) => {
+    unreadable("the rep's own customers", error);
+    return [];
+  });
 }
 
 async function answerPerson({ access, today }: Ask, hrId: string): Promise<FinoAnswer> {
   const key = canonicalHrIdKey(hrId);
-  const row = key && (await mayFindPeople(access)) ? (await visiblePeople(access)).find((person) => canonicalHrIdKey(person.hrId) === key) : null;
+  const row = key && (await visiblePeople(access)).find((person) => canonicalHrIdKey(person.hrId) === key);
   if (!row) throw forbiddenError("This person is not on your list.");
   const [{ canViewEmployeeLeaveRecord, getEmployeeAnnualLeaveBalanceDays }, { listOnVacationToday }, people] = await Promise.all([
     import("@/lib/vacation/service"),
     import("@/lib/vacation/on-vacation-today"),
-    loadPeople(),
+    loadPeople(access),
   ]);
   // The leave section of Employee 360 asks these two; without them the card says nothing about leave.
   const seesLeave = (await canAccess(access, "leave")) && (await canViewEmployeeLeaveRecord(access, row.hrId));
@@ -591,7 +561,16 @@ async function answerPerson({ access, today }: Ask, hrId: string): Promise<FinoA
   });
 }
 
-const visiblePeople = async (access: AccessContext) => filterEmployeeDirectoryForAccess(await getEmployeeDirectory(), access).employees;
+/** The people this person may look up by name: Employee 360's own list in the portal, the employee directory in the admin menu. */
+async function visiblePeople(access: AccessContext): Promise<EmployeeDirectoryRow[]> {
+  if (isPageFencedForRole(access.role, "/employee-360")) return [];
+  if (inPortal(access)) {
+    const { resolveEmployee360VisibleRows } = await import("@/lib/employee-360/access");
+    return resolveEmployee360VisibleRows(await getEmployeeDirectoryRows({ includeInactive: false }), access);
+  }
+  if (!(await canAccess(access, "employees"))) return [];
+  return filterEmployeeDirectoryForAccess(await getEmployeeDirectory(), access).employees;
+}
 
 // ── the morning ─────────────────────────────────────────────────────────────────────────────────
 
@@ -675,19 +654,23 @@ async function readDay(ask: Ask, state: FinoPersonState, allowed: Array<{ id: Fi
 export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   const ask = await askFor(access);
   const { hrId, today } = ask;
-  const [rows, state, questions, findsPeople, pages] = await Promise.all([
+  const keeps = finoKeeps(access);
+  const [rows, state, questions, found, customers, pages] = await Promise.all([
     getEmployeeDirectoryRows({ includeInactive: true }),
-    readFinoState(hrId).catch((error) => {
-      // What he remembers is a comfort, not a condition: without it he still answers.
-      unreadable("the kept row of this person", error);
-      return null;
-    }),
+    keeps
+      ? readFinoState(hrId).catch((error) => {
+          // What he remembers is a comfort, not a condition: without it he still answers.
+          unreadable("the kept row of this person", error);
+          return null;
+        })
+      : null,
     allowedQuestions(access),
-    mayFindPeople(access),
+    visiblePeople(access),
+    customersByName(ask),
     pagesOf(access),
   ]);
-  const me = rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId));
-  if (!me) throw forbiddenError("This account has no employee record.");
+  const me = hrId ? rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId)) : undefined;
+  if (!me && hrId) throw forbiddenError("This account has no employee record.");
 
   const day =
     state &&
@@ -696,19 +679,18 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
       return null;
     }));
 
-  const people: FinoPerson[] = findsPeople
-    ? (await visiblePeople(access)).map((row) => ({
-        href: profileHref(row.hrId),
-        id: row.hrId,
-        name: row.displayName,
-        nameAr: row.nameAr?.trim() ?? "",
-        note: [row.jobTitle, row.lineName, row.areaName].filter(Boolean).join(" · "),
-        page: "Employee 360",
-      }))
-    : [];
+  const people: FinoPerson[] = [...customers, ...found.map((row) => ({
+    href: profileHref(access, row.hrId),
+    id: row.hrId,
+    name: row.displayName,
+    nameAr: row.nameAr?.trim() ?? "",
+    note: [row.jobTitle, row.lineName, row.areaName].filter(Boolean).join(" · "),
+    page: "Employee 360",
+  }))];
 
   return {
-    birthday: isBirthday(me.birthDate, today) && state?.birthdaySeenOn !== today,
+    birthday: keeps && isBirthday(me?.birthDate, today) && state?.birthdaySeenOn !== today,
+    keeps,
     news: newsCard({
       lines: day?.lines ?? [],
       show: Boolean(day?.since) && state?.newsSeenOn !== today,
@@ -718,8 +700,8 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
     }),
     pages,
     people,
-    person: { call: callText(me), female: isWoman(me.gender), key: me.hrId },
-    questions: questions as FinoQuestion[],
+    person: me ? { call: callText(me), female: isWoman(me.gender), key: me.hrId } : { call: { ar: "دكتور", en: "Doctor" }, female: false, key: access.role },
+    questions,
     saved: state?.saved.filter((id) => questions.some((question) => question.id === id)) ?? [],
     today,
   };
@@ -733,8 +715,12 @@ export function isBirthday(birthDate: string | null | undefined, today: string):
   return day === today.slice(5);
 }
 
-/** The pages today's search finds for this person, and no other. */
+/**
+ * The pages the admin search finds for this person, and no other. The employee portal's frame hands over its own menu
+ * instead (`FinoHost`): that menu knows which rows a person may not even know about, and the catalog does not.
+ */
 async function pagesOf(access: AccessContext): Promise<Array<{ href: string; label: string }>> {
+  if (inPortal(access)) return [];
   const [permissions, { buildCommandPaletteItems }, { resolveModuleLocksForAccess }, { isNavItemLockedFor }] = await Promise.all([
     import("@/lib/auth/permissions"),
     import("@/lib/navigation/command-palette-items"),

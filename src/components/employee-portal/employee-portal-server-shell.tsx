@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { EmployeePortalChrome } from "@/components/employee-portal/employee-portal-layout";
 import { EmployeePortalEmptyState } from "@/components/employee-portal/enterprise-shell";
 import { TestDryRunNotice } from "@/components/employee-portal/test-dry-run-notice";
+import { FinoHost } from "@/components/fino/fino-host";
 import { DocumentTitleSync } from "@/components/layout/document-title-sync";
 import { SeatViewBanner } from "@/components/layout/seat-view-banner";
 import { ModuleLockedNotice } from "@/components/layout/module-locked-notice";
@@ -17,6 +18,7 @@ import { isForbiddenError } from "@/lib/auth/server";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { PORTAL_MENU_COOKIE, portalMenuOpenFrom } from "@/lib/employee-portal/portal-menu-cookie";
 import { getEmployeePortalShellData } from "@/lib/employee-portal/service";
+import { finoIsOnFor } from "@/lib/fino/access";
 import { isNavItemLockedFor, resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
 import { portalRowsFor, recentModuleLaunches, tellAboutLaunchesAfterResponse } from "@/lib/navigation/module-launch-store";
 import { pagesStillNew, type ModuleLaunch } from "@/lib/navigation/module-launches";
@@ -153,11 +155,8 @@ export async function EmployeePortalServerShell({
   // consults the same locks; being wrong here shows a blunter refusal, never access.
   const activeLocks = await locksPromise;
   const lockedModuleKeys = Array.from(new Set(activeLocks.map((lock) => lock.moduleKey)));
-  tellAboutLaunchesAfterResponse(
-    access,
-    () => portalRowsFor(visibility).filter((row) => !isNavItemLockedFor({ href: row.href }, lockedModuleKeys)),
-    launches,
-  );
+  const menuRows = () => portalRowsFor(visibility).filter((row) => !isNavItemLockedFor({ href: row.href }, lockedModuleKeys));
+  tellAboutLaunchesAfterResponse(access, menuRows, launches);
   // Written by proxy.ts on every matched request. Absent only when the proxy did not run, and then
   // there is no address to match — the page renders and refuses itself.
   const requestHeaders = await headers();
@@ -222,6 +221,8 @@ export async function EmployeePortalServerShell({
           children
         )}
       </EmployeePortalChrome>
+      {/* Fino, for the people he is on for. He asks for nothing before the page has loaded and is idle. */}
+      {finoIsOnFor(access) && !appShell ? <FinoHost pages={menuRows()} /> : null}
     </>
   );
 }
