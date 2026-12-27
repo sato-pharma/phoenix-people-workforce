@@ -77,12 +77,27 @@ function NamesLine({ names }: { names: readonly string[] }) {
   ));
 }
 
+/** What Phoenix added itself. Dozens for a common ingredient, so the count is shown and the names open on a press. */
+function FoundByItself({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <details className="mt-2 text-xs text-slate-600">
+      <summary className="cursor-pointer font-bold text-orange-700">
+        {names.length} more {names.length === 1 ? "name" : "names"} found by the active ingredient
+      </summary>
+      <span className="mt-1 block leading-5">
+        <NamesLine names={names} />
+      </span>
+    </details>
+  );
+}
+
 export function NamesList({ names, canEdit }: { names: ProductNames[]; canEdit: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="border border-slate-200 bg-white">
       <p className="border-b border-slate-300 p-4 text-sm text-slate-600">
-        A notice or a headline that carries one of these names is marked. The first competitor names came from Egyptian medicine price lists on 24 Dec 2026, so check them. The active ingredients are changed on Clinical Trials.
+        News, notices and prices are looked up by these names. Spelling does not matter: Phoenix reads a name by its sound, in Arabic and in English. Add a competitor only if it has another active ingredient, because every pack of the same ingredient is found without it.
       </p>
       <ul>
         {names.map((product) => (
@@ -93,10 +108,11 @@ export function NamesList({ names, canEdit }: { names: ProductNames[]; canEdit: 
                 {product.line ? <span className="block text-xs text-slate-500">{product.line}</span> : null}
                 {product.active ? null : <span className="block text-xs font-bold text-slate-600">Competitors not followed</span>}
               </p>
-              <p className="break-words text-slate-700 xl:col-span-5">
+              <div className="break-words text-slate-700 xl:col-span-5">
                 <span className="block text-xs font-bold text-slate-500">Competitor names</span>
                 <NamesLine names={product.competitorNames} />
-              </p>
+                <FoundByItself names={product.foundByItself} />
+              </div>
               <p className="break-words text-slate-700 xl:col-span-2">
                 <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
                 <NamesLine names={product.ingredients} />

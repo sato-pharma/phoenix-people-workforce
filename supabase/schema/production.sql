@@ -16028,6 +16028,69 @@ $$;
 ALTER FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_potential_customer_rows(uuid[], date[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with asked as (
+    select a.customer_id, a.since
+    from unnest(p_customer_ids, p_since) as a (customer_id, since)
+  ),
+  seen as (
+    select a.customer_id, a.since, v.visit_date, v.left_out_of_kpis as left_out
+    from asked a
+    join public.phoenix_crm_countable_visits_with_history v on v.customer_id = a.customer_id
+    where v.is_test = false
+  ),
+  visited as (
+    select
+      s.customer_id,
+      count(*) filter (where not s.left_out) as visits,
+      count(*) filter (where not s.left_out and (s.since is null or s.visit_date >= s.since)) as visits_since,
+      max(s.visit_date) filter (where not s.left_out) as last_visit,
+      count(*) filter (where s.left_out) as left_out,
+      count(*) filter (where s.left_out and (s.since is null or s.visit_date >= s.since)) as left_out_since
+    from seen s
+    group by s.customer_id
+  ),
+  bricks as (
+    select distinct on (p.customer_id) p.customer_id, p.brick_name
+    from asked a
+    join public.phoenix_crm_places p on p.customer_id = a.customer_id
+    where p.status = 'active'
+      and p.is_test = false
+      and p.brick_name ~ '\S'
+    order by p.customer_id, p.created_at, p.id
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(
+        c.id, c.name, c.customer_type, c.speciality, c.grade, b.brick_name,
+        coalesce(v.visits, 0), coalesce(v.visits_since, 0), v.last_visit, coalesce(v.left_out, 0), coalesce(v.left_out_since, 0)
+      )
+      order by c.id
+    ),
+    '[]'::jsonb
+  )
+  from asked a
+  join public.phoenix_crm_customers c on c.id = a.customer_id
+  left join visited v on v.customer_id = c.id
+  left join bricks b on b.customer_id = c.id
+  where c.is_test = false;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) IS 'The customers behind one figure of the Potential summary: [customer_id, name, customer type, speciality, grade, brick, visits, visits since the date given, last visit day, visits left out, left out since the date], one tuple per customer asked about. Visits are the countable ones; the ones left out of the KPIs are counted apart. Read by loadPotentialRangeCustomers (src/lib/phoenix-crm/server/potential-ranges.ts). See supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql.';
+
+--
 -- Name: phoenix_crm_potential_sales_rows(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -70726,6 +70789,9 @@ CREATE TABLE public.market_news (
     topic text NOT NULL,
     published_at timestamp with time zone NOT NULL,
     first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    named text[] DEFAULT '{}'::text[] NOT NULL,
+    body_read_at timestamp with time zone,
+    body_tries smallint DEFAULT 0 NOT NULL,
     CONSTRAINT market_news_language_check CHECK ((language = ANY (ARRAY['ar'::text, 'en'::text]))),
     CONSTRAINT market_news_topic_check CHECK ((topic = ANY (ARRAY['price'::text, 'shortage'::text, 'recall'::text, 'competitor'::text])))
 );
@@ -70737,6 +70803,102 @@ ALTER TABLE public.market_news OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.market_news IS 'Market Watch: headlines on medicine prices, shortages, recalls and companies in Egypt, from GDELT''s open article files.';
+
+--
+-- Name: COLUMN market_news.named; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.market_news.named IS 'The sentences of the article that carry a medicine''s name. One is shown, beside its link, where it names our product or a competitor''s.';
+
+--
+-- Name: market_price_changes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.market_price_changes (
+    item_id integer NOT NULL,
+    changed_on date NOT NULL,
+    name text NOT NULL,
+    old_price numeric(10,2) NOT NULL,
+    new_price numeric(10,2) NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.market_price_changes OWNER TO postgres;
+
+--
+-- Name: TABLE market_price_changes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.market_price_changes IS 'Market Watch: the price changes egyptdwa.com recorded, with the day it recorded them.';
+
+--
+-- Name: market_price_lookups; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.market_price_lookups (
+    name text NOT NULL,
+    read_at timestamp with time zone DEFAULT now() NOT NULL,
+    found smallint DEFAULT 0 NOT NULL
+);
+
+ALTER TABLE public.market_price_lookups OWNER TO postgres;
+
+--
+-- Name: TABLE market_price_lookups; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.market_price_lookups IS 'Market Watch: when each product name was last asked of egyptdwa.com, so every run asks the oldest few.';
+
+--
+-- Name: market_prices; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.market_prices (
+    id integer NOT NULL,
+    name text NOT NULL,
+    name_ar text DEFAULT ''::text NOT NULL,
+    contents text DEFAULT ''::text NOT NULL,
+    price numeric(10,2) NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    read_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT market_prices_price_check CHECK ((price > (0)::numeric))
+);
+
+ALTER TABLE public.market_prices OWNER TO postgres;
+
+--
+-- Name: TABLE market_prices; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.market_prices IS 'Market Watch: public prices of our products and the competitors Marketing named, from egyptdwa.com, each shown with a link to its page there.';
+
+--
+-- Name: market_reports; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.market_reports (
+    id text NOT NULL,
+    source text NOT NULL,
+    kind text NOT NULL,
+    title text NOT NULL,
+    detail text DEFAULT ''::text NOT NULL,
+    maker text,
+    ongoing boolean DEFAULT false NOT NULL,
+    url text NOT NULL,
+    happened_on date NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT market_reports_kind_check CHECK ((kind = ANY (ARRAY['recall'::text, 'shortage'::text, 'safety'::text]))),
+    CONSTRAINT market_reports_source_check CHECK ((source = ANY (ARRAY['fda'::text, 'mhra'::text, 'ema'::text])))
+);
+
+ALTER TABLE public.market_reports OWNER TO postgres;
+
+--
+-- Name: TABLE market_reports; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.market_reports IS 'Market Watch: recalls, shortages and safety warnings abroad on our active ingredients, from the FDA, the MHRA and the EMA.';
 
 --
 -- Name: market_watch_names; Type: TABLE; Schema: public; Owner: postgres
@@ -70767,7 +70929,7 @@ CREATE TABLE public.market_watch_reads (
     read_until timestamp with time zone,
     last_read_at timestamp with time zone,
     last_error text,
-    CONSTRAINT market_watch_reads_source_check CHECK ((source = ANY (ARRAY['notices'::text, 'news'::text])))
+    CONSTRAINT market_watch_reads_source_check CHECK ((source = ANY (ARRAY['notices'::text, 'news'::text, 'prices'::text, 'abroad'::text])))
 );
 
 ALTER TABLE public.market_watch_reads OWNER TO postgres;
@@ -86769,13 +86931,6 @@ ALTER TABLE ONLY public.document_trusted_timestamps
     ADD CONSTRAINT document_trusted_timestamps_pkey PRIMARY KEY (id);
 
 --
--- Name: drug_authority_notices drug_authority_notices_number_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.drug_authority_notices
-    ADD CONSTRAINT drug_authority_notices_number_key UNIQUE (year, number);
-
---
 -- Name: drug_authority_notices drug_authority_notices_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -87824,6 +87979,34 @@ ALTER TABLE ONLY public.market_awareness_workflow_steps
 
 ALTER TABLE ONLY public.market_news
     ADD CONSTRAINT market_news_pkey PRIMARY KEY (url);
+
+--
+-- Name: market_price_changes market_price_changes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.market_price_changes
+    ADD CONSTRAINT market_price_changes_pkey PRIMARY KEY (item_id, changed_on, new_price);
+
+--
+-- Name: market_price_lookups market_price_lookups_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.market_price_lookups
+    ADD CONSTRAINT market_price_lookups_pkey PRIMARY KEY (name);
+
+--
+-- Name: market_prices market_prices_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.market_prices
+    ADD CONSTRAINT market_prices_pkey PRIMARY KEY (id);
+
+--
+-- Name: market_reports market_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.market_reports
+    ADD CONSTRAINT market_reports_pkey PRIMARY KEY (id);
 
 --
 -- Name: market_watch_names market_watch_names_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -93926,6 +94109,12 @@ CREATE INDEX document_trusted_timestamps_subject_idx ON public.document_trusted_
 CREATE INDEX dop_dist_codes_pharmacy_idx ON public.direct_order_pharmacy_distributor_codes USING btree (pharmacy_id);
 
 --
+-- Name: drug_authority_notices_year_number_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX drug_authority_notices_year_number_idx ON public.drug_authority_notices USING btree (year, number);
+
+--
 -- Name: early_birds_audit_candidate_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96084,6 +96273,18 @@ CREATE INDEX market_awareness_decisions_activity_idx ON public.market_awareness_
 --
 
 CREATE INDEX market_news_published_at_idx ON public.market_news USING btree (published_at DESC);
+
+--
+-- Name: market_price_changes_changed_on_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX market_price_changes_changed_on_idx ON public.market_price_changes USING btree (changed_on DESC);
+
+--
+-- Name: market_reports_happened_on_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX market_reports_happened_on_idx ON public.market_reports USING btree (happened_on DESC);
 
 --
 -- Name: marketing_customer_contacts_customer_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -109324,6 +109525,30 @@ CREATE POLICY market_awareness_workflow_steps_service_role_all ON public.market_
 ALTER TABLE public.market_news ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: market_price_changes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.market_price_changes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: market_price_lookups; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.market_price_lookups ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: market_prices; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.market_prices ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: market_reports; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.market_reports ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: market_watch_names; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -111844,6 +112069,30 @@ CREATE POLICY phx_lookalike_domains_service_role ON public.lookalike_domains TO 
 --
 
 CREATE POLICY phx_market_news_service_role ON public.market_news TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: market_price_changes phx_market_price_changes_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_market_price_changes_service_role ON public.market_price_changes TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: market_price_lookups phx_market_price_lookups_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_market_price_lookups_service_role ON public.market_price_lookups TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: market_prices phx_market_prices_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_market_prices_service_role ON public.market_prices TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: market_reports phx_market_reports_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_market_reports_service_role ON public.market_reports TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: market_watch_names phx_market_watch_names_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -115742,6 +115991,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_plan_transition(p jsonb) TO service_rol
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_potential_customer_rows(p_customer_ids uuid[], p_since date[]) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_potential_sales_rows(); Type: ACL; Schema: public; Owner: postgres
@@ -122229,6 +122485,30 @@ GRANT ALL ON SEQUENCE public.market_awareness_workflow_steps_id_seq TO service_r
 --
 
 GRANT ALL ON TABLE public.market_news TO service_role;
+
+--
+-- Name: TABLE market_price_changes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.market_price_changes TO service_role;
+
+--
+-- Name: TABLE market_price_lookups; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.market_price_lookups TO service_role;
+
+--
+-- Name: TABLE market_prices; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.market_prices TO service_role;
+
+--
+-- Name: TABLE market_reports; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.market_reports TO service_role;
 
 --
 -- Name: TABLE market_watch_names; Type: ACL; Schema: public; Owner: postgres

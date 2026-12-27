@@ -1,7 +1,11 @@
 // Clinical Trials — what the screen says and which rows it shows. Pure: "today" is handed in.
 
+import { carriesName } from "@/lib/market-watch/names";
+import { soundsLike } from "@/lib/market-watch/spelling";
+import { writtenNamesOf } from "@/lib/market-watch/written-names";
+
 import type { StoredTrial, TrialMatchKind, TrialWatch } from "./types";
-import { isLiveStatus, plainText } from "./registry-api";
+import { carriesTerm, isLiveStatus, namesIngredient, plainText } from "./registry-api";
 
 /** A trial is marked New, or its status marked changed, for this many days. */
 export const RECENT_DAYS = 30;
@@ -120,7 +124,7 @@ export function trialNews(trial: StoredTrial, todayIso: string): TrialNews[] {
 }
 
 export type TrialFilters = {
-  /** A watch id, "mine" (his own products) or "all". */
+  /** A watch id, or "all" the products this person sees. */
   product: string;
   kind: "all" | TrialMatchKind;
   status: "live" | "ended" | "all";
@@ -142,7 +146,7 @@ function oneOf<T extends string>(value: string, allowed: readonly T[], fallback:
   return (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
-/** The products a Product Manager answers for: the ones named on his login, else every product of his lines. */
+/** The products a marketer answers for: the ones named on the login, else every product of its lines. */
 export function ownedWatchIds(
   watches: readonly Pick<TrialWatch, "id" | "line" | "productCodes">[],
   scope: { allowedProductCodes: ReadonlySet<string> | null; allowedLineNames: ReadonlySet<string> | null },
@@ -155,15 +159,15 @@ export function ownedWatchIds(
   return new Set(watches.filter(owns).map((watch) => watch.id));
 }
 
-export function readFilters(params: Params, watches: readonly Pick<TrialWatch, "id">[], hasOwnProducts: boolean): TrialFilters {
+/** `watches`: the products this person sees. A link to any other opens on all of theirs. */
+export function readFilters(params: Params, watches: readonly Pick<TrialWatch, "id">[]): TrialFilters {
   const asked = one(params, "product");
-  const known = asked === "all" || (asked === "mine" && hasOwnProducts) || watches.some((watch) => watch.id === asked);
   const page = Number(one(params, "page"));
   return {
     egypt: one(params, "egypt") === "1",
     kind: oneOf(one(params, "kind"), ["all", "ingredient", "disease"] as const, "all"),
     page: Number.isInteger(page) && page > 0 && page < 1000 ? page : 1,
-    product: known ? asked : hasOwnProducts ? "mine" : "all",
+    product: watches.some((watch) => watch.id === asked) ? asked : "all",
     recent: oneOf(one(params, "recent"), ["", "new", "changed"] as const, ""),
     search: one(params, "q").slice(0, 80),
     sponsor: oneOf(one(params, "sponsor"), ["all", "company", "other"] as const, "all"),
@@ -186,7 +190,34 @@ export function filterQuery(filters: TrialFilters, change: Partial<TrialFilters>
   return query.toString();
 }
 
-export type TrialRow = StoredTrial & { isNew: boolean; statusChanged: boolean; inEgypt: boolean; ours: boolean; dates: { start: string; end: string }; products: { name: string; kind: TrialMatchKind }[] };
+function listed(names: readonly string[], most = 2): string {
+  const shown = names.slice(0, most);
+  const rest = names.length - shown.length;
+  return `${shown.join(rest > 0 ? ", " : " and ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+}
+
+/** "· Lido solution: 2% lidocaine diluted to …" → "Lido solution". What is still long is a paragraph, not a name. */
+function treatmentName(name: string): string | null {
+  const plain = name.replace(/^[^\p{L}\p{N}]+/u, "").split(/[:;(]|, | - /)[0]!.trim();
+  return plain.length > 0 && plain.length <= 70 ? plain : null;
+}
+
+/** What the trial is, in one line, before its long title: what is tested, for what, and which product of ours it touches. */
+export function trialBrief(trial: StoredTrial, watches: ReadonlyMap<string, Pick<TrialWatch, "productName" | "ingredientTerms" | "diseaseTerms">>): string {
+  const own = trial.matches.filter((match) => match.kind === "ingredient").flatMap((match) => watches.get(match.watchId) ?? []);
+  const illness = trial.conditions.length > 0 ? ` for ${listed(trial.conditions)}` : "";
+  if (own.length > 0) {
+    const ingredient = own[0]!.ingredientTerms.find((term) => carriesTerm([trial.title, ...trial.interventions], [term])) ?? own[0]!.ingredientTerms[0] ?? "our ingredient";
+    return `Tests ${ingredient}, the ingredient of ${listed(own.map((watch) => watch.productName), 3)},${illness || " in people"}.`;
+  }
+  const same = trial.matches.flatMap((match) => watches.get(match.watchId) ?? []);
+  const disease = same[0]?.diseaseTerms.find((term) => carriesTerm([trial.title, ...trial.conditions], [term]));
+  const treatments = [...new Set(trial.interventions.flatMap((name) => treatmentName(name) ?? []))].filter((name) => !/^(?:placebo|sham|control)\b/i.test(name));
+  const tested = treatments.length > 0 ? listed(treatments) : "another treatment";
+  return `Tests ${tested} for ${disease ?? listed(trial.conditions)}, which ${listed(same.map((watch) => watch.productName), 3)} ${same.length === 1 ? "is" : "are"} sold for.`;
+}
+
+export type TrialRow = StoredTrial & { brief: string; isNew: boolean; statusChanged: boolean; inEgypt: boolean; ours: boolean; dates: { start: string; end: string }; products: { name: string; kind: TrialMatchKind }[] };
 
 export type TrialBoard = {
   rows: TrialRow[];
@@ -202,17 +233,30 @@ function place(row: Pick<TrialRow, "inEgypt" | "ours">): number {
   return (row.inEgypt ? 0 : 2) + (row.ours ? 0 : 1);
 }
 
+/**
+ * What was typed may be a medicine's name, in any spelling: كونفيبان finds every trial of Conviban, and Topamax or
+ * "Topirmate" the trials of its ingredient, whatever name the sponsor registered.
+ */
+function searchedProducts(typed: string, watches: readonly TrialWatch[]): Map<string, "product" | "ingredient"> {
+  const found = new Map<string, "product" | "ingredient">();
+  for (const watch of watches) {
+    const names = [...watch.ingredientTerms, ...writtenNamesOf(watch.ingredientTerms).flatMap((written) => [...written.names, ...written.inTrials])];
+    if (soundsLike(typed, watch.productName)) found.set(watch.id, "product");
+    else if (names.some((name) => soundsLike(typed, name)) || carriesName(typed, names)) found.set(watch.id, "ingredient");
+  }
+  return found;
+}
+
 export function buildBoard(input: {
   trials: readonly StoredTrial[];
+  /** The products this person sees: a trial of no other product is counted or listed. */
   watches: readonly TrialWatch[];
-  ownWatchIds: ReadonlySet<string>;
   filters: TrialFilters;
   todayIso: string;
 }): TrialBoard {
   const { filters, todayIso } = input;
   const watches = new Map(input.watches.filter((watch) => watch.active).map((watch) => [watch.id, watch]));
-  const inScope = (watchId: string) =>
-    watches.has(watchId) && (filters.product === "all" || (filters.product === "mine" ? input.ownWatchIds.has(watchId) : filters.product === watchId));
+  const inScope = (watchId: string) => watches.has(watchId) && (filters.product === "all" || filters.product === watchId);
 
   const scoped: TrialRow[] = [];
   for (const trial of input.trials) {
@@ -220,6 +264,7 @@ export function buildBoard(input: {
     if (matches.length === 0) continue;
     scoped.push({
       ...trial,
+      brief: trialBrief({ ...trial, matches }, watches),
       dates: trialDates(trial, todayIso),
       inEgypt: isInEgypt(trial),
       isNew: isNewTrial(trial, todayIso),
@@ -242,6 +287,7 @@ export function buildBoard(input: {
   };
 
   const needle = filters.search.toLowerCase();
+  const asked = needle ? searchedProducts(filters.search, [...watches.values()]) : new Map<string, "product" | "ingredient">();
   const rows = scoped
     .filter((row) => filters.status === "all" || isLiveStatus(row.status) === (filters.status === "live"))
     .filter((row) => filters.kind === "all" || row.matches.some((match) => match.kind === filters.kind))
@@ -251,6 +297,7 @@ export function buildBoard(input: {
     .filter(
       (row) =>
         !needle ||
+        row.matches.some((match) => asked.get(match.watchId) === "product" || (asked.get(match.watchId) === "ingredient" && match.kind === "ingredient")) ||
         [row.nctId, row.title, row.sponsor ?? "", row.leadResearcher ?? "", ...row.egyptSites, ...row.interventions, ...row.conditions, ...row.countries].some((text) => text.toLowerCase().includes(needle)),
     )
     .sort(

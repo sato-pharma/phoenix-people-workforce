@@ -3,7 +3,7 @@
 // Written against the real week of 17 to 23 Dec 2026: 91 Egyptian headlines with a medicine word, of which about
 // half are business a marketing team follows and the rest are health advice, crime, aid and shops for sale.
 
-import { foldText } from "./names";
+import { foldText } from "./fold";
 import type { NewsHeadline, NewsTopic } from "./types";
 
 /** The letters Arabic writes joined to the front of a word. */
@@ -31,7 +31,14 @@ const BUSINESS = start(
   "شركه|شركات|مصنع|مصانع|تطلق|اطلاق|طرح|استثمار|صادرات|تصدير|تصدر|استيراد|توطين|تصنيع|صناعه|صناعات|القابضه|سوق|استحواذ|توسع|اندماج|بورصه|ارباح|شراك|تعاون",
   "compan|factor|plant|launch|invest|export|import|locali|manufactur|industr|market|acqui|merger|expan|profit|partner|agreement",
 );
-const RAID = start("ضبط|تضبط", "seiz|raid");
+const RAID = start("ضبط|تضبط|غلق|تشميع", "seiz|raid");
+/** An official met another, praised, toured or asked: on 27 Dec 2026 half of the business headlines, and no market news. */
+const OFFICIALS = start(
+  "يبحث|تبحث|بحثت|يبحثان|تبحثان|يستقبل|يلتقي|سفير|نظيره|موريتاني|اندونيسيا|التشيك|البحرين|يستعرض|تعلن استعدادها|نائب|النائب|وكيل|حريصه|يتفقد|جوله تفقديه|مدبولي من",
+  "ambassador|counterpart|delegation",
+);
+
+const TOUR = start("يتفقد|جوله تفقديه|يجري جوله", "tours ");
 
 /**
  * Null: not for this screen. The headline itself must be about medicine and business; what the page says under it
@@ -43,9 +50,10 @@ export function newsTopic(news: Pick<NewsHeadline, "title" | "about">, named: bo
   if (ELSEWHERE.test(title) && !EGYPT.test(title)) return null;
   if (!MEDICINE.test(title) && !named) return null;
   if (PRICE.test(title)) return "price";
-  if (RECALL.test(title)) return "recall";
-  if (SHORTAGE.test(title)) return "shortage";
-  if (BUSINESS.test(title) && !RAID.test(title)) return "competitor";
+  if (RECALL.test(title)) return RAID.test(title) && !named ? null : "recall";
+  // A member of parliament who asks about a shortage is shortage news; a tour of a hospital's store is not.
+  if (SHORTAGE.test(title)) return TOUR.test(title) && !named ? null : "shortage";
+  if (BUSINESS.test(title) && !RAID.test(title) && (named || !OFFICIALS.test(title))) return "competitor";
   return named ? "competitor" : null;
 }
 

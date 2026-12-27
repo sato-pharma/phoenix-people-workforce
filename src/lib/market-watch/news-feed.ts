@@ -10,9 +10,10 @@ import { gunzip } from "node:zlib";
 
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 
-import { foldText, newsMentions } from "./names";
+import { foldText } from "./fold";
+import { newsMentions } from "./names";
 import { newsTopic } from "./news-topics";
-import type { StoredNews, WatchedProduct } from "./types";
+import type { KeptNews, WatchedProduct } from "./types";
 
 const unzip = promisify(gunzip);
 
@@ -45,7 +46,7 @@ export function headlineOnly(title: string, outlet: string | undefined): string 
 }
 
 /** The article as Phoenix keeps it, or null when it is not about the medicine market in Egypt. */
-export function toNews(article: Article, products: readonly WatchedProduct[]): StoredNews | null {
+export function toNews(article: Article, products: readonly WatchedProduct[]): KeptNews | null {
   const { date, domain, lang, title, url } = article;
   if (!title || !url || !date || !domain || (lang !== "ar" && lang !== "en") || !/^https?:\/\//.test(url) || url.length > 2_000 || !Number.isFinite(Date.parse(date))) return null;
   const headline = { about: (article.desc ?? "").replace(/\s+/g, " ").trim().slice(0, 500), language: lang, publishedAt: new Date(date).toISOString(), source: domain.replace(/^www\./, ""), title: headlineOnly(title, article.outletName).slice(0, 400), url };
@@ -55,8 +56,8 @@ export function toNews(article: Article, products: readonly WatchedProduct[]): S
 }
 
 /** The lines of one file that matter. Most of the world is dropped before anything is parsed. */
-export function newsInFile(text: string, products: readonly WatchedProduct[]): StoredNews[] {
-  const found: StoredNews[] = [];
+export function newsInFile(text: string, products: readonly WatchedProduct[]): KeptNews[] {
+  const found: KeptNews[] = [];
   for (const line of text.split("\n")) {
     if (!/"lang": ?"ar"|egypt|\.eg[/"]/i.test(line)) continue;
     let article: Article;
@@ -90,7 +91,7 @@ async function readMinute(at: number, fetchImpl: typeof fetch, pause: (ms: numbe
   }
 }
 
-export type NewsRead = { news: StoredNews[]; files: number; readUntil: Date; problem: string | null };
+export type NewsRead = { news: KeptNews[]; files: number; readUntil: Date; problem: string | null };
 
 /**
  * Everything wanted between two moments, an hour at a time. It stops at the first hour it could not read whole
@@ -106,7 +107,7 @@ export async function readNews(input: {
   now?: number;
 }): Promise<NewsRead> {
   const { deadline = Infinity, fetchImpl = fetch, now = Date.now(), pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), products } = input;
-  const news = new Map<string, StoredNews>();
+  const news = new Map<string, KeptNews>();
   const end = Math.floor(input.to.getTime() / MINUTE) * MINUTE;
   let at = Math.floor(input.from.getTime() / MINUTE) * MINUTE;
   let files = 0;

@@ -54,14 +54,13 @@ function Figures({ data, basePath }: Props) {
 }
 
 function Filters({ data, basePath }: Props) {
-  const { filters, watches, hasOwnProducts } = data;
+  const { filters, ownOnly, watches } = data;
   return (
     <form action={basePath} className="grid grid-cols-1 gap-3 border border-slate-200 bg-white p-4 @lg:grid-cols-3 @4xl:grid-cols-6" method="get">
       <label className="block">
         <span className={phxLabelClassName}>Product</span>
         <select className={phxSelectClassName} defaultValue={filters.product} name="product">
-          {hasOwnProducts ? <option value="mine">My products</option> : null}
-          <option value="all">All products</option>
+          <option value="all">{ownOnly ? "All my products" : "All products"}</option>
           {watches
             .filter((watch) => watch.active)
             .map((watch) => (
@@ -157,6 +156,7 @@ function TrialTitle({ row }: { row: TrialRow }) {
       <a className="break-words font-black text-slate-900 underline underline-offset-2" href={trialUrl(row.nctId)} rel="noreferrer" target="_blank">
         {row.title}
       </a>
+      <span className="mt-1 block break-words text-sm text-slate-700">{row.brief}</span>
       <span className="mt-0.5 block text-xs text-slate-500">{phaseLabel(row)}</span>
     </>
   );

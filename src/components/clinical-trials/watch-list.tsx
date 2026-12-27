@@ -144,7 +144,7 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
   );
 }
 
-export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdit: boolean }) {
+export function WatchList({ watches, canEdit, canAdd }: { watches: WatchOnPage[]; canEdit: boolean; canAdd: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="scroll-mt-24 border border-slate-200 bg-white" id="what-we-follow">
@@ -153,7 +153,7 @@ export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdi
           <h2 className="text-base font-black text-slate-900">What we follow</h2>
           <p className="mt-0.5 text-sm text-slate-600">Phoenix looks up these names every Sunday morning.</p>
         </div>
-        {canEdit ? (
+        {canAdd ? (
           <button className={phxButtonGhostClassName} onClick={() => setOpen(open === "new" ? null : "new")} type="button">
             Add a product
           </button>
@@ -171,6 +171,7 @@ export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdi
               <p className="break-words text-slate-700 xl:col-span-3">
                 <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
                 {wordsLine(watch.ingredientTerms)}
+                {watch.alsoWritten.length > 0 ? <span className="mt-1 block text-xs text-slate-600">Also written: {wordsLine(watch.alsoWritten)}</span> : null}
               </p>
               <p className="break-words text-slate-700 xl:col-span-3">
                 <span className="block text-xs font-bold text-slate-500">Diseases</span>

@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 type PageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * Market Watch (owner, 2026-12-24): recall notices and the week of medicine news in Egypt. It opens for
- * the seats that hold Marketing Functions.
+ * Market Watch (owner, 2026-12-24): what happened to our medicines and their competitors, product by product. It opens
+ * for the seats that hold Marketing Functions; a Product and a Group Product Manager see their own products only.
  */
 export default async function EmployeePortalMarketWatchPage({ searchParams }: PageProps) {
   const access = await resolveAccessContextFromPage();
@@ -26,7 +26,7 @@ export default async function EmployeePortalMarketWatchPage({ searchParams }: Pa
   return (
     <EmployeePortalPageShell
       badge="Marketing"
-      description="Drug Authority recalls and fake-pack warnings, and weekly news on medicine prices, shortages and other companies in Egypt."
+      description="Prices, recalls, shortages and safety warnings for our medicines and their competitors, product by product."
       title="Market Watch"
     >
       <MarketWatchBody access={access} basePath="/employee-portals/market-watch" params={params} />

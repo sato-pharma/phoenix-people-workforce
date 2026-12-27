@@ -6,29 +6,31 @@ import { classMeaning, filterQuery, kindLabel, noticeDate, type NoticeRow } from
 import type { MarketWatchPage } from "@/lib/market-watch/service";
 
 import { Mentions } from "./mentions";
+import { Pages } from "./pages";
 
 type Props = { data: MarketWatchPage; basePath: string };
 
 function Filters({ data, basePath }: Props) {
-  const { filters, years } = data;
+  const { filters, ownOnly, years } = data;
   return (
     <form action={basePath} className="grid grid-cols-1 gap-3 border border-slate-200 bg-white p-4 @lg:grid-cols-2 @4xl:grid-cols-4" method="get">
       <input name="view" type="hidden" value="notices" />
+      {filters.product === "all" ? null : <input name="product" type="hidden" value={filters.product} />}
       <label className="block">
         <span className={phxLabelClassName}>About</span>
         <select className={phxSelectClassName} defaultValue={filters.about} name="about">
-          <option value="all">Every product</option>
-          <option value="named">Our products and competitors</option>
-          <option value="ours">Our products</option>
+          <option value="named">{ownOnly ? "My products and competitors" : "Our products and competitors"}</option>
+          <option value="ours">{ownOnly ? "My products" : "Our products"}</option>
           <option value="competitor">Competitors</option>
+          {ownOnly ? null : <option value="all">Every medicine in Egypt</option>}
         </select>
       </label>
       <label className="block">
         <span className={phxLabelClassName}>Notice</span>
-        <select className={phxSelectClassName} defaultValue={filters.kind} name="kind">
+        <select className={phxSelectClassName} defaultValue={filters.kind === "alert" ? "fake" : filters.kind} name="kind">
           <option value="all">Recalls and fake packs</option>
           <option value="recall">Recalls</option>
-          <option value="fake">Fake packs</option>
+          <option value="fake">Fake packs and warning letters</option>
         </select>
       </label>
       <label className="block">
@@ -169,23 +171,7 @@ export function NoticesBoard({ data, basePath }: Props) {
           <NoticesCards rows={board.rows} />
         </>
       )}
-      {board.pages > 1 ? (
-        <nav aria-label="Pages of notices" className="flex flex-wrap items-center gap-3">
-          {board.page > 1 ? (
-            <Link className={phxButtonGhostClassName} href={`${basePath}?${filterQuery(filters, { page: board.page - 1 })}`}>
-              Previous
-            </Link>
-          ) : null}
-          <span className="text-sm font-bold text-slate-700">
-            Page {board.page} of {board.pages}
-          </span>
-          {board.page < board.pages ? (
-            <Link className={phxButtonGhostClassName} href={`${basePath}?${filterQuery(filters, { page: board.page + 1 })}`}>
-              Next
-            </Link>
-          ) : null}
-        </nav>
-      ) : null}
+      <Pages basePath={basePath} filters={filters} label="Pages of notices" page={board.page} pages={board.pages} />
     </section>
   );
 }

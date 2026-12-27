@@ -6,6 +6,11 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { TrialsBoard } from "./trials-board";
 import { WatchList } from "./watch-list";
 
+/** A marketer whose login names no product and no line. Market Watch says the same. */
+export function NoProducts() {
+  return <p className="border border-slate-200 bg-white p-6 text-sm text-slate-600">No product is on your login yet, so there is nothing to show. The system administrator adds your products in Users & Access.</p>;
+}
+
 // The body both shells share. Each page keeps its own inline permission gate; what it draws comes from here.
 export async function ClinicalTrialsBody({
   access,
@@ -17,6 +22,7 @@ export async function ClinicalTrialsBody({
   basePath: string;
 }) {
   const [data, canEdit] = await Promise.all([loadClinicalTrialsPage(access, params), canAccess(access, "marketing_functions", "approve")]);
+  if (data.ownOnly && data.watches.length === 0) return <NoProducts />;
   const unconfirmed = canEdit ? data.watches.filter((watch) => watch.active && !watch.confirmedAt).length : 0;
   return (
     <div className="space-y-6">
@@ -29,7 +35,7 @@ export async function ClinicalTrialsBody({
         </p>
       ) : null}
       <TrialsBoard basePath={basePath} data={data} />
-      <WatchList canEdit={canEdit} watches={data.watches} />
+      <WatchList canAdd={canEdit && !data.ownOnly} canEdit={canEdit} watches={data.watches} />
       <p className="text-xs text-slate-500">
         Source: ClinicalTrials.gov, U.S. National Library of Medicine.{data.lastCheckedAt ? ` Read ${cairoDateTime(data.lastCheckedAt)}.` : ""} Sponsors register and update their own trials.
       </p>
