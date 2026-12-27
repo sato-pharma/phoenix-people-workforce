@@ -55,11 +55,13 @@ const readViewer = async (access: AccessContext): Promise<PhoenixCrmViewer> => (
 
 const holdsTerritory = (viewer: PhoenixCrmViewer) => viewer.ownTerritories.length > 0;
 
-/** The page hides behind the phone's fingerprint, so Fino does too (rules of the lock: lock-rules.ts). */
-async function lockedOnThisPhone(viewer: PhoenixCrmViewer): Promise<boolean> {
-  if (!viewer.crmLock || viewer.crmLock.onComputer) return false;
-  const { crmPagesOpenUntil } = await import("@/lib/phoenix-crm/lock-rules");
-  return crmPagesOpenUntil(viewer.crmLock.openedAt, Date.now()) === null;
+/**
+ * Phoenix CRM's pages hide behind the phone's fingerprint, so Fino does too, by the pages' own check. It asks whoever
+ * holds a territory, an acting manager included. `answerFinoQuestion` asks it before every question whose page is there.
+ */
+export async function crmClosedOnThisPhone(access: AccessContext): Promise<boolean> {
+  const { crmLockForPage } = await import("@/lib/phoenix-crm/server/crm-lock");
+  return (await crmLockForPage(access))?.openUntil === null;
 }
 
 // ── the rep's own customers ─────────────────────────────────────────────────────────────────────
@@ -101,7 +103,7 @@ export const isCustomerKey = (key: string) => key.startsWith(CUSTOMER_KEY);
 /** The rep's customers by name, for the box: typing a name offers the customer, and only their own. */
 export async function customersToAsk(access: AccessContext, href: string): Promise<FinoPerson[]> {
   const viewer = await readViewer(access);
-  if (!holdsTerritory(viewer) || (await lockedOnThisPhone(viewer))) return [];
+  if (!holdsTerritory(viewer) || (await crmClosedOnThisPhone(access))) return [];
   return (await readOwnCustomers(viewer)).map((row) => ({
     group: "customers",
     href,
@@ -115,9 +117,9 @@ export async function customersToAsk(access: AccessContext, href: string): Promi
 
 /** One of the rep's own customers. A customer of another territory is not found, whatever the browser asks for. */
 export async function answerCustomer(ask: Ask, key: string): Promise<FinoAnswer | null> {
-  const viewer = await readViewer(ask.access);
   const href = ask.page("doc");
-  if (await lockedOnThisPhone(viewer)) return lockedAnswer(href);
+  if (await crmClosedOnThisPhone(ask.access)) return lockedAnswer(href);
+  const viewer = await readViewer(ask.access);
   const id = key.slice(CUSTOMER_KEY.length);
   const tomorrow = shiftDay(ask.today, 1);
   const [customers, tallies, hours] = await Promise.all([readOwnCustomers(viewer), readTallies(viewer, viewer.ownTerritories), clinicHours(viewer, tomorrow)]);
@@ -138,12 +140,9 @@ export async function answerCustomer(ask: Ask, key: string): Promise<FinoAnswer 
 
 const customerOf = (row: OwnCustomer, lastVisit: string | null): FinoCustomer => ({ brick: brickOf(row.places), grade: row.grade, lastVisit, list: row.list, name: row.name });
 
-/** A question of the rep's Phoenix CRM: the page's gate, and the phone's lock before anything is read. */
-const ownCrm = (id: "doc" | "plan" | "vis", answer: (ask: Ask, viewer: PhoenixCrmViewer) => Promise<FinoAnswer>): Source => ({
-  answer: async (ask) => {
-    const viewer = await readViewer(ask.access);
-    return (await lockedOnThisPhone(viewer)) ? lockedAnswer(ask.page(id)) : answer(ask, viewer);
-  },
+/** A question of the rep's own Phoenix CRM. */
+const ownCrm = (answer: (ask: Ask, viewer: PhoenixCrmViewer) => Promise<FinoAnswer>): Source => ({
+  answer: async (ask) => answer(ask, await readViewer(ask.access)),
   may: (access) => mayReadCrm(access, holdsTerritory),
 });
 
@@ -306,6 +305,8 @@ const readBoard = async (ask: Ask) => {
 /** The Team tab's own four counts, each behind its own rule. A failed one says so and is never a zero. */
 export async function readCrmQueues(access: AccessContext, href: string): Promise<FinoQueue[]> {
   if (!(await mayReadCrm(access, async (viewer) => (await crmAccess()).readsTeamReports(viewer)))) return [];
+  // Not read is not empty: the page is named, and opening it asks for the fingerprint.
+  if (await crmClosedOnThisPhone(access)) return [{ count: null, href, name: t("Phoenix CRM", "Phoenix CRM"), page: "Phoenix CRM" }];
   const [viewer, queues, asks] = await Promise.all([readViewer(access), import("@/lib/phoenix-crm/server/decision-queues"), import("@/lib/phoenix-crm/server/visit-asks")]);
   const seats = queues.phoenixCrmDecisionSeats(viewer);
   const reads: Array<{ count: () => Promise<number>; name: FinoText }> = [
@@ -365,7 +366,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     },
     may: async (access) => isRole(access, ["SFE Manager", "Super Admin"]) && (await canAccess(access, "crm_contact_lists")) && (await canAccess(access, "phoenix_crm")),
   },
-  doc: ownCrm("doc", async (ask, viewer) => {
+  doc: ownCrm(async (ask, viewer) => {
     const [customers, tallies, hours] = await Promise.all([readOwnCustomers(viewer), readTallies(viewer, viewer.ownTerritories), clinicHours(viewer, ask.today)]);
     return clinicsTodayAnswer({
       customers: customers.flatMap((row) => {
@@ -457,7 +458,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     },
     may: (access) => mayReadCrm(access, async (viewer) => (await crmAccess()).readsTeamPlaceChecks(viewer)),
   },
-  plan: ownCrm("plan", async (ask, viewer) => {
+  plan: ownCrm(async (ask, viewer) => {
     const day = shiftDay(ask.today, 1);
     const [{ loadPlannedDay }, { loadPlannedActivitiesOn }, hours] = await Promise.all([import("@/lib/phoenix-crm/server/visits"), import("@/lib/phoenix-crm/server/plan-activities"), clinicHours(viewer, day)]);
     const [days, activities] = await Promise.all([
@@ -579,7 +580,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     may: (access) => mayReadCrm(access, async (viewer) => (await import("@/lib/phoenix-crm/server/customer-potential-board")).canReadPotentialBoard(viewer)),
   },
   tvis: { answer: readTeamYesterday, may: (access) => mayReadCrm(access, async (viewer) => (await crmAccess()).readsRegionOrDistrictReports(viewer)) },
-  vis: ownCrm("vis", async (ask, viewer) => {
+  vis: ownCrm(async (ask, viewer) => {
     const [customers, tallies] = await Promise.all([readOwnCustomers(viewer), readTallies(viewer, viewer.ownTerritories)]);
     // Pharmacies have no monthly number to reach, so they are left out, and said to be.
     const doctors = customers.filter((row) => row.list === "AM" || row.list === "PM");

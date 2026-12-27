@@ -58,8 +58,13 @@ function whenIdle(run: () => void): () => void {
   return () => stop();
 }
 
-export function FinoHost() {
+/** `pages`: the frame's own menu, where the server's list of pages is not the person's. */
+export function FinoHost({ pages }: { pages?: FinoStart["pages"] }) {
   const place = useRef<HTMLDivElement>(null);
+  const menu = useRef(pages);
+  useEffect(() => {
+    menu.current = pages;
+  }, [pages]);
   const router = useRouter();
   const go = useRef<(href: string) => void>(() => {});
   useEffect(() => {
@@ -88,7 +93,7 @@ export function FinoHost() {
           sheet.replaceSync(FINO_STYLE);
           root.adoptedStyleSheets = [sheet];
           root.innerHTML = FINO_FRAME;
-          const bird = (fino = startFino({ api: start.keeps ? api : looking, art: ART, go: (href) => go.current(href), root, start }));
+          const bird = (fino = startFino({ api: start.keeps ? api : looking, art: ART, go: (href) => go.current(href), root, start: { ...start, pages: menu.current ?? start.pages } }));
           const ground = () => {
             if (!document.hidden) bird.ground(finoGround(host));
           };

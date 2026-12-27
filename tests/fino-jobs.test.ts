@@ -6,12 +6,14 @@ import { isPortalShellRole } from "@/lib/auth/portal-shell-roles.ts";
 import { FINO_SEATS, finoIsOnFor, finoKeeps } from "@/lib/fino/access.ts";
 import { probationAnswer, type FinoWho } from "@/lib/fino/answers.ts";
 import * as field from "@/lib/fino/field-answers.ts";
+import { readCrmQueues } from "@/lib/fino/field-sources.ts";
 import * as office from "@/lib/fino/office-answers.ts";
 import { FINO_QUESTIONS, type FinoLine } from "@/lib/fino/questions.ts";
 import * as sales from "@/lib/fino/sales-answers.ts";
 import { answerFinoQuestion, startFinoFor } from "@/lib/fino/service.ts";
 import type { FinoAnswer } from "@/lib/fino/types.ts";
 import { clockText } from "@/lib/fino/words.ts";
+import { forgetPhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings.ts";
 
 import { withPostgrestStandIn, writesTo } from "./support/postgrest-stand-in.ts";
 
@@ -129,6 +131,47 @@ async function testViewAsSeatKeepsNothing() {
     const start = await startFinoFor(empty);
     assert.equal(start.person.call.en, "Doctor");
     assert.ok(start.questions.length > 0 && start.questions.every((question) => question.section === "job"), "a seat has no leave balance of its own");
+  });
+}
+
+/** The portal's frame hands Fino its own menu: the catalog would name a rep the pages kept from him ("Suspicious"). */
+async function testThePortalIsNotNamedItsHiddenPages() {
+  await withPostgrestStandIn({ tables: { employees: [person("ZZ-1")], fino_people: [] } }, async () => {
+    const pages = async (role: PhoenixRole) => (await startFinoFor(createAccessContext({ hrId: "ZZ-1", loginId: "someone", role, source: "session" }))).pages;
+    for (const role of ["Medical Rep", "District Manager", "Employee"] as PhoenixRole[]) assert.deepEqual(await pages(role), [], `${role} is sent a list of pages that is not their menu`);
+    assert.ok((await pages("CEO")).length > 5, "the admin side has no other list");
+  });
+}
+
+/** An acting manager holds a territory, so Phoenix CRM asks this phone for a fingerprint, and Fino never goes round it. */
+async function testAClosedPhoneStaysClosed() {
+  const seat = { area_name: "North 1", line_code: "AI", line_name: "Anti Infective", occupant_hr_id: "ZZ-1", region_name: "North" };
+  const world = (lock_mode: string) => ({
+    tables: {
+      au_v_org_tree: [
+        { ...seat, parent_seat_id: null, path: ["SEAT-D"], seat_id: "SEAT-D", seat_tier: "DM" },
+        { ...seat, parent_seat_id: "SEAT-D", path: ["SEAT-D", "SEAT-R"], seat_id: "SEAT-R", seat_tier: "REP" },
+      ],
+      employees: [person("ZZ-1")],
+      phoenix_crm_line_rollout: [{ line_code: "AI", opens_on: "2026-10-01" }],
+      phoenix_crm_settings: [{ grade_targets: {}, id: 1, lock_exempt_hr_ids: [], lock_mode, lock_named_hr_ids: [], lock_two_phones_hr_ids: [] }],
+    },
+  });
+  const access = createAccessContext({ hrId: "ZZ-1", loginId: "someone", role: "District Manager", source: "session" });
+  const inWorld = async (lock: string, body: Parameters<typeof withPostgrestStandIn>[1]) => {
+    forgetPhoenixCrmConfig();
+    await withPostgrestStandIn(world(lock), body).finally(forgetPhoenixCrmConfig);
+  };
+  await inWorld("everyone", async (seen) => {
+    const answer = await answerFinoQuestion(access, "clsa");
+    assert.match(answer.en.h, /closed on this phone/, "class A customers were counted on a phone that is not open");
+    assert.deepEqual((await readCrmQueues(access, "/x")).map((queue) => queue.count), [null], "what waits in Phoenix CRM is not known, and never an empty desk");
+    assert.ok(!seen.some((entry) => /customer|visit|plan/.test(entry.table ?? entry.rpc ?? "")), "nothing of the field was read");
+  });
+  await inWorld("off", async () => {
+    assert.equal((await readCrmQueues(access, "/x")).length, 4, "with the lock off, the four queues are asked");
+    const answer = await answerFinoQuestion(access, "clsa").catch(() => null);
+    assert.ok(!answer || !/closed on this phone/.test(answer.en.h));
   });
 }
 
@@ -274,4 +317,6 @@ export async function runFinoJobsTests() {
   await testEachSeatHasItsOwnQuestions();
   await testNobodyReachesAnotherSeat();
   await testViewAsSeatKeepsNothing();
+  await testThePortalIsNotNamedItsHiddenPages();
+  await testAClosedPhoneStaysClosed();
 }

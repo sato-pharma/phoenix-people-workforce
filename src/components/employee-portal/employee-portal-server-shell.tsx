@@ -155,11 +155,8 @@ export async function EmployeePortalServerShell({
   // consults the same locks; being wrong here shows a blunter refusal, never access.
   const activeLocks = await locksPromise;
   const lockedModuleKeys = Array.from(new Set(activeLocks.map((lock) => lock.moduleKey)));
-  tellAboutLaunchesAfterResponse(
-    access,
-    () => portalRowsFor(visibility).filter((row) => !isNavItemLockedFor({ href: row.href }, lockedModuleKeys)),
-    launches,
-  );
+  const menuRows = () => portalRowsFor(visibility).filter((row) => !isNavItemLockedFor({ href: row.href }, lockedModuleKeys));
+  tellAboutLaunchesAfterResponse(access, menuRows, launches);
   // Written by proxy.ts on every matched request. Absent only when the proxy did not run, and then
   // there is no address to match — the page renders and refuses itself.
   const requestHeaders = await headers();
@@ -225,7 +222,7 @@ export async function EmployeePortalServerShell({
         )}
       </EmployeePortalChrome>
       {/* Fino, for the people he is on for. He asks for nothing before the page has loaded and is idle. */}
-      {finoIsOnFor(access) && !appShell ? <FinoHost /> : null}
+      {finoIsOnFor(access) && !appShell ? <FinoHost pages={menuRows()} /> : null}
     </>
   );
 }

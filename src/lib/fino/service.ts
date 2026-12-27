@@ -34,7 +34,8 @@ import {
   waitingAnswer,
 } from "./answers.ts";
 import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigureKey, type FinoFigures } from "./news.ts";
-import { answerCustomer, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
+import { lockedAnswer } from "./field-answers.ts";
+import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
 import { FINO_LINES, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId } from "./questions.ts";
 import { readOtherQueues } from "./queues.ts";
@@ -495,12 +496,17 @@ async function allowedQuestions(access: AccessContext): Promise<Array<FinoQuesti
   });
 }
 
+/** The pages that ask a phone for its owner's fingerprint before they open. */
+const CRM_PAGES = "/employee-portals/field-crm";
+
 /** One answer. A question outside the person's own access is refused, whatever the browser asks for. */
 export async function answerFinoQuestion(access: AccessContext, id: string): Promise<FinoAnswer> {
   const ask = await askFor(access);
   if (id.startsWith("@")) return isCustomerKey(id.slice(1)) ? answerOwnCustomer(ask, id.slice(1)) : answerPerson(ask, id.slice(1));
   const question = FINO_LINES.find((entry) => entry.id === id);
   if (!question || !(await mayAsk(access, question))) throw forbiddenError("This question is not on your list.");
+  const page = pageOf(access, question) ?? "";
+  if (page.startsWith(CRM_PAGES) && (await crmClosedOnThisPhone(access))) return lockedAnswer(page);
   return SOURCES[question.id].answer(ask);
 }
 
@@ -709,8 +715,12 @@ export function isBirthday(birthDate: string | null | undefined, today: string):
   return day === today.slice(5);
 }
 
-/** The pages today's search finds for this person, and no other. */
+/**
+ * The pages the admin search finds for this person, and no other. The employee portal's frame hands over its own menu
+ * instead (`FinoHost`): that menu knows which rows a person may not even know about, and the catalog does not.
+ */
 async function pagesOf(access: AccessContext): Promise<Array<{ href: string; label: string }>> {
+  if (inPortal(access)) return [];
   const [permissions, { buildCommandPaletteItems }, { resolveModuleLocksForAccess }, { isNavItemLockedFor }] = await Promise.all([
     import("@/lib/auth/permissions"),
     import("@/lib/navigation/command-palette-items"),
