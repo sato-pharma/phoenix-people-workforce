@@ -52,6 +52,7 @@ import {
   Trophy,
   User,
   ShieldAlert,
+  TableProperties,
   TrendingUp,
   UserSearch,
   Users,
@@ -246,6 +247,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Prospection opens for My map's readers and the marketers, so it has its own flag (owner, 25 and 27 Dec 2026).
   { label: "Prospection", fullLabel: "Prospection", href: "/employee-portals/prospection", icon: UserSearch, flags: ["showProspectionTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Far visits", fullLabel: "Far-visit week", href: "/employee-portals/far-visit-week", icon: CalendarRange, flags: ["showFarVisitWeekTab"], permission: { resource: "phoenix_crm", action: "read" } },
+  { label: "Ranges", fullLabel: "Potential summary", href: "/employee-portals/potential-summary", icon: TableProperties, flags: ["showPotentialSummaryTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Potential", fullLabel: "Customer potential", href: "/employee-portals/customer-potential", icon: Pill, flags: ["showCustomerPotentialTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Vs sales", fullLabel: "Potential vs sales", href: "/employee-portals/potential-sales", icon: TrendingUp, flags: ["showPotentialSalesTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Suspicious", fullLabel: "Suspicious", href: "/employee-portals/suspicious", icon: ShieldAlert, flags: ["showSuspiciousTab"], permission: { resource: "phoenix_crm", action: "read" } },

@@ -370,3 +370,26 @@ once the change is live, and out of Phoenix Ranks too. Deleting a row puts the v
 
 Later that day he said it again for the 73 found by the audit (AI-0029 57, B-139 10, B-136 4, B-108 2): the same point back on
 another day, one point that never moved at about 100 m, or an error of exactly 1 m in a long number. The list then held 1,173.
+
+## How sure each mark is
+
+Owner, 27 December 2026: on the Potential summary the visits left out stand in red, *"this visit is not counted because with a
+percentage of 95% it is fake"*. The percentage is measured, never chosen. On 27 December 2026 the 39,844 visits logged in Phoenix
+with a position, by 96 people, were read once for each mark: how many that carry it were ruled fake, and how many were not. The
+share is the first out of both, plus one honest visit nobody has met yet, rounded down, so no mark reads 100%.
+
+| Mark | Ruled fake | Not ruled | Shown as |
+| --- | --- | --- | --- |
+| an error of exactly 0 m | 515 | 0 | 99% |
+| a longer number than an Android phone writes | 1,205 | 0 | 99% |
+| an error of exactly 1 m | 591 | 12 | 97% |
+| the same point, to the last digit, on different days, under 50 m | 283 | 8 | 96% |
+| one point that never moved, at the app's own height | 7 | 0 | 87% |
+
+A visit often carries more than one mark; it is read by the reason kept with it, so its own share is at least this. The last mark is
+low because only seven visits carry it, not because one of them was honest. The page says the percentage and never the mark: the mark
+teaches the next person what to avoid. A reason with none of these marks is shown with no figure.
+
+Shown to the CEO, the Marketing Manager, the product people, the regional and national sales managers and the Super Admin; never to a
+district manager or a rep (`readsFakeVisits`). When a new kind of reason is added, count it the same way and add its row here and in
+`src/lib/phoenix-crm/fake-visit-share.ts`.

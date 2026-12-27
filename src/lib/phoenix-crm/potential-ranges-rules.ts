@@ -1,0 +1,326 @@
+/**
+ * Phoenix CRM — the Potential summary (the CEO, 27 Dec 2026, through the owner): the Customer potential module "is good,
+ * but it is very hard to take the data out of it". One product at a time; the medical reps down the side; the ranges of
+ * prescriptions a month across the top; in each cell how many customers the rep put there. Pressing a figure opens those
+ * customers, and pressing a customer's visits opens every visit with its date and its comment.
+ *
+ * THE FIGURES ARE THE CUSTOMER POTENTIAL DASHBOARD'S OWN: the same customers (`loadPotentialStates`), a territory with
+ * nobody on it counted apart, and a saved zero is FILLED. "0" is the rep's own answer; a customer with nothing saved is
+ * in no range, and is said beside the rep's name.
+ *
+ * Pure — no read and no server import — because the screens read it.
+ */
+
+/** His ranges, "0, then 0 to 3, 3 to 8, 8 to 15, above 15". A potential is a whole number, so each one is in one range alone. */
+export const POTENTIAL_RANGES = [
+  { value: "0", label: "0", from: 0, to: 0 },
+  { value: "1-3", label: "1 to 3", from: 1, to: 3 },
+  { value: "4-8", label: "4 to 8", from: 4, to: 8 },
+  { value: "9-15", label: "9 to 15", from: 9, to: 15 },
+  { value: "above-15", label: "Above 15", from: 16, to: Number.POSITIVE_INFINITY },
+] as const;
+
+export type PotentialRange = (typeof POTENTIAL_RANGES)[number]["value"];
+
+export type RangeCounts = Record<PotentialRange, number>;
+
+export function emptyRanges(): RangeCounts {
+  return { "0": 0, "1-3": 0, "4-8": 0, "9-15": 0, "above-15": 0 };
+}
+
+export function rangeOf(rxPerMonth: number): PotentialRange {
+  return POTENTIAL_RANGES.find((range) => rxPerMonth <= range.to)?.value ?? "above-15";
+}
+
+export function rangeLabel(range: PotentialRange): string {
+  return POTENTIAL_RANGES.find((entry) => entry.value === range)?.label ?? "";
+}
+
+/** "0 prescriptions a month", "4 to 8 prescriptions a month". */
+export function rangeText(range: PotentialRange): string {
+  return `${rangeLabel(range)} prescriptions a month`;
+}
+
+export function filledOf(counts: RangeCounts): number {
+  return POTENTIAL_RANGES.reduce((sum, range) => sum + counts[range.value], 0);
+}
+
+export function addRanges(rows: ReadonlyArray<RangeCounts>): RangeCounts {
+  const sum = emptyRanges();
+  for (const row of rows) for (const { value } of POTENTIAL_RANGES) sum[value] += row[value];
+  return sum;
+}
+
+/** One territory: a rep's row, for every product of the line. */
+export type RangeRow = {
+  seatId: string;
+  areaName: string;
+  lineName: string;
+  teamId: string;
+  teamName: string;
+  teamManager: string | null;
+  /** Null when nobody is on the territory: counted apart, in no row and no total. */
+  repName: string | null;
+  /** Every validated PM customer of the territory, filled or not. */
+  customers: number;
+  products: Record<string, RangeCounts>;
+};
+
+export type RangeProduct = { family: string; lineName: string };
+
+export type PotentialRangesPage = { products: RangeProduct[]; rows: RangeRow[] };
+
+/** Each territory's customers by product and range. Pure. */
+export function countRanges(
+  places: ReadonlyArray<Omit<RangeRow, "customers" | "products">>,
+  states: Iterable<{ seatId: string; potential: Readonly<Record<string, number>> }>,
+): RangeRow[] {
+  const bySeat = new Map(places.map((place): [string, RangeRow] => [place.seatId, { ...place, customers: 0, products: {} }]));
+  for (const { potential, seatId } of states) {
+    const row = bySeat.get(seatId);
+    if (!row) continue;
+    row.customers += 1;
+    for (const [family, rx] of Object.entries(potential)) (row.products[family] ??= emptyRanges())[rangeOf(rx)] += 1;
+  }
+  return [...bySeat.values()];
+}
+
+/** The products of the reader's lines: every product of the line, and any other a customer already carries. */
+export function rangeProducts(rows: ReadonlyArray<RangeRow>, familiesByLine: Readonly<Record<string, ReadonlyArray<string>>>): RangeProduct[] {
+  const lines = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const families = lines.get(row.lineName) ?? new Set(familiesByLine[row.lineName] ?? []);
+    for (const family of Object.keys(row.products)) families.add(family);
+    lines.set(row.lineName, families);
+  }
+  return [...lines]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .flatMap(([lineName, families]) => [...families].sort((left, right) => left.localeCompare(right)).map((family) => ({ family, lineName })));
+}
+
+export type RangeRep = { seatId: string; repName: string; areaName: string; customers: number; filled: number; counts: RangeCounts };
+export type RangeTeam = { teamId: string; teamName: string; teamManager: string | null; counts: RangeCounts; reps: RangeRep[] };
+export type RangeTable = {
+  counts: RangeCounts;
+  filled: number;
+  reps: number;
+  teams: RangeTeam[];
+  /** The territories with nobody on them, never in a figure above. */
+  vacant: { areas: number; filled: number };
+};
+
+/** One product's table: the reps of its line under their district managers. */
+export function rangeTable(page: PotentialRangesPage, product: RangeProduct): RangeTable {
+  const rows = page.rows.filter((row) => row.lineName === product.lineName);
+  const countsOf = (row: RangeRow) => row.products[product.family] ?? emptyRanges();
+  const teams = new Map<string, RangeTeam>();
+  for (const row of rows) {
+    if (row.repName === null) continue;
+    const team = teams.get(row.teamId) ?? { teamId: row.teamId, teamName: row.teamName, teamManager: row.teamManager, counts: emptyRanges(), reps: [] };
+    const counts = countsOf(row);
+    team.reps.push({ seatId: row.seatId, repName: row.repName, areaName: row.areaName, customers: row.customers, filled: filledOf(counts), counts });
+    team.counts = addRanges([team.counts, counts]);
+    teams.set(row.teamId, team);
+  }
+  const list = [...teams.values()].sort((left, right) => left.teamName.localeCompare(right.teamName));
+  for (const team of list) team.reps.sort((left, right) => left.repName.localeCompare(right.repName));
+  const counts = addRanges(list.map((team) => team.counts));
+  const vacant = rows.filter((row) => row.repName === null);
+  return {
+    counts,
+    filled: filledOf(counts),
+    reps: list.reduce((sum, team) => sum + team.reps.length, 0),
+    teams: list,
+    vacant: { areas: vacant.length, filled: vacant.reduce((sum, row) => sum + filledOf(countsOf(row)), 0) },
+  };
+}
+
+/** The reps in one list, the most customers in that range first. */
+export function repsByRange(table: RangeTable, range: PotentialRange): RangeRep[] {
+  return table.teams.flatMap((team) => team.reps).sort((left, right) => right.counts[range] - left.counts[range] || left.repName.localeCompare(right.repName));
+}
+
+// ── The addresses ──────────────────────────────────────────────────────────────────────────────
+// A figure opens a page of its own, so it can be opened beside the table, sent to a colleague or kept.
+
+export type RangeQuery = { product: string | null; range: PotentialRange | null; team: string | null; rep: string | null };
+export type RangeVisitsQuery = { customer: string | null; since: "joined" | "all" };
+
+type RawParams = Record<string, string | string[] | undefined>;
+
+function one(params: RawParams, key: string): string | null {
+  const value = params[key];
+  return (Array.isArray(value) ? value[0] : value)?.trim().slice(0, 120) || null;
+}
+
+export function readRangeQuery(params: RawParams): RangeQuery {
+  const range = one(params, "range");
+  return { product: one(params, "product"), range: POTENTIAL_RANGES.find((entry) => entry.value === range)?.value ?? null, team: one(params, "team"), rep: one(params, "rep") };
+}
+
+export function readRangeVisitsQuery(params: RawParams): RangeVisitsQuery {
+  return { customer: one(params, "customer"), since: one(params, "since") === "all" ? "all" : "joined" };
+}
+
+function address(base: string, entries: ReadonlyArray<readonly [string, string | null | undefined]>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of entries) if (value) params.set(key, value);
+  return `${base}?${params.toString()}`;
+}
+
+export function rangeSummaryHref(base: string, product: string): string {
+  return address(base, [["product", product]]);
+}
+
+export function rangeCustomersHref(base: string, query: { product: string; range: PotentialRange; team?: string | null; rep?: string | null }): string {
+  return address(`${base}/customers`, [["product", query.product], ["range", query.range], ["team", query.team], ["rep", query.rep]]);
+}
+
+export function rangeVisitsHref(base: string, customer: string, since: RangeVisitsQuery["since"]): string {
+  return address(`${base}/visits`, [["customer", customer], ["since", since === "all" ? "all" : null]]);
+}
+
+/** The product an address names, else the first; null only where the reader's lines have none. */
+export function chosenProduct(products: ReadonlyArray<RangeProduct>, asked: string | null): RangeProduct | null {
+  return products.find((product) => product.family === asked) ?? products[0] ?? null;
+}
+
+// ── The customers behind a figure ──────────────────────────────────────────────────────────────
+
+export type RangeCustomer = {
+  customerId: string;
+  name: string;
+  /** "Pediatrics", "Polyclinic · ENT", "Hospital". */
+  speciality: string | null;
+  grade: string | null;
+  brick: string | null;
+  rx: number;
+  visits: number;
+  visitsSinceJoined: number;
+  /** Visits a manager made himself: beside the rep's figures, never inside them (owner, 23 Oct 2026: "in a different color, and separate"). */
+  managerVisits: number;
+  managerVisitsSinceJoined: number;
+  /** The latest visit of the rep or of a manager, and whether it was the manager's. */
+  lastVisit: string | null;
+  lastVisitByManager: boolean;
+  /** Visits left out of the KPIs for a fake location: beside the figures above, never inside them. Null for a reader who is not shown them. */
+  fakeVisits: number | null;
+  fakeVisitsSinceJoined: number | null;
+  repName: string;
+  areaName: string;
+  /** The day the rep joined the company. */
+  joinedOn: string | null;
+};
+
+export type RangeCustomersPage = {
+  product: string;
+  range: PotentialRange;
+  team: string | null;
+  rep: string | null;
+  /** Whose customers these are: a rep, a district, or a whole line. */
+  who: { kind: "rep" | "team" | "line"; name: string; note: string | null; joinedOn: string | null };
+  /** The same people's other ranges, so the reader moves between them here. */
+  counts: RangeCounts;
+  customers: RangeCustomer[];
+  today: string;
+};
+
+export type RangeCustomerOrder = "potential" | "name" | "brick" | "speciality" | "grade" | "last" | "visits" | "since";
+
+const COMPARE: Record<RangeCustomerOrder, (left: RangeCustomer, right: RangeCustomer) => number> = {
+  potential: (left, right) => right.rx - left.rx,
+  name: (left, right) => left.name.localeCompare(right.name),
+  brick: (left, right) => (left.brick ?? "~").localeCompare(right.brick ?? "~"),
+  speciality: (left, right) => (left.speciality ?? "~").localeCompare(right.speciality ?? "~"),
+  grade: (left, right) => (left.grade ?? "~").localeCompare(right.grade ?? "~"),
+  last: (left, right) => (right.lastVisit ?? "").localeCompare(left.lastVisit ?? ""),
+  visits: (left, right) => right.visits - left.visits,
+  since: (left, right) => right.visitsSinceJoined - left.visitsSinceJoined,
+};
+
+/** The natural end first (the most, the latest, A), or the other end when turned round. */
+export function orderCustomers(customers: ReadonlyArray<RangeCustomer>, order: RangeCustomerOrder, turned: boolean): RangeCustomer[] {
+  return [...customers].sort((left, right) => (turned ? -COMPARE[order](left, right) : COMPARE[order](left, right)) || right.rx - left.rx || left.name.localeCompare(right.name));
+}
+
+/** Whole days between two calendar days. */
+export function daysSince(day: string, today: string): number {
+  return Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000));
+}
+
+export function agoText(day: string, today: string): string {
+  const days = daysSince(day, today);
+  return days === 0 ? "Today" : days === 1 ? "Yesterday" : `${days.toLocaleString("en-US")} days ago`;
+}
+
+// ── One customer's visits ──────────────────────────────────────────────────────────────────────
+
+export type RangeVisit = {
+  visitId: string;
+  day: string;
+  /** When it was saved; null on one copied from the old CRM, which kept no clock. */
+  at: string | null;
+  kind: "single" | "double" | "chain" | "product_manager" | "manager";
+  /** The rep, or the manager on a visit he made himself. */
+  by: string;
+  withPeople: string[];
+  products: string[];
+  objection: string | null;
+  comment: string | null;
+  detail: string | null;
+  nextStep: string | null;
+  nextStepOn: string | null;
+  samples: string[];
+  offPlan: string | null;
+  enteredByAdmin: boolean;
+  /** Left out of the KPIs for a fake location, and how sure that is (`fake-visit-share.ts`). It is in no count on any page. */
+  leftOut: { percent: number | null } | null;
+};
+
+export const RANGE_VISIT_KINDS: Record<RangeVisit["kind"], string> = {
+  single: "Single visit",
+  double: "Double visit",
+  chain: "Chain visit",
+  product_manager: "With the product manager",
+  manager: "A manager's own visit",
+};
+
+export type RangeVisitsPage = {
+  customer: Omit<RangeCustomer, "rx">;
+  potential: Array<{ family: string; rx: number }>;
+  since: RangeVisitsQuery["since"];
+  /** Every visit on record, the newest first; the screen keeps the ones since he joined. */
+  visits: RangeVisit[];
+  /** Off-plan visits nobody has approved yet: said, never counted. */
+  waiting: number;
+  today: string;
+};
+
+/** The visits a view lists: the ones from the day the rep joined, or all of them. */
+export function visitsListed(page: Pick<RangeVisitsPage, "visits" | "customer">, since: RangeVisitsQuery["since"]): RangeVisit[] {
+  const joinedOn = page.customer.joinedOn;
+  return since === "all" || joinedOn === null ? page.visits : page.visits.filter((visit) => visit.day >= joinedOn);
+}
+
+/** The rep's visits. One left out of the KPIs is in no count, and one a manager made himself is counted apart. */
+export function countedVisits(visits: ReadonlyArray<RangeVisit>): number {
+  return visits.filter((visit) => visit.leftOut === null && visit.kind !== "manager").length;
+}
+
+export function managersVisits(visits: ReadonlyArray<RangeVisit>): number {
+  return visits.filter((visit) => visit.kind === "manager").length;
+}
+
+/** The visits managers made themselves: how many, and how many since the rep joined, with the latest one's day. Pure. */
+export function managerVisitFacts(days: ReadonlyArray<string>, joinedOn: string | null): { all: number; since: number; last: string | null } {
+  return { all: days.length, since: joinedOn === null ? days.length : days.filter((day) => day >= joinedOn).length, last: [...days].sort().at(-1) ?? null };
+}
+
+/** His words, 27 Dec 2026: "this visit is not counted because with a percentage of 95% it is fake". */
+export function leftOutText(percent: number | null): string {
+  const reason = percent === null ? "the location is likely fake" : `the location is ${percent}% likely fake`;
+  return `This visit is not counted in the KPIs or anywhere, because ${reason}.`;
+}
+
+/** Phoenix holds visits from this month; an older rep's count starts here. */
+export const VISITS_ON_RECORD_FROM = "2026-01-01";

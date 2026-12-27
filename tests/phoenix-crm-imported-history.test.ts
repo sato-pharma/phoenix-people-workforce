@@ -214,6 +214,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/named-pharmacies.ts": 1,
     "src/lib/phoenix-crm/server/offplan-cap.ts": 2,
     "src/lib/phoenix-crm/server/offplan-day.ts": 2,
+    // The Potential summary's visits page (the CEO, 27 Dec 2026) is one customer's history, copied visits included on purpose:
+    // the countable view, and their write-ups by id. The mark is read (VISIT_COLUMNS), so a copied visit shows no clock time.
+    "src/lib/phoenix-crm/server/potential-ranges.ts": 2,
     "src/lib/phoenix-crm/server/refused-readings-board.ts": 1,
     "src/lib/phoenix-crm/server/reports.ts": 3,
     "src/lib/phoenix-crm/server/team-calendar.ts": 4,

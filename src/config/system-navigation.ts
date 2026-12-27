@@ -104,6 +104,7 @@ import {
   Tablet,
   Tags,
   Target,
+  TableProperties,
   TrendingUp,
   TriangleAlert,
   Trash2,
@@ -2370,6 +2371,9 @@ const employeePortalNavigationSectionSeeds = [
       // Far-visit week — each rep's week, clean or rejected day by day (owner, 28 Nov 2026). NO `roles:` list:
       // `canReadFarVisitWeekReport` (a District or National Sales Manager, his own scope) is the boundary inside the page.
       { href: "/employee-portals/far-visit-week", icon: CalendarRange, label: "Far-visit week", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Potential summary — how many customers each rep put at each range of prescriptions, by product (the CEO, 27 Dec 2026).
+      // NO `roles:` list: `canReadPotentialRanges` (the people he named, each in his own reach) is the boundary inside the page.
+      { href: "/employee-portals/potential-summary", icon: TableProperties, label: "Potential summary", permissions: [{ resource: "phoenix_crm", action: "read" }] },
       // Customer potential — each PM customer's prescriptions a month per product and his pharmacies (owner, 13 Dec 2026).
       // NO `roles:` list: `canReadPotentialBoard` (a sales manager's team, the product people's line, the company roles) is the boundary.
       { href: "/employee-portals/customer-potential", icon: Pill, label: "Customer potential", permissions: [{ resource: "phoenix_crm", action: "read" }] },
@@ -5116,6 +5120,17 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
+    // The Potential summary (the CEO, 27 Dec 2026, through the owner): one product at a time, the reps down the side and the
+    // ranges of prescriptions a month across the top. `canReadPotentialRanges` is the enforcing gate inside the page; this
+    // card only draws the link. The SFE Manager was not named, so he is not on it.
+    href: "/admin/phoenix-crm/potential-summary",
+    icon: TableProperties,
+    label: "Potential Summary",
+    description: "One product at a time: how many customers each medical rep put at 0, 1 to 3, 4 to 8, 9 to 15 and above 15 prescriptions a month. Press a number for the customers behind it, and a customer's visits for the whole history.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin", "CEO"],
+  },
+  {
     // The Customer potential dashboard (owner, 13 and 17 Dec 2026): a summary by line, district and rep, the list of every
     // customer behind it, and the same as Excel. The CEO was added on 17 Dec 2026 ("everydm and above").
     // `canReadPotentialBoard` is the enforcing gate inside the page and the export; this card only draws the link.
@@ -5940,6 +5955,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/visit-report",
           // Each rep's week, clean or rejected day by day: a board, not data quality.
           "/admin/phoenix-crm/far-visit-week",
+          // How many customers each rep put at each range of prescriptions: a board, not data quality.
+          "/admin/phoenix-crm/potential-summary",
           // Each PM customer's potential and his pharmacies: a board, not data quality.
           "/admin/phoenix-crm/customer-potential",
           // Each customer's potential against his pharmacies' sales: a board, not data quality.
