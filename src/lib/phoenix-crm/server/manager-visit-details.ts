@@ -219,6 +219,15 @@ export async function loadManagerVisitsToCustomers(customerIds: ReadonlyArray<st
   return selectByIds<Row>("phoenix_crm_manager_visits", "id, customer_id, visit_date, captured_at, manager_hr_id, products, comment, detail_comment", "customer_id", customerIds, (reads) => reads.eq("is_test", false));
 }
 
+/** Only whose and which day, to every customer of these territories: asked for before the customers behind a figure are known, so counting them waits for nothing. */
+export async function loadManagerVisitDaysOn(seatIds: ReadonlyArray<string>): Promise<Row[]> {
+  if (seatIds.length === 0) return [];
+  return fetchAllRowsKeyset<Row>(
+    () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id, customer_id, visit_date, phoenix_crm_customers!inner(seat_id)").in("phoenix_crm_customers.seat_id", [...seatIds]).eq("is_test", false),
+    { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+  );
+}
+
 /**
  * The visits these managers logged themselves, one row each, with the customer and the place filled in — alone, or,
  * on a With my manager or product manager half-day, with that manager named (`kind: "with_senior"`).

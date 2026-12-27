@@ -25,6 +25,7 @@ import {
   EVERY_TEAM,
   filledOf,
   POTENTIAL_RANGES,
+  RANGES_NOTE,
   rangeCustomersHref,
   rangeStep,
   rangeSummaryHref,
@@ -42,8 +43,8 @@ import { cn } from "@/lib/utils";
 type Whose = { team?: string; rep?: string };
 type Go = (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 
-/** The name, one column a range, the total: a range added to the list brings its own column. */
-const WIDTHS = ["28%", ...POTENTIAL_RANGES.map(() => "12.4%"), "10%"];
+/** The name, one column a range, the total: a range added to the list brings its own column. Measured at 920px, where "customers" is the longest word. */
+const WIDTHS = ["26.5%", ...POTENTIAL_RANGES.map(() => "12.4%"), "11.5%"];
 const CELL = "border-b border-slate-100 p-0 align-middle";
 const HEAD = "border-b border-slate-200 bg-slate-50 px-3 py-2.5 align-middle font-black text-slate-800";
 const PRESSED = "transition-colors hover:bg-orange-50 focus-visible:bg-orange-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500";
@@ -211,7 +212,7 @@ function RangeBoard({
               const words = (
                 <>
                   <RangeMark className="outline outline-white/50" range={value} />
-                  <span className="min-w-0">{label}</span>
+                  <span className="min-w-0">{`${label} Rx`}</span>
                 </>
               );
               return (
@@ -220,7 +221,7 @@ function RangeBoard({
                     <button
                       className={cn("flex min-h-12 w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-black transition-colors hover:bg-white/10", order === value && "text-orange-400")}
                       onClick={() => onOrder(value)}
-                      title={order === value ? "Back to the order by name" : `Most customers at ${label} first`}
+                      title={order === value ? "Back to the order by name" : `Most customers at ${label} Rx first`}
                       type="button"
                     >
                       {words}
@@ -233,7 +234,7 @@ function RangeBoard({
               );
             })}
             <th className={HEAD} scope="col">
-              <span className="text-sm">Total</span>
+              <span className="text-sm">Filled customers</span>
             </th>
           </tr>
         </thead>
@@ -326,7 +327,7 @@ export function PotentialRanges({ basePath, page }: { basePath: string; page: Po
     // A district manager has one region, so his products open straight on his reps.
     const next = at.lines.some((line) => line.products.some((entry) => entry.regions > 1)) ? "regions" : "reps";
     return (
-      <PotentialPanel note={`Customers by prescriptions a month. Press a product for its ${next}, or a number to see who they are.`} title={at.lines.length === 1 ? `${at.lines[0].lineName} · ${repsText(at.lines[0].reps)}` : "By line"}>
+      <PotentialPanel note={`${RANGES_NOTE} Press a product for its ${next}, or a number to see who they are.`} title={at.lines.length === 1 ? `${at.lines[0].lineName} · ${repsText(at.lines[0].reps)}` : "By line"}>
         <RangeBoard
           basePath={basePath}
           first="Line and product"
@@ -393,7 +394,7 @@ export function PotentialRanges({ basePath, page }: { basePath: string; page: Po
         </div>
       </CrmPanel>
       <PotentialPanel
-        note={`Customers by prescriptions a month. ${at.step === "regions" ? "Press a region for its reps, or a number to see who they are." : "Press a number to see who they are."}`}
+        note={`${RANGES_NOTE} ${at.step === "regions" ? "Press a region for its reps, or a number to see who they are." : "Press a number to see who they are."}`}
         title={family}
       >
         {table.reps === 0 ? (
@@ -421,7 +422,7 @@ function PhoneRow({ onGo, open, row, strong }: { onGo: Go; open: (range: Potenti
         </h3>
         <p className="shrink-0 text-right">
           <span className="block text-xl font-black leading-6 text-slate-950 tabular-nums">{countText(filledOf(counts))}</span>
-          <span className="block text-xs font-semibold text-slate-500">filled</span>
+          <span className="block text-xs font-semibold text-slate-500">filled customers</span>
         </p>
       </div>
       <RangeBar className="mt-3" counts={counts} label={`${name}: ${rangesSaid(counts)}`} />
@@ -432,7 +433,10 @@ function PhoneRow({ onGo, open, row, strong }: { onGo: Go; open: (range: Potenti
             <>
               <span className={cn("text-lg leading-6 tabular-nums", count === 0 ? "font-semibold text-slate-400" : "font-black text-slate-950")}>{countText(count)}</span>
               <RangeMark className="mt-1 h-1.5 w-4" range={value} />
-              <span className="mt-1 text-center text-xs font-semibold leading-4 text-slate-500">{label}</span>
+              <span className="mt-1 text-center text-xs font-semibold leading-4 text-slate-500">
+                <span className="block">{label}</span>
+                <span className="block">Rx</span>
+              </span>
             </>
           );
           const box = "flex h-full min-h-16 min-w-0 flex-col items-center px-0.5 py-1.5";

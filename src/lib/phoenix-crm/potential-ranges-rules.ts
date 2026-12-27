@@ -8,7 +8,7 @@
  * product's regions with their managers, a region's reps, a rep's customers. Nothing is ever added across products: one
  * doctor is filled for several, so a line's own figure would count him more than once.
  *
- * THE FIGURES ARE THE CUSTOMER POTENTIAL DASHBOARD'S OWN: the same customers (`loadPotentialStates`), a territory with
+ * THE FIGURES ARE THE CUSTOMER POTENTIAL DASHBOARD'S OWN: the same customers (its database filters), a territory with
  * nobody on it counted apart, and a saved zero is FILLED. "0" is the rep's own answer; a customer with nothing saved is
  * in no range, and is said beside the rep's name.
  *
@@ -44,6 +44,9 @@ export function rangeLabel(range: PotentialRange): string {
 export function rangeText(range: PotentialRange): string {
   return `${rangeLabel(range)} prescriptions a month`;
 }
+
+/** Over every figure of a table (owner, 27 Dec 2026: "are these Rx or customers?"). */
+export const RANGES_NOTE = "The numbers are customers. The ranges are Rx a month.";
 
 export function filledOf(counts: RangeCounts): number {
   return POTENTIAL_RANGES.reduce((sum, range) => sum + counts[range.value], 0);
