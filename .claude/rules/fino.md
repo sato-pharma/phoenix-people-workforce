@@ -29,7 +29,7 @@ Account: `docs/fino.md`. His words, 27 Dec 2026: *"I don't want to pay, but I wa
 - 🔴 **A PAGE THAT NAMES ITS READERS ONE BY ONE STAYS THEIRS** — the training sheets, the planner, the receipt books and an order's sales month ask the person, never the role; and the Manager CV Engagement question is the hiring seat's alone, because the managers in it must never learn of the report.
 - 🔴 **WHAT A PAGE HIDES, HE HIDES** — on the portal his list of pages is the frame's own menu (`FinoHost pages`), never the catalog, which names a rep the pages kept from him ("Suspicious"); and every question whose page is in Phoenix CRM asks the phone's fingerprint first (`crmClosedOnThisPhone`), an acting manager's too.
 - 🔴 **HE NAMES PEOPLE AND CUSTOMERS, NEVER A CODE, AND NEVER A LEAVE TYPE TO A MANAGER.** AM, PM and pharmacies are never one number, in a headline or a line.
-- 🔒 **HE NEVER SLOWS OR COVERS A PAGE** — nothing of his is asked for before the page has loaded and is idle, a failure of his leaves the page untouched, and he stands on top of a page's own bottom bar (`finoGround`), so Approve and Reject stay free on a phone.
+- 🔒 **HE NEVER SLOWS OR COVERS A PAGE** — nothing of his is asked for before the page has loaded and is idle, a failure of his leaves the page untouched, and he stands on top of a page's own bottom bar (`finoGround`), so Approve and Reject stay free on a phone. His OPEN box is a phone's whole screen, so while it is open he comes over that bar and the portal's "+" (`data-open`): both stood on it and hid words (28 Dec 2026). Below 1024px he stands beside the "+", never under it (`finoPlace`).
 - 🔴 **A CHANGED DRAWING GOES IN UNDER A NEW FILE NAME** — `public/fino/art` is kept by browsers for a year.
 <!-- module-memory:rules:end -->
 

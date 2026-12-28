@@ -265,6 +265,8 @@ export function startFino(opts) {
   function open(yes = true) {
     $("shade").hidden = !yes;
     APP.classList.toggle("open", yes);
+    // On a phone the box is the whole screen, so it comes over the page's own bar and "+" while it is open.
+    HOST.toggleAttribute("data-open", yes);
     B.setAttribute("aria-expanded", yes);
     if (acting()) G.show = G.walk = null;
     hello(false);
@@ -4465,6 +4467,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
   return {
     destroy() {
       dead = true;
+      HOST.removeAttribute("data-open");
       leave.abort();
     },
     // a page's own bar at the foot of the screen came or went: he stands on top of it
