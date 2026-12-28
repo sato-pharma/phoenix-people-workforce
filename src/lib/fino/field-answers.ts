@@ -278,7 +278,7 @@ export function frequencyAnswer(input: {
     summary.notDue > 0 && t(` Not counted yet: ${countEn(summary.notDue, "customer")} planned for later.`, ` ${customersAr(summary.notDue)} في الخطة لقدام، ولسه مش في الحسبة.`),
   ].filter((text): text is FinoText => Boolean(text));
   return buildAnswer({
-    actions: [openPage("Frequency", input.href), ...(rep ? repActions(rep.hrId, ["cov", "vis"], over ? input.month : undefined) : [])],
+    actions: [openPage("Frequency", input.href), ...(rep ? repActions(rep.hrId, ["cov", "vis", "sale"], over ? input.month : undefined) : [])],
     ...(lift && !input.tooNew
       ? {
           advice: {

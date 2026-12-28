@@ -183,14 +183,16 @@ export function startFino(opts) {
     setDir(false);
     const sv = [...saved].filter(k => Q[k]),
       of = s => START.questions.filter(q => q.section === s && !sv.includes(q.id) && (q.id !== "news" || !NEWS.length)).map(q => q.id),
-      part = (t, l) => l.length ? `<div class="sec">${t}</div>${l.map(k => qrow(k)).join("")}` : "";
+      part = (t, l) => l.length ? `<div class="sec">${t}</div>${l.map(k => qrow(k)).join("")}` : "",
+      // a long list stands under its headings, in the order the headings first come
+      jobs = l => [...new Set(l.map(k => Q[k].topic || "Questions for your job"))].map(t => part(t, l.filter(k => (Q[k].topic || "Questions for your job") === t))).join("");
     out.innerHTML = (NEWS.length && Q.news ? part("Today", ["news"]) : "") + (sv.length ? `<div class="sec">Saved by you</div>${sv.map(k => row({
       go: k,
       i: "bookmark",
       full: 1,
       html: esc(Q[k].t),
       w: Q[k].p
-    })).join("")}` : "") + part("Questions for your job", of("job")) + part("About you", of("mine")) + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
+    })).join("")}` : "") + jobs(of("job")) + part("About you", of("mine")) + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
     pick(0);
   }
   function list(q) {
@@ -198,7 +200,7 @@ export function startFino(opts) {
     const ar = isAr(q);
     setDir(ar);
     const r = find(q),
-      good = r.qs.filter(isAnswer).slice(0, 3);
+      good = r.qs.filter(isAnswer).slice(0, 5);
     // «مين» alone, or one letter: he asks what it is about, and sends nobody anywhere.
     if (!good.length && !r.people.length && !r.pages.length && saysNothingYet(q)) {
       out.innerHTML = you(`<div class="none"><h2>${ar ? "عن إيه بالظبط يا {n}؟" : "About what, {n}?"}</h2><p>${ar ? "{كمّل|كمّلي} السؤال، أو {اختار|اختاري} من دول:" : "Write a little more, or choose one of these:"}</p></div>`) + START.questions.filter(o => o.section === "job").slice(0, 5).map(o => row({

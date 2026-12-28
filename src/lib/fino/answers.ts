@@ -118,7 +118,8 @@ const pagesOf = (queues: FinoQueue[]) => queues.filter((queue, index) => queues.
 
 export function waitingAnswer(input: {
   href: string;
-  leave: Array<{ days: number; end: string; start: string; type: string; waitingDays: number; who: FinoWho }>;
+  /** `type` is null for a manager: the type of a leave is between the employee and HR. */
+  leave: Array<{ days: number; end: string; start: string; type: string | null; waitingDays: number; who: FinoWho }>;
   /** Every other queue that waits for this person. `count: null` = it could not be read. */
   others: FinoQueue[];
   today: string;
@@ -159,9 +160,9 @@ export function waitingAnswer(input: {
       next: ["disputes", "off", "norec"],
       num: [3],
       rows: input.leave.map((row) => {
-        const type = leaveText(row.type);
+        const type = row.type === null ? null : leaveText(row.type);
         const days = daysText(row.days);
-        return [person(row.who), t(`${type.en}, ${days.en}`, `${type.ar}، ${days.ar}`), spanText(row.start, row.end, input.today), figure(row.waitingDays)];
+        return [person(row.who), type ? t(`${type.en}, ${days.en}`, `${type.ar}، ${days.ar}`) : days, spanText(row.start, row.end, input.today), figure(row.waitingDays)];
       }),
       show: "st",
       source: from("Leave Approvals"),

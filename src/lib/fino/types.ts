@@ -44,6 +44,8 @@ export type FinoQuestion = {
   k: string;
   /** `more`: a question of another seat, which only the owner is offered; it stands behind one press. */
   section: "job" | "mine" | "more";
+  /** The heading it stands under, for a seat whose list is long. */
+  topic?: string;
 };
 
 export type FinoPerson = {
