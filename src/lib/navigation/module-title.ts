@@ -191,7 +191,7 @@ function nameUnderNavRow(remainder: readonly string[], rowLabel: string): string
  * Which of several rows sharing one href this viewer actually sees, and what THEY call it.
  *
  * Two rows can legitimately name the same address under mutually exclusive role gates —
- * `/employee-portals/coaching` is "My Coaching Reports" to a Medical Rep and "Team Coaching
+ * `/employee-portals/coaching` is "Earlier Coaching Reports" to a Medical Rep and "Team Coaching
  * Reports" to their District Manager. Taking the first match would put the rep's wording on
  * the manager's tab, which is not merely untidy: the tab would contradict the rail beside it.
  *

@@ -42,6 +42,7 @@ import {
   isRepDevelopmentRep,
   isRepDevelopmentSubject,
   repMayAcknowledgeSurvey,
+  writesFieldCoachingReports,
 } from "@/lib/coaching/rep-development/access";
 import { appraisalCrmMonths, readAppraisalCrmMonth, readAppraisalSales } from "@/lib/coaching/rep-development/appraisal-figures";
 import {
@@ -130,6 +131,7 @@ import {
   loadOwedFieldCoachingDays,
   loadOwedFieldCoachingDaysByManager,
 } from "@/lib/coaching/rep-development/plan-gate-reader";
+import { buildMyCoachingReports, type MyCoachingReports } from "@/lib/coaching/rep-development/my-reports";
 import type { OwedFieldCoachingManager } from "@/lib/coaching/rep-development/notify";
 import type { FieldCoachingPrefill } from "@/lib/coaching/rep-development/prefill";
 import { readFieldCoachingPrefill } from "@/lib/coaching/rep-development/prefill-reader";
@@ -1405,6 +1407,50 @@ export async function getRepCoachingAwaitingAcknowledgement(
     });
     return [];
   }
+}
+
+/**
+ * The Field Coaching Reports this viewer wrote, in any year, and where each one stands (./my-reports.ts holds
+ * the rule), with the days he still owes a report for. For the District Manager and the Training Manager only.
+ * A read that fails is thrown, never an empty list: "nothing pending" must be true when the page says it.
+ */
+export async function getMyCoachingReports(access: AccessContext): Promise<MyCoachingReports> {
+  if (!writesFieldCoachingReports(access)) forbidden("this list is for whoever writes Field Coaching Reports.");
+  const coachHrId = hrIdForStorage(access.hrId);
+  if (!coachHrId) forbidden("your employee record could not be found.");
+  const today = currentCairoDateOnlyIso();
+  const [directory, rows] = await Promise.all([
+    getEmployeeDirectoryRows({ includeInactive: true }),
+    fetchAllRows<AwaitingRow>(
+      () =>
+        getSupabaseAdmin()
+          .from("rep_field_coaching_reports")
+          .select("id,rep_hr_id,coach_hr_id,coach_role,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason")
+          .eq("coach_hr_id", coachHrId)
+          .is("not_held_reason", null),
+      "id",
+    ),
+  ]);
+  const owedDays = await workspaceOwed(access, findPerson(directory, access.hrId), directory, today);
+  return buildMyCoachingReports({
+    owedDays,
+    reports: rows.map((row) => {
+      const rep = findPerson(directory, row.rep_hr_id);
+      return {
+        repAcknowledgedAt: row.rep_acknowledged_at,
+        repHrId: rep?.hrId ?? row.rep_hr_id,
+        repName: personName(rep) ?? "Medical Representative",
+        reportId: row.id,
+        secondLineAcknowledgedAt: row.second_line_acknowledged_at,
+        secondLineName: personName(findPerson(directory, secondLineHrIdOf(directory, row))),
+        sharedAt: row.shared_at,
+        status: fieldCoachingChainStatus(chainFacts(row)),
+        trainingManagerAcknowledgedAt: row.tm_acknowledged_at,
+        visitDate: String(row.visit_date).slice(0, 10),
+      };
+    }),
+    today,
+  });
 }
 
 /** One District Manager under a Regional Manager and what he still owes (./home-owed.ts draws it). */
