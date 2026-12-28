@@ -118,10 +118,10 @@ minute) and tells what is new, once a day for each notice until it is opened. Th
 
 ## Fino Questions, the Super Admin's page
 
-`/admin/fino-questions` lists every question a medical rep asked, newest first, with the answer the rep was given in the
-rep's own language, the words the rep typed, and the stars. It starts on the day it went live: nothing was kept before
-it. `src/lib/fino/asked.ts` writes `fino_asked` and reads it back. A question typed with no ready answer is listed once
-the rep presses Enter to keep it, as the box says; one left without Enter is not kept.
+`/admin/fino-questions` lists every question asked of Fino in any job, newest first: who asked and their job, the answer they
+were given in the language they read, the words they typed, and the stars. It filters by person, job, answer and day.
+Nothing was kept before 28 December 2026: the reps' questions start that morning, the other jobs' from the release after. `src/lib/fino/asked.ts` writes `fino_asked` and reads it back. A question typed with no ready answer is listed once
+the person presses Enter to keep it, as the box says; one left without Enter is not kept.
 
 Above the questions stands his switch for each medical rep (`src/lib/fino/switch.ts`, `POST /api/admin/fino-switch`). He is on
 until the Super Admin turns him off. An off rep has no Fino from the next page they load, and an open page loses him at the

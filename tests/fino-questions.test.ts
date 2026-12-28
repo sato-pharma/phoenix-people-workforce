@@ -7,6 +7,7 @@ import { POST as missedRoute } from "@/app/api/fino/missed/route.ts";
 import { GET as startRoute } from "@/app/api/fino/start/route.ts";
 import type { AccessContext } from "@/lib/auth/permissions.ts";
 import { invalidateEmployeeDirectoryCache } from "@/lib/employees/employee-directory.ts";
+import { FINO_SEATS } from "@/lib/fino/access.ts";
 import { finoAskedHref, readFinoAskedFilter } from "@/lib/fino/asked-shape.ts";
 import { askFino, loadFinoAsked } from "@/lib/fino/asked.ts";
 import { holidayAnswer } from "@/lib/fino/answers.ts";
@@ -15,10 +16,11 @@ import { loadFinoReps } from "@/lib/fino/switch.ts";
 import { DEV_AUTH_ENV, devAuthRequest, withPostgrestStandIn, writesTo, writtenRow, type Row } from "./support/postgrest-stand-in.ts";
 
 /**
- * FINO QUESTIONS (owner, 28 Dec 2026: "make admin page for every question a rep asked and the answer he received").
+ * FINO QUESTIONS (owner, 28 Dec 2026: "make admin page for every question a rep asked and the answer he received", then
+ * every role's questions, "not only the reps").
  *
- * What this pins: a rep's question is kept once, with the answer in the language the rep read, in the signed-in person's
- * name; what Fino fetches by himself, another seat's question, a refused one and View as Seat keep nothing; a row that
+ * What this pins: a question is kept once whatever the person's job, with the answer in the language they read, in the
+ * signed-in person's name; what Fino fetches by himself, a refused question and View as Seat keep nothing; a row that
  * cannot be written never costs the answer; and the page says apart "no ready answer" and "the page could not be read".
  *
  * Everyone here is invented.
@@ -55,11 +57,29 @@ async function testWhatIsNotAskedIsNotKept() {
     async (seen) => {
       const read = await answerRoute(new Request(`http://localhost:3000/api/fino/answer?question=${PAYSLIP}`, { headers: devAuthRequest("POST", "/", REP).headers }));
       assert.equal(read.status, 200, "he reads ahead");
-      assert.equal((await ask({ hrId: "MR-2", role: "District Manager" }, { question: PAYSLIP })).status, 200, "another seat is answered");
       assert.equal((await ask(REP, { question: "prob" })).status, 403);
       const looking = { hrId: "MR-1", role: "Medical Rep", scope: "self", seatView: { hrId: "MR-1" }, source: "session" } as unknown as AccessContext;
       await askFino(looking, { question: PAYSLIP });
       assert.deepEqual(writesTo(seen, "fino_asked"), []);
+    },
+    { env: DEV_AUTH_ENV },
+  );
+}
+
+/** Owner, 28 Dec 2026: the page shows the questions of any role, "not only the reps". */
+async function testEveryJobsQuestionIsKept() {
+  await withPostgrestStandIn(
+    { tables: tablesOf() },
+    async (seen) => {
+      for (const role of FINO_SEATS) {
+        const before = writesTo(seen, "fino_asked").length;
+        assert.equal((await ask({ hrId: "MR-2", role }, { question: PAYSLIP })).status, 200, role);
+        const kept = writesTo(seen, "fino_asked").slice(before).map((write) => writtenRow(write) as Record<string, unknown>);
+        assert.deepEqual(kept.map((one) => [one.hr_id, one.question]), [["MR-2", PAYSLIP]], `${role}: kept once`);
+      }
+      const before = writesTo(seen, "fino_asked").length;
+      await missedRoute(devAuthRequest("POST", "/api/fino/missed", { hrId: "MR-2", role: "CEO" }, { text: "who has the keys?" }));
+      assert.equal(writesTo(seen, "fino_asked").length, before + 1, "one with no answer too");
     },
     { env: DEV_AUTH_ENV },
   );
@@ -93,6 +113,38 @@ async function testAQuestionWithNoAnswerIsKept() {
 const sheet = { cols: ["العميل"], h: "{افتح|افتحي} الصفحة يا {n}", rows: [[["عيادة", "/x"]], ["مستشفى"]], s: "", source: "من الصفحة" };
 const row = (id: string, over: Row): Row => ({ answer: sheet, asked: "سؤال", asked_at: "2026-12-28T10:00:00+00:00", hr_id: "MR-1", id, language: "ar", question: PAYSLIP, typed: null, ...over });
 
+/** Who asked, their job, and what a press on a name or a line was about: never a key, and never "a customer" for a product. */
+async function testThePageShowsEveryJob() {
+  invalidateEmployeeDirectoryCache();
+  const chief = { ...person("CE-1", "Adam Aziz", "آدم عزيز", "Male"), job_title: "Finance Manager" };
+  const gone = { ...person("FX-1", "Nadia Samy", "نادية سامي", "Female"), employment_status: "Resigned", job_title: "Finance Manager", status: "Resigned" };
+  const pressed: Array<[string, string, string]> = [
+    ["a", "@MR-1", "About Mona Galal"],
+    ["b", "@rep:freq:MR-2", "About Sherif Adel"],
+    ["c", "@cl:months:prod::XX001", "About one line of the sales"],
+    ["d", "@ZZ-404", "About one person"],
+  ];
+  const rows = [
+    ...pressed.map(([id, question]) => row(id, { asked: "About one customer", hr_id: "CE-1", language: "en", question })),
+    row("e", { hr_id: "CE-1", language: "ar", question: "@MR-1" }),
+    row("f", {}),
+    row("g", { hr_id: "FX-1" }),
+  ];
+  await withPostgrestStandIn({ tables: { ...tablesOf(rows), employees: [...PEOPLE, chief, gone] } }, async () => {
+    const all = await loadFinoAsked(readFinoAskedFilter({}));
+    const by = new Map(all.rows.map((entry) => [entry.id, entry]));
+    for (const [id, , said] of pressed) assert.equal(by.get(id)?.asked, said);
+    assert.equal(by.get("e")?.asked, "عن منى جلال");
+    assert.deepEqual([by.get("a")?.person, by.get("a")?.job, by.get("f")?.job], ["Adam Aziz", "Finance Manager", "Medical Representative"]);
+    assert.deepEqual(all.people.map((one) => one.name), ["Adam Aziz", "Mona Galal", "Sherif Adel"], "everybody who works here, not only the reps");
+    assert.deepEqual(all.jobs, ["Finance Manager", "Medical Representative"]);
+    const ids = async (params: Record<string, string>) => (await loadFinoAsked(readFinoAskedFilter(params))).rows.map((entry) => entry.id).sort().join("");
+    assert.equal(await ids({ job: "Finance Manager" }), "abcdeg", "somebody who left included");
+    assert.equal(await ids({ job: "Medical Representative" }), "f");
+    assert.equal(await ids({ job: "Nobody's job" }), "");
+  });
+}
+
 async function testThePageReadsThemBack() {
   invalidateEmployeeDirectoryCache();
   const rows = [
@@ -104,7 +156,7 @@ async function testThePageReadsThemBack() {
   const ratings = [{ hr_id: "MR-1", question: PAYSLIP, rated_on: "2026-12-28", stars: 4 }];
   await withPostgrestStandIn({ tables: tablesOf(rows, ratings) }, async () => {
     const all = await loadFinoAsked(readFinoAskedFilter({}));
-    assert.deepEqual(all.rows.map((entry) => [entry.id, entry.rep, entry.outcome, entry.stars]), [
+    assert.deepEqual(all.rows.map((entry) => [entry.id, entry.person, entry.outcome, entry.stars]), [
       ["a", "Mona Galal", "answered", 4],
       ["b", "Mona Galal", "answered", null],
       ["c", "Mona Galal", "unread", null],
@@ -112,11 +164,11 @@ async function testThePageReadsThemBack() {
     ]);
     assert.equal(all.rows[0].answer?.h, "افتحي الصفحة يا دكتورة منى", "as the rep read it: by name, and to a woman as a woman");
     assert.deepEqual(all.rows[0].answer?.rows, [["عيادة"], ["مستشفى"]]);
-    assert.deepEqual(all.reps.map((rep) => rep.name), ["Mona Galal", "Sherif Adel"]);
+    assert.deepEqual(all.people.map((one) => one.name), ["Mona Galal", "Sherif Adel"]);
     const ids = async (params: Record<string, string>) => (await loadFinoAsked(readFinoAskedFilter(params))).rows.map((entry) => entry.id).join("");
     assert.equal(await ids({ show: "none" }), "cd");
     assert.equal(await ids({ show: "answered" }), "ab");
-    assert.equal(await ids({ rep: "MR-2" }), "d");
+    assert.equal(await ids({ person: "MR-2" }), "d");
     assert.equal(await ids({ from: "2026-12-27", to: "2026-12-27" }), "c", "the days are Cairo's");
   });
 }
@@ -189,9 +241,9 @@ async function testWhoAnswersInsteadAndTheHoliday() {
 }
 
 function testTheAddress() {
-  assert.deepEqual(readFinoAskedFilter({ from: "yesterday", page: "-3", rep: ["a", "b"], show: "x" }), { from: null, page: 1, rep: null, show: "all", to: null });
-  const filter = readFinoAskedFilter({ from: "2026-12-01", rep: "MR-1", show: "none" });
-  assert.equal(finoAskedHref(filter, 2), "/admin/fino-questions?rep=MR-1&from=2026-12-01&show=none&page=2");
+  assert.deepEqual(readFinoAskedFilter({ from: "yesterday", page: "-3", person: ["a", "b"], show: "x" }), { from: null, job: null, page: 1, person: null, show: "all", to: null });
+  const filter = readFinoAskedFilter({ from: "2026-12-01", job: "Finance Manager", person: "MR-1", show: "none" });
+  assert.equal(finoAskedHref(filter, 2), "/admin/fino-questions?person=MR-1&job=Finance+Manager&from=2026-12-01&show=none&page=2");
   assert.match(readFileSync("app/(admin)/admin/fino-questions/page.tsx", "utf8"), /access\.role !== "Super Admin"\) redirect/, "the Super Admin's page alone");
   const engine = readFileSync("src/components/fino/fino-engine.js", "utf8");
   assert.equal(engine.split("api.ask(").length, 2, "one place asks");
@@ -201,10 +253,12 @@ function testTheAddress() {
 export async function runFinoQuestionsTests() {
   testTheAddress();
   await testARepsQuestionIsKept();
+  await testEveryJobsQuestionIsKept();
   await testWhatIsNotAskedIsNotKept();
   await testALostRowNeverCostsTheAnswer();
   await testAQuestionWithNoAnswerIsKept();
   await testThePageReadsThemBack();
+  await testThePageShowsEveryJob();
   await testHeIsSwitchedOffForOneRep();
   await testWhoAnswersInsteadAndTheHoliday();
 }
