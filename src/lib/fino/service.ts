@@ -253,7 +253,7 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
         holidays: employeeHolidayList(holidays)
           .filter((holiday) => (holiday.endDate ?? holiday.startDate) >= today)
           .sort((a, b) => a.startDate.localeCompare(b.startDate))
-          .map((holiday) => ({ end: holiday.endDate, name: holiday.name, start: holiday.startDate })),
+          .map((holiday) => ({ end: holiday.endDate, name: holiday.name, onGoogle: holiday.source === "google_calendar", start: holiday.startDate })),
         href: page("hol"),
         reachable: calendarReachable,
         today,

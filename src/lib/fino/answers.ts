@@ -636,9 +636,12 @@ export function holidayText(name: string): FinoText {
   return open ? t(`${plain}, not confirmed yet`, `${ar}، لسه متأكدش`) : t(plain, ar);
 }
 
+/** Owner, 28 Dec 2026: on any national holiday, "you must wait for HR's announcement". */
+const WAIT_FOR_HR = t("We must wait for HR's official announcement before taking it.", "لازم نستنى إعلان الـ HR الرسمي قبل ما ناخد الإجازة.");
+
 export function holidayAnswer(input: {
   /** From today on, soonest first. */
-  holidays: Array<{ end: string | null; name: string; start: string }>;
+  holidays: Array<{ end: string | null; name: string; onGoogle: boolean; start: string }>;
   href: string;
   reachable: boolean;
   today: string;
@@ -652,28 +655,23 @@ export function holidayAnswer(input: {
       head: input.reachable
         ? t("There is no official holiday in the next four months.", "مفيش إجازة رسمية في الأربع شهور الجايين.")
         : t("The holiday calendar could not be read just now.", "مقدرتش أقرا تقويم الإجازات الرسمية دلوقتي."),
-      line: t("The dates are confirmed by HR.", "المواعيد بيأكدها الـ HR."),
+      line: t("Every holiday waits for HR's official announcement.", "أي إجازة رسمية بتستنى إعلان الـ HR الرسمي."),
       source: t("From the official holidays.", "من الإجازات الرسمية."),
     });
   }
   const away = daysBetween(input.today, first.start);
   const name = holidayText(first.name);
   const span = spanText(first.start, first.end, input.today);
+  // Whose date it is: the calendar's, until HR announces it.
+  const says = first.onGoogle ? t("On Google Calendar, ", "على Google Calendar، ") : t("", "");
+  const when = away <= 0 ? t("today", "النهارده") : span;
+  const soon = away <= 0 ? (span.en === dayText(first.start, input.today).en ? t("", "") : t(` ${span.en}.`, ` ${span.ar}.`)) : away === 1 ? t(" It is tomorrow.", " هي بكرة.") : t(` It is in ${daysText(away).en}.`, ` بعد ${daysText(away).ar}.`);
   return buildAnswer({
     ...base,
-    after: away <= 0 ? { ar: ["إجازة سعيدة يا {n}!", ""], en: ["Enjoy it, {n}!", ""], feel: "yum" } : { ar: ["{استنى|استني} إعلان الـ HR يا {n}.", ""], en: ["Wait for HR's announcement, {n}.", ""], feel: "smile" },
+    after: { ar: ["{استنى|استني} إعلان الـ HR يا {n}.", ""], en: ["Wait for HR's announcement, {n}.", ""], feel: "smile" },
     cols: [t("Holiday", "الإجازة"), t("Day", "اليوم"), t("Days from now", "بعد كام يوم")],
-    head:
-      away <= 0
-        ? t(`Today is an official holiday: ${name.en}.`, `النهارده إجازة رسمية: ${name.ar}.`)
-        : t(`The next official holiday is ${dayText(first.start, input.today).en}.`, `الإجازة الرسمية الجاية ${dayText(first.start, input.today).ar}.`),
-    line:
-      away <= 0
-        ? t(span.en + ".", span.ar + ".")
-        : t(
-            `${name.en}, ${away === 1 ? "tomorrow" : `in ${daysText(away).en}`}. We take it only after HR announces it officially.`,
-            `${name.ar}، ${away === 1 ? "بكرة" : `بعد ${daysText(away).ar}`}. مش بناخد الإجازة إلا بعد الإعلان الرسمي من الـ HR.`,
-          ),
+    head: t(`${says.en}${says.en ? when.en : when.en.replace("today", "Today")} is ${name.en}.`, `${says.ar}${when.ar} ${name.ar}.`),
+    line: t(`${WAIT_FOR_HR.en}${soon.en}`, `${WAIT_FOR_HR.ar}${soon.ar}`),
     num: [2],
     rows: input.holidays.slice(0, 4).map((holiday) => [
       holidayText(holiday.name),

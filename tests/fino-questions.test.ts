@@ -173,10 +173,17 @@ async function testWhoAnswersInsteadAndTheHoliday() {
     },
     { env: DEV_AUTH_ENV },
   );
-  const holiday = (today: string) => holidayAnswer({ holidays: [{ end: null, name: "Coptic Christmas Day", start: "2027-01-07" }], href: "/x", reachable: true, today });
-  assert.match(holiday("2026-12-28").ar.s, /إلا بعد الإعلان الرسمي من الـ HR/);
-  assert.match(holiday("2026-12-28").en.s, /only after HR announces it officially/);
-  assert.doesNotMatch(holiday("2027-01-07").en.s, /announces/, "on the day itself it is a holiday");
+  const holiday = (today: string, onGoogle = true) => holidayAnswer({ holidays: [{ end: null, name: "Coptic Christmas Day", onGoogle, start: "2027-01-07" }], href: "/x", reachable: true, today });
+  const soon = holiday("2026-12-28");
+  assert.deepEqual([soon.ar.h, soon.ar.s], ["على Google Calendar، الخميس 7 يناير 2027 عيد الميلاد المجيد.", "لازم نستنى إعلان الـ HR الرسمي قبل ما ناخد الإجازة. بعد 10 أيام."]);
+  assert.deepEqual([soon.en.h, soon.en.s], ["On Google Calendar, Thursday 7 January 2027 is Coptic Christmas Day.", "We must wait for HR's official announcement before taking it. It is in 10 days."]);
+  for (const today of ["2026-12-28", "2027-01-06", "2027-01-07"]) {
+    for (const answer of [holiday(today), holiday(today, false)]) {
+      assert.match(answer.ar.s, /^لازم نستنى إعلان الـ HR الرسمي/, `any national holiday waits for HR, on ${today}`);
+      assert.match(answer.en.s, /^We must wait for HR's official announcement/);
+    }
+  }
+  assert.equal(holiday("2027-01-07", false).en.h, "Today is Coptic Christmas Day.", "a date HR put in is not called Google's");
   const engine = readFileSync("src/components/fino/fino-engine.js", "utf8");
   assert.match(engine, /class="none">[^\n]*CONTACT \?[^\n]*id="kept"/, "said in the box, above keeping the question");
 }
