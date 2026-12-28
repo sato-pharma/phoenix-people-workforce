@@ -100,6 +100,18 @@ async function testAListedDayIsNamedAsUndecided() {
   });
 }
 
+/** Owner, 28 Dec 2026: "which month do u mean ?". The month that was chosen, and nothing of another month under its name. */
+async function testOneMonthIsThatMonthAlone() {
+  await withPostgrestStandIn({ tables: tables({ daily_deductions_found: found(LISTED) }) }, async () => {
+    const november = await getPublishedDeductions(as("MR-1"), TODAY, "2026-11");
+    assert.deepEqual(november.parts.map(({ monthKey, part }) => [monthKey, part]), [["2026-11", "whole"]]);
+    const later = [...november.released, ...november.undecided, ...november.approved].flatMap((row) => row.dates).filter((day) => !day.startsWith("2026-11"));
+    assert.deepEqual(later, [], "a December day is not said about November");
+    const october = myDeductionsAnswer({ ...(await getPublishedDeductions(as("MR-1"), TODAY, "2026-10")), href: "/x", month: "2026-10", today: TODAY });
+    assert.match(october.en.h, /^The deductions of October are not published yet/, "a month with no run is never a no");
+  });
+}
+
 async function testTheHeadlineNamesOneDayAsOne() {
   await withPostgrestStandIn({ tables: tables({ daily_deductions_found: found(LISTED), daily_deductions_lines: [], employees: [{ hr_id: "MR-2", payment_mode: "two_parts" }], automated_payroll_draft_rows: [draft("MR-2")] }) }, async () => {
     const answer = await said("MR-2");
@@ -172,6 +184,7 @@ export async function runDeductionsPublishedTests() {
   testAPublishedMonthIsThePayslip();
   testWhatCanCostADay();
   await testAListedDayIsNamedAsUndecided();
+  await testOneMonthIsThatMonthAlone();
   await testTheHeadlineNamesOneDayAsOne();
   await testTheMorningRun();
   await testAPartThatIsNotOutIsNeverANo();

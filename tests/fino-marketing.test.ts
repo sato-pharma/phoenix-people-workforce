@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
+import { splitAsked } from "@/lib/fino/clarify";
 import { BUSINESS_DRILLS, BUSINESS_SOURCES } from "@/lib/fino/marketing/business-sources";
 import { KPIS_DRILLS, KPIS_SOURCES } from "@/lib/fino/marketing/kpis-sources";
 import { PEOPLE_DRILLS, PEOPLE_SOURCES } from "@/lib/fino/marketing/people-sources";
@@ -132,6 +133,7 @@ function testEveryAnswerIsWhole() {
         if (!href.startsWith("ask:@") || !isMarketingKey(href.slice(5))) continue;
         const key = readMarketingKey(href.slice(5));
         assert.ok(key && DRILLS[key.id], `${id} has a name that opens nothing: ${href}`);
+        assert.equal(splitAsked(href.slice(4)).when, null, `${id}: "~" begins a month or a day (clarify.ts), so no key holds one: ${href}`);
       }
     }
   }

@@ -178,7 +178,7 @@ async function readBirds(ask: Ask) {
 
 const pointsOf = (score: EarlyBirdsRepScore) => Math.round(score.totalScore * 1000);
 const managerOn = (people: People, district: { hrId: string; name: string }) => people.who(district.hrId, { name: district.name }).name;
-const birdCode = (district: { hrId: string }, score: EarlyBirdsRepScore) => `${district.hrId}~${score.hrIdKey}`;
+const birdCode = (district: { hrId: string }, score: EarlyBirdsRepScore) => `${district.hrId}|${score.hrIdKey}`;
 
 /** The district named in a press, or null when it is not one this person's page offers. */
 async function pressedDistrict(ask: Ask, hrId: string) {
@@ -591,7 +591,7 @@ export const KPIS_DRILLS: Partial<Record<KpisQuestionId, Drill>> = {
     });
   },
   kstart: async (ask, code) => {
-    const [hrId, rep] = code.split("~");
+    const [hrId, rep] = code.split("|");
     if (!hrId || !rep) return null;
     const [pressed, people] = await Promise.all([pressedDistrict(ask, hrId), loadPeople(ask.access)]);
     const score = pressed?.board.ranking.scores.find((entry) => entry.hrIdKey === rep);

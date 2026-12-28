@@ -8,6 +8,7 @@
 import { AREA, buildAnswer, DASH, from, LINE, MANAGER, openPage, person, t, type Cell, type FinoWho } from "./answers.ts";
 import { pressRep, repActions } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
+import { whenText } from "./clarify.ts";
 import { clockText, countAr, countEn, dayText, daysText, figure, monthText, weekdayText } from "./words.ts";
 
 const CUSTOMER = t("Customer", "العميل");
@@ -149,6 +150,9 @@ export function planAnswer(input: {
   today: string;
 }): FinoAnswer {
   const day = dayText(input.day, input.today);
+  // "tomorrow" and "today" as people say them; any other day by its name.
+  const on = whenText(input.day, input.today);
+  const forDay = t(on.en === day.en ? `for ${on.en}` : on.en, on.ar);
   const of = (list: string) => input.stops.filter((stop) => stop.list === list).length;
   const sent = input.status === "approved" || input.status === "submitted";
   const first = (stop: { windows: FinoWindow[] }) => Math.min(1e6, ...stop.windows.map((window) => window.start));
@@ -164,13 +168,13 @@ export function planAnswer(input: {
     cols: stops.length ? [CUSTOMER, t("List", "اللستة"), BRICK, t("Clinic hours", "مواعيد العيادة")] : [],
     head: sent
       ? stops.length
-        ? t(`Tomorrow you have ${figure(of("AM"))} AM and ${figure(of("PM"))} PM customers planned.`, `عندك بكرة ${figure(of("AM"))} AM و${figure(of("PM"))} PM.`)
-        : t("No customer is planned for tomorrow.", "مفيش عملاء في خطة بكرة.")
+        ? t(`You have ${figure(of("AM"))} AM and ${figure(of("PM"))} PM customers planned ${forDay.en}.`, `عندك ${on.ar} ${figure(of("AM"))} AM و${figure(of("PM"))} PM.`)
+        : t(`No customer is planned for ${on.en}.`, `مفيش عملاء في خطة ${on.ar}.`)
       : input.status === "returned"
-        ? t("Your plan for tomorrow was returned to you.", "خطة بكرة رجعت لك.")
+        ? t(`Your plan for ${on.en} was returned to you.`, `خطة ${on.ar} رجعت لك.`)
         : input.status === "draft"
-          ? t("Your plan for tomorrow is not sent yet.", "خطة بكرة لسه متبعتتش.")
-          : t("There is no plan for tomorrow yet.", "لسه مفيش خطة لبكرة."),
+          ? t(`Your plan for ${on.en} is not sent yet.`, `خطة ${on.ar} لسه متبعتتش.`)
+          : t(`There is no plan for ${on.en} yet.`, `لسه مفيش خطة ${on.ar}.`),
     line: sent
       ? t(`${day.en}. ${input.status === "approved" ? "The plan is approved." : "The plan is with your manager."}${alsoEn}`, `${day.ar}. ${input.status === "approved" ? "الخطة معتمدة." : "الخطة عند مديرك."}${alsoAr}`)
       : t(`${day.en}. ${input.count ? `It holds ${countEn(input.count, "customer")}.` : "It holds no customer."}${alsoEn}`, `${day.ar}. ${input.count ? `فيها ${customersAr(input.count)}.` : "مفيهاش عملاء."}${alsoAr}`),
@@ -204,7 +208,8 @@ export function myKpisAnswer(input: {
   const month = monthText(input.month, input.today);
   const { rates } = input;
   const measured = rates.coverage !== null || rates.frequency !== null;
-  const behind = !input.tooNew && rates.coverage !== null && rates.coverage < input.targets.coverage;
+  const over = input.month < input.today.slice(0, 7);
+  const behind = !over && !input.tooNew && rates.coverage !== null && rates.coverage < input.targets.coverage;
   const notAsked = t("Not asked", "مش مطلوب");
   const missing = input.holidaysRead ? t("", "") : t(" The holiday calendar could not be read, so the rates may read low.", " تقويم الإجازات متقراش، فالأرقام ممكن تكون أقل من الحقيقي.");
   return buildAnswer({
@@ -213,11 +218,15 @@ export function myKpisAnswer(input: {
       ? { ar: ["لسه في أولك يا {n}.", "الأرقام دي للعلم بس."], en: ["You have only just started, {n}.", "These are only for you to see."], feel: "smile" }
       : behind
         ? { ar: ["الكافريدج محتاج شدة صغيرة يا {n}.", ""], en: ["Coverage is the one to lift, {n}.", ""], feel: "care" }
-        : { ar: ["ماشي كويس يا {n}.", ""], en: ["Going well, {n}.", ""], feel: "grin" },
+        : over
+          ? { ar: ["ده كان الشهر كله يا {n}.", ""], en: ["That was the whole month, {n}.", ""], feel: "smile" }
+          : { ar: ["ماشي كويس يا {n}.", ""], en: ["Going well, {n}.", ""], feel: "grin" },
     cols: [t("Measure", "القياس"), AM, PM, PHARMACIES],
     head:
       rates.pm === null
-        ? t(`There is no call rate for ${month.en} yet.`, `لسه مفيش كول ريت لـ ${month.ar}.`)
+        ? over
+          ? t(`There is no call rate for ${month.en}.`, `مفيش كول ريت لـ ${month.ar}.`)
+          : t(`There is no call rate for ${month.en} yet.`, `لسه مفيش كول ريت لـ ${month.ar}.`)
         : input.amNotAsked || rates.am === null
           ? t(`In ${month.en} you made ${rate(rates.pm).en} PM visits a day.`, `عملت ${rate(rates.pm).ar} زيارة PM في اليوم في ${month.ar}.`)
           : t(`In ${month.en} you made ${rate(rates.am).en} AM and ${rate(rates.pm).en} PM visits a day.`, `عملت ${rate(rates.am).ar} زيارة AM و${rate(rates.pm).ar} PM في اليوم في ${month.ar}.`),
@@ -258,7 +267,10 @@ export function frequencyAnswer(input: {
   tooNew: boolean;
 }): FinoAnswer {
   const month = monthText(input.month, input.today);
-  const { customers, lift, rep, summary } = input;
+  const { customers, rep, summary } = input;
+  // A month that is over: nobody can still be visited in it.
+  const over = input.month < input.today.slice(0, 7);
+  const lift = over ? null : input.lift;
   const short = customers.length;
   const who = rep ? t(`${rep.name.en}: `, `${rep.name.ar}: `) : t("", "");
   const apart = [
@@ -266,7 +278,7 @@ export function frequencyAnswer(input: {
     summary.notDue > 0 && t(` Not counted yet: ${countEn(summary.notDue, "customer")} planned for later.`, ` ${customersAr(summary.notDue)} في الخطة لقدام، ولسه مش في الحسبة.`),
   ].filter((text): text is FinoText => Boolean(text));
   return buildAnswer({
-    actions: [openPage("Frequency", input.href), ...(rep ? repActions(rep.hrId, ["cov", "vis", "sale"]) : [])],
+    actions: [openPage("Frequency", input.href), ...(rep ? repActions(rep.hrId, ["cov", "vis", "sale"], over ? input.month : undefined) : [])],
     ...(lift && !input.tooNew
       ? {
           advice: {
@@ -285,11 +297,13 @@ export function frequencyAnswer(input: {
       : short
         ? { ar: ["اللي ناقصه زيارة واحدة مكتوب الأول يا {n}.", ""], en: ["Those who need one visit are first, {n}.", ""], feel: "smile" }
         : { ar: ["كل العملاء واخدين زياراتهم يا {n}!", ""], en: ["Every customer has their visits, {n}!", ""], feel: "cheer" },
-    cols: short ? [CUSTOMER, t("Class", "الكلاس"), t("Visits this month", "زيارات الشهر"), t("Still needs", "لسه محتاج"), t("Last visit", "آخر زيارة")] : [],
+    cols: short ? [CUSTOMER, t("Class", "الكلاس"), over ? t("Visits that month", "زيارات الشهر") : t("Visits this month", "زيارات الشهر"), over ? t("Short by", "ناقصه") : t("Still needs", "لسه محتاج"), t("Last visit", "آخر زيارة")] : [],
     // The question is "who", so the customers come before the percentage (owner, 28 Dec 2026: "not only % but reply with names").
-    head: short
-      ? t(`${who.en}${countEn(short, "customer still needs", "customers still need")} a visit in ${month.en}.`, `${who.ar}${customersAr(short)} لسه ${short === 1 ? "محتاج" : "محتاجين"} زيارة في ${month.ar}.`)
-      : t(`${who.en}${rep ? "no" : "No"} customer is short of a visit in ${month.en}.`, `${who.ar}مفيش عميل ناقصه زيارة في ${month.ar}.`),
+    head: short && over
+      ? t(`${who.en}${countEn(short, "customer was", "customers were")} short of visits in ${month.en}.`, `${who.ar}${customersAr(short)} ${short === 1 ? "كان ناقصه" : "كان ناقصهم"} زيارات في ${month.ar}.`)
+      : short
+        ? t(`${who.en}${countEn(short, "customer still needs", "customers still need")} a visit in ${month.en}.`, `${who.ar}${customersAr(short)} لسه ${short === 1 ? "محتاج" : "محتاجين"} زيارة في ${month.ar}.`)
+        : t(`${who.en}${rep ? "no" : "No"} customer is short of a visit in ${month.en}.`, `${who.ar}مفيش عميل ناقصه زيارة في ${month.ar}.`),
     line: t(
       `${rep ? "Frequency" : "Your frequency"} is ${figure(summary.pct)}%: ${figure(summary.passing)} of ${countEn(summary.judged, "customer")} ${summary.passing === 1 ? "has" : "have"} all the visits their class asks for.${apart.map((text) => text.en).join("")}`,
       `الفريكونسي ${rep ? "" : "بتاعتك "}${figure(summary.pct)}%: ${figure(summary.passing)} من ${customersAr(summary.judged)} خدوا كل الزيارات اللي الكلاس بتاعهم محتاجها.${apart.map((text) => text.ar).join("")}`,
@@ -326,6 +340,7 @@ export function rankAnswer(input: {
   today: string;
 }): FinoAnswer {
   const month = monthText(input.month, input.today);
+  const over = input.month < input.today.slice(0, 7);
   const measures = [...input.measures].sort((a, b) => b.score - a.score);
   const best = measures[0];
   const name = (row: { key: string; label: string }): FinoText => t(row.label, PILLAR_AR[row.key] ?? row.label);
@@ -340,9 +355,11 @@ export function rankAnswer(input: {
         ? { ar: ["قريب إن شاء الله يا {n}.", ""], en: ["Soon, {n}.", ""], feel: "smile" }
         : input.position <= 10
           ? { ar: ["من العشرة الأوائل يا {n}!", ""], en: ["In the top ten, {n}!", ""], feel: "cheer" }
-          : { ar: [`فاضل ${countAr(input.position - 10, "مركز واحد", "مركزين", "مراكز", "مركز")} على العشرة الأوائل يا {n}.`, ""], en: [`${countEn(input.position - 10, "place")} to the top ten, {n}.`, ""], feel: "proud" },
+          : over
+            ? { ar: ["ده كان ترتيب الشهر كله يا {n}.", ""], en: ["That was the whole month, {n}.", ""], feel: "smile" }
+            : { ar: [`فاضل ${countAr(input.position - 10, "مركز واحد", "مركزين", "مراكز", "مركز")} على العشرة الأوائل يا {n}.`, ""], en: [`${countEn(input.position - 10, "place")} to the top ten, {n}.`, ""], feel: "proud" },
     cols: measures.length ? [t("Measure", "القياس"), t("Your score", "درجتك")] : [],
-    head: input.position === null ? t("You have no place in the ranks yet.", "لسه ملكش ترتيب.") : t(`You are number ${figure(input.position)} of ${figure(input.all)} in Phoenix Ranks.`, `{إنت|إنتي} رقم ${figure(input.position)} من ${figure(input.all)} في Phoenix Ranks.`),
+    head: input.position === null ? over ? t(`You had no place in the ranks of ${month.en}.`, `ملكش ترتيب في ${month.ar}.`) : t("You have no place in the ranks yet.", "لسه ملكش ترتيب.") : t(`You ${over ? "were" : "are"} number ${figure(input.position)} of ${figure(input.all)} in Phoenix Ranks.`, `${over ? "كان ترتيبك" : "{إنت|إنتي}"} رقم ${figure(input.position)} من ${figure(input.all)} في Phoenix Ranks.`),
     line:
       input.position === null
         ? why
@@ -361,16 +378,26 @@ export function rankAnswer(input: {
 export type FinoRecordedDay = { date: string; entries: Array<{ text: string; what: FinoText }>; unread: string[]; visits: FinoVisits };
 
 export function recordedAnswer(input: { days: FinoRecordedDay[]; href: string; today: string }): FinoAnswer {
-  const today = input.days.find((day) => day.date === input.today);
+  // The first day is the one the headline is about: today, or the day that was asked for.
+  const [first] = input.days;
+  const isToday = first.date === input.today;
+  const on = whenText(first.date, input.today);
+  const onEn = on.en[0].toUpperCase() + on.en.slice(1);
   const visits = (day: FinoRecordedDay) => day.visits.am + day.visits.pm + day.visits.pharmacies > 0;
   const empty = (day: FinoRecordedDay) => !visits(day) && !day.entries.length;
   const unread = [...new Set(input.days.flatMap((day) => day.unread))];
   const missing = unread.length ? t(` I could not read: ${unread.join(", ")}.`, ` مقدرتش أقرا: ${unread.join("، ")}.`) : t("", "");
   return buildAnswer({
     actions: [openPage("Private Calendar", input.href)],
-    after: today && empty(today) ? { ar: ["اليوم لسه مخلصش يا {n}.", ""], en: ["The day is not over yet, {n}.", ""], feel: "smile" } : { ar: ["كله متسجل يا {n}.", ""], en: ["It is all recorded, {n}.", ""], feel: "grin" },
+    after: empty(first) && !isToday ? { ar: ["ده اللي لقيته يا {n}.", ""], en: ["That is what I found, {n}.", ""], feel: "smile" } : empty(first) ? { ar: ["اليوم لسه مخلصش يا {n}.", ""], en: ["The day is not over yet, {n}.", ""], feel: "smile" } : { ar: ["كله متسجل يا {n}.", ""], en: ["It is all recorded, {n}.", ""], feel: "grin" },
     cols: [t("Day", "اليوم"), t("What", "إيه"), t("Details", "التفاصيل")],
-    head: !today || empty(today) ? t("Nothing is recorded for today yet.", "لسه مفيش حاجة متسجلة النهارده.") : visits(today) ? t(`Today: ${visitsText(today.visits).en}.`, `النهارده: ${visitsText(today.visits).ar}.`) : t(`Today: ${today.entries[0].what.en}.`, `النهارده: ${today.entries[0].what.ar}.`),
+    head: empty(first)
+      ? isToday
+        ? t("Nothing is recorded for today yet.", "لسه مفيش حاجة متسجلة النهارده.")
+        : t(`Nothing is recorded for ${on.en}.`, `مفيش حاجة متسجلة ${on.ar}.`)
+      : visits(first)
+        ? t(`${onEn}: ${visitsText(first.visits).en}.`, `${on.ar}: ${visitsText(first.visits).ar}.`)
+        : t(`${onEn}: ${first.entries[0].what.en}.`, `${on.ar}: ${first.entries[0].what.ar}.`),
     line: t(`AM, PM and pharmacies are counted apart.${missing.en}`, `الـ AM والـ PM والصيدليات كل واحد لوحده.${missing.ar}`),
     next: ["plan", "vis", "disp"],
     rows: input.days.flatMap((day): Cell[][] => {

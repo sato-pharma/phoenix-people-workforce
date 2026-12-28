@@ -14,6 +14,7 @@ import { getEmployeeDirectory, getEmployeeDirectoryRows, type EmployeeDirectoryR
 
 import { finoKeeps } from "./access.ts";
 import {
+  bellAnswer,
   contractsAnswer,
   deductionCausesAnswer,
   deductionText,
@@ -39,6 +40,8 @@ import { answerClosing, answerPharmacies, CLOSING_SOURCES } from "./closing-sour
 import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigureKey, type FinoFigures } from "./news.ts";
 import { lockedAnswer } from "./field-answers.ts";
 import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
+import { mayBeAskedAbout, splitAsked } from "./clarify.ts";
+import { noticesToKnow } from "./notices.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
 import { FINO_LINES, type FinoClosingQuestionId, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId, type FinoTeamQuestionId } from "./questions.ts";
 import type { BusinessQuestionId } from "./marketing/business-questions.ts";
@@ -144,8 +147,19 @@ async function readMyDisputes({ access }: Ask) {
 
 // ── one question, one page ──────────────────────────────────────────────────────────────────────
 
+/** The most the bell's own reader gives at once. */
+const BELL_READS = 20;
+
+/** Each notice a press away from its page; opening it reads it on the bell too. */
+async function answerBell({ access, today }: Ask): Promise<FinoAnswer> {
+  const { listInAppNotificationsForViewer } = await import("@/lib/notifications/in-app");
+  return bellAnswer({ notices: noticesToKnow(await listInAppNotificationsForViewer(access, BELL_READS), today), read: BELL_READS, today });
+}
+
 /** The questions of the HR Manager's seat, and everybody's about themselves. The other seats' are in the three files beside this one. */
 const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId | FinoClosingQuestionId | BusinessQuestionId | KpisQuestionId | PeopleQuestionId | VisitsQuestionId>, Source> = {
+  // The bell is the person's own and asks for no page's permission.
+  bell: { answer: answerBell, may: async (access) => Boolean(access.hrId?.trim()) },
   cause: {
     answer: async ({ hrId, page }) => {
       const [{ deductionCausesFor }, { readAttendancePolicy }] = await Promise.all([import("@/lib/deductions/causes"), import("@/lib/attendance/policy-explainer-loader")]);
@@ -169,9 +183,9 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
     may: (access) => canAccess(access, "contracts"),
   },
   ded: {
-    answer: async ({ access, page, today }) => {
+    answer: async ({ access, page, today, when }) => {
       const { getPublishedDeductions } = await import("@/lib/deductions/published");
-      return myDeductionsAnswer({ ...(await getPublishedDeductions(access, today)), href: page("ded"), today });
+      return myDeductionsAnswer({ ...(await getPublishedDeductions(access, today, when && when < today.slice(0, 7) ? when : undefined)), href: page("ded"), month: when, today });
     },
     may: (access) => canAccess(access, "employee_profile"),
   },
@@ -521,8 +535,12 @@ async function allowedQuestions(access: AccessContext): Promise<Array<FinoQuesti
 const CRM_PAGES = "/employee-portals/field-crm";
 
 /** One answer. A question outside the person's own access is refused, whatever the browser asks for. */
-export async function answerFinoQuestion(access: AccessContext, id: string): Promise<FinoAnswer> {
-  const ask = await askFor(access);
+export async function answerFinoQuestion(access: AccessContext, asked: string): Promise<FinoAnswer> {
+  const { base: id, when } = splitAsked(asked);
+  const today = await askFor(access);
+  // The browser names a month or a day out of the few he offers; anything else is refused like a question off the list.
+  if (when && !mayBeAskedAbout(isRepKey(id.slice(1)) ? periodOfRepKey(id.slice(1)) : id, when, today.today)) throw forbiddenError("This question is not on your list.");
+  const ask: Ask = when ? { ...today, when } : today;
   if (id.startsWith("@") && isRepKey(id.slice(1))) return answerRepOfTeam(ask, id.slice(1));
   if (id.startsWith("@") && (isClosingKey(id.slice(1)) || isPharmacyKey(id.slice(1)))) return answerOfClosing(ask, id.slice(1));
   if (id.startsWith("@") && isMarketingKey(id.slice(1))) return answerOfMarketing(ask, id.slice(1));
@@ -533,6 +551,9 @@ export async function answerFinoQuestion(access: AccessContext, id: string): Pro
   if (page.startsWith(CRM_PAGES) && (await crmClosedOnThisPhone(access))) return lockedAnswer(page);
   return SOURCES[question.id].answer(ask);
 }
+
+/** A rep's list goes back as far as the team question it was pressed on. */
+const periodOfRepKey = (key: string): string => LIST_OF[readRepKey(key)?.list ?? "vis"];
 
 /** Whose question a rep's list belongs to: its gate is asked before the list is read. */
 const LIST_OF: Record<RepList, FinoQuestionId> = { cov: "tcov", freq: "tfreq", sale: "smon", vis: "clsa" };

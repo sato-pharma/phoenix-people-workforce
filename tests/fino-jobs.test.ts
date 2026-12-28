@@ -83,7 +83,7 @@ const OFFERED: Array<[PhoenixRole, string, string, true?]> = [
   ["HR Resourcing", "ZZ-1", "iv scr offers papers mcv vacc"],
   ["Training Manager", "ZZ-1", "nocoach needs survey tprob rach"],
   ["Product Manager", "ZZ-1", "inc stock pclose smon sprod sarea buy stopped less dry count wait mreq roi trial recall", true],
-  ["Medical Rep", "ZZ-1", "freq kpi tar inc stock rank rec smon buy stopped less dry"],
+  ["Medical Rep", "ZZ-1", "bell freq kpi tar inc stock rank rec smon buy stopped less dry"],
   ["Employee", "ZZ-1", ""],
   ["Manager", "ZZ-1", ""],
   ["Manager", "A-3", "signed sheet"],
@@ -464,6 +464,24 @@ async function testAnUnpublishedMonthIsNowhere() {
   );
 }
 
+/** Nobody can still be visited in a month that has ended, and no place is left to climb in it. */
+function testAMonthThatIsOver() {
+  const customers = [{ asked: 2, grade: "A", lastVisit: "2026-11-17", made: 1, name: "Sami", owed: 1 }];
+  const of = (month: string) => field.frequencyAnswer({ customers, href: "/x", lift: { doctors: 1, pct: 80 }, month, rep: null, summary: { judged: 2, notDue: 0, passing: 1, pct: 50, ungraded: 0 }, today: TODAY, tooNew: false });
+  const [november, december] = [of("2026-11"), of("2026-12")];
+  assert.equal(november.en.h, "1 customer was short of visits in November.");
+  assert.equal(november.en.d, undefined, "no advice to visit somebody last month");
+  assert.equal(december.en.h, "1 customer still needs a visit in December.");
+  assert.deepEqual([november.en.cols[2], december.en.cols[2]], ["Visits that month", "Visits this month"]);
+  const rank = (month: string) => field.rankAnswer({ all: 84, href: "/x", line: null, measures: [], month, position: 30, reason: null, today: TODAY });
+  assert.match(rank("2026-11").en.h, /^You were number 30/);
+  assert.doesNotMatch(JSON.stringify(rank("2026-11")), /to the top ten/);
+  const plan = (day: string) => field.planAnswer({ activities: [], count: 0, day, href: "/x", status: null, stops: [], today: TODAY });
+  const next = (by: number) => new Date(Date.parse(TODAY) + by * 86_400_000).toISOString().slice(0, 10);
+  assert.deepEqual([plan(TODAY).en.h, plan(next(1)).en.h], ["There is no plan for today yet.", "There is no plan for tomorrow yet."]);
+  assert.doesNotMatch(plan(next(2)).en.h, /today|tomorrow/);
+}
+
 /** What a rep types and which answer opens. The first line is a rep's own, word for word, and it had no answer. */
 function testWhatARepTypes() {
   const mine = QUESTIONS.filter((question) => !question.seats || question.seats.includes("Medical Rep")).map((question) => [question.id, question] as const);
@@ -528,6 +546,7 @@ export async function runFinoJobsTests() {
   testWhatIsNotKnownIsSaid();
   testAmAndPmStayApart();
   testFrequencySaysWhoAndHowMany();
+  testAMonthThatIsOver();
   testWhatARepTypes();
   testAManagerGetsNames();
   testTheClosingIsSaidWhole();

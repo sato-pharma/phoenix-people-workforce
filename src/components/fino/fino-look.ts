@@ -72,7 +72,7 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:6
 .btn{height:42px;padding:0 18px;font-weight:600;border:1px solid var(--line2);display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ink);text-decoration:none}
 .btn:hover{border-color:var(--ink)}.btn.p{background:var(--press);border-color:var(--press);color:#fff}.btn.p:hover{background:#a5370a}
 .next{border-top:1px solid var(--line);padding:4px 0 10px}
-.src{color:var(--soft);font-size:12.5px;margin:16px 0 0}
+.src{color:var(--soft);font-size:12.5px;margin:16px 0 0}.guide{color:var(--soft);font-size:12px;font-weight:400;line-height:1.5;margin:4px 0 0;max-width:70ch}
 .none{padding:28px 24px 8px}.none h2{margin:0;font-size:22px;font-weight:650}.none p{margin:6px 0 0;color:var(--ink2);font-size:15px;max-width:60ch}.none p.who{color:var(--ink);font-size:17px;font-weight:650}
 [dir=rtl]{font-family:"Segoe UI","Tahoma",Arial,sans-serif}[dir=rtl] .row{padding:11px 17px 11px 20px}[dir=rtl] .ans h2{letter-spacing:0;line-height:1.45}
 .cards{display:none}

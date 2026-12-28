@@ -11,6 +11,7 @@ import type { SalaryPart } from "@/lib/deductions/published";
 import { deductionCategoryName } from "@/lib/deductions/types";
 
 import type { FinoAnswer, FinoCell, FinoFeeling, FinoText } from "./types.ts";
+import { readHref, type FinoNotice } from "./notices.ts";
 import { countAr, countEn, dayText, daysBetween, daysText, figure, leaveText, moneyText, monthText, spanText } from "./words.ts";
 
 /** A person as Fino names them: the name opens their own page when the viewer may open it. */
@@ -719,7 +720,7 @@ function partText({ monthKey, part }: Pick<SalaryPart, "monthKey" | "part">, tod
  * named as not out, never as "no deduction". A day the module lists and HR has not decided is named as exactly that (owner, the
  * same day: "list them for her but tell her the hr hasn't decide yet").
  */
-export function myDeductionsAnswer(input: PublishedDeductions & { href: string; today: string }): FinoAnswer {
+export function myDeductionsAnswer(input: PublishedDeductions & { href: string; month?: string; today: string }): FinoAnswer {
   const { approved, checkedThrough, parts, released, today, undecided } = input;
   const out = parts.filter((part) => part.published);
   const waiting = parts.filter((part) => !part.published);
@@ -741,7 +742,9 @@ export function myDeductionsAnswer(input: PublishedDeductions & { href: string; 
     ? t(`HR has released ${count(releasedDays).en} to you.`, `الـ HR نزّل لك ${count(releasedDays).ar}.`)
     : published
       ? t(`You have ${published.en}.`, inLast ? `عندك ${published.ar}.` : `${published.ar}.`)
-      : t("This month's deductions are not published yet.", "خصومات الشهر ده لسه ماتنشرتش.");
+      : input.month && input.month < today.slice(0, 7)
+        ? t(`The deductions of ${monthText(input.month, today).en} are not published yet.`, `خصومات ${monthText(input.month, today).ar} لسه ماتنشرتش.`)
+        : t("This month's deductions are not published yet.", "خصومات الشهر ده لسه ماتنشرتش.");
   const head = open
     ? t(
         `${said.en.replace(/\.$/, "")}, and ${releasedDays ? `has not decided on ${countEn(open, "more day")}` : `HR has not decided on ${countEn(open, "day")}`}.`,
@@ -1042,5 +1045,25 @@ export function personAnswer(input: {
       ],
     ],
     source: from("Employee 360"),
+  });
+}
+
+/** What the bell holds and was not opened, and what was opened and still waits for the person: that first. */
+export function bellAnswer({ notices, read, today }: { notices: FinoNotice[]; read: number; today: string }): FinoAnswer {
+  const waits = notices.filter((notice) => notice.needs).length;
+  const fresh = notices.length - waits;
+  const waiting = t(`${countEn(waits, "thing")} ${waits === 1 ? "waits" : "wait"} for you`, `${countAr(waits, "حاجة واحدة", "حاجتين", "حاجات", "حاجة")} {مستنياك|مستنياكي}`);
+  const unopened = t(`${countEn(fresh, waits ? "more notice" : "notice", waits ? "more notices" : "notices")} ${fresh === 1 ? "is" : "are"} not opened yet`, `${countAr(fresh, "إشعار واحد", "إشعارين", "إشعارات", "إشعار")} لسه ${fresh === 1 ? "ماتفتحش" : "ماتفتحوش"}`);
+  const parts = [...(waits ? [waiting] : []), ...(fresh ? [unopened] : [])];
+  return buildAnswer({
+    after: notices.length
+      ? { ar: ["{اضغط|اضغطي} على أي سطر يا {n}.", "وهيفتح لك صفحته."], en: ["Press any line, {n}.", "It opens its page."], feel: waits ? "care" : "smile" }
+      : { ar: ["كله اتفتح يا {n}!", ""], en: ["All of it is opened, {n}!", ""], feel: "cheer" },
+    cols: notices.length ? [t("What", "إيه"), t("Waits for you", "مستني منك"), t("When", "إمتى")] : [],
+    head: notices.length ? t(`${parts.map((part) => part.en).join(", and ")}.`, `فيه ${parts.map((part) => part.ar).join("، و")}.`) : t("There is no new notice.", "مفيش إشعارات جديدة."),
+    line: t(`From your newest ${read} notices.`, `من آخر ${read} إشعار عندك.`),
+    next: ["plan", "ded", "disp"],
+    rows: notices.map((notice) => [{ href: readHref(notice), text: notice.text }, notice.needs ? t("Yes", "أيوه") : DASH, notice.day === today ? t("Today", "النهارده") : dayText(notice.day, today)]),
+    source: from("Notifications"),
   });
 }

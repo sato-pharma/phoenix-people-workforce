@@ -30,7 +30,7 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
   kbird: [
     kpis.earlyBirdsAnswer({ ...span, districts: [{ code: "ZZ-1", leader: { area: "Minia 1", name: SHERIF, points: 555, start: 635 }, manager: HANY }, { code: "ZZ-2", leader: null, manager: MONA }], href, today: TODAY }),
     kpis.earlyBirdsAnswer({ ...span, districts: [], href, today: TODAY }),
-    kpis.birdDistrictAnswer({ ...span, href, manager: HANY, reps: [{ area: "Minia 1", code: "ZZ-1~zz9", name: SHERIF, points: 555, ranked: true, start: 635, wins: 5 }, { area: null, code: "ZZ-1~zz8", name: RANA, points: 0, ranked: false, start: null, wins: 0 }], today: TODAY }),
+    kpis.birdDistrictAnswer({ ...span, href, manager: HANY, reps: [{ area: "Minia 1", code: "ZZ-1|zz9", name: SHERIF, points: 555, ranked: true, start: 635, wins: 5 }, { area: null, code: "ZZ-1|zz8", name: RANA, points: 0, ranked: false, start: null, wins: 0 }], today: TODAY }),
     kpis.birdDistrictAnswer({ ...span, href, manager: HANY, reps: [], today: TODAY }),
   ],
   kcall: [
@@ -86,9 +86,9 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
     kpis.rankOfRepAnswer({ all: 84, href, lineAll: 26, measures: [], month, row: { ...ranked, company: null, place: null, score: null }, today: TODAY }),
   ],
   kstart: [
-    kpis.startsAnswer({ day: TODAY, href, reps: [{ area: "Minia 1", code: "ZZ-1~zz9", manager: HANY, name: SHERIF, start: 545 }, { area: null, code: "ZZ-1~zz8", manager: HANY, name: RANA, start: 700 }, { area: "Minia 2", code: "ZZ-1~zz7", manager: HANY, name: MONA, start: null }], today: TODAY }),
+    kpis.startsAnswer({ day: TODAY, href, reps: [{ area: "Minia 1", code: "ZZ-1|zz9", manager: HANY, name: SHERIF, start: 545 }, { area: null, code: "ZZ-1|zz8", manager: HANY, name: RANA, start: 700 }, { area: "Minia 2", code: "ZZ-1|zz7", manager: HANY, name: MONA, start: null }], today: TODAY }),
     kpis.startsAnswer({ day: null, href, reps: [], today: TODAY }),
-    kpis.startsAnswer({ day: "2026-12-27", href, reps: [{ area: "Minia 1", code: "ZZ-1~zz9", manager: HANY, name: SHERIF, start: 545 }], today: TODAY }),
+    kpis.startsAnswer({ day: "2026-12-27", href, reps: [{ area: "Minia 1", code: "ZZ-1|zz9", manager: HANY, name: SHERIF, start: 545 }], today: TODAY }),
     kpis.repStartsAnswer({ ...span, days: [{ day: "2026-12-27", expected: true, start: 636, won: true }, { day: TODAY, expected: true, start: null, won: false }, { day: "2026-12-25", expected: false, start: null, won: false }], href, name: SHERIF, start: 635, today: TODAY }),
   ],
   ksum: [

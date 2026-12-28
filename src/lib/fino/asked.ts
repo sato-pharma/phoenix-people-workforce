@@ -11,11 +11,13 @@ import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey, hrIdForStorage } from "@/lib/hr-id";
 import { toApiError } from "@/lib/http/api-errors";
+import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { finoKeeps } from "./access.ts";
 import type { FinoAskedFilter, FinoAskedRow, KeptAnswer } from "./asked-shape.ts";
+import { periodQuestion, splitAsked } from "./clarify.ts";
 import { cairoDay } from "./people.ts";
 import { FINO_LINES } from "./questions.ts";
 import { answerFinoQuestion } from "./service.ts";
@@ -36,8 +38,10 @@ type Kept = { answer: FinoAnswer | null; ar: boolean; question: string | null; t
 
 async function keepAsked(access: AccessContext, { answer, ar, question, typed }: Kept): Promise<void> {
   const language = ar ? "ar" : "en";
-  const line = FINO_LINES.find((entry) => entry.id === question);
-  const asked = question === null ? typed : line ? (ar ? line.ar : line.t) : CUSTOMER_ASKED[language];
+  // «ded~2026-11» is kept as the question «ded», in the words of the month it was asked about.
+  const about = question === null ? null : splitAsked(question).base;
+  const line = FINO_LINES.find((entry) => entry.id === about);
+  const asked = question === null ? typed : line ? (periodQuestion(question, currentCairoDateOnlyIso())?.[language] ?? (ar ? line.ar : line.t)) : CUSTOMER_ASKED[language];
   if (!asked) return;
   try {
     const { error } = await getSupabaseAdmin()
@@ -47,7 +51,7 @@ async function keepAsked(access: AccessContext, { answer, ar, question, typed }:
         asked,
         hr_id: hrIdForStorage(access.hrId),
         language,
-        question,
+        question: about,
         typed: question === null ? null : typed,
       });
     if (error) throw error;
