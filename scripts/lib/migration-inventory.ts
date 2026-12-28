@@ -2877,6 +2877,16 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // file's own bodies, executable by service_role alone; the index phoenix_crm_places_approved_building_idx exists.
   // Re-applying is a no-op (create or replace, if not exists, and the same grants stated again).
   "20261223214024_phoenix_crm_approved_building_validates_its_hospital.sql",
+  // A rejected far visit no longer uses up the customer's day (28 Dec 2026). It went to staging, then to production,
+  // through scripts/apply-sql-file.mjs, which writes no ledger row. Read back on both the same day, the same on each and
+  // all the file's own bodies: md5(prosrc) of phoenix_crm_save_visit 7f9046bddaf4d02d32d89576814d234e,
+  // phoenix_crm_admin_enter_visit 41b6f88f55d0dbd731ae387c12ea1e61, phoenix_crm_edit_visit_detail
+  // bffceb875e7abe55531610709fd15f7c, phoenix_crm_shared_place_day_cap 2942b0a309bb56418e983a5a9fd19040,
+  // phoenix_crm_report_plan_vs_actual 24440414d4b80c89d496b4ff822e6bf1 and phoenix_crm_far_hold_marks_visit
+  // a561bf40563969d5e7ba7fc31ffbdc4e; the history import, patched in place, df55dcf676913facb3de7bfca5ca99d0.
+  // phoenix_crm_visits_one_a_day is unique WHERE (NOT far_refused); 158 visits are marked, none against its hold.
+  // 🔴 Never re-apply: it drops a constraint that is already an index, so a second run fails (and changes nothing).
+  "20261228192711_phoenix_crm_second_try_after_a_rejected_visit.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };

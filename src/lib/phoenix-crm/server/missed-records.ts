@@ -123,7 +123,7 @@ export async function loadMissedRecordForm(
   const wave = Promise.all([
     ensured.then(() => loadTerritoryCustomers(seat.seatId, isTest, { onListOnly: true })),
     plannedCustomersOn(seat.seatId, isTest, date),
-    getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", isTest).eq("visit_date", date),
+    getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", isTest).eq("visit_date", date).eq("far_refused", false),
     lineProductsByFamily(seat.lineName),
     loadDayActivitiesOn(seat.seatId, isTest, date),
     loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...seatOccupants(seat), ...managerChain(viewer.org, seat.seatId).map((member) => member.hrId)]),
