@@ -171,7 +171,7 @@ filter, and each keeps its own skip:
 - `loadPhoenixWorkEvidenceDays`, which feeds deductions, Field Workforce Compliance and the calendar. Those
   days already belong to the iReports360 door, and a copied row would credit a partner the old system never
   named.
-- The first-visit gate (`isFirstVisitSubmittedBy`) and the third-visit rule in `saveVisit`.
+- The first-visit gate (`isFirstVisitSubmittedBy`) and the second-visit rule in `saveVisit`.
 - The roster and cadence sweep (`runRosterAndCadence`).
 - Ranks: `readVisits`, `readFieldSaves`, and `readFirstVisitDayOf`, so owed days start at the first real
   Phoenix visit.

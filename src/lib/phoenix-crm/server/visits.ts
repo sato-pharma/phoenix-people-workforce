@@ -55,7 +55,7 @@ import {
   parsePharmacyPin,
   parseProductAvailability,
   parseVisitDraft,
-  UNVALIDATED_CUSTOMER_VISIT_REFUSED,
+  unvalidatedVisitRefusal,
   unvalidatedVisitRefused,
   VISIT_AWAY_FROM_PLACE,
   VISIT_PRODUCTS_MAX,
@@ -853,8 +853,8 @@ export type VisitCustomerOption = {
    */
   pending: boolean;
   /**
-   * 🔴 HIS THIRD VISIT HERE WOULD BE REFUSED: nobody has validated this customer and the seat already holds
-   * two visits to him (owner, 2026-10-28, `unvalidatedVisitRefused`). Add visit says so on the row and
+   * 🔴 HIS SECOND VISIT HERE WOULD BE REFUSED: nobody has validated this customer and the seat already holds
+   * a visit to him (owner, 2026-10-28, one since 2026-12-28, `unvalidatedVisitRefused`). Add visit says so on the row and
    * offers no visit, instead of letting him fill one in for the save to refuse — 21 refusals from 7 reps
    * on 31 Oct 2026, every one after a whole visit was written (System Audit). His own work and the way
    * out, the save's own sentence: never a count. False on a manager's form, whose visits still save.
@@ -1278,7 +1278,7 @@ export async function loadWeekPlanRow(seatId: string, isTest: boolean, date: str
 
 /**
  * The seat's earlier visits to each of its customers nobody has validated yet — the number `saveVisit`
- * counts before it refuses a rep's third, read for the whole list at once so Add visit can say it first.
+ * counts before it refuses a rep's second, read for the whole list at once so Add visit can say it first.
  * 🔴 THE SAME VISITS THE SAVE COUNTS, no more and no fewer: the seat's own, in the same test world, never a
  * pharmacy row filed from a doctor's visit, never a visit copied from iReports360 history. A pharmacy is
  * never asked about (it needs no validation). Pinned against the save by
@@ -1317,8 +1317,8 @@ async function loadUnvalidatedVisitCounts(seatId: string, isTest: boolean, custo
 }
 
 /**
- * The customers the third-visit rule would refuse whose NAME PHOTO, sent through Phoenix Camera, waits for
- * the Super Admin (owner, 20 Nov 2026). `saveVisit` lets their third visit through (`awaitsNameReview`), so
+ * The customers the second-visit rule would refuse whose NAME PHOTO, sent through Phoenix Camera, waits for
+ * the Super Admin (owner, 20 Nov 2026). `saveVisit` lets their next visit through (`awaitsNameReview`), so
  * Add visit must not close them first — the picker disables a "validate first" customer, and a rep who can
  * never open the form can never reach the save that would accept him. 🔴 THE SAME ROWS THE SAVE READS: his
  * waiting camera items that are not the place photo, in the same test world. Asked only of the customers
@@ -1348,6 +1348,28 @@ async function loadNameReviewWaiting(isTest: boolean, customers: Row[], counts: 
     for (const row of (data ?? []) as Row[]) waiting.add(String(row.customer_id));
   }
   return waiting;
+}
+
+/**
+ * Which of these customers of one seat the rep's next visit would be refused at, by the save's own rule, count
+ * and exception. The morning approval reminder asks it (owner, 2026-12-28), so a manager is told his unanswered
+ * approval stops a rep's visits only when it really does. Each row carries `id`, `list_type` and `validated_at`.
+ */
+export async function customersClosedToVisits(seatId: string, isTest: boolean, customers: Row[]): Promise<Set<string>> {
+  const counts = await loadUnvalidatedVisitCounts(seatId, isTest, customers);
+  const waiting = await loadNameReviewWaiting(isTest, customers, counts);
+  return new Set(
+    customers
+      .filter((row) =>
+        unvalidatedVisitRefused({
+          listType: row.list_type,
+          validated: row.validated_at !== null && row.validated_at !== undefined,
+          earlierVisits: counts.get(String(row.id)) ?? 0,
+        }),
+      )
+      .map((row) => String(row.id))
+      .filter((id) => !waiting.has(id)),
+  );
 }
 
 export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unknown; test: unknown }): Promise<VisitFormView> {
@@ -1383,7 +1405,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
   // The list, and the customers waiting outside it: a second visit to someone met outside the list
   // is another out-of-list visit to the same customer, never a second customer.
   const customersRead = ensured.then(() => loadTerritoryCustomers(seat.seatId, isTest, { onListOnly: true, includeOutside: true }));
-  // Only a rep's own save refuses a third visit before validation, so only his form counts them — on the
+  // Only a rep's own save refuses a second visit before validation, so only his form counts them — on the
   // wave, the moment the list it counts for is in.
   const unvalidatedVisitsRead =
     enteredAs === "rep"
@@ -1764,7 +1786,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so visits cannot be saved.");
   await assertLoggedFromPhoneOrTablet(viewer, body);
   // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VISIT (owner, 13 Dec 2026 — test-persona-rules.ts): its rough reading
-  // saves as measured, and the far, third-visit and full-name refusals below are not asked of it.
+  // saves as measured, and the far, second-visit and full-name refusals below are not asked of it.
   const checksWaived = entryChecksWaived(viewer);
   const draft = parseVisitDraft(body, { anyAccuracy: checksWaived });
   if (!draft.ok) {
@@ -1929,7 +1951,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
       : visit.pharmacyName
         ? loadListedPharmacies(seat.seatId, isTest)
         : Promise.resolve([] as ListedPharmacy[]),
-    // The third-visit rule below is the rep's alone, so only his save reads the customer and his count.
+    // The second-visit rule below is the rep's alone, so only his save reads the customer and his count.
     enteredAs === "rep"
       ? supabase
           .from("phoenix_crm_customers")
@@ -1945,14 +1967,14 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
           .eq("customer_id", visit.customerId)
           .eq("is_test", isTest)
           .is("linked_from_visit_id", null)
-          // A visit copied from iReports360 history (20261029212200) is the old system's, never one of
-          // his two here — counting it would refuse a visit he has every right to make.
+          // A visit copied from iReports360 history (20261029212200) is the old system's, never
+          // his one here — counting it would refuse a visit he has every right to make.
           .is("imported_from_ireports360_at", null)
           // The visit being saved never counts against itself, so a retried save is never refused.
           .neq("id", visitId)
       : Promise.resolve(null),
     // A name photo the Phoenix Camera sent for this customer that waits for the Super Admin (owner,
-    // 20 Nov 2026): the customer is excluded from the third-visit refusal while it waits.
+    // 20 Nov 2026): the customer is excluded from the second-visit refusal while it waits.
     enteredAs === "rep"
       ? supabase
           .from("phoenix_crm_camera_items")
@@ -2014,9 +2036,9 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   const places = placeRows.map((row) => ({ id: String(row.id), lat: Number(row.lat), lon: Number(row.lon) }));
   const settings = viewer.config.settings;
 
-  // 🔴 TWO VISITS TO A CUSTOMER NOBODY HAS VALIDATED YET ARE SAVED; THE THIRD IS REFUSED (owner,
-  // 2026-10-28: "the third time if the customer/account is not validated do not accept or pass the
-  // visit"). A pharmacy is never counted — it needs no validation (owner, 2026-10-03). Asked of the REP's
+  // 🔴 ONE VISIT TO A CUSTOMER NOBODY HAS VALIDATED YET IS SAVED; THE SECOND IS REFUSED (owner,
+  // 2026-12-28: "the second visit must be validated to be able to log"; the third from 2026-10-28 until
+  // then). A pharmacy is never counted — it needs no validation (owner, 2026-10-03). Asked of the REP's
   // own save only, exactly as the far rule below — a visit a manager enters and the Super Admin's "Record
   // a missed visit" still save — and asked before the recording is claimed and before anything is
   // written, so a refused visit leaves nothing behind. A customer the read cannot find is left to the
@@ -2039,7 +2061,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     ) {
       throw validationError(fullNameNeededSentence(String(customer.name)));
     }
-    // 🔴 A CUSTOMER WHOSE NAME PHOTO WAITS ON THE CAMERA PAGE IS NOT REFUSED A THIRD VISIT (owner,
+    // 🔴 A CUSTOMER WHOSE NAME PHOTO WAITS ON THE CAMERA PAGE IS NOT REFUSED HIS NEXT VISIT (owner,
     // 20 Nov 2026): the rep did his part; the Super Admin's decision is what is outstanding. An unreadable
     // read leaves the rule as it was (counted as none waiting).
     const awaitsNameReview = Boolean(nameReview && !nameReview.error && (nameReview.count ?? 0) > 0);
@@ -2052,7 +2074,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         earlierVisits: earlierVisits.count ?? 0,
       })
     ) {
-      throw validationError(UNVALIDATED_CUSTOMER_VISIT_REFUSED);
+      throw validationError(unvalidatedVisitRefusal(customer.status === "outside"));
     }
   }
 

@@ -8607,7 +8607,7 @@ await runTest(
 );
 
 await runTest(
-  "imported iReports360 history is history: every reader that judges, alarms or pays skips a copied visit by its mark (work evidence, the first-visit gate, the third-visit rule, the roster sweep, ranks, exceptions, the visit-lifecycle detector), a customer the import made opens no territory and is not on the list the rep built, a Campaign visit holder is on neither the List, the Archive nor the identity candidates, the digest, the List line, the countable view, the name-row trigger and the contact refresh each hold the condition in their newest definer, and the history screens keep it",
+  "imported iReports360 history is history: every reader that judges, alarms or pays skips a copied visit by its mark (work evidence, the first-visit gate, the second-visit rule, the roster sweep, ranks, exceptions, the visit-lifecycle detector), a customer the import made opens no territory and is not on the list the rep built, a Campaign visit holder is on neither the List, the Archive nor the identity candidates, the digest, the List line, the countable view, the name-row trigger and the contact refresh each hold the condition in their newest definer, and the history screens keep it",
   runPhoenixCrmImportedHistoryTests,
 );
 await runTest("the day page: a pharmacy needs no validation, a copied visit has no clock, and a copied visit to a customer in the Archive reads as history", runPhoenixCrmDayPageCopiedVisitsTests);
@@ -9112,7 +9112,7 @@ await runTest(
 );
 
 await runTest(
-  "two visits to a Phoenix CRM customer nobody has validated yet are saved and the THIRD is REFUSED (owner, 2026-10-28: \"the third time if the customer/account is not validated do not accept or pass the visit\"; 203 doctors and accounts held two or more unvalidated visits that day). Pinned: a doctor or account with two earlier visits and no validation is refused, a validated one never is, and a pharmacy is never counted because it needs no validation; only the REP save asks it, before the recording claim and before any write; the count is the seat's own visits to the customer in the same test world, never a linked pharmacy row and never the visit being saved; and the rep reads his own work and the way out",
+  "one visit to a Phoenix CRM customer nobody has validated yet is saved and the SECOND is REFUSED (owner, 2026-12-28: \"the second visit must be validated to be able to log\"; the third from 2026-10-28 until then). Pinned: a doctor or account with an earlier visit and no validation is refused, a validated one never is, and a pharmacy is never counted because it needs no validation; only the REP save asks it, before the recording claim and before any write; the count is the seat's own visits to the customer in the same test world, never a linked pharmacy row and never the visit being saved; and the rep reads his own work and the way out",
   runPhoenixCrmUnvalidatedVisitCapTests,
 );
 
@@ -9726,7 +9726,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM rejects nothing the Phoenix Camera sends and leaves the decision to the Super Admin (owner, 2026-11-20: \"Phoenix will not reject anything ... leave the decision to the decision maker\"): the time is Phoenix's anchor, else the satellites inside a seal that holds, else not confirmed; the same Phoenix day (ending 02:00) under the daily limit of 3 records at once, the fourth, the next day, a failed seal, no location, an unconfirmed time and a new customer wait with every reason at once, and over 36 hours goes to the archive; the phone hears only received, a resend is the same item, a visit rule makes it wait, a business card always waits and a name photo goes through the reader; the camera page, its two routes and its card are the Super Admin's alone (never the SFE), an approved visit goes through his Record a missed visit door and a rejected recorded item is taken back whole; a customer whose name photo waits is not refused a third visit, a no-timetable building is never refused for a timetable, the board fits the screen and the two new tables are closed to the browser roles",
+  "Phoenix CRM rejects nothing the Phoenix Camera sends and leaves the decision to the Super Admin (owner, 2026-11-20: \"Phoenix will not reject anything ... leave the decision to the decision maker\"): the time is Phoenix's anchor, else the satellites inside a seal that holds, else not confirmed; the same Phoenix day (ending 02:00) under the daily limit of 3 records at once, the fourth, the next day, a failed seal, no location, an unconfirmed time and a new customer wait with every reason at once, and over 36 hours goes to the archive; the phone hears only received, a resend is the same item, a visit rule makes it wait, a business card always waits and a name photo goes through the reader; the camera page, its two routes and its card are the Super Admin's alone (never the SFE), an approved visit goes through his Record a missed visit door and a rejected recorded item is taken back whole; a customer whose name photo waits is not refused a second visit, a no-timetable building is never refused for a timetable, the board fits the screen and the two new tables are closed to the browser roles",
   runPhoenixCrmCameraItemsTests,
 );
 
@@ -9940,7 +9940,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM never refuses a TEST account a visit or a validation (owner, 13 Dec 2026): a TEST- login alone skips the rough-reading, far-from-the-validated-place, third-visit, full-name, readings-apart, impossible-travel, seating-distance, Google, signboard and timetable refusals on Log visit, Validate, a second clinic and a building capture, and its Capture location button and camera never stop for a missing or blocked location, and a test visit or pin with no reading is filed at the customer's place or central Cairo — while a real rep meets every rule exactly as before",
+  "Phoenix CRM never refuses a TEST account a visit or a validation (owner, 13 Dec 2026): a TEST- login alone skips the rough-reading, far-from-the-validated-place, second-visit, full-name, readings-apart, impossible-travel, seating-distance, Google, signboard and timetable refusals on Log visit, Validate, a second clinic and a building capture, and its Capture location button and camera never stop for a missing or blocked location, and a test visit or pin with no reading is filed at the customer's place or central Cairo — while a real rep meets every rule exactly as before",
   runPhoenixCrmTestAccountNeverBlockedTests,
 );
 

@@ -255,7 +255,7 @@ function theBoardFitsAndSaysNoNumbersToTheRep(): void {
   assert.match(board, /The manager's email approval: who approved it and when/);
   assert.doesNotMatch(board, /overflow-x-auto|overflow-auto|truncate|line-clamp/);
 
-  // The rep's world: the visit save refuses no third visit while a name photo waits for the Super Admin.
+  // The rep's world: the visit save refuses no next visit while a name photo waits for the Super Admin.
   const visits = read("src/lib/phoenix-crm/server/visits.ts");
   assert.match(visits, /\.from\("phoenix_crm_camera_items"\)[\s\S]{0,300}\.eq\("outcome", "waiting"\)\s*\.neq\("photo_kind", "place"\)/);
   assert.match(visits, /customer &&\s*!awaitsNameReview &&\s*unvalidatedVisitRefused\(\{/);

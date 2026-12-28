@@ -380,6 +380,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "phoenix_crm", eventType: "crm_visit_rollup", label: "The hourly roundup of routine planned visits", sentFrom: ["src/lib/phoenix-crm/server/visit-rollup.ts"] },
   { module: "phoenix_crm", eventType: "crm_daily_digest", label: "The morning Phoenix CRM digest", sentFrom: ["src/lib/phoenix-crm/server/daily-digest.ts"] },
   { module: "phoenix_crm", eventType: "approval_nudge", label: "Phoenix CRM items are waiting for your approval", sentFrom: ["src/lib/phoenix-crm/server/approval-nudge.ts"] },
+  { module: "phoenix_crm", eventType: "approval_nudge_copy", label: "Reps cannot log visits because a manager under you has not answered", sentFrom: ["src/lib/phoenix-crm/server/approval-nudge.ts"] },
   { module: "phoenix_crm", eventType: "fake_location_refused", label: "A visit was refused for a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
   { module: "phoenix_crm", eventType: "suspicious_visit", label: "A rep tried again to log a visit with a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
   { module: "phoenix_crm", eventType: "location_pattern", label: "Several visits of one person say their locations cannot all be true", sentFrom: ["src/lib/phoenix-crm/server/location-patterns.ts"] },

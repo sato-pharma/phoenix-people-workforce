@@ -714,7 +714,7 @@ const ENTRIES = [
       "• It says “Place being checked”: your part is done. The system confirms it automatically, then the customer leaves To validate.",
       "• It says “Validate again”: open it. Its card says what to change. Change it and validate again.",
       "",
-      "Phoenix takes two visits to a customer before it is validated. The next visit can be logged once the customer is validated.",
+      "Phoenix takes one visit to a customer before it is validated. The next visit can be logged once the customer is validated.",
     ),
     ar: text(
       "يظهر العميل «Not validated yet» في خطتك وعند تسجيل الزيارة حتى يتم تأكيد توثيقه. افتح قائمتك (List)، واذهب إلى To validate وابحث عن العميل:",
@@ -723,7 +723,7 @@ const ENTRIES = [
       "• مكتوب عليه «Place being checked»: أنهيت ما عليك. النظام يؤكده تلقائياً، ثم يخرج العميل من To validate.",
       "• مكتوب عليه «Validate again»: افتحه. بطاقته توضح ما يجب تغييره. غيّره ثم وثّق مرة أخرى.",
       "",
-      "يقبل فينيكس زيارتين للعميل قبل توثيقه. الزيارة التالية تُسجَّل بعد توثيق العميل.",
+      "يقبل فينيكس زيارة واحدة للعميل قبل توثيقه. الزيارة التالية تُسجَّل بعد توثيق العميل.",
     ),
   },
   // A list of stuck customers and "I need their validation request" (6 Dec 2026). In her real list most had come

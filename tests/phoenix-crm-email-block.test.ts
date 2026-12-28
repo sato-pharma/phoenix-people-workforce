@@ -110,6 +110,8 @@ const EVENT_TYPES = [
   "manager_plan_conversation",
   "manager_plan_conflict_waiting",
   "manager_plan_conflict_answered",
+  // The manager above, copied when an unanswered add stops a rep's visits (owner, 2026-12-28).
+  "approval_nudge_copy",
   // The Focus list (owner, 2026-11-28) — born after the email ban, so never emailed.
   "focus_list_waiting",
   "focus_list_added",

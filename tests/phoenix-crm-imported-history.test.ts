@@ -31,7 +31,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 // WHAT THIS FILE GUARDS:
 //   · EVERY READER THAT JUDGES, ALARMS OR PAYS SKIPS A COPIED VISIT — by the mark, in the query.
 //     Read without it: deductions and Field Workforce Compliance credit a partner the old system never
-//     named; the first-visit gate never fires again; the third-visit rule refuses a visit he has every
+//     named; the first-visit gate never fires again; the second-visit rule refuses a visit he has every
 //     right to make; ranks, exceptions and the roster sweep judge months nobody worked on Phoenix; the
 //     visit-lifecycle detector buries every real touch under 69,000 rows "created today".
 //   · A CUSTOMER THE IMPORT MADE OPENS NO TERRITORY AND IS NOT ON THE LIST THE REP BUILT, and a
@@ -117,7 +117,7 @@ export function runPhoenixCrmImportedHistoryTests() {
       path: "src/lib/phoenix-crm/server/visits.ts",
       declaration: "export async function saveVisit(",
       skips: 1,
-      why: "the third-visit rule — counted, it refuses a visit he has every right to make",
+      why: "the second-visit rule — counted, it refuses a visit he has every right to make",
     },
     {
       path: "src/lib/phoenix-crm/server/visits.ts",
