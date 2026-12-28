@@ -67,7 +67,7 @@ async function testAFailedReadIsNotANo() {
   const DOWN = { body: { code: "57014", message: "canceling statement due to statement timeout" }, status: 500 };
   for (const table of ["automated_payroll_runs", "automated_payroll_draft_rows", "daily_deductions_lines", "daily_deductions_disputes", "deductions_candidates", "employees"]) {
     await withPostgrestStandIn({ failReads: { [table]: DOWN }, tables: tables() }, async () => {
-      await assert.rejects(getPublishedDeductions(as("MR-1"), TODAY), undefined, `${table} could not be read`);
+      await assert.rejects(getPublishedDeductions(as("MR-1"), TODAY), () => true, `${table} could not be read`);
     });
   }
 }

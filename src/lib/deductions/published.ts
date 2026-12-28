@@ -63,7 +63,7 @@ type Payslip = Record<keyof typeof PAYSLIP_COLUMNS, number | string | null>;
 
 /** What the payslip took, with the days where the Deductions page knows them. */
 export function payslipDeductions(payslip: Payslip, charged: Array<Pick<DeductionsPortalLedgerRow, "category" | "dates">>): PublishedDeduction[] {
-  return (Object.keys(PAYSLIP_COLUMNS) as Array<keyof typeof PAYSLIP_COLUMNS>).flatMap((column) => {
+  return (Object.keys(PAYSLIP_COLUMNS) as Array<keyof typeof PAYSLIP_COLUMNS>).flatMap((column): PublishedDeduction[] => {
     if (!(Number(payslip[column] ?? 0) > 0)) return [];
     const rows = charged.filter((row) => salaryRecordsColumnForCategory(row.category) === column);
     return rows.length ? rows.map(({ category, dates }) => ({ category, dates })) : [{ category: PAYSLIP_COLUMNS[column], dates: [] }];
