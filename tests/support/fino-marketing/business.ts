@@ -6,7 +6,7 @@ const today = "2026-12-28";
 const href = "/employee-portals/made-up";
 const name = (en: string, ar: string): FinoText => ({ ar, en });
 const SHERIF = name("Sherif Adel", "شريف عادل");
-const RANA = name("Rana Adel", "رنا عادل");
+const RANA = name("Rana Fawzy", "رنا فوزي");
 const MONA = name("Mona Adel", "منى عادل");
 const HANY = name("Hany Samir", "هاني سمير");
 const FOUAD = "Dr Samy Fouad";

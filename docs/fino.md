@@ -21,6 +21,7 @@ as the signed-in person. Fino works out no figure and holds no rule of any modul
 | `team-sources.ts` · `team-answers.ts` | a manager's reps: frequency, coverage and unvisited customers, by name |
 | `office-sources.ts` · `office-answers.ts` | marketing, finance, hiring, the CEO, the QPPV, the planner |
 | `marketing/` | everything else on the menu of the Marketing, Group Product and Product Manager, in four groups |
+| `hr/` | every HR page, for the Talent Acquisition seat and the HR Manager, in four groups |
 | `queues.ts` | what waits for a person's decision, on their own side of Phoenix |
 
 A `*-sources.ts` file asks the page; a `*-answers.ts` file only words it. `may` is the page's own gate, and it is asked
@@ -79,6 +80,26 @@ another source: the published closing, by the owner's order.
 
 `tests/fino-marketing.test.ts` walks the portal's real menu for the three jobs. A page with no answer fails it, and so does
 a page whose name, typed in the box, opens another page's answer.
+
+## The HR jobs
+
+The Talent Acquisition seat has an answer from every page on its menu, and the HR Manager, whose account is the Super
+Admin's, from every HR page on his (owner, 28 December 2026: "now teach Fino the HR"). `src/lib/fino/hr/` holds four groups,
+built like the marketing ones: `hiring` (candidates, CVs, interviews, WhatsApp, posts, offers), `records` (the chart, the files,
+leavers, probation, devices, requests to HR), `time` (attendance, leave, calendars, plans, the approvals desk) and `pay`
+(payroll, deductions, expenses, awards, coaching, safety reports). The headings are `hr/topics.ts`.
+
+He names no money there but the amount of an expense claim and the trip rates of Outstation Policy: a payroll question says who, which reason, which step and how
+many, and opens the page for the figure. Personal numbers (national ID, bank, insurance, phone) are said to exist or to be missing.
+
+Some HR loaders write while they read. They are not called: a CV search keeps an audit row, opening a WhatsApp chat clears
+its unread count, a payroll run's view settles parked decisions, the medical insurance list reads new ID cards, and the Expense Center looks up
+new places for its map (the last two take a switch that turns it off). The answers read what is under them. The safety reports'
+list keeps its audit line, because the module's own rule wants one for every reader.
+
+`tests/fino-hr.test.ts` walks both real menus: a page with no answer fails, so does a page whose name opens another page's
+answer, and so does an answer that names money. Typing the name of a page he has no answer for offers that page and no
+longer the nearest question.
 
 ## He asks back
 

@@ -36,7 +36,7 @@ import type { FinoAnswer } from "@/lib/fino/types";
 
 const today = "2026-12-28";
 const sherif = t("Sherif Adel", "شريف عادل");
-const rana = t("Rana Adel", "رنا عادل");
+const rana = t("Rana Fawzy", "رنا فوزي");
 const mona = t("Mona Adel", "منى عادل");
 const hany = t("Hany Samir", "هاني سمير");
 const manager = t("District Manager", "مدير منطقة");
@@ -52,7 +52,7 @@ const repDays: RepDay[] = [
 ];
 const quiet: RepDay[] = [{ ...repDays[2] }];
 const weeks = [
-  { halves: [{ customers: 4, day: "2026-12-29", half: "PM", key: "2026-12-29:PM", what: planText("With Rana Adel") }, { customers: 0, day: "2026-12-29", half: "AM", what: planText("Training") }], start: "2026-12-26", status: "approved" as const },
+  { halves: [{ customers: 4, day: "2026-12-29", half: "PM", key: "2026-12-29:PM", what: planText("With Rana Fawzy") }, { customers: 0, day: "2026-12-29", half: "AM", what: planText("Training") }], start: "2026-12-26", status: "approved" as const },
   { halves: [], start: "2027-01-02", status: null },
 ];
 const plan = { days: 5, end: "2026-10-22", id: "one", start: "2026-10-18", status: "hr_acknowledged", statusLabel: "HR acknowledged" };
@@ -78,7 +78,7 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
   vcal: [
     calendarAnswer({ href: "/x", more: true, people: [{ hrId: "ZZ-4", job: manager, name: hany, next: 0, now: 3, with: [sherif, rana] }], today, weekEnd: "2027-01-01", weekStart: "2026-12-26" }),
     calendarAnswer({ href: "/x", more: false, people: [], today, weekEnd: "2027-01-01", weekStart: "2026-12-26" }),
-    personPlanAnswer({ halves: [{ day: "2026-12-29", half: null, place: "Giza 4", what: planText("With Sherif Adel and Rana Adel") }, { day: "2026-12-30", half: "AM", place: null, what: planText("Single visit · Maadi") }], href: "/x", name: hany, next: ["vcal", "vride", "vmine"], page: "Planning Calendar", today, weeks: [] }),
+    personPlanAnswer({ halves: [{ day: "2026-12-29", half: null, place: "Giza 4", what: planText("With Sherif Adel and Rana Fawzy") }, { day: "2026-12-30", half: "AM", place: null, what: planText("Single visit · Maadi") }], href: "/x", name: hany, next: ["vcal", "vride", "vmine"], page: "Planning Calendar", today, weeks: [] }),
   ],
   vcrm: [
     crmModulesAnswer({ asks: 2, href: "/x", modules: [{ blurb: "Plan the week.", fresh: 3, href: "/x/plan", key: "plan", label: "Plan" }, { blurb: "Reports.", fresh: 0, href: "/x/reports", key: "reports", label: "Reports" }] }),
@@ -135,13 +135,13 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
   vold: [
     oldPlansAnswer({ href: "/x", plans: [plan, { ...plan, days: 0, id: "two", start: "2026-10-04", status: "other", statusLabel: "Other" }], today }),
     oldPlansAnswer({ href: "/x", plans: [], today }),
-    oldPlanAnswer({ href: "/x", items: [{ area: "Giza 4", day: "2026-10-19", note: null, what: activityText("Double Visit"), with: "Rana Adel" }, { area: null, day: "2026-10-20", note: "Report", what: activityText("Office"), with: null }], plan, today }),
+    oldPlanAnswer({ href: "/x", items: [{ area: "Giza 4", day: "2026-10-19", note: null, what: activityText("Double Visit"), with: "Rana Fawzy" }, { area: null, day: "2026-10-20", note: "Report", what: activityText("Office"), with: null }], plan, today }),
   ],
   vplan: [
     myWeekAnswer({ href: "/x", today, weeks }),
     myWeekAnswer({ href: "/x", today, weeks: [{ halves: [], start: "2026-12-26", status: "draft" }] }),
     myWeekAnswer({ href: "/x", today, weeks: [] }),
-    planCustomersAnswer({ customers: [{ grade: "A", name: DOCTOR, speciality: "ENT" }], day: "2026-12-29", half: "PM", href: "/x", today, what: planText("With Rana Adel") }),
+    planCustomersAnswer({ customers: [{ grade: "A", name: DOCTOR, speciality: "ENT" }], day: "2026-12-29", half: "PM", href: "/x", today, what: planText("With Rana Fawzy") }),
   ],
   vreq: [
     visitRequestsAnswer({
@@ -167,7 +167,7 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
     teamWeeksAnswer({ href: "/x", people: [{ hrId: "ZZ-5", job: marketer, name: mona, weeks: [{ start: "2026-12-26", status: "approved" }, { start: "2027-01-02", status: "draft" }] }], starts: ["2026-12-26", "2027-01-02"], today }),
     teamWeeksAnswer({ href: "/x", people: [{ hrId: "ZZ-5", job: marketer, name: mona, weeks: [{ start: "2026-12-26", status: "submitted" }] }], starts: ["2026-12-26"], today }),
     teamWeeksAnswer({ href: "/x", people: [], starts: ["2026-12-26"], today }),
-    personPlanAnswer({ halves: [{ customers: [DOCTOR], day: "2026-12-29", half: "PM", what: planText("With Rana Adel") }], href: "/x", name: mona, next: ["vteam", "vcal", "vride"], page: "Phoenix CRM", today, weeks: [{ start: "2026-12-26", status: "approved" }] }),
+    personPlanAnswer({ halves: [{ customers: [DOCTOR], day: "2026-12-29", half: "PM", what: planText("With Rana Fawzy") }], href: "/x", name: mona, next: ["vteam", "vcal", "vride"], page: "Phoenix CRM", today, weeks: [{ start: "2026-12-26", status: "approved" }] }),
     personPlanAnswer({ halves: [], href: "/x", name: mona, next: ["vteam", "vcal", "vride"], page: "Phoenix CRM", today, weeks: [{ start: "2026-12-26", status: null }] }),
   ],
   vwho: [

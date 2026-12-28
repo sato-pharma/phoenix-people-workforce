@@ -55,6 +55,9 @@ export function figure(value: number): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
 }
 
+/** The Arabic word after a count of people: one person came, two or more came. */
+export const agreeAr = (count: number, one: string, more: string): string => (count === 1 ? one : more);
+
 /**
  * Arabic counts in four shapes: one, two, three to ten, and the rest. `one` and `two` are whole phrases ("طلب واحد",
  * "طلبين"); `few` and `many` follow the number ("3 طلبات", "11 طلب").
