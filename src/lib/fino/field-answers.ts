@@ -224,7 +224,7 @@ export function myKpisAnswer(input: {
       `${measured ? `Coverage is ${share(rates.coverage).en} and frequency is ${share(rates.frequency).en}.` : "There is no list to measure coverage by yet."} AM, PM and pharmacies are counted apart.${missing.en}`,
       `${measured ? `الكافريدج ${share(rates.coverage).ar} والفريكونسي ${share(rates.frequency).ar}.` : "لسه مفيش لستة نقيس عليها الكافريدج."} الـ AM والـ PM والصيدليات كل واحد لوحده.${missing.ar}`,
     ),
-    next: ["vis", "rank", "tar"],
+    next: ["freq", "vis", "tar"],
     num: [1, 2, 3],
     rows: [
       [t("Visits a day", "زيارات في اليوم"), input.amNotAsked ? notAsked : rate(rates.am), rate(rates.pm), rate(rates.pharmacies)],
@@ -233,6 +233,65 @@ export function myKpisAnswer(input: {
     ],
     show: "tgt",
     source: from("KPIs"),
+  });
+}
+
+/** One customer short of what their class asks for, the way the Frequency page lists them. */
+export type FinoShortCustomer = { asked: number; grade: string | null; lastVisit: string | null; made: number; name: string | null; owed: number };
+
+/**
+ * The rep's frequency as the Frequency page works it out: the share of customers whose visits reached what is asked of
+ * them. There is no pass mark for it, so none is named, and the owed visits are never one sum (AM and PM stay apart).
+ */
+export function frequencyAnswer(input: {
+  customers: FinoShortCustomer[];
+  href: string;
+  /** "One more visit each to the customers one visit short": the page's own line. */
+  lift: { doctors: number; pct: number } | null;
+  month: string;
+  summary: { judged: number; notDue: number; passing: number; pct: number; ungraded: number };
+  today: string;
+  /** Too few days in the field to be judged. */
+  tooNew: boolean;
+}): FinoAnswer {
+  const month = monthText(input.month, input.today);
+  const { customers, lift, summary } = input;
+  const short = customers.length;
+  const apart = [
+    summary.ungraded > 0 && t(` Not counted: ${countEn(summary.ungraded, "customer")} with no class yet.`, ` ${customersAr(summary.ungraded)} من غير كلاس لسه، ومش في الحسبة.`),
+    summary.notDue > 0 && t(` Not counted yet: ${countEn(summary.notDue, "customer")} planned for later.`, ` ${customersAr(summary.notDue)} في الخطة لقدام، ولسه مش في الحسبة.`),
+  ].filter((text): text is FinoText => Boolean(text));
+  return buildAnswer({
+    actions: [openPage("Frequency", input.href)],
+    ...(lift && !input.tooNew
+      ? {
+          advice: {
+            body: t(
+              `${countEn(lift.doctors, "customer needs", "customers need")} only one more visit. Seeing ${lift.doctors === 1 ? "that one" : "them"} brings your frequency to ${figure(lift.pct)}%.`,
+              `${customersAr(lift.doctors)} ${lift.doctors === 1 ? "ناقصه" : "ناقصهم"} زيارة واحدة بس. لو {زرت|زرتي}${lift.doctors === 1 ? "ه" : "هم"} الفريكونسي هتبقى ${figure(lift.pct)}%.`,
+            ),
+            title: t("Start with these", "{ابدأ|ابدئي} بدول"),
+          },
+        }
+      : {}),
+    after: input.tooNew
+      ? { ar: ["لسه في أولك يا {n}.", "الأرقام دي للعلم بس."], en: ["You have only just started, {n}.", "These are only for you to see."], feel: "smile" }
+      : short
+        ? { ar: ["اللي ناقصه زيارة واحدة مكتوب الأول يا {n}.", ""], en: ["Those who need one visit are first, {n}.", ""], feel: "smile" }
+        : { ar: ["كل عملائك واخدين زياراتهم يا {n}!", ""], en: ["Every customer has their visits, {n}!", ""], feel: "cheer" },
+    cols: short ? [CUSTOMER, t("Class", "الكلاس"), t("Visits this month", "زيارات الشهر"), t("Still needs", "لسه محتاج"), t("Last visit", "آخر زيارة")] : [],
+    // The question is "who", so the customers come before the percentage (owner, 28 Dec 2026: "not only % but reply with names").
+    head: short
+      ? t(`${countEn(short, "customer still needs", "customers still need")} a visit in ${month.en}.`, `${customersAr(short)} لسه ${short === 1 ? "محتاج" : "محتاجين"} زيارة في ${month.ar}.`)
+      : t(`No customer is short of a visit in ${month.en}.`, `مفيش عميل ناقصه زيارة في ${month.ar}.`),
+    line: t(
+      `Your frequency is ${figure(summary.pct)}%: ${figure(summary.passing)} of ${countEn(summary.judged, "customer")} ${summary.passing === 1 ? "has" : "have"} all the visits their class asks for.${apart.map((text) => text.en).join("")}`,
+      `الفريكونسي بتاعتك ${figure(summary.pct)}%: ${figure(summary.passing)} من ${customersAr(summary.judged)} خدوا كل الزيارات اللي الكلاس بتاعهم محتاجها.${apart.map((text) => text.ar).join("")}`,
+    ),
+    next: ["vis", "plan", "kpi"],
+    rows: customers.map((row) => [orDash(row.name), orDash(row.grade), t(`${figure(row.made)} of ${figure(row.asked)}`, `${figure(row.made)} من ${figure(row.asked)}`), t(countEn(row.owed, "visit"), countAr(row.owed, "زيارة واحدة", "زيارتين", "زيارات", "زيارة")), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),
+    show: "tgt",
+    source: from("Frequency"),
   });
 }
 
