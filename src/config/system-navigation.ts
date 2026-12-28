@@ -1846,7 +1846,7 @@ const employeePortalNavigationSectionSeeds = [
       { href: "/employee-portals/training-manager/rep-achievement", icon: Trophy, label: "Rep Achievement", permissions: [{ resource: "rep_product_achievement", action: "read" }], roles: ["Training Manager"] },
       // Her Phoenix CRM weekly plan (owner, 2026-10-24) — the Plan module page, from her own section.
       { href: "/employee-portals/field-crm/plan", icon: CalendarRange, label: "Weekly Plan", permissions: [{ resource: "phoenix_crm", action: "read" }], roles: ["Training Manager"] },
-      { href: "/employee-portals/coaching", icon: ClipboardCheck, label: "My Coaching Reports", permissions: [{ resource: "coaching" }], roles: ["Medical Rep"] },
+      { href: "/employee-portals/coaching", icon: ClipboardCheck, label: "Earlier Coaching Reports", permissions: [{ resource: "coaching" }], roles: ["Medical Rep"] },
       { href: "/employee-portals/coaching", icon: ClipboardCheck, label: "Team Coaching Reports", permissions: [{ resource: "coaching" }], roles: ["District Manager", "National Sales Manager"] },
       { href: "/employee-portals/contact-hr-support", icon: LifeBuoy, label: "HR Support", permissions: [{ resource: "support_requests", action: "create" }] },
       // Phoenix Support on Telegram, for every portal role (owner, 9 Dec 2026: "Phoenix Support in the menu").

@@ -134,7 +134,7 @@ export function runModuleTabTitlesTests() {
   // ── 3. Two rows share one href; the viewer's own row is the one that names it ─
   assert.equal(
     resolveModuleName("/employee-portals/coaching", "employee-portal", "Medical Rep"),
-    "My Coaching Reports",
+    "Earlier Coaching Reports",
     "a rep's coaching tab must carry the rep's own wording",
   );
   assert.equal(
