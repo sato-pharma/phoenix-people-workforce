@@ -35,6 +35,6 @@ export function runDirectOrderSearchByCodeTests() {
   assert.match(body, /if \(!unrestricted\) query = query\.in\("area_code", areas\.map/, "the areas are bounded in the database");
 
   const picker = readFileSync(new URL("../src/components/direct-orders/distributor-customer-picker.tsx", import.meta.url), "utf8");
-  assert.match(picker, /Search the pharmacy by name or code/);
+  assert.match(picker, /placeholder="Search by name or code"/, "the hint fits a phone whole");
   assert.match(picker, /customerName: option\.customerName \|\| NO_NAME_ON_FILE/, "an unnamed customer found by code can be picked");
 }
