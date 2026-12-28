@@ -15,6 +15,7 @@ import {
   customerAnswer,
   farVisitsAnswer,
   FINO_RANK_MEASURES,
+  frequencyAnswer,
   heardAnswer,
   listChangesAnswer,
   lockedAnswer,
@@ -293,9 +294,10 @@ async function mayReadKpis(access: AccessContext): Promise<boolean> {
   return canSeeDoctorCoverage(access.role) && (await canAccess(access, "crm_visits"));
 }
 
-const readBoard = async (ask: Ask) => {
+/** `customers`: with the list of customers behind the one rep on the board, as the Frequency page reads it. */
+const readBoard = async (ask: Ask, customers = false) => {
   const { getKpisBoard } = await import("@/lib/crm/kpis-board");
-  const board = await getKpisBoard({ access: ask.access, includeReports: false, month: ask.today.slice(0, 7), todayIso: ask.today });
+  const board = await getKpisBoard({ access: ask.access, coverageDoctors: customers ? { rep: null } : null, includeReports: false, month: ask.today.slice(0, 7), todayIso: ask.today });
   if (board.scopeReason) throw new Error(board.scopeReason);
   return board;
 };
@@ -389,6 +391,34 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
       });
     },
     may: (access) => mayReadCrm(access, async (viewer) => (await import("@/lib/phoenix-crm/server/far-visit-safeguards")).canDecideFarVisitHolds(viewer)),
+  },
+  freq: {
+    answer: async (ask) => {
+      const [board, detail] = await Promise.all([readBoard(ask, true), import("@/lib/crm/kpi-frequency-rep-detail")]);
+      const me = board.reps.find((row) => canonicalHrIdKey(row.agentHrId) === canonicalHrIdKey(ask.hrId));
+      const list = me && board.coverageDetail?.repKey === me.coverageRepKey ? board.coverageDetail : null;
+      const summary = list && detail.kpiRepFrequencySummary(list);
+      if (!list || !summary || summary.pct === null) {
+        return noFigureAnswer({ body: t("It comes once customers with a class are on your list and in your plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على لستتك وفي خطتك."), head: t("There is no frequency for you this month yet.", "لسه مفيش فريكونسي ليك الشهر ده."), href: ask.page("freq"), next: ["plan", "vis"], page: "Frequency" });
+      }
+      return frequencyAnswer({
+        customers: detail.kpiFrequencyFirstSteps(list, ask.today, Number.POSITIVE_INFINITY).map(({ doctor, frequency, owed }) => ({
+          asked: frequency.dueSoFar ?? frequency.required ?? 0,
+          grade: doctor.grade,
+          lastVisit: doctor.lastVisitDate,
+          made: frequency.actual,
+          name: doctor.name,
+          owed,
+        })),
+        href: ask.page("freq"),
+        lift: detail.kpiOneMoreVisitLift(summary, detail.kpiShortDepths(list)),
+        month: board.month,
+        summary: { ...summary, pct: summary.pct },
+        today: ask.today,
+        tooNew: Boolean(me?.justStarted),
+      });
+    },
+    may: mayReadKpis,
   },
   kpi: {
     answer: async (ask) => {

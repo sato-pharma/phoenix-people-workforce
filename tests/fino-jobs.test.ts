@@ -7,6 +7,7 @@ import { FINO_SEATS, finoIsOnFor, finoKeeps } from "@/lib/fino/access.ts";
 import { probationAnswer, type FinoWho } from "@/lib/fino/answers.ts";
 import * as field from "@/lib/fino/field-answers.ts";
 import { readCrmQueues } from "@/lib/fino/field-sources.ts";
+import { isAnswer, rankQuestions } from "@/lib/fino/match.ts";
 import * as office from "@/lib/fino/office-answers.ts";
 import { FINO_QUESTIONS, type FinoLine } from "@/lib/fino/questions.ts";
 import * as sales from "@/lib/fino/sales-answers.ts";
@@ -77,7 +78,7 @@ const OFFERED: Array<[PhoenixRole, string, string]> = [
   ["HR Resourcing", "ZZ-1", "iv scr offers papers mcv vacc"],
   ["Training Manager", "ZZ-1", "nocoach needs survey tprob"],
   ["Product Manager", "ZZ-1", "pclose said mreq roi trial recall"],
-  ["Medical Rep", "ZZ-1", "kpi tar inc stock rank rec"],
+  ["Medical Rep", "ZZ-1", "freq kpi tar inc stock rank rec"],
   ["Employee", "ZZ-1", ""],
   ["Manager", "ZZ-1", ""],
   ["Manager", "A-3", "signed sheet"],
@@ -206,6 +207,18 @@ const DRAWN: Record<string, FinoAnswer[]> = {
     office.ordersWaitingAnswer({ href: "/x", mine: true, orders: [], toBook: [], today: TODAY }),
   ],
   dosum: [office.ordersMonthAnswer({ href: "/x", lines: [{ count: 3, line: "Pedia", value: 9000 }], month: "2026-12", today: TODAY, unbooked: { count: 1, value: 500 } }), office.ordersMonthAnswer({ href: "/x", lines: [], month: "2026-12", today: TODAY, unbooked: { count: 0, value: 0 } })],
+  freq: [
+    field.frequencyAnswer({
+      customers: [{ asked: 3, grade: "A", lastVisit: "2026-12-10", made: 2, name: "Dr Samy Fouad", owed: 1 }, { asked: 2, grade: "B", lastVisit: null, made: 0, name: null, owed: 2 }],
+      href: "/x",
+      lift: { doctors: 1, pct: 80 },
+      month: "2026-12",
+      summary: { judged: 5, notDue: 0, passing: 3, pct: 60, ungraded: 4 },
+      today: TODAY,
+      tooNew: false,
+    }),
+    field.frequencyAnswer({ customers: [], href: "/x", lift: null, month: "2026-12", summary: { judged: 1, notDue: 2, passing: 1, pct: 100, ungraded: 0 }, today: TODAY, tooNew: true }),
+  ],
   fstop: [office.financeWaitingAnswer({ coming: 2, href: "/x", requests: [{ by: text("Sherif Adel"), cost: 4000, customer: "Dr Samy", days: 9 }], today: TODAY }), office.financeWaitingAnswer({ coming: null, href: "/x", requests: [], today: TODAY })],
   iv: [office.interviewsAnswer({ href: "/x", interviews: [{ candidate: "Mona Adel", date: TODAY, declined: false, done: false, job: text("Medical Representative"), place: null, platform: "zoom", start: 660 }], others: 1, today: TODAY }), office.interviewsAnswer({ href: "/x", interviews: [], others: 0, today: TODAY })],
   leaving: [office.leaversAnswer({ href: "/x", people: [{ approved: true, lastDay: "2026-12-31", who: who("Hany Samir") }, { approved: false, lastDay: "2026-12-10", who: who("Rana Adel") }], today: TODAY }), office.leaversAnswer({ href: "/x", people: [], today: TODAY })],
@@ -307,6 +320,49 @@ function testAmAndPmStayApart() {
   }
 }
 
+/** A rep typed "frequency" and got the percentage alone (28 Dec 2026): it says who is short, by how much, and what one visit each would do. */
+function testFrequencySaysWhoAndHowMany() {
+  const [short, whole] = DRAWN.freq;
+  assert.equal(short.en.h, "2 customers still need a visit in December.", "who comes before the percentage");
+  assert.match(short.en.s, /^Your frequency is 60%: 3 of 5 customers have all the visits their class asks for\. Not counted: 4 customers with no class yet\./);
+  assert.deepEqual(short.en.rows.map((row) => [row[0], row[2], row[3]]), [["Dr Samy Fouad", "2 of 3", "1 visit"], ["—", "0 of 2", "2 visits"]]);
+  assert.match(short.en.d?.[1] ?? "", /1 customer needs only one more visit\. Seeing that one brings your frequency to 80%/);
+  assert.ok(!/3 visits/.test(said(short)), "AM and PM visits owed are never one sum");
+  assert.equal(whole.en.d, undefined);
+  assert.equal(whole.en.rows.length, 0);
+}
+
+/** What a rep types and which answer opens. The first line is a rep's own, word for word, and it had no answer. */
+function testWhatARepTypes() {
+  const mine = QUESTIONS.filter((question) => !question.seats || question.seats.includes("Medical Rep")).map((question) => [question.id, question] as const);
+  for (const [typed, id] of [
+    ["مين واقع الدكاتره اللى ماخدتش فركونسى", "freq"],
+    ["الفركونسى", "freq"],
+    ["الفريكوينسي بتاعي كام", "freq"],
+    ["frequency", "freq"],
+    ["who is short on frequency", "freq"],
+    ["الكول ريت بتاعي كام", "kpi"],
+    ["الكفريدج", "kpi"],
+    ["مين العملاء اللي لسه مزرتهمش", "vis"],
+    ["التارجيت فاضل كام", "tar"],
+    ["الانسينتيف بتاعي كام", "inc"],
+    ["رصيد اجازاتي كام", "left"],
+  ]) {
+    const [first] = rankQuestions(mine, typed);
+    assert.ok(isAnswer(first), `"${typed}" has no answer (${first})`);
+    assert.equal(first[0], id, `"${typed}" opens "${first[0]}"`);
+  }
+  // And every question, typed in its own words in either language, opens itself for every seat that has it.
+  for (const seat of FINO_SEATS) {
+    const theirs = QUESTIONS.filter((question) => !question.seats || question.seats.includes(seat)).map((question) => [question.id, question] as const);
+    for (const [id, question] of theirs) for (const typed of [question.t, question.ar]) {
+      const [first] = rankQuestions(theirs, typed);
+      assert.ok(first[0] === id && isAnswer(first), `${seat}: "${typed}" opens "${first[0]}"`);
+    }
+  }
+  for (const typed of ["اى موقع ال", "الجو عامل ايه", "what is the weather"]) assert.ok(!isAnswer(rankQuestions(mine, typed)[0]), `"${typed}" is not a question he can answer, and he never guesses`);
+}
+
 function testWhoseStepAnOrderIs() {
   const [mine, notMine] = DRAWN.dow;
   assert.match(String(mine.en.rows[0][3]), /^You: choose the sales month/);
@@ -324,6 +380,8 @@ export async function runFinoJobsTests() {
   testEveryAnswerIsWhole();
   testWhatIsNotKnownIsSaid();
   testAmAndPmStayApart();
+  testFrequencySaysWhoAndHowMany();
+  testWhatARepTypes();
   testWhoseStepAnOrderIs();
   testAClinicPastMidnight();
   await testEachSeatHasItsOwnQuestions();
