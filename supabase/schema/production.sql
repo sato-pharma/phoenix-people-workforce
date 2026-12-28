@@ -49032,6 +49032,36 @@ ALTER FUNCTION public.phx_search_direct_order_customers(p_query text, p_distribu
 COMMENT ON FUNCTION public.phx_search_direct_order_customers(p_query text, p_distributor_code text, p_limit integer) IS 'Direct Orders customer picker. Matches the customer code (prefix, then contains) or the name word by word: every typed word, Arabic-normalised, anywhere in the normalised name, in any order, with the generic words pharmacy/doctor left out and a leading al- dropped. A 1-2 character probe is answered from source_of_sales_customer_map_search_keys_idx. SECURITY INVOKER: callers reach it with the service role.';
 
 --
+-- Name: phx_search_direct_order_requests(text, uuid, text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_search_direct_order_requests(p_pattern text, p_order_id uuid, p_requester_hr_ids text[]) RETURNS SETOF public.direct_order_requests
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select r.*
+  from public.direct_order_requests r
+  where r.product_name ilike p_pattern
+     or r.product_code ilike p_pattern
+     or r.id = p_order_id
+     or r.requester_hr_id = any(p_requester_hr_ids)
+     or r.pharmacy_id in (
+       select p.id
+       from public.direct_order_pharmacies p
+       where p.pharmacy_name ilike p_pattern
+          or p.phoenix_pharmacy_code ilike p_pattern
+     )
+$$;
+
+ALTER FUNCTION public.phx_search_direct_order_requests(p_pattern text, p_order_id uuid, p_requester_hr_ids text[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_search_direct_order_requests(p_pattern text, p_order_id uuid, p_requester_hr_ids text[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_search_direct_order_requests(p_pattern text, p_order_id uuid, p_requester_hr_ids text[]) IS 'The direct orders a typed search matches: product, pharmacy, order id or requester. An absent argument matches nothing. The caller applies who may see them. Read by listDirectOrderOperationalPage (src/lib/direct-orders/service.ts).';
+
+--
 -- Name: phx_seat_start_follows_hire_date(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -119507,6 +119537,13 @@ GRANT ALL ON FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_cod
 
 REVOKE ALL ON FUNCTION public.phx_search_direct_order_customers(p_query text, p_distributor_code text, p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_search_direct_order_customers(p_query text, p_distributor_code text, p_limit integer) TO service_role;
+
+--
+-- Name: FUNCTION phx_search_direct_order_requests(p_pattern text, p_order_id uuid, p_requester_hr_ids text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_search_direct_order_requests(p_pattern text, p_order_id uuid, p_requester_hr_ids text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_search_direct_order_requests(p_pattern text, p_order_id uuid, p_requester_hr_ids text[]) TO service_role;
 
 --
 -- Name: FUNCTION phx_seat_start_follows_hire_date(); Type: ACL; Schema: public; Owner: postgres
