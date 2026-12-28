@@ -120,6 +120,7 @@ import { InterviewRequestPanels } from "./requests-inbox";
 import { ScheduleInterviewDialog } from "./schedule-interview-dialog";
 import { SessionDialog } from "./session-dialog";
 import { InvitationPanel } from "./invitation-panel";
+import { FeedbackButton, FeedbackDialog } from "./feedback-dialog";
 import { InterviewExtrasPanel } from "./interview-extras-panel";
 import { ScorecardPanel } from "./scorecard-panel";
 import { ZoomAutoOpen } from "./zoom-auto-open";
@@ -282,6 +283,9 @@ export function InterviewCalendarView({
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const thisWeek = weekStartFor(todayKey);
   const loading = loadedWeek !== weekStart;
+  // The feedback window opened from a candidate's own button on the calendar, without opening the CV.
+  const [feedbackId, setFeedbackId] = useState<string | null>(null);
+  const feedbackBooking = feedbackId ? (bookings.find((booking) => booking.id === feedbackId) ?? null) : null;
   const openBooking = openId
     ? (bookings.find((booking) => booking.id === openId) ?? (fetchedOpen && fetchedOpen.id === openId ? fetchedOpen : null))
     : null;
@@ -804,7 +808,10 @@ export function InterviewCalendarView({
                             />
                           ))}
                           {here.bookings.map((booking) => (
-                            <BookingChip booking={booking} key={booking.id} onOpen={() => openInterview(booking.id)} />
+                            <div className="flex flex-col" key={booking.id}>
+                              <BookingChip booking={booking} onOpen={() => openInterview(booking.id)} />
+                              <FeedbackButton booking={booking} className="pointer-events-auto w-full" onOpen={() => setFeedbackId(booking.id)} />
+                            </div>
                           ))}
                           {here.continuing.map((booking) => (
                             <button
@@ -944,6 +951,11 @@ export function InterviewCalendarView({
                             </span>
                           </span>
                         </button>
+                        {item.booking.feedback ? (
+                          <div className="px-3 pb-2.5 pl-[6.25rem]">
+                            <FeedbackButton booking={item.booking} className="min-h-[44px] items-center px-3 text-[12px]" onOpen={() => setFeedbackId(item.booking.id)} />
+                          </div>
+                        ) : null}
                       </li>
                     ),
                   )}
@@ -988,6 +1000,16 @@ export function InterviewCalendarView({
           onRemoved={removeBooking}
           role={role}
           zoomConnected={zoomConnected}
+        />
+      ) : null}
+
+      {feedbackBooking ? (
+        <FeedbackDialog
+          api={api}
+          booking={feedbackBooking}
+          key={`feedback-${feedbackBooking.id}`}
+          onChanged={replaceBooking}
+          onClose={() => setFeedbackId(null)}
         />
       ) : null}
 
@@ -1360,6 +1382,7 @@ function InterviewPanel({
   const [editing, setEditing] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState<"cancel" | "zoom" | "note" | "outcome" | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [outcomeNote, setOutcomeNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -1614,6 +1637,7 @@ function InterviewPanel({
           ) : null}
           {booking.outcome && booking.outcomeSetByName ? <p className="mt-1 text-[11px] text-slate-500">Recorded by {booking.outcomeSetByName}</p> : null}
           {outcomeNote ? <p className="mt-1 text-[12px] text-slate-700">{outcomeNote}</p> : null}
+          <FeedbackButton booking={booking} className="mt-2 min-h-[44px] items-center px-3 text-[12px] lg:min-h-0 lg:py-1.5" onOpen={() => setFeedbackOpen(true)} />
         </section>
       ) : null}
 
@@ -1737,6 +1761,8 @@ function InterviewPanel({
           onSaved={onChanged}
         />
       ) : null}
+
+      {feedbackOpen ? <FeedbackDialog api={api} booking={booking} onChanged={onChanged} onClose={() => setFeedbackOpen(false)} /> : null}
 
       {moving ? (
         <ScheduleInterviewDialog
