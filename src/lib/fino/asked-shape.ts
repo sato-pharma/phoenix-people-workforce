@@ -3,7 +3,7 @@ import type { FinoSheet } from "./types.ts";
 
 export const FINO_ASKED_PATH = "/admin/fino-questions";
 
-/** The answer in the one language the rep read it in, links and all as plain words. */
+/** The answer in the one language the person read it in, links and all as plain words. */
 export type KeptAnswer = Omit<FinoSheet, "rows"> & { rows: string[][]; source: string };
 
 export type FinoAskedRow = {
@@ -13,9 +13,10 @@ export type FinoAskedRow = {
   asked: string;
   at: string;
   id: string;
+  job: string | null;
   /** `unread`: the page behind the question could not be read. `none`: there is no ready answer for it yet. */
   outcome: "answered" | "none" | "unread";
-  rep: string;
+  person: string;
   stars: number | null;
   typed: string | null;
 };
@@ -23,7 +24,7 @@ export type FinoAskedRow = {
 /** One rep on the page's list of switches. */
 export type FinoRep = { area: string | null; hrId: string; name: string; on: boolean };
 
-export type FinoAskedFilter = { from: string | null; page: number; rep: string | null; show: "all" | "answered" | "none"; to: string | null };
+export type FinoAskedFilter = { from: string | null; job: string | null; page: number; person: string | null; show: "all" | "answered" | "none"; to: string | null };
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -34,8 +35,9 @@ export function readFinoAskedFilter(params: Params): FinoAskedFilter {
   const show = one("show");
   return {
     from: day("from"),
+    job: one("job").slice(0, 120) || null,
     page: Number.isSafeInteger(page) && page > 0 && page < 100_000 ? page : 1,
-    rep: one("rep").slice(0, 40) || null,
+    person: one("person").slice(0, 40) || null,
     show: show === "answered" || show === "none" ? show : "all",
     to: day("to"),
   };
@@ -43,7 +45,8 @@ export function readFinoAskedFilter(params: Params): FinoAskedFilter {
 
 export function finoAskedHref(filter: FinoAskedFilter, page: number): string {
   const query = new URLSearchParams();
-  if (filter.rep) query.set("rep", filter.rep);
+  if (filter.person) query.set("person", filter.person);
+  if (filter.job) query.set("job", filter.job);
   if (filter.from) query.set("from", filter.from);
   if (filter.to) query.set("to", filter.to);
   if (filter.show !== "all") query.set("show", filter.show);

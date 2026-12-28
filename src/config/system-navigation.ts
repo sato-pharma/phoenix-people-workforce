@@ -344,7 +344,7 @@ export const adminNavigationSectionSeeds = [
       // 2026-12-05 (what the bot cannot solve, "loop it to me"): the page and every route under
       // /api/admin/support-bot test the role itself, so this row names that one role and carries no `permissions`.
       { href: "/admin/phoenix-support", icon: LifeBuoy, label: "Phoenix Support", roles: ["Super Admin"] },
-      // Fino Questions — what the medical reps ask Fino, with the answer each was given
+      // Fino Questions — what people of every job ask Fino, with the answer each was given
       // (app/(admin)/admin/fino-questions/page.tsx). SUPER ADMIN ONLY, owner 2026-12-28: the page tests the role itself.
       { href: "/admin/fino-questions", icon: MessageCircleQuestionMark, label: "Fino Questions", roles: ["Super Admin"] },
       { href: "/admin/ceo-command-center", icon: LayoutDashboard, label: "CEO Command Center", permissions: [{ resource: "admin" }, { resource: "overview" }], roles: ["CEO"] },
