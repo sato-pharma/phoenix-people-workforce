@@ -26,7 +26,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { salaryRecordsColumnForCategory } from "./calculations.ts";
 import { compactDeductionsHrId } from "./candidate-key.ts";
-import { cycleWindow, monthKeyOf, shiftMonth, type PayrollMonth } from "./cycle.ts";
+import { cycleWindow, monthKeyOf, OFFICE_CYCLE_FIRST_MONTH_KEY, shiftMonth, type PayrollMonth } from "./cycle.ts";
 import { getPortalDeductionLedger } from "./portal.ts";
 import type { DeductionsCategory, DeductionsPortalLedgerRow } from "./types.ts";
 
@@ -146,11 +146,13 @@ async function paidInOnePart(hrId: string): Promise<boolean> {
 }
 
 /** Every read throws when it fails: a part that could not be read must never look like a part with no deduction. */
-export async function getPublishedDeductions(access: AccessContext, todayIso: string): Promise<PublishedDeductions> {
+/** `monthKey`: that month's salary alone. Without it, from the last month with something out to this one. */
+export async function getPublishedDeductions(access: AccessContext, todayIso: string, monthKey?: string): Promise<PublishedDeductions> {
   const hrId = hrIdForStorage(access.hrId);
   const compact = compactDeductionsHrId(access.hrId ?? "");
   if (!hrId || !compact) throw new Error("This account has no employee record.");
-  const today: PayrollMonth = { month: Number(todayIso.slice(5, 7)), year: Number(todayIso.slice(0, 4)) };
+  const newest = monthKey ?? todayIso;
+  const today: PayrollMonth = { month: Number(newest.slice(5, 7)), year: Number(newest.slice(0, 4)) };
   const [onePart, ledger, daily, disputes, spared, found] = await Promise.all([
     paidInOnePart(hrId),
     getPortalDeductionLedger({ access }),
@@ -163,13 +165,14 @@ export async function getPublishedDeductions(access: AccessContext, todayIso: st
       return null;
     }),
   ]);
-  const mine = ledger.rows.filter((row) => row.employeeHrIdCompact === compact);
+  const mine = ledger.rows.filter((row) => row.employeeHrIdCompact === compact && (!monthKey || row.monthKey === monthKey));
   const chargedIn = (monthKey: string) => mine.filter((row) => row.monthKey === monthKey && row.outcome === "on_payslip");
-  const cycle = onePart ? "office" : "calendar";
+  // Before the Head Office cycle began everybody was on the calendar month (cycle.ts).
+  const cycle = onePart && !(monthKey && monthKey < OFFICE_CYCLE_FIRST_MONTH_KEY) ? "office" : "calendar";
 
   const parts: SalaryPart[] = [];
   let paidThrough: string | null = null;
-  for (let back = 0; back < MONTHS_BACK && !paidThrough; back += 1) {
+  for (let back = 0; back < (monthKey ? 1 : MONTHS_BACK) && !paidThrough; back += 1) {
     const period = shiftMonth(today, -back);
     const monthKey = monthKeyOf(period);
     const whole = (published: boolean, deductions: PublishedDeduction[] = [], until?: string): SalaryPart => ({ deductions, monthKey, part: "whole", published, ...(until ? { until } : {}) });
@@ -197,13 +200,16 @@ export async function getPublishedDeductions(access: AccessContext, todayIso: st
     }
   }
 
+  // One month was asked about: a day of another month's salary is not said under its name.
+  const asked = monthKey ? cycleWindow(cycle, today) : null;
+  const inside = (day: string) => !asked || (day >= asked.start && day <= asked.end);
   const released = daily.lines
     .filter((line) => line.employeeHrIdCompact === compact && disputes.get(line.id)?.status !== "accepted")
-    .map((line) => ({ category: line.category, dates: line.dates.filter((day) => !paidThrough || day > paidThrough).sort() }))
+    .map((line) => ({ category: line.category, dates: line.dates.filter((day) => inside(day) && (!paidThrough || day > paidThrough)).sort() }))
     .filter((line) => line.dates.length);
   const open = openDays({
     firstPart: parts.filter((part) => part.part === "first").flatMap((part) => part.deductions),
-    found: found?.days ?? [],
+    found: (found?.days ?? []).map((row) => ({ ...row, dates: row.dates.filter(inside) })).filter((row) => row.dates.length),
     ledger: mine,
     paidThrough,
     released,

@@ -1,3 +1,4 @@
+import type { BellNotice } from "@/lib/fino/notices";
 import type { FinoAnswer, FinoRating, FinoStart } from "@/lib/fino/types";
 
 export type FinoApi = {
@@ -9,6 +10,8 @@ export type FinoApi = {
   save: (ids: string[]) => Promise<void>;
   missed: (text: string) => Promise<void>;
   seen: (what: "birthday" | "news") => Promise<void>;
+  /** One notice of the bell was opened from his box. */
+  read: (id: string) => Promise<void>;
 };
 
 export function startFino(options: {
@@ -26,4 +29,6 @@ export function startFino(options: {
   /** How high the page's own bottom bar is: he stands on top of it. */
   ground: (high: number) => void;
   open: () => void;
+  /** The bell's own list, each time the page reads it: he tells what was not opened yet. */
+  notices: (list: BellNotice[]) => void;
 };

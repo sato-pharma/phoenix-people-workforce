@@ -1,4 +1,7 @@
-import { isAnswer, normal as norm, rankQuestions } from "@/lib/fino/match";
+import { choicesOf, clarify, FINO_PERIODS, fitsMoreThanOne, periodQuestion, saysNothingYet, splitAsked } from "@/lib/fino/clarify";
+import { isAnswer, isHalfUnderstood, normal as norm, rankQuestions } from "@/lib/fino/match";
+import { noticesToKnow, tellNotices } from "@/lib/fino/notices";
+import { NOT_OFFICIAL } from "@/lib/fino/not-official";
 import { finoPlace, finoReach, finoSpotAt } from "@/lib/fino/place";
 
 /**
@@ -114,6 +117,19 @@ export function startFino(opts) {
     ar: p.nameAr || p.name,
     href: p.href
   };
+  // «ded~2026-11»: the question about one month or one day. It is not in the list; it is made when it is asked.
+  const base = id => splitAsked(id).base,
+    about = id => {
+      const o = Q[base(id)],
+        w = o && !Q[id] && periodQuestion(id, START.today);
+      if (w) Q[id] = {
+        ...o,
+        of: base(id),
+        t: w.en,
+        ar: w.ar
+      };
+      return Q[id];
+    };
   const fetchAnswer = async id => DONE[id] && Date.now() - DONE[id].got < 240000 ? DONE[id] : DONE[id] = {
     ...(await api.answer(id)),
     got: Date.now()
@@ -131,7 +147,7 @@ export function startFino(opts) {
     return r;
   };
   function find(q) {
-    const qs = rankQuestions(Object.entries(Q).filter(([, o]) => !o.hide), q);
+    const qs = rankQuestions(Object.entries(Q).filter(([, o]) => !o.hide && !o.of), q);
     const n = norm(q);
     const word = t => !!t && (norm(t).split(" ").some(w => w.startsWith(n)) || norm(t).includes(n));
     return {
@@ -183,13 +199,28 @@ export function startFino(opts) {
     setDir(ar);
     const r = find(q),
       good = r.qs.filter(isAnswer).slice(0, 3);
+    // «مين» alone, or one letter: he asks what it is about, and sends nobody anywhere.
+    if (!good.length && !r.people.length && !r.pages.length && saysNothingYet(q)) {
+      out.innerHTML = you(`<div class="none"><h2>${ar ? "عن إيه بالظبط يا {n}؟" : "About what, {n}?"}</h2><p>${ar ? "{كمّل|كمّلي} السؤال، أو {اختار|اختاري} من دول:" : "Write a little more, or choose one of these:"}</p></div>`) + START.questions.filter(o => o.section === "job").slice(0, 5).map(o => row({
+        go: o.id,
+        i: o.i,
+        html: esc(ar ? o.ar : o.t),
+        w: o.p
+      })).join("") + '<div style="height:12px"></div>';
+      sel = -1;
+      return;
+    }
     if (!good.length && !r.people.length && !r.pages.length) {
       const near = r.qs.slice(0, 3);
       out.innerHTML = you(`<div class="none"><h2>${ar ? "لسه مفيش إجابة جاهزة للسؤال ده." : "There is no ready answer for this yet."}</h2>${CONTACT ? `<p class="who">${ar ? `{كلّم|كلّمي} ${esc(CONTACT.ar)}.` : `Please contact ${esc(CONTACT.en)}.`}</p>` : ""}<p id="kept">${ar ? "فينو مش بيخمّن. {اضغط|اضغطي} Enter لو {عايز|عايزة} السؤال يتحفظ ويتضاف." : "Fino does not guess. Press Enter to keep your question, so it can be added."}</p><p>${ar ? "دي أقرب أسئلة:" : "These are the closest:"}</p></div>`) + near.map(x => qrow(x[0], ar ? q : "")).join("") + '<div style="height:12px"></div>';
       sel = -1;
       return;
     }
-    out.innerHTML = (good.length ? `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(x => qrow(x[0], q)).join("")}` : "") + [["Customers", "عملاء", "stethoscope", r.people.filter(p => p.group)], ["People", "ناس", "user-round", r.people.filter(p => !p.group)]].map(([en, arabic, i, list]) => list.length ? `<div class="sec">${ar ? arabic : en}</div>${list.map(p => row({
+    // Two questions fit almost equally: he asks which, and Enter does not choose for the person.
+    // A long question of which he knows a word or two: he says he is not sure, and Enter keeps it for an answer.
+    const half = good.length > 0 && good.every(x => isHalfUnderstood(Q[x[0]], q)),
+      which = half || fitsMoreThanOne(good);
+    out.innerHTML = (half ? you(`<div class="none"><h2>${ar ? "مش متأكد إني فهمت سؤالك يا {n}." : "I am not sure I understood, {n}."}</h2><p id="kept">${ar ? "{تقصد|تقصدي} حاجة من دول؟ لو لأ، {اضغط|اضغطي} Enter والسؤال يتحفظ عشان يتضاف له إجابة." : "Is it one of these? If not, press Enter to keep your question, so an answer can be added."}</p>${CONTACT ? `<p>${ar ? `ولو مستعجل، {كلّم|كلّمي} ${esc(CONTACT.ar)}.` : `If it cannot wait, please contact ${esc(CONTACT.en)}.`}</p>` : ""}</div>`) : which ? you(`<div class="none"><h2 id="which">${ar ? "{تقصد|تقصدي} أنهي سؤال؟" : "Which one do you mean?"}</h2></div>`) : "") + (good.length ? which ? good.map(x => qrow(x[0], q)).join("") : `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(x => qrow(x[0], q)).join("")}` : "") + [["Customers", "عملاء", "stethoscope", r.people.filter(p => p.group)], ["People", "ناس", "user-round", r.people.filter(p => !p.group)]].map(([en, arabic, i, list]) => list.length ? `<div class="sec">${ar ? arabic : en}</div>${list.map(p => row({
       go: "@" + p.id,
       i,
       html: hl(ar && p.nameAr ? p.nameAr : p.name, q),
@@ -199,7 +230,27 @@ export function startFino(opts) {
       i: "arrow-right",
       html: hl(p.label, q)
     })).join("")}` : "") + '<div style="height:10px"></div>';
+    if (which) sel = -1;else pick(0);
+  }
+  // Which month, which day: asked back when the words leave it open. What was typed waits for the answer.
+  let asking = null;
+  function askBack(id, q, ar, typed) {
+    cur = null;
+    asking = {
+      id,
+      typed
+    };
+    setDir(ar);
+    out.innerHTML = you(`<div class="none"><h2>${esc(ar ? q.head.ar : q.head.en)}</h2>${q.line ? `<p>${esc(ar ? q.line.ar : q.line.en)}</p>` : ""}</div>`) + q.choices.map(c => row({
+      go: c.id,
+      i: "calendar-days",
+      html: esc(ar ? c.ar : c.en),
+      small: c.note && (ar ? c.note.ar : c.note.en)
+    })).join("") + '<div style="height:12px"></div>';
+    out.scrollTop = 0;
     pick(0);
+    feel("curious", 2.4);
+    talk(ar ? q.head.ar : q.head.en, "", 3600);
   }
   // Enter on a question he cannot answer keeps its words, and says so
   let keptText = "";
@@ -218,7 +269,14 @@ export function startFino(opts) {
   }
   const link = v => Array.isArray(v) ? v : [v, null];
   // An address is a page, or («ask:») another answer inside the box, about whoever is named
-  const place2 = (h, text, name, css = "") => h.startsWith("ask:") ? `<button class="${css || "in"}" data-ask="${esc(h.slice(4))}" data-name="${esc(name)}">${esc(text)}</button>` : `<a ${css ? `class="${css}" ` : ""}href="${esc(h)}">${esc(text)}</a>`;
+  // («read:») a notice of the bell: its page, or only a tick where it has none
+  const place2 = (h, text, name, css = "") => h.startsWith("read:") ? note(h, text) : h.startsWith("ask:") ? `<button class="${css || "in"}" data-ask="${esc(h.slice(4))}" data-name="${esc(name)}">${esc(text)}</button>` : `<a ${css ? `class="${css}" ` : ""}href="${esc(h)}">${esc(text)}</a>`;
+  const note = (h, text) => {
+    const cut = h.indexOf("|"),
+      ids = esc(h.slice(5, cut)),
+      to = h.slice(cut + 1);
+    return to ? `<a href="${esc(to)}" data-read="${ids}">${esc(text)}</a>` : `<button class="in" data-read="${ids}">${esc(text)}</button>`;
+  };
   function tbl(cols, rows, num = []) {
     const cell = v => {
       const [t, h] = link(v);
@@ -226,6 +284,17 @@ export function startFino(opts) {
     };
     return `<table class="big ${num.includes(0) ? "" : "wd"}"><thead><tr>${cols.map((c, i) => `<th class="${num.includes(i) ? "n" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${num.includes(i) ? "n" : ""} ${i === 0 && !num.includes(0) ? "lead" : ""}">${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table><div class="cards">${rows.map(r => `<div class="card"><dl>${r.map((c, i) => cols[i] ? `<dt>${esc(cols[i])}</dt><dd>${cell(c)}</dd>` : `<dt></dt><dd>${cell(c)}</dd>`).join("")}</dl></div>`).join("")}</div>`;
   }
+  // the same question about another month or another day, one press away
+  const otherPeriods = (id, ar) => {
+    const day = FINO_PERIODS[base(id)]?.kind === "day",
+      l = choicesOf(base(id), START.today).filter(c => c.id !== id);
+    return l.length ? `<div class="next"><div class="sec">${ar ? day ? "يوم تاني" : "شهر تاني" : day ? "Another day" : "Another month"}</div>${l.map(c => row({
+      go: c.id,
+      i: "calendar-days",
+      html: esc(ar ? c.ar : c.en),
+      small: c.note && (ar ? c.note.ar : c.note.en)
+    })).join("")}</div>` : "";
+  };
   const FEW = 8;
   let wide = false;
   function answer(id, ar = isAr(inp.value)) {
@@ -237,8 +306,8 @@ export function startFino(opts) {
       rows = wide ? A.rows : A.rows.slice(0, FEW);
     cur = id;
     setDir(ar);
-    const sv = saved.has(id);
-    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${A.rows.length > FEW ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p></div>${o.hide ? "" : rateRow(ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
+    const sv = saved.has(base(id));
+    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${A.rows.length > FEW ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p><p class="guide">${ar ? NOT_OFFICIAL.ar : NOT_OFFICIAL.en}</p></div>${o.hide ? "" : rateRow(ar)}${otherPeriods(id, ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
       go: k,
       i: Q[k].i,
       html: esc(ar ? Q[k].ar : Q[k].t)
@@ -284,6 +353,8 @@ export function startFino(opts) {
     askNo++;
     busy(false);
     wide = false;
+    // New words are a new question: what he had asked back is over.
+    asking = null;
     if (inp.value.trim()) {
       inp.dir = "auto";
       list(inp.value);
@@ -306,6 +377,7 @@ export function startFino(opts) {
   out.onclick = e => {
     const a = e.target.closest("a[href]");
     if (a) {
+      if (a.dataset.read) read(a.dataset.read);
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       leaveTo(a.getAttribute("href"));
@@ -315,7 +387,10 @@ export function startFino(opts) {
     if (!t) return;
     const d = t.dataset,
       ar = box.dir === "rtl";
-    if (d.href) leaveTo(d.href);else if (d.ask) {
+    if (d.href) leaveTo(d.href);else if (d.read) {
+      read(d.read);
+      t.disabled = true;
+    } else if (d.ask) {
       Q[d.ask] = {
         hide: 1,
         i: "user-round",
@@ -327,19 +402,30 @@ export function startFino(opts) {
       fit();
       ask(d.ask, ar);
     } else if (d.go) {
-      const o = Q[d.go];
-      if (!o) return;
-      const typed = inp.value.trim();
+      let id = d.go;
+      if (!about(id)) return;
+      const now = inp.value.trim(),
+        typed = asking && asking.id === base(id) && id !== asking.id ? asking.typed : now === wrote ? now : "",
+        // A ready question pressed with nothing typed says its own month or day.
+        q = id === base(id) ? clarify(id, typed, START.today) : null;
+      asking = null;
+      if (q && q.ask) {
+        askBack(id, q.ask, ar, typed);
+        return;
+      }
+      if (q) id = q.id;
+      const o = about(id);
       wide = false;
       inp.value = ar ? o.ar : o.t;
-      ask(d.go, ar, typed === wrote ? typed : "");
+      ask(id, ar, typed);
     } else if (d.star) rate(+d.star);else if (d.why) pickWhy(t);else if (d.send) told();else if (d.skip) skipWhy();else if (d.others) {
       others = true;
       home();
     } else if (d.rest) rest(true);else if (d.corner) corner();else if (t.id === "save") {
-      if (saved.has(cur)) saved.delete(cur);else saved.add(cur);
-      t.setAttribute("aria-pressed", saved.has(cur));
-      t.querySelector("span").textContent = you(ar ? saved.has(cur) ? "محفوظ" : "{احفظ|احفظي} السؤال" : saved.has(cur) ? "Saved" : "Save this question");
+      const it = base(cur);
+      if (saved.has(it)) saved.delete(it);else saved.add(it);
+      t.setAttribute("aria-pressed", saved.has(it));
+      t.querySelector("span").textContent = you(ar ? saved.has(it) ? "محفوظ" : "{احفظ|احفظي} السؤال" : saved.has(it) ? "Saved" : "Save this question");
       api.save([...saved]).catch(() => {});
     } else if (t.id === "allrows") {
       wide = !wide;
@@ -371,7 +457,10 @@ export function startFino(opts) {
     } else if (e.key === "Enter" && root.activeElement === inp) {
       e.preventDefault();
       const r = rowsNow();
-      if ($("kept") && sel < 0) keepQuestion();else r[Math.max(sel, 0)]?.click();
+      if ($("which") && sel < 0) {
+        feel("curious", 1.6);
+        pick(0);
+      } else if ($("kept") && sel < 0) keepQuestion();else r[Math.max(sel, 0)]?.click();
     }
   });
   // a rating never stands in anybody's way: a lost one is only a lost one
@@ -2730,7 +2819,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   function rate(n) {
     if (flying && given === n) return;
     send({
-      question: cur,
+      question: base(cur),
       stars: n
     });
     stopFly();
@@ -2783,7 +2872,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   }
   function told() {
     send({
-      question: cur,
+      question: base(cur),
       stars: given,
       reasons: [...root.querySelectorAll("[data-why][aria-pressed=true]")].map(b => +b.dataset.why),
       comment: $("wrong").value.trim()
@@ -4430,6 +4519,42 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     }
     fall(P);
   }
+  // ── the bell ──
+  // The bell's own list, each time the page reads it. He tells a notice once a day until it is opened, and only when he
+  // stands free: never over his morning card, his cake, or while he is carried.
+  let bell = [],
+    untold = [];
+  const opened = new Set();
+  function read(ids) {
+    for (const id of ids.split(",")) {
+      opened.add(id);
+      api.read(id).catch(() => {});
+    }
+    heard();
+  }
+  function heard() {
+    untold = noticesToKnow(bell.filter(n => !opened.has(n.id)), START.today).filter(n => !n.ids.every(id => seen("bell:" + id)));
+  }
+  function tell() {
+    if (dead || document.hidden || !untold.length || REST || !shut() || acting() || held || flying || MN || BD || G.drop || G.hop || G.act && G.act.till > G.clock || G.offer || G.tease || !NW.hidden || HI.classList.contains("on")) return;
+    const l = untold,
+      ar = LN() === "ar",
+      w = tellNotices(l)[ar ? "ar" : "en"];
+    untold = [];
+    for (const n of l) for (const id of n.ids) once("bell:" + id);
+    // Not answered is not rude here: a notice never makes him sulk.
+    G.ignored = 0;
+    G.quiet = 0;
+    feel("got", 1.4);
+    if (!calm) hop(0, 0, {
+      arc: 34,
+      d: .45
+    });
+    G.offer = "bell";
+    G.offerAr = ar;
+    talk(w[0], w[1], 9000);
+  }
+  const teller = setInterval(tell, 2500);
   // ── he comes in ──
   APP.classList.toggle("rest", REST);
   place();
@@ -4479,7 +4604,13 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     destroy() {
       dead = true;
       HOST.removeAttribute("data-open");
+      clearInterval(teller);
       leave.abort();
+    },
+    // the bell's list, as the page read it
+    notices(list) {
+      bell = list;
+      heard();
     },
     // a page's own bar at the foot of the screen came or went: he stands on top of it
     ground(high) {
