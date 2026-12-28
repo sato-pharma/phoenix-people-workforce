@@ -103,7 +103,7 @@ export function runPhoenixCrmTestAccountNeverBlockedTests(): void {
     assert.ok(save.includes("parseVisitDraft(body, { anyAccuracy: checksWaived })"), "a test visit's rough reading is not refused");
     assert.ok(
       save.includes('if (enteredAs === "rep" && !checksWaived && unvalidatedCustomer && earlierVisits) {'),
-      "the third-visit and full-name refusals are not asked of a test account",
+      "the second-visit and full-name refusals are not asked of a test account",
     );
     assert.ok(
       save.includes('if (enteredAs === "rep" && !checksWaived && farVisitRefusalApplies(captureDay)) {'),

@@ -136,7 +136,7 @@ gap, the rep sees no numbers.
 **Name photos and business cards.** A name photo goes through the photo reader, and its verdict is written beside the
 item; an unclear one is flagged "Name photo to check". A business card is always flagged, and counts only beside a
 location inside the polyclinic. A customer whose
-name photo waits is not refused a third visit, and a building with no timetable is never refused for one.
+name photo waits is not refused his next visit, and a building with no timetable is never refused for one.
 
 **The page** — `/admin/field-crm/camera-reviews`, the Super Admin's alone (`canEnterMissedRecords`), never the SFE. Tabs:
 Waiting, Recorded, Archive, Daily limit. Each row shows the photo, the rep, the time taken and the time it arrived, every

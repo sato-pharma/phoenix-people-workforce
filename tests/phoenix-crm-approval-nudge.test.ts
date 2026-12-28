@@ -11,6 +11,7 @@ import {
   APPROVAL_NUDGE_CRON,
   APPROVAL_NUDGE_JOB_SLUG,
   APPROVAL_NUDGE_TITLE,
+  APPROVAL_STOPS_VISITS_TITLE,
   approvalCountsText,
   approvalNudgeNotice,
   approversFor,
@@ -19,6 +20,7 @@ import {
   listRequestStage,
   managerWeekWaiting,
   pendingStage,
+  stoppedVisitsCopyNotice,
   waitingSinceOf,
   type WaitingApproval,
 } from "../src/lib/phoenix-crm/approval-nudge-rules.ts";
@@ -244,6 +246,40 @@ export async function runPhoenixCrmApprovalNudgeTests() {
     assert.equal(twice.notices.length, 1, "one person, one message");
     assert.equal(twice.notices[0].counts.plan_edit, 1, "and the item counted once for him");
 
+    // ── An add that stops a rep's visits (owner, 2026-12-28) ──────────────────────────────────────
+    const stops = (seatId: string, stage: WaitingApproval["stage"], hours: number): WaitingApproval => ({ ...item("list_request", seatId, stage, hours), stopsVisits: true });
+    const stopped = composeApprovalNudges({
+      org,
+      items: [stops("A1", "manager", 30), stops("A2", "manager", 48), item("list_request", "A1", "manager", 30), stops("B1", "manager", 30), stops("A1", "sfe", 30), stops("A1", "manager", 3), stops("X1", "manager", 90)],
+      sfeHrIds: ["S-1"],
+      managerWeeks: [],
+      openLines,
+      now: NOW,
+      cairoToday: "2026-10-02",
+    });
+    assert.deepEqual(
+      stopped.notices.map((notice) => [notice.hrId, notice.title, notice.message]),
+      [
+        ["D-A", APPROVAL_STOPS_VISITS_TITLE, "Reps cannot log another visit to 2 customers because you have not answered the requests to add them. 3 list requests have waited more than a day. Open Team in Phoenix CRM to decide them."],
+        ["N-1", APPROVAL_STOPS_VISITS_TITLE, "Reps cannot log another visit to 1 customer because you have not answered the request to add it. 1 list request has waited more than a day. Open Team in Phoenix CRM to decide it."],
+        ["S-1", APPROVAL_STOPS_VISITS_TITLE, "Reps cannot log another visit to 1 customer because you have not answered the request to add it. 1 list request has waited more than a day. Open Team in Phoenix CRM to decide it."],
+      ],
+      "🔴 still ONE message each, led by what the wait costs the reps",
+    );
+    assert.deepEqual(
+      stopped.copies,
+      [{ hrId: "N-1", behind: [{ hrId: "D-A", customers: 2 }] }],
+      "🔴 the manager above is copied; never the CEO, never for a request under a day old, a closed line, or the SFE step",
+    );
+    const copy = stoppedVisitsCopyNotice(stopped.copies[0], () => "Mona Adel", "2026-10-02");
+    assert.equal(copy.message, "Reps cannot log another visit to 2 customers because the requests to add them have waited more than a day for Mona Adel (2).");
+    assert.equal(copy.idempotencyKey, "phoenix_crm:approval_nudge_copy:N-1:2026-10-02", "one a day, and never the key of his own message");
+    assert.equal(
+      stoppedVisitsCopyNotice({ hrId: "N-1", behind: [{ hrId: "D-A", customers: 1 }] }, () => "Mona Adel", "2026-10-02").message,
+      "Reps cannot log another visit to 1 customer because the request to add it has waited more than a day for Mona Adel (1).",
+    );
+    assert.deepEqual(plan.copies, [], "an ordinary wait is copied to nobody");
+
     // Nothing overdue, nothing sent.
     assert.deepEqual(composeApprovalNudges({ org, items: [item("list_request", "A1", "manager", 3)], sfeHrIds: sfe, managerWeeks: [], openLines, now: NOW, cairoToday: "2026-10-02" }).notices, []);
   }
@@ -306,8 +342,8 @@ export async function runPhoenixCrmApprovalNudgeTests() {
       "both kinds are still ONE message, and it says where each is decided",
     );
     assert.equal(compose([], [listRequest]).notices[0].opens, "team", "with no manager's week it opens Team, as before");
-    assert.deepEqual(compose([waits("C-1", 20)]), { notices: [], overdue: 0, unaddressed: 0 }, "a day has to pass first");
-    assert.deepEqual(compose([waits(null, 30)]), { notices: [], overdue: 1, unaddressed: 1 }, "nobody to tell is counted, never dropped in silence");
+    assert.deepEqual(compose([waits("C-1", 20)]), { notices: [], copies: [], overdue: 0, unaddressed: 0 }, "a day has to pass first");
+    assert.deepEqual(compose([waits(null, 30)]), { notices: [], copies: [], overdue: 1, unaddressed: 1 }, "nobody to tell is counted, never dropped in silence");
   }
 
   // ── The sender: real entries, the four queues, never email ─────────────────────────────────────
@@ -334,6 +370,13 @@ export async function runPhoenixCrmApprovalNudgeTests() {
     assert.match(source("src/lib/phoenix-crm/server/manager-plan-queue.ts"), /export async function loadOpenManagerWeeks\(\)[^{]*\{\s*return loadOpenPlans\(false\);/, "real weeks only");
     assert.ok(runner.includes("composeApprovalNudges("), "who is told is the rules' answer, never a second copy");
     assert.ok(runner.includes("await sfeManagerHrIds()"), "and the SFE step is the plan-edit notices' own resolver");
+
+    assert.deepEqual(phoenixCrmChannels("approval_nudge_copy"), ["in_app", "telegram", "push"], "the copy takes the same three, never email");
+    assert.ok(runner.includes('channels: phoenixCrmChannels("approval_nudge_copy"),'));
+    assert.ok(runner.includes("customersClosedToVisits(seatId, false, customers)"), "🔴 what stops a visit is the save's own answer, never a second copy of the rule");
+    assert.ok(runner.includes('stopsVisits: row.kind === "add" && stopped.has('), "and only an add request stops one");
+    const visits = source("src/lib/phoenix-crm/server/visits.ts");
+    assert.match(visits, /export async function customersClosedToVisits\([\s\S]*?loadUnvalidatedVisitCounts\(seatId, isTest, customers\)[\s\S]*?loadNameReviewWaiting\(isTest, customers, counts\)[\s\S]*?unvalidatedVisitRefused\(\{/, "the same count, the same exception, the same rule");
 
     const notify = source("src/lib/phoenix-crm/server/notifications.ts");
     assert.ok(notify.includes("export async function sfeManagerHrIds("), "one resolver for the SFE Managers, shared");
