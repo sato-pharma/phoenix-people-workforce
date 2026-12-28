@@ -2343,18 +2343,20 @@ const HAND_MODULES = [
   {
     id: "fino",
     title: "Fino — the phoenix who answers from the person's own data",
-    scope: "Fino at the foot of the screen: where he stands and how he is carried, what he says, the questions he answers and the gate of each, the morning news, the birthday, the stars, and the three tables he keeps.",
+    scope: "Fino at the foot of the screen: where he stands and how he is carried, what he says, the questions he answers and the gate of each, the morning news, the birthday, the stars, the four tables he keeps, and the page of what the reps ask him.",
     globs: [
       "src/lib/fino/**",
       "src/components/fino/**",
       "app/api/fino/**",
+      "app/(admin)/admin/fino-questions/**",
+      "src/components/admin/fino-questions-view.tsx",
       "public/fino/**",
       "docs/fino.md",
       "tests/fino*",
       "supabase/migrations/*_fino*",
     ],
     keywords: ["fino", "فينو", "phoenix assistant", "assistant bird"],
-    tables: ["fino_people", "fino_ratings", "fino_missed_questions"],
+    tables: ["fino_people", "fino_ratings", "fino_missed_questions", "fino_asked"],
   },
   {
     id: "probation",

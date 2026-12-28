@@ -1,0 +1,49 @@
+import { redirect } from "next/navigation";
+import { MessageCircleQuestionMark } from "lucide-react";
+
+import { AdminCallout, AdminPageHero } from "@/components/admin/admin-design-system";
+import { FinoQuestionsFilters, FinoQuestionsList } from "@/components/admin/fino-questions-view";
+import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { loadFinoAsked, type FinoAskedBoard } from "@/lib/fino/asked";
+import { readFinoAskedFilter } from "@/lib/fino/asked-shape";
+import { logError } from "@/lib/observability/log";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Fino Questions (owner, 28 Dec 2026: "make admin page for every question a rep asked and the answer he received").
+ * The Super Admin's alone. The answers are the ones the reps were given, never asked again.
+ */
+export default async function FinoQuestionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const access = await resolveAccessContextFromPage();
+  if (access.role !== "Super Admin") redirect("/admin");
+  const filter = readFinoAskedFilter(await searchParams);
+
+  let board: FinoAskedBoard | null = null;
+  try {
+    board = await loadFinoAsked(filter);
+  } catch (error) {
+    logError("Fino Questions could not read the questions", { error, labels: { event: "fino_questions_page_read_failed" } });
+  }
+
+  return (
+    <div className="space-y-5">
+      <AdminPageHero
+        description="Every question a medical rep asked Fino, and the answer Fino gave, newest first. Questions asked before this page opened were not kept."
+        eyebrow="Fino"
+        icon={<MessageCircleQuestionMark className="h-3.5 w-3.5" />}
+        title="Fino Questions"
+      />
+      {board ? (
+        <>
+          <FinoQuestionsFilters filter={filter} reps={board.reps} />
+          <FinoQuestionsList board={board} filter={filter} />
+        </>
+      ) : (
+        <AdminCallout tone="danger">
+          <span>The questions could not be read just now. Refresh the page to try again.</span>
+        </AdminCallout>
+      )}
+    </div>
+  );
+}
