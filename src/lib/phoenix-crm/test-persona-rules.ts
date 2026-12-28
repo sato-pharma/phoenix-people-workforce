@@ -11,7 +11,7 @@
  *
  *   · no reading at all on Log visit — the visit is filed at `testAccountStandInPoint` instead of refused;
  *   · a rough reading (visit 500 m, place 250 m) — saved as measured;
- *   · the visit logged far from the customer's validated place (300 m / 500 m), the third visit to a customer
+ *   · the visit logged far from the customer's validated place (300 m / 500 m), the second visit to a customer
  *     nobody validated, and the doctor's full name before a visit;
  *   · a capture's two readings far apart, an impossible-travel pin, seating away from the building;
  *   · the Google listing, the signboard and the timetable scanners, and the three names at the door.

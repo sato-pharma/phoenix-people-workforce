@@ -27,7 +27,7 @@ import { MapPin, Plus, Search } from "lucide-react";
 import { brickTintMap } from "@/components/phoenix-crm/brick-tints";
 import { DirectionsLink } from "@/components/phoenix-crm/directions-link";
 import { countText } from "@/components/phoenix-crm/format";
-import { customerMetaText, monthVisitsText, PENDING_PILL, pendingVisitsText, VALIDATE_FIRST_PILL } from "@/components/phoenix-crm/labels";
+import { customerMetaText, monthVisitsText, PENDING_PILL, pendingVisitsText, VALIDATE_FIRST_PILL, WAITING_ADD_PILL } from "@/components/phoenix-crm/labels";
 import { OffPlanAllowanceCard } from "@/components/phoenix-crm/offplan-allowance";
 import { pharmacyWhereLine } from "@/components/phoenix-crm/pharmacy-details";
 import {
@@ -45,7 +45,7 @@ import {
 import { useInsideCrmStepForm } from "@/components/phoenix-crm/step-form";
 import { directionsPlace, directionsUrl } from "@/lib/phoenix-crm/directions";
 import { FULL_NAME_NEEDED_TAG, fullNameNeededSentence } from "@/lib/phoenix-crm/pm-name-rules";
-import { UNVALIDATED_CUSTOMER_VISIT_REFUSED } from "@/lib/phoenix-crm/entry-rules";
+import { unvalidatedVisitRefusal } from "@/lib/phoenix-crm/entry-rules";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { offPlanBlock, type OffPlanAllowance } from "@/lib/phoenix-crm/offplan-cap-rules";
 import { movedDayReason } from "@/lib/phoenix-crm/offplan-day";
@@ -369,19 +369,19 @@ export function VisitCustomerPicker({
                                   {customer.visitedToday ? <CrmPill tone="good">Visited today</CrmPill> : null}
                                   {customer.waitingToSend ? <CrmPill tone="orange">{VISIT_WAITING_PILL}</CrmPill> : null}
                                   {blocked === "day" || blocked === "week" ? <CrmPill tone="warn">{blocked === "day" ? "Plan for another day" : "This week is full"}</CrmPill> : null}
-                                  {customer.validateFirst ? <CrmPill tone="warn">{VALIDATE_FIRST_PILL}</CrmPill> : null}
+                                  {customer.validateFirst ? <CrmPill tone="warn">{customer.outside ? WAITING_ADD_PILL : VALIDATE_FIRST_PILL}</CrmPill> : null}
                                   {customer.needsFullName ? <CrmPill tone="bad">{FULL_NAME_NEEDED_TAG}</CrmPill> : null}
                                 </span>
                               </span>
                               <PlaceWindows customer={customer} />
                               {/* A customer not validated yet has no month standing to report: "2 of 3 visits this
                                   month" would read as progress on a figure his visits do not move. */}
-                              {/* 🔴 A THIRD VISIT BEFORE VALIDATION IS SAID HERE, NOT AFTER IT IS WRITTEN (System Audit,
+                              {/* 🔴 A SECOND VISIT BEFORE VALIDATION IS SAID HERE, NOT AFTER IT IS WRITTEN (System Audit,
                                   31 Oct 2026): listed with the save's own sentence and not offered, like a doctor the
                                   allowance holds no place for. */}
                               <span className="mt-1 block text-xs font-semibold text-slate-600">
                                 {customer.validateFirst
-                                  ? UNVALIDATED_CUSTOMER_VISIT_REFUSED
+                                  ? unvalidatedVisitRefusal(customer.outside)
                                   : customer.needsFullName
                                     ? fullNameNeededSentence(customer.name)
                                     : customer.pending

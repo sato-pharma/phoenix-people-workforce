@@ -74,7 +74,7 @@ import { isIsoDay } from "@/lib/phoenix-crm/calendar";
 import { isDayActivity, PHOENIX_CRM_DAY_ACTIVITIES } from "@/lib/phoenix-crm/day-activities";
 import { bidiIsolate } from "@/emails/bidi";
 import { FULL_NAME_WRITE_BUTTON, FULL_NAME_WRITE_SENTENCE } from "@/lib/phoenix-crm/pm-name-rules";
-import { UNVALIDATED_CUSTOMER_VISIT_REFUSED, type ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
+import { unvalidatedVisitRefusal, type ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
 import { MANAGER_OWN_VISIT_ON_VACANT_SAVED } from "@/lib/phoenix-crm/manager-plan-rules";
 import { MISSED_RECORD_MARK } from "@/lib/phoenix-crm/missed-records";
 import { movedDayReason } from "@/lib/phoenix-crm/offplan-day";
@@ -1035,7 +1035,7 @@ function AddFlow({
       {back}
       <CrmBlock>
         <CrmNote title={customer.name} tone="warn">
-          {UNVALIDATED_CUSTOMER_VISIT_REFUSED}
+          {unvalidatedVisitRefusal(customer.outside)}
         </CrmNote>
       </CrmBlock>
     </CrmPanel>
