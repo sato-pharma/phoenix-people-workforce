@@ -18,6 +18,7 @@ import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
 import { closingAreaOf } from "@/lib/sales/closing-row-area";
 import { loadEvenSplitCustomerKeys } from "@/lib/sales/even-split-registry";
+import { loadLinkedPharmacies } from "@/lib/sales/linked-pharmacies";
 import {
   loadMonthlyClosingDetails,
   narrowClosingDetailsToAreas,
@@ -204,14 +205,14 @@ export async function loadPortalPharmacyActions(input: {
       });
       if (details.outOfScope) return null;
       const narrowed = areaCodes ? narrowClosingDetailsToAreas(details, areaCodes) : details;
-      const rows: ClosingDetailRow[] = productSet
-        ? narrowed.rows.filter((row) => productSet.has(row.productCode.toUpperCase()))
-        : narrowed.rows;
-      return { period, rows };
+      const ofProducts = (rows: ClosingDetailRow[]) =>
+        productSet ? rows.filter((row) => productSet.has(row.productCode.toUpperCase())) : rows;
+      const rows = ofProducts(narrowed.rows);
+      return { period, rows, widerRows: areaCodes ? ofProducts(details.rows) : rows };
     }),
   );
   if (loaded.some((entry) => entry === null)) return base("This line is outside your scope.", areaCodes);
-  const periodRows = loaded.filter((entry): entry is { period: string; rows: ClosingDetailRow[] } => entry !== null);
+  const periodRows = loaded.filter((entry): entry is { period: string; rows: ClosingDetailRow[]; widerRows: ClosingDetailRow[] } => entry !== null);
 
   // The bricks the viewer covers: their own areas when bound, otherwise every area their rows reach.
   const coveredAreas = new Set(
@@ -239,6 +240,7 @@ export async function loadPortalPharmacyActions(input: {
     brickUniverse,
     areaNames,
     lookback,
+    shopOf: await loadLinkedPharmacies(periodRows.flatMap((entry) => entry.widerRows)),
     ...(input.forExport ? { listLimit: Number.POSITIVE_INFINITY, includeHistory: true } : {}),
   });
   const payload: PortalPharmacyActionsPayload = {

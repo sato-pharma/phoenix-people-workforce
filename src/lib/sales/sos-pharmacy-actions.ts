@@ -15,6 +15,12 @@
 //   · DROPPING — the latest closing is 30% or more below the average of the 3 before it.
 //   · NEW      — bought in the latest closing and in none of the 3 before it.
 //
+// 🔴 A LINKED PHARMACY IS COUNTED ONCE (owner, 28 Dec 2026: "Count it once — it leaves the stopped list if it
+// bought through any linked distributor"). A pharmacy that moved from Pharma Overseas to Ibn Sina used to be
+// stopped under one code and new under the other. `shopOf` says which accounts are one pharmacy (its records
+// only, linked-pharmacies.ts); without it every account stands alone. Its accounts in one closing area are one
+// row; across two areas each keeps its own row and money, and neither is stopped or new while the other buys.
+//
 // 🔴 VALUE ONLY. Units of different products are never added (owner rule), so every figure a
 // pharmacy carries here is EGP. A unit total is never produced.
 //
@@ -51,7 +57,15 @@ export type PharmacyActionRow = ClosingAreaRow & {
 };
 
 /** One published closing's rows. */
-export type PeriodRows = { period: string; rows: readonly PharmacyActionRow[] };
+export type PeriodRows = {
+  period: string;
+  rows: readonly PharmacyActionRow[];
+  /**
+   * The month's rows before the viewer was narrowed to his own areas. Read ONLY to ask whether a linked
+   * account of one of his pharmacies bought: never listed, never in a figure.
+   */
+  widerRows?: readonly PharmacyActionRow[];
+};
 
 /** A brick the viewer covers, for the untapped-brick list. Names only reach the screen. */
 export type BrickUniverseEntry = { brickId: string; brickName: string; areaCode: string; areaName: string };
@@ -118,6 +132,8 @@ export type PharmacyActionItem = {
    * or two strengths of one, are not one count) — only EGP sums across them.
    */
   productHistory?: { productName: string; months: { period: string; units: number; value: number }[] }[];
+  /** Every distributor code this pharmacy's linked accounts are filed under. Sheet download only. */
+  distributorCodes?: string[];
 };
 
 export type CrossSellItem = PharmacyActionItem & {
@@ -199,7 +215,8 @@ const money = (value: unknown): number => {
 };
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
-function pharmacyKeyOf(row: Pick<PharmacyActionRow, "distributorCode" | "clientCode">): string {
+/** One distributor account: the distributor and its customer code. */
+export function pharmacyKeyOf(row: Pick<PharmacyActionRow, "distributorCode" | "clientCode">): string {
   return `${upper(row.distributorCode)}|${upper(row.clientCode)}`;
 }
 
@@ -253,6 +270,8 @@ export function classifyRowKind(row: PharmacyActionRow, sharedKeys: ReadonlySet<
 
 type PharmacyAggregate = {
   key: string;
+  /** Every account it was read from; more than one only for a linked pharmacy. */
+  accountKeys: string[];
   name: string;
   address: string;
   areaCode: string;
@@ -276,6 +295,46 @@ function areaNameOf(row: PharmacyActionRow): string {
   return text(row.areaName) || text(row.sheetAreaName);
 }
 
+function addInto(target: Map<string, number>, source: ReadonlyMap<string, number>): void {
+  for (const [key, value] of source) target.set(key, (target.get(key) ?? 0) + value);
+}
+
+/**
+ * The accounts of one linked pharmacy in one closing area, as one pharmacy. The newest and biggest account
+ * names it, as the newest and biggest row names an account. Money never crosses an area, so every area's
+ * total still ties to the closing.
+ */
+function mergeLinkedAccounts(accounts: Iterable<PharmacyAggregate>, shopOf: ReadonlyMap<string, string>): PharmacyAggregate[] {
+  const merged = new Map<string, PharmacyAggregate>();
+  for (const account of accounts) {
+    const shop = shopOf.get(account.key);
+    const id = shop ? `shop|${shop}|${account.areaCode}` : `account|${account.key}`;
+    const held = merged.get(id);
+    if (!held) {
+      merged.set(id, account);
+      continue;
+    }
+    const leads = account.identityPeriod > held.identityPeriod
+      || (account.identityPeriod === held.identityPeriod && account.identityValue > held.identityValue);
+    const [lead, other] = leads ? [account, held] : [held, account];
+    addInto(lead.valueByPeriod, other.valueByPeriod);
+    for (const [period, products] of other.productsByPeriod) {
+      lead.productsByPeriod.set(period, new Set([...(lead.productsByPeriod.get(period) ?? []), ...products]));
+    }
+    for (const [code, months] of other.byProductPeriod) {
+      const own = lead.byProductPeriod.get(code) ?? new Map<string, [number, number]>();
+      for (const [period, [units, value]] of months) {
+        const cell = own.get(period) ?? [0, 0];
+        own.set(period, [cell[0] + units, cell[1] + value]);
+      }
+      lead.byProductPeriod.set(code, own);
+    }
+    lead.accountKeys = [...lead.accountKeys, ...other.accountKeys];
+    merged.set(id, lead);
+  }
+  return [...merged.values()];
+}
+
 /**
  * Build every action list from published closings, NEWEST FIRST. `periods[0]` is the latest closing;
  * the next `lookback` (default LOOKBACK_CLOSINGS) are the look-back. Anything further back is ignored.
@@ -296,6 +355,8 @@ export function buildPharmacyActions(input: {
   includeHistory?: boolean;
   /** How many closings before the latest to compare with; held by clampLookback. */
   lookback?: number;
+  /** Account (`pharmacyKeyOf`) → the linked pharmacy it belongs to. Omitted, every account stands alone. */
+  shopOf?: ReadonlyMap<string, string>;
 }): PharmacyActionsResult {
   const lookback = input.lookback == null ? LOOKBACK_CLOSINGS : clampLookback(input.lookback);
   const listLimit = input.listLimit ?? ACTION_LIST_LIMIT;
@@ -322,9 +383,20 @@ export function buildPharmacyActions(input: {
   const pharmacies = new Map<string, PharmacyAggregate>();
   const productNames = new Map<string, string>();
   const bricksWithSales = new Set<string>();
+  const shopOf = input.shopOf ?? new Map<string, string>();
+  /** Linked pharmacy → period → EGP over every account of it, whatever its area or its kind of row. */
+  const shopValueByPeriod = new Map<string, Map<string, number>>();
 
-  for (const { period, rows } of ordered) {
+  for (const { period, rows, widerRows } of ordered) {
     const isLatest = period === latestPeriod;
+    for (const row of widerRows ?? rows) {
+      const shop = text(row.clientCode) ? shopOf.get(pharmacyKeyOf(row)) : undefined;
+      if (shop) {
+        const months = shopValueByPeriod.get(shop) ?? new Map<string, number>();
+        months.set(period, (months.get(period) ?? 0) + money(row.salesValue));
+        shopValueByPeriod.set(shop, months);
+      }
+    }
     for (const row of rows) {
       const value = money(row.salesValue);
       const kind = classifyRowKind(row, sharedKeys);
@@ -353,6 +425,7 @@ export function buildPharmacyActions(input: {
       const existing = pharmacies.get(key);
       const aggregate: PharmacyAggregate = existing ?? {
         key,
+        accountKeys: [key],
         name: text(row.clientName),
         address: text(row.clientAddress),
         areaCode: closingAreaOf(row),
@@ -438,12 +511,18 @@ export function buildPharmacyActions(input: {
               }))
               .filter((product) => product.months.some((month) => Math.abs(month.units) > EPSILON || Math.abs(month.value) > EPSILON))
               .sort((left, right) => left.productName.localeCompare(right.productName)),
+            distributorCodes: [...new Set(aggregate.accountKeys.map((key) => key.split("|")[0] ?? ""))].filter(Boolean),
           }
         : {}),
     };
   };
 
-  const items = [...pharmacies.values()].map((aggregate) => ({ aggregate, item: itemOf(aggregate) }));
+  const items = mergeLinkedAccounts(pharmacies.values(), shopOf).map((aggregate) => ({ aggregate, item: itemOf(aggregate) }));
+  /** Whether the linked pharmacy bought in any of these closings, through any of its accounts. */
+  const linkedBought = (aggregate: PharmacyAggregate, among: readonly string[]): boolean => {
+    const months = shopValueByPeriod.get(shopOf.get(aggregate.key) ?? "");
+    return months !== undefined && among.some((period) => (months.get(period) ?? 0) > EPSILON);
+  };
   const priorValueOf = (aggregate: PharmacyAggregate) =>
     priorPeriods.reduce((sum, period) => sum + (aggregate.valueByPeriod.get(period) ?? 0), 0);
 
@@ -453,6 +532,7 @@ export function buildPharmacyActions(input: {
     ? []
     : items
         .filter(({ aggregate, item }) => item.latestValue <= EPSILON && priorValueOf(aggregate) > EPSILON)
+        .filter(({ aggregate }) => !linkedBought(aggregate, windowPeriods.slice(0, 1)))
         .map(({ item }) => item)
         .sort((left, right) => right.priorAverage - left.priorAverage);
 
@@ -466,7 +546,7 @@ export function buildPharmacyActions(input: {
   const newPharmacies = priorPeriods.length === 0
     ? []
     : active
-        .filter(({ aggregate }) => priorValueOf(aggregate) <= EPSILON)
+        .filter(({ aggregate }) => priorValueOf(aggregate) <= EPSILON && !linkedBought(aggregate, priorPeriods))
         .map(({ item }) => item)
         .sort((left, right) => right.latestValue - left.latestValue);
 
