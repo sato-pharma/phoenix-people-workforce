@@ -19,6 +19,9 @@
  * (`vacantVisitPlaceError`, and the database's `phoenix_crm_manager_visits_vacant_place`). It binds the
  * visit only — adding a customer to Manager's own list stays as it was (his choice, the same day).
  *
+ * 🔴 A MANAGER NAMED IN `SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS` LOGS NONE WITHOUT A CAPTURED LOCATION, and his
+ * address is optional everywhere (owner, 28 Dec 2026).
+ *
  * 🔴 VACANT IS READ OFF WHERE THE CUSTOMER IS FILED, WHICHEVER LIST HE CAME FROM — a rep customer's seat, and
  * the whole area of a Manager's-own-list customer's `area_seat_id` (`isVacantOwnListArea`). The own list used to be flatly "not vacant", so the
  * area screen demanded an address for a customer the form then never asked one for (owner, 2026-10-20).
@@ -37,7 +40,7 @@ import { personKey } from "@/lib/phoenix-crm/scope";
 import { testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
-import { holdsPlannedDoctors, isClientRefCollision, joinPeopleNames, MANAGER_CUSTOMER_ADDRESS_MAX, managerSeniorPeople, vacantVisitPlaceError, visitPlaceText, type ManagerPlanWriter } from "@/lib/phoenix-crm/manager-plan-rules";
+import { holdsPlannedDoctors, isClientRefCollision, joinPeopleNames, MANAGER_CUSTOMER_ADDRESS_MAX, managerSeniorPeople, SINGLE_VISIT_LOCATION_NEEDED, singleVisitLocationRequired, vacantVisitPlaceError, visitPlaceText, type ManagerPlanWriter } from "@/lib/phoenix-crm/manager-plan-rules";
 import { managerVisitDetailEditable, parseManagerVisitDetail } from "@/lib/phoenix-crm/manager-visit-detail-rules";
 import { assertManagerPlanWriter } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { managerWriterReach } from "@/lib/phoenix-crm/server/manager-plan-writers";
@@ -260,6 +263,8 @@ export type ManagerTodayView = {
   singleVisitLimit: SingleVisitAllowance | null;
   /** Who he may say went with him — the people above him and his line's product side, each by title. */
   companionOffers: ManagerCompanionOffer[];
+  /** This manager's every single visit needs a captured location, and the address is optional (`singleVisitLocationRequired`). */
+  locationRequired: boolean;
   /**
    * Whose phone holds a visit he logs when the signal drops, or null when none may: a test login or the off switch
    * (owner, 24 Nov 2026: "never any visit to be lost from either a rep or from the manager").
@@ -434,6 +439,7 @@ export async function loadManagerToday(viewer: PhoenixCrmViewer, raw: { test: un
     products,
     singleVisitLimit,
     companionOffers,
+    locationRequired: singleVisitLocationRequired(viewer.hrId),
     visitQueueOwnerHrId: !isTest && viewer.config.settings.visitResendEnabled ? viewer.hrId : null,
     heldVisitsOwnerHrId: isTest ? null : viewer.hrId,
   };
@@ -596,7 +602,8 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
   // address he typed, the area and brick he chose, and the location he captured. All of it optional, EXCEPT
   // in a vacant area, where the address or the capture is required — one or the other, never neither
   // (owner, 2026-10-19). What he sent is what is stored: the capture only fills what he left empty.
-  const orTyped = vacant ? "or type the address" : "or log the visit without it";
+  const locationRequired = singleVisitLocationRequired(viewer.hrId);
+  const orTyped = locationRequired ? "standing at the customer" : vacant ? "or type the address" : "or log the visit without it";
   let address: string | null = null;
   if (body.address !== undefined && body.address !== null) {
     if (typeof body.address !== "string") throw validationError("The address could not be read.");
@@ -627,6 +634,7 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
     brick_id: chosen.brickId ?? located?.brickId ?? null,
     brick_name: chosen.brickName ?? located?.brickName ?? null,
   };
+  if (locationRequired && pin.lat === undefined) throw validationError(SINGLE_VISIT_LOCATION_NEEDED);
   const placeError = vacantVisitPlaceError({ vacant, address, captured: pin.lat !== undefined });
   if (placeError) throw validationError(placeError);
 

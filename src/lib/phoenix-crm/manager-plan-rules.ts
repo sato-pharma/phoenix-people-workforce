@@ -370,6 +370,23 @@ export function vacantVisitPlaceError(input: { vacant: boolean; address: string 
 }
 
 /**
+ * The managers whose every single visit needs a captured location, by HR ID (owner, 28 Dec 2026, about the Anti
+ * Infective district manager of Giza alone: "capture location make it required and address optional"). For them a
+ * typed address never stands in for the location, in a vacant area either, and the address is optional everywhere.
+ * Every other manager keeps the rule above.
+ */
+export const SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS: readonly string[] = ["AI-0007"];
+
+/** Whether this manager's single visits need a captured location. */
+export function singleVisitLocationRequired(hrId: string | null | undefined): boolean {
+  const key = personKey(hrId);
+  return key !== null && SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS.some((listed) => personKey(listed) === key);
+}
+
+/** What the form and the save both answer when that location is missing. */
+export const SINGLE_VISIT_LOCATION_NEEDED = "Press Capture location to log this visit. The address is optional.";
+
+/**
  * Where a visit says its customer is — the address, area and brick the manager recorded — as his Visits
  * tab and the actual-versus-planned report print it (owner, 2026-10-19: what the visit was made to record
  * is shown back). Null when the visit recorded nothing at all. A capture nothing could be read from still

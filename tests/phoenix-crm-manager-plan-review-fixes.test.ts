@@ -11,6 +11,7 @@ import {
   oneVisitNamesEveryone,
   plannedVisitsAfterResave,
   repDayState,
+  singleVisitLocationRequired,
 } from "../src/lib/phoenix-crm/manager-plan-rules.ts";
 import { buildOrgIndex, heldManagerSeats, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
@@ -211,6 +212,49 @@ async function ownListVisitsAskTheWholeArea(): Promise<void> {
   });
 }
 
+/** Owner, 28 Dec 2026, for one district manager alone: "capture location make it required and address optional". */
+async function oneManagersVisitsNeedTheLocation(): Promise<void> {
+  const NAMED = "AI-0007";
+  const OWN = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4e";
+  const address = "12 El Bahr St, Qena";
+  const orgWith = (dm: string) =>
+    buildOrgIndex([
+      orgSeat("S-DM", "DM", ["S-DM"], dm),
+      orgSeat("T-1", "REP", ["S-DM", "T-1"], "PD-0099", "Qena 1"),
+      orgSeat("T-2", "REP", ["S-DM", "T-2"], null, "Qena 2"),
+    ]);
+  const as = (dm: string): PhoenixCrmViewer => {
+    const org = orgWith(dm);
+    return { ...viewerOf(dm, "District Manager"), org, scopeTerritories: org.territories, managerSeats: heldManagerSeats(org, dm) } as PhoenixCrmViewer;
+  };
+  const worldFor = (dm: string, areaSeatId: string): StandIn => ({
+    tables: {
+      phoenix_crm_manager_customers: [{ id: OWN, manager_hr_id: dm, name: "Dr Own", status: "active", is_test: false, area_seat_id: areaSeatId, area_name: "Qena", grade: "A", potential_grade: "AA" }],
+      [VISITS_TABLE]: [],
+    },
+  });
+  const pin = { lat: 26.1642, lon: 32.7267, accuracyMeters: 12 };
+  const post = (dm: string, extra: Record<string, unknown>) => logManagerVisit(as(dm), { clientRef: "located-visit-1", managerCustomerId: OWN, ...extra });
+
+  // An area with a rep and a vacant one: the same answer in both.
+  for (const areaSeatId of ["T-1", "T-2"]) {
+    await withPostgrestStandIn(worldFor(NAMED, areaSeatId), async (seen) => {
+      await assert.rejects(post(NAMED, {}), /Press Capture location to log this visit/, "🔴 no location, no visit");
+      await assert.rejects(post(NAMED, { address }), /Press Capture location to log this visit/, "🔴 a typed address never stands in for the location");
+      assert.equal(writesTo(seen, VISITS_TABLE).length, 0, "and nothing was written");
+      const view = await post(NAMED, { pin });
+      const inserted = writtenRow(writesTo(seen, VISITS_TABLE)[0]!);
+      assert.deepEqual([inserted.lat, inserted.lon], [pin.lat, pin.lon], "the location alone is enough: the address is optional");
+      assert.equal(view.locationRequired, true, "his form is told to ask for it");
+    });
+  }
+  // Every other manager keeps the rule he had.
+  await withPostgrestStandIn(worldFor(MANAGER, "T-2"), async () => {
+    assert.equal((await post(MANAGER, { address })).locationRequired, false, "another manager's typed address is still enough in a vacant area");
+  });
+  assert.deepEqual([NAMED, "ai-0007", MANAGER, null].map(singleVisitLocationRequired), [true, true, false, false]);
+}
+
 /** The Conflict Request's own rows: sent, sent again, sent once the half is about somebody else, and withdrawn. */
 async function conflictRequestsFollowTheHalfDay(): Promise<void> {
   const SLOT = "6f1c9a7e-3b2d-4c1e-9a8f-0b1c2d3e4f50";
@@ -280,6 +324,7 @@ async function anUnsentWeekNamesItsVisits(): Promise<void> {
 export async function runPhoenixCrmManagerPlanReviewFixTests(): Promise<void> {
   await reSavedHalvesKeepTheirVisits();
   await ownListVisitsAskTheWholeArea();
+  await oneManagersVisitsNeedTheLocation();
   await conflictRequestsFollowTheHalfDay();
   await anUnsentWeekNamesItsVisits();
 
