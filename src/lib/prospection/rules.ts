@@ -41,6 +41,11 @@ export function isUnstated(place: { kind: ProspectKind; speciality: ProspectSpec
   return place.kind !== "hospital" && place.speciality === null;
 }
 
+/** Its speciality in words; null for a general hospital. */
+export function specialityText(place: { kind: ProspectKind; speciality: ProspectSpeciality | null }): string | null {
+  return place.speciality ?? (place.kind === "hospital" ? null : "Speciality not stated");
+}
+
 export type ProspectRow = {
   address: string | null;
   id: string;

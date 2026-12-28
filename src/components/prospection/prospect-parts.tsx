@@ -21,7 +21,7 @@ import {
 import { holdProspect } from "@/components/prospection/use-prospect-hand-off";
 import { prospectAddHref } from "@/lib/prospection/hand-off";
 import type { ProspectKind } from "@/lib/prospection/open-places";
-import { phoneText, PROSPECT_KIND_COLOUR, PROSPECT_KIND_ONE, type Prospect } from "@/lib/prospection/rules";
+import { phoneText, PROSPECT_KIND_COLOUR, PROSPECT_KIND_ONE, specialityText, type Prospect } from "@/lib/prospection/rules";
 import { directionsUrl } from "@/lib/phoenix-crm/directions";
 import { cn } from "@/lib/utils";
 
@@ -37,10 +37,6 @@ export function KindTag({ kind }: { kind: ProspectKind }) {
       <CrmPill tone="info">{PROSPECT_KIND_ONE[kind]}</CrmPill>
     </>
   );
-}
-
-function specialityText(place: Prospect): string | null {
-  return place.speciality ?? (place.kind === "hospital" ? null : "Speciality not stated");
 }
 
 function CallLink({ place }: { place: Prospect }) {

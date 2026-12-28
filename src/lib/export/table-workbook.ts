@@ -35,6 +35,8 @@ export type ExportColumn = {
    * column holding digits that are an identifier rather than a quantity.
    */
   text?: boolean;
+  /** The words of a clickable link: a value that is an https address opens it, any other stays as it is. */
+  link?: string;
   width?: number;
 };
 
@@ -207,6 +209,7 @@ export function addPhoenixTableSheet(workbook: ExcelJS.Workbook, input: BuildTab
   const firstDataRow = 4;
   const dataFont = { name: theme.font, size: 10.5, color: { argb: theme.bodyColour } } as const;
   const dataBorder = theme.grid;
+  const linkFont = { ...dataFont, color: { argb: HOUSE_XLSX_COLORS.blue }, underline: true } as const;
   const alignLeft = { vertical: "middle", horizontal: "left", wrapText: false } as const;
   const alignRight = { vertical: "middle", horizontal: "right", wrapText: false } as const;
   const zebraFill = { type: "pattern", pattern: "solid", fgColor: { argb: theme.zebra } } as const;
@@ -220,8 +223,9 @@ export function addPhoenixTableSheet(workbook: ExcelJS.Workbook, input: BuildTab
     input.columns.forEach((col, i) => {
       const cell = excelRow.getCell(i + 1);
       const raw = row[col.key];
-      cell.value = raw === null || raw === undefined ? "" : raw;
-      cell.font = dataFont;
+      const linked = col.link && typeof raw === "string" && raw.startsWith("https://");
+      cell.value = linked ? { hyperlink: raw, text: col.link as string } : raw === null || raw === undefined ? "" : raw;
+      cell.font = linked ? linkFont : dataFont;
       cell.alignment = colAlign[i];
       cell.border = dataBorder;
       const textFormat = colTextFormat[i];

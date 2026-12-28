@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import ExcelJS from "exceljs";
+
 import { phoenixRoles } from "@/lib/auth/permissions";
 import { buildOrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
@@ -8,11 +10,13 @@ import { nameFinder, samePersonNameWord } from "@/lib/phoenix-crm/signboard-name
 import { doctorFullNameProblem } from "@/lib/phoenix-crm/pm-name-rules";
 import { areaMark, type AreaPolygon } from "@/lib/prospection/area-marks";
 import { canReadProspection, marketerReach } from "@/lib/prospection/audience";
+import { buildPhoenixTableWorkbook } from "@/lib/export/table-workbook";
+import { prospectSheet } from "@/lib/prospection/export-sheet";
 import { doctorNameOnMap, newCustomerStart } from "@/lib/prospection/new-customer-start";
 import { prospectAddHref, readProspectHandOff, writeProspectHandOff, type ProspectHandOff } from "@/lib/prospection/hand-off";
 import { areaBox, buildProspects, kmBetween, ourListsMatcher, ownBrick, PROSPECT_REACH_KM, withoutStrays, type ListedCustomer, type ProspectBrick } from "@/lib/prospection/match";
 import { egyptPhone, OPEN_PLACE_SAME_POINT_MOST, sortOpenPlace, sortOpenPlaces, type OpenPlaceRow } from "@/lib/prospection/open-places";
-import { isUnstated, LINE_SPECIALITIES, lineVisits, phoneText, PROSPECT_KIND_COLOUR, releaseMonth, type ProspectRow } from "@/lib/prospection/rules";
+import { isUnstated, LINE_SPECIALITIES, lineVisits, phoneText, PROSPECT_KIND_COLOUR, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectRow } from "@/lib/prospection/rules";
 import { areasOf, marksOf, pickScope, prospectScopes, seatsCovering, type LineArea } from "@/lib/prospection/scopes";
 
 import { stripComments } from "./support/comment-strip.ts";
@@ -328,7 +332,42 @@ function whoSeesWhat() {
   assert.deepEqual(marksOf({ areas: areasOf(his[0], map), bricks, lineAreas: map, onLand: () => true, places: [], scope: his[0] }).map((mark) => mark.edge), ["outer"], "a rep sees one line, round his own");
 }
 
-export function runProspectionTests() {
+/** "Export XLSX" (owner, 28 Dec 2026: "make sure it follow the filter"): the file is the filtered list, opened and read. */
+async function theExcelFile() {
+  const at = (name: string, more: Partial<Prospect> = {}): Prospect => ({ address: null, area: null, brick: null, id: name, kind: "doctor", lat: 30, lon: 31, name, phone: null, speciality: null, ...more });
+  const long = "شارع النصر ".repeat(8).trim();
+  const places = [at("دكتور سمير", { address: long, area: "Area B", phone: "01279902206", speciality: "ENT" }), at("مستشفى النور", { area: "Area A", kind: "hospital" }), at("دكتور فاروق", { area: "Area A" })];
+  const filter = { kinds: new Set(PROSPECT_KINDS), search: "", speciality: "What CNS visits" };
+  const sheet = prospectSheet({ filter, places, release: "2026-12-16.0", where: "Delta (1)" });
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load((await buildPhoenixTableWorkbook(sheet)) as ArrayBuffer);
+  const page = book.worksheets[0];
+  const row = (index: number) => sheet.columns.map((_, column) => page.getRow(index).getCell(column + 1).value);
+  const link = { hyperlink: "https://www.google.com/maps/dir/?api=1&destination=30,31", text: "Open in Google Maps" };
+
+  assert.equal(page.getCell("A1").value, "Prospection Delta (1)");
+  assert.equal(page.getCell("A2").value, "What CNS visits · Call before you go · © Overture Maps Foundation, December 2026");
+  assert.deepEqual(row(3), ["Kind", "Name", "Speciality", "Phone", "Address", "Brick", "Area", "Directions"]);
+  assert.deepEqual(row(4), ["Hospital", "مستشفى النور", "General hospital", "", "", "", "Area A", link]);
+  assert.deepEqual(row(5), ["Doctor", "دكتور فاروق", "Speciality not stated", "", "", "", "Area A", link]);
+  assert.deepEqual(row(6), ["Doctor", "دكتور سمير", "ENT", "01279902206", long, "", "Area B", link], "the phone keeps its zero");
+  assert.equal(page.rowCount, 6, "the places handed to it and no total");
+  assert.ok((page.getColumn(5).width ?? 0) > long.length, "a long address is never cut");
+
+  // One rep's area says no area, and the line under the title names what was picked.
+  const narrowed = prospectSheet({ filter: { kinds: new Set(["doctor", "hospital"] as const), search: " النصر ", speciality: "ENT" }, places: [at("دكتور سمير")], release: null, where: "Qena" });
+  assert.ok(!narrowed.columns.some((column) => column.key === "area"));
+  assert.equal(narrowed.subtitle, "ENT · Only: Hospitals, Doctors · Search: النصر · Call before you go · © Overture Maps Foundation");
+
+  // 🔴 The screen hands it `shown`, which every filter has already narrowed, and never the whole list.
+  const screen = stripComments(readFileSync("src/components/prospection/prospection-screen.tsx", "utf8"));
+  assert.match(screen, /prospectSheet\(\{[\s\S]*?places: shown,/);
+  assert.match(screen, /const shown = useMemo\(\(\) => beforeKinds\.filter\(\(place\) => kinds\.has\(place\.kind\)\)/);
+  assert.match(screen, /view\.places\.filter\(\(place\) => speaksTo\(place, speciality\) && \(!needle \|\|/);
+  assert.match(screen, /<ExportXlsxButton[^>]*\{\.\.\.sheet\}/);
+}
+
+export async function runProspectionTests() {
   sorting();
   ownArea();
   nobodyWeHave();
@@ -337,4 +376,5 @@ export function runProspectionTests() {
   whoSeesWhat();
   theDoorAndTheReader();
   theAddButton();
+  await theExcelFile();
 }

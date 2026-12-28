@@ -19,9 +19,11 @@ import { countText, plural } from "@/components/phoenix-crm/format";
 import { MyMapCanvas, type DrawnPin, type MapView } from "@/components/phoenix-crm/my-map/my-map-canvas";
 import { CrmBlock, CrmButton, CrmEmpty, CrmField, CrmNote, CrmPanel, CrmSearchField, CrmSelect } from "@/components/phoenix-crm/ui";
 import { ProspectCard, ProspectList } from "@/components/prospection/prospect-parts";
+import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { PHOENIX_CRM_PORTAL_BASE } from "@/lib/phoenix-crm/modules";
 import { insideBounds } from "@/lib/phoenix-crm/my-map-geometry";
 import { compareMyMapNames } from "@/lib/phoenix-crm/my-map-rules";
+import { prospectSheet } from "@/lib/prospection/export-sheet";
 import { foldPlaceName, type ProspectKind } from "@/lib/prospection/open-places";
 import { isUnstated, PROSPECT_KIND_COLOUR, PROSPECT_KIND_LABEL, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectChoice, type ProspectionView } from "@/lib/prospection/rules";
 import { cn } from "@/lib/utils";
@@ -107,6 +109,20 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
   const picked = pickedId ? shown.find((place) => place.id === pickedId) ?? null : null;
   const filtered = kinds.size !== PROSPECT_KINDS.length || speciality !== LINE || query.trim() !== "";
 
+  const here = view.choices.find((choice) => choice.id === view.shownId);
+  const lineWords = view.lineName ? `What ${view.lineName} visits` : "What the line visits";
+  // 🔒 The file is `shown`: every filter on the screen, over the whole area and not only the part of the map in view.
+  const sheet = useMemo(
+    () =>
+      prospectSheet({
+        filter: { kinds, search: settled, speciality: speciality === LINE ? lineWords : speciality === UNSTATED ? "Speciality not stated" : speciality },
+        places: shown,
+        release: view.release,
+        where: here?.name ?? "",
+      }),
+    [here?.name, kinds, lineWords, settled, shown, speciality, view.release],
+  );
+
   const showEverything = () => {
     setKinds(new Set(PROSPECT_KINDS));
     setSpeciality(LINE);
@@ -130,7 +146,6 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
 
   const addTo = canAdd ? view.shownId : null;
   const isManager = view.scope === "manager";
-  const here = view.choices.find((choice) => choice.id === view.shownId);
   const isRegion = here?.kind === "region";
   const territoryPicker =
     view.choices.length > 1 ? (
@@ -189,12 +204,15 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
       >
         <CrmBlock
           actions={
-            filtered ? (
-              <CrmButton onClick={showEverything} size="sm" variant="ghost">
-                <RotateCcw aria-hidden className="h-4 w-4" />
-                Show everything
-              </CrmButton>
-            ) : null
+            <>
+              {filtered ? (
+                <CrmButton onClick={showEverything} size="sm" variant="ghost">
+                  <RotateCcw aria-hidden className="h-4 w-4" />
+                  Show everything
+                </CrmButton>
+              ) : null}
+              <ExportXlsxButton className="h-10 md:h-9" {...sheet} />
+            </>
           }
           title="What the map shows"
         >
@@ -229,7 +247,7 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
               <CrmSearchField id="prospection-search" label="Find a place" onChange={setQuery} placeholder="Name, street or brick" value={query} />
               <CrmField htmlFor="prospection-speciality" label="Speciality">
                 <CrmSelect id="prospection-speciality" onChange={(event) => setSpeciality(event.target.value)} value={speciality}>
-                  <option value={LINE}>{view.lineName ? `What ${view.lineName} visits` : "What the line visits"}</option>
+                  <option value={LINE}>{lineWords}</option>
                   {specialities.map(([name, count]) => (
                     <option key={name} value={name}>{`${name} (${countText(count)})`}</option>
                   ))}
