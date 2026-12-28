@@ -3666,6 +3666,7 @@ import { runProjectBadgeTests, runTrainingBadgesTests } from "./training-badges.
 import { runTrainingCoursesTests } from "./training-courses.test.ts";
 import { runFinoJobsTests } from "./fino-jobs.test.ts";
 import { runFinoPlaceTests } from "./fino-place.test.ts";
+import { runFinoQuestionsTests } from "./fino-questions.test.ts";
 import { runFinoTests } from "./fino.test.ts";
 import { runHomeScreenShortcutsTests } from "./home-screen-shortcuts.test.ts";
 import { runLookalikeNamesTests, runLookalikeWatchTests, runLookalikeWiringTests } from "./lookalike-domains.test.ts";
@@ -14553,6 +14554,7 @@ await runTest("the first month's training: only seconds really played at normal 
 await runTest("Fino, the phoenix who answers: only what the person may open, a figure nobody could read is said and never a zero, no salary figure in his box, news against the last day the person really came, only the signed-in person's own row, and every drawing in its folder", runFinoTests);
 await runTest("Fino's questions for every job: a seat is offered its own and no other seat's, a page that names its readers stays theirs, no pay, AM and PM never added, and what could not be read is said", runFinoJobsTests);
 await runTest("Fino stands on the ground wherever he is carried: on every screen, all of him, his words, his news and his question box stay on the screen, and nothing of his covers him", runFinoPlaceTests);
+await runTest("Fino Questions: a medical rep's question is kept once with the answer the rep was given, nothing else is, a lost row never costs the answer, and the page reads them back", runFinoQuestionsTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

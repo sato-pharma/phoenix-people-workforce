@@ -1,6 +1,6 @@
 import { resolveAccessContext } from "@/lib/auth/server";
+import { keepUnanswered } from "@/lib/fino/asked";
 import { answerAsFino, bodyOf } from "@/lib/fino/http";
-import { keepMissedQuestion } from "@/lib/fino/store";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
 export const runtime = "nodejs";
@@ -10,5 +10,5 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const refused = assertSameOriginMutation(request);
   if (refused) return refused;
-  return answerAsFino(resolveAccessContext(request), async (access) => keepMissedQuestion(access.hrId, (await bodyOf(request)).text));
+  return answerAsFino(resolveAccessContext(request), async (access) => keepUnanswered(access, (await bodyOf(request)).text));
 }

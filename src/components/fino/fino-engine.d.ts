@@ -1,7 +1,10 @@
 import type { FinoAnswer, FinoRating, FinoStart } from "@/lib/fino/types";
 
 export type FinoApi = {
+  /** He reads ahead, to offer it: nobody asked, and nothing is kept. */
   answer: (id: string) => Promise<FinoAnswer>;
+  /** The person asked it, in Arabic or English, with the words they typed. */
+  ask: (id: string, ar: boolean, typed: string) => Promise<FinoAnswer>;
   rate: (rating: FinoRating) => Promise<void>;
   save: (ids: string[]) => Promise<void>;
   missed: (text: string) => Promise<void>;

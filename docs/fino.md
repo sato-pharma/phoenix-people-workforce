@@ -37,6 +37,13 @@ A person's name typed in the box opens their card (`@<HR ID>`), for somebody the
 A question he has no answer to is kept only when the person presses Enter on it, thirty a day at most. That list
 (`fino_missed_questions`) is where the next questions come from.
 
+## Fino Questions, the Super Admin's page
+
+`/admin/fino-questions` lists every question a medical rep asked, newest first, with the answer the rep was given in the
+rep's own language, the words the rep typed, and the stars. It starts on the day it went live: nothing was kept before
+it. `src/lib/fino/asked.ts` writes `fino_asked` and reads it back. A question typed with no ready answer is listed once
+the rep presses Enter to keep it, as the box says; one left without Enter is not kept.
+
 ## Adding a question, or a seat
 
 1. Add the line to `FINO_QUESTIONS`: both languages, the page, its address, and the other words that find it.

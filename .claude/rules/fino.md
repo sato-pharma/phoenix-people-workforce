@@ -3,6 +3,8 @@ paths:
   - "src/lib/fino/**"
   - "src/components/fino/**"
   - "app/api/fino/**"
+  - "app/(admin)/admin/fino-questions/**"
+  - "src/components/admin/fino-questions-view.tsx"
   - "public/fino/**"
   - "docs/fino.md"
   - "tests/fino*"
@@ -11,7 +13,7 @@ paths:
 
 # Module memory — Fino — the phoenix who answers from the person's own data
 
-**Scope:** Fino at the foot of the screen: where he stands and how he is carried, what he says, the questions he answers and the gate of each, the morning news, the birthday, the stars, and the three tables he keeps.
+**Scope:** Fino at the foot of the screen: where he stands and how he is carried, what he says, the questions he answers and the gate of each, the morning news, the birthday, the stars, the four tables he keeps, and the page of what the reps ask him.
 
 Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.
 
@@ -31,6 +33,7 @@ Account: `docs/fino.md`. His words, 27 Dec 2026: *"I don't want to pay, but I wa
 - 🔴 **HE NAMES PEOPLE AND CUSTOMERS, NEVER A CODE, AND NEVER A LEAVE TYPE TO A MANAGER.** AM, PM and pharmacies are never one number, in a headline or a line.
 - 🔴 **WHAT A PERSON TYPES IS MATCHED IN `match.ts`, AND A FOREIGN WORD IN ARABIC LETTERS IS ONE WORD WHATEVER ITS VOWELS** (28 Dec 2026: a rep typed «مين واقع الدكاتره اللى ماخدتش فركونسى» and was told there was no answer; the list only knew «فريكونسي»). A question somebody typed and got nothing for goes word for word into `testWhatARepTypes` before it is fixed. Below `isAnswer` he says he has no answer and never guesses.
 - 🔒 **HE NEVER SLOWS OR COVERS A PAGE** — nothing of his is asked for before the page has loaded and is idle, a failure of his leaves the page untouched, and he stands on top of a page's own bottom bar (`finoGround`), so Approve and Reject stay free on a phone. His OPEN box is a phone's whole screen, so while it is open he comes over that bar and the portal's "+" (`data-open`): both stood on it and hid words (28 Dec 2026). Below 1024px he stands beside the "+", never under it (`finoPlace`).
+- 🔒 **WHAT A MEDICAL REP ASKS IS KEPT WITH THE ANSWER, FOR THE SUPER ADMIN'S PAGE ALONE** (owner, 28 Dec 2026: "make admin page for every question a rep asked and the answer he received"). `askFino` writes `fino_asked` after a real press (`POST /api/fino/answer`); the GET is how he reads ahead and how a seat is looked at, and keeps nothing. No other role's question is kept, a lost row never costs the answer, and `/admin/fino-questions` shows the kept answer, never a fresh one.
 - 🔴 **A CHANGED DRAWING GOES IN UNDER A NEW FILE NAME** — `public/fino/art` is kept by browsers for a year.
 <!-- module-memory:rules:end -->
 
