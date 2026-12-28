@@ -1181,23 +1181,8 @@ export async function addMedicalInsuranceException(access: AccessContext, input:
   if (input.decision !== "keep_in" && input.decision !== "keep_out") throw new MedicalInsuranceInputError("Choose keep on or keep off the policy.");
   if (!reason) throw new MedicalInsuranceInputError("Enter the reason for this exception.");
 
-  // The rule engine honours keep_out only for someone not on the register. Someone already on it is excluded by
-  // ending their cover with "keep off", which writes this exception after the end — so refuse the bare exception.
-  if (input.decision === "keep_out") {
-    const { data: onRegister, error: onRegisterError } = await getSupabaseAdmin()
-      .from("medical_insurance_members")
-      .select("id")
-      .eq("policy_id", policy.id)
-      .eq("member_type", "employee")
-      .eq("hr_id", hrId)
-      .is("coverage_ends_on", null)
-      .limit(1);
-    fail(onRegisterError);
-    if ((onRegister ?? []).length > 0) {
-      throw new MedicalInsuranceInputError("This person is already on the register. End their cover and choose keep off to exclude them.");
-    }
-  }
-
+  // Someone still on cover can be excluded too (owner, 29 Dec 2026): their cover is not touched here. The rule engine
+  // lists them under To remove, and sending that deletion to Libano-Suisse is what ends it.
   const { data, error } = await getSupabaseAdmin()
     .from("medical_insurance_exceptions")
     .insert({ decided_by_hr_id: hrIdForStorage(access.hrId), decision: input.decision, hr_id: hrId, policy_id: policy.id, reason })

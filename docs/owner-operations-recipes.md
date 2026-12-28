@@ -547,6 +547,13 @@ employees the Add/Remove screen listed to remove; none had family on the policy.
   cover is still open in Phoenix, so ending it takes them off the list and out of the Send. On 27 Nov 2026 the
   three were ended at 11:10 before any real deletion went, and B-76 was then missing from To remove.
 
+### Take someone who still works here off the insurance ("she didn't resign, remove her")
+
+First asked 29 Dec 2026. Medical insurance, Members, **Exclude** on the person: their cover stays open and they appear on
+Add or remove under **To remove**, where the owner ticks them and presses Send. The Send ends the cover. From the code it is
+`addMedicalInsuranceException(owner, { decision: "keep_out", hrId, reason })`. Someone already ended by hand is put back
+first with `reinstate-insurance-cover` (it revokes a live Exclude, so exclude after it, never before).
+
 ### Put an ended cover back ("bring them back on To remove")
 
 First run 27 Nov 2026, on the owner's answer "Only bring back these three" (B-76, OF-0005, PD-0042), so their deletion could be sent from the Add/Remove screen.
