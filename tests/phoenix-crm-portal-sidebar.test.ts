@@ -152,7 +152,7 @@ export function runPhoenixCrmPortalSidebarTests() {
       // manager's own board. Every answer the gate returns has to arrive here, last and in order:
       // one left out is not a type error anywhere — the row simply never draws, for the one person
       // the module decided to show it to.
-      /phoenixCrm\.crm,\s*phoenixCrm\.forecast,\s*phoenixCrm\.placeChecks,\s*phoenixCrm\.doubleVisitRequests,\s*phoenixCrm\.myMap,\s*phoenixCrm\.farVisitWeek,\s*phoenixCrm\.customerPotential,\s*phoenixCrm\.potentialSales,\s*phoenixCrm\.suspicious,\s*phoenixCrm\.prospection,\s*phoenixCrm\.potentialSummary,\s*showsMyTraining\((?:data\.)?hrContract\.hireDate, await namedForTraining\),\s*$/,
+      /phoenixCrm\.crm,\s*phoenixCrm\.forecast,\s*phoenixCrm\.placeChecks,\s*phoenixCrm\.doubleVisitRequests,\s*phoenixCrm\.myMap,\s*phoenixCrm\.farVisitWeek,\s*phoenixCrm\.customerPotential,\s*phoenixCrm\.potentialSales,\s*phoenixCrm\.suspicious,\s*phoenixCrm\.prospection,\s*phoenixCrm\.potentialSummary,\s*showsMyTraining\((?:data\.)?hrContract\.hireDate, (?:await )?namedForTraining\),\s*$/,
       `${path} passes all ten of the gate's answers through, in order, and after them the first month's training, or its sidebar loses a row`,
     );
   }
