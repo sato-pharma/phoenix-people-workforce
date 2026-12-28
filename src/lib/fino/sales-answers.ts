@@ -1,24 +1,20 @@
 /**
- * What Fino says about sales, stock, seats and coaching. Pure, like answers.ts: the figures come worked out from the
- * page (src/lib/fino/sales-sources.ts), and a figure that could not be read never arrives here at all.
+ * What Fino says about targets, stock, seats and coaching. Pure, like answers.ts: the figures come worked out from the
+ * page (src/lib/fino/sales-sources.ts), and a figure that could not be read never arrives here at all. The closing by
+ * line, product, area, month and pharmacy is closing-answers.ts.
  *
  * Shares are fractions here (0.88), and a share is null when there is no target: "no target" is never written as 0%.
  */
 import { AREA, buildAnswer, DASH, from, LINE, MANAGER, openPage, person, t, type FinoWho } from "./answers.ts";
+import { ACHIEVEMENT, pressClosing, PRODUCT, PUBLISHED, REP, SALES, shareCell, TARGET, type FinoScore } from "./closing-answers.ts";
+import { pressRep } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
 import { countAr, countEn, dayText, figure, monthText, percentText, wholeText } from "./words.ts";
 
-const TARGET = t("Target, EGP", "التارجت، جنيه");
-const SALES = t("Sales, EGP", "المبيعات، جنيه");
-const ACHIEVEMENT = t("Achievement", "الأتشيفمنت");
-const PRODUCT = t("Product", "المنتج");
-const REP = t("Rep", "المندوب");
 const NO_TARGET = t("No target", "من غير تارجت");
 
 const same = (value: string): FinoText => t(value, value);
-const shareCell = (share: number | null): FinoText => (share === null ? NO_TARGET : same(percentText(share)));
 
-export type FinoScore = { achievement: number | null; sales: number; target: number };
 
 /** Nothing published, or nothing of this person's: said in words, with the page to open. */
 export function noFigureAnswer(input: { body: FinoText; head: FinoText; href: string; next: string[]; page: string }): FinoAnswer {
@@ -35,7 +31,7 @@ export function noFigureAnswer(input: { body: FinoText; head: FinoText; href: st
 // ── the medical rep ─────────────────────────────────────────────────────────────────────────────
 
 /** The area's month, which is what Sales vs Target shows a rep: a new rep reads the seat's month, not his own. */
-export function targetAnswer(input: { href: string; period: string; products: Array<FinoScore & { name: string }>; today: string; total: FinoScore }): FinoAnswer {
+export function targetAnswer(input: { href: string; period: string; products: Array<FinoScore & { code: string; name: string }>; today: string; total: FinoScore }): FinoAnswer {
   const month = monthText(input.period, input.today);
   const { achievement, sales, target } = input.total;
   const products = [...input.products].sort((a, b) => b.target - b.sales - (a.target - a.sales));
@@ -59,11 +55,11 @@ export function targetAnswer(input: { href: string; period: string; products: Ar
             `ناقص ${wholeText(gap)} جنيه.${far ? ` أبعد منتج ${far.name}: ${wholeText(far.target - far.sales)} جنيه.` : ""}`,
           )
         : t("The last published closing.", "آخر إقفال منشور."),
-    next: ["inc", "stock", "kpi"],
+    next: ["smon", "inc", "stopped", "stock"],
     num: [1, 2, 3],
-    rows: products.map((row) => [row.name, row.target > 0 ? wholeText(row.target) : DASH, wholeText(row.sales), shareCell(row.achievement)]),
+    rows: products.map((row) => [pressClosing(same(row.name), { code: row.code, level: "prod", line: "", view: "months" }), row.target > 0 ? wholeText(row.target) : DASH, wholeText(row.sales), shareCell(row.achievement)]),
     show: "tgt",
-    source: from("Sales vs Target"),
+    source: PUBLISHED,
   });
 }
 
@@ -156,19 +152,21 @@ export function stockAnswer(input: {
 
 // ── the managers in the field ───────────────────────────────────────────────────────────────────
 
-export type FinoRanked = FinoScore & { manager: FinoText | null; who: FinoWho };
+/** `beside`: the rep's manager, or the line on a board of the whole company. */
+export type FinoRanked = FinoScore & { beside: FinoText | null; hrId: string | null; who: FinoWho };
 
 const byScore = (a: FinoScore, b: FinoScore) => (a.achievement ?? 0) - (b.achievement ?? 0);
 
 /** One table for "who is furthest", "who are the best and the weakest" and "which district": the same published month. */
 export function rankingAnswer(input: {
   ask: "best" | "district" | "far";
+  beside: FinoText;
   href: string;
   page: string;
   period: string;
   rows: FinoRanked[];
-  /** The team or the line as a whole. */
-  team: FinoScore;
+  /** The team, the line or the company as a whole. */
+  team: FinoScore & { name: FinoText };
   today: string;
 }): FinoAnswer {
   const month = monthText(input.period, input.today);
@@ -180,7 +178,7 @@ export function rankingAnswer(input: {
   const district = input.ask === "district";
   const best = input.ask === "best";
   const share = (row: FinoRanked) => percentText(row.achievement ?? 0);
-  const whole = input.team.achievement === null ? t("", "") : t(` The whole team closed at ${percentText(input.team.achievement)}.`, ` الفريق كله قفل على ${percentText(input.team.achievement)}.`);
+  const whole = input.team.achievement === null ? t("", "") : t(` ${input.team.name.en} closed at ${percentText(input.team.achievement)}.`, ` ${input.team.name.ar} على ${percentText(input.team.achievement)}.`);
   const missing = none ? t(` ${countEn(none, "person has", "people have")} no target and are not ranked.`, ` ${countAr(none, "واحد ملوش", "اتنين ملهمش", "ملهمش", "ملهمش")} تارجت فمش في الترتيب.`) : t("", "");
   const rows = best ? [...graded].reverse() : graded;
   return buildAnswer({
@@ -188,7 +186,7 @@ export function rankingAnswer(input: {
     after: best
       ? { ar: ["الأول يستاهل مكالمة منك يا {n}.", ""], en: ["The first one deserves a call from you, {n}.", ""], feel: "cheer" }
       : { ar: ["الأبعد مكتوب الأول يا {n}.", ""], en: ["The furthest is first, {n}.", ""], feel: "curious" },
-    cols: district ? [t("District manager", "مدير المنطقة"), TARGET, SALES, ACHIEVEMENT] : [REP, MANAGER, TARGET, SALES, ACHIEVEMENT],
+    cols: district ? [t("District manager", "مدير المنطقة"), TARGET, SALES, ACHIEVEMENT] : [REP, input.beside, TARGET, SALES, ACHIEVEMENT],
     head: !last || !top
       ? t(`Nobody has a target in ${month.en}.`, `مفيش حد عليه تارجت في ${month.ar}.`)
       : best
@@ -200,15 +198,15 @@ export function rankingAnswer(input: {
       `${best && last && last !== top ? `${last.who.name.en} is the furthest from target: ${share(last)}.` : above ? `${countEn(above, district ? "district is" : "person is", district ? "districts are" : "people are")} at target or above.` : "Nobody reached the target."}${whole.en}${missing.en}${district ? " A district with no manager is not ranked." : ""}`,
       `${best && last && last !== top ? `الأبعد عن التارجت ${last.who.name.ar}: ${share(last)}.` : above ? `${countAr(above, "واحد وصل", "اتنين وصلوا", "وصلوا", "وصلوا")} التارجت أو عدّوه.` : "محدش وصل التارجت."}${whole.ar}${missing.ar}${district ? " المنطقة اللي من غير مدير مش في الترتيب." : ""}`,
     ),
-    next: district ? ["best", "vacp"] : best ? ["dist", "vacp"] : ["clsa", "tvis", "tpot"],
+    next: district ? ["best", "sarea", "sprod"] : best ? ["dist", "sprod", "sarea"] : ["sprod", "sarea", "clsa"],
     num: district ? [1, 2, 3] : [2, 3, 4],
     rows: rows.map((row) =>
       district
-        ? [person(row.who), wholeText(row.target), wholeText(row.sales), shareCell(row.achievement)]
-        : [person(row.who), row.manager ?? DASH, wholeText(row.target), wholeText(row.sales), shareCell(row.achievement)],
+        ? [row.hrId ? pressClosing(row.who.name, { code: row.hrId, level: "dist", line: "", view: "now" }) : row.who.name, wholeText(row.target), wholeText(row.sales), shareCell(row.achievement)]
+        : [pressRep(row.who.name, "sale", row.hrId), row.beside ?? DASH, wholeText(row.target), wholeText(row.sales), shareCell(row.achievement)],
     ),
     show: best ? "med" : "tgt",
-    source: from(input.page),
+    source: PUBLISHED,
   });
 }
 
@@ -243,7 +241,7 @@ export function vacantAnswer(input: { href: string; page: string; seats: FinoSea
 
 // ── the closing ─────────────────────────────────────────────────────────────────────────────────
 
-export type FinoLineClosing = FinoScore & { line: string; period: string };
+export type FinoLineClosing = FinoScore & { code: string; line: string; period: string };
 
 export function closingAnswer(input: { href: string; lines: FinoLineClosing[]; today: string; unpublished: string[] }): FinoAnswer {
   const lines = [...input.lines].sort((a, b) => (b.achievement ?? -1) - (a.achievement ?? -1));
@@ -273,15 +271,15 @@ export function closingAnswer(input: { href: string; lines: FinoLineClosing[]; t
       `${months.size > 1 ? "Each line's last published month, and they are not the same month." : "The last published closing of each line."}${missing.en}`,
       `${months.size > 1 ? "آخر شهر منشور لكل لاين، والشهور مش واحدة." : "آخر إقفال منشور لكل لاين."}${missing.ar}`,
     ),
-    next: ["pclose", "vacc", "zline"],
+    next: ["smon", "sarea", "pclose", "vacc"],
     num: [2, 3, 4],
-    rows: lines.map((row) => [row.line, monthText(row.period, input.today), row.target > 0 ? wholeText(row.target) : DASH, wholeText(row.sales), shareCell(row.achievement)]),
+    rows: lines.map((row) => [pressClosing(same(row.line), { code: "", level: "line", line: row.code, view: "now" }), monthText(row.period, input.today), row.target > 0 ? wholeText(row.target) : DASH, wholeText(row.sales), shareCell(row.achievement)]),
     show: "tgt",
-    source: from("Monthly Closing"),
+    source: PUBLISHED,
   });
 }
 
-export type FinoProductClosing = FinoScore & { best: { area: string; share: number } | null; line: string; name: string; weakest: { area: string; share: number } | null };
+export type FinoProductClosing = FinoScore & { code: string; lineCode: string; best: { area: string; share: number } | null; line: string; name: string; weakest: { area: string; share: number } | null };
 
 export function productClosingAnswer(input: { href: string; lines: FinoLineClosing[]; products: FinoProductClosing[]; today: string }): FinoAnswer {
   const products = [...input.products].sort((a, b) => (b.achievement ?? -1) - (a.achievement ?? -1));
@@ -305,50 +303,15 @@ export function productClosingAnswer(input: { href: string; lines: FinoLineClosi
       `${graded.length ? `${figure(above)} of ${figure(graded.length)} reached the target.` : "None of them has a target."}${months.size > 1 ? ` ${input.lines.map((row) => `${row.line}: ${monthText(row.period, input.today).en}`).join(", ")}.` : ""}`,
       `${graded.length ? `${figure(above)} من ${figure(graded.length)} وصلوا التارجت.` : "ولا واحد عليه تارجت."}${months.size > 1 ? ` ${input.lines.map((row) => `${row.line}: ${monthText(row.period, input.today).ar}`).join("، ")}.` : ""}`,
     ),
-    next: ["said", "mreq", "roi", "close"],
+    next: ["smon", "buy", "said", "roi"],
     num: [many ? 2 : 1],
-    rows: products.map((row) => [row.name, ...(many ? [row.line] : []), shareCell(row.achievement), place(row.best), place(row.weakest)]),
+    rows: products.map((row) => [pressClosing(same(row.name), { code: row.code, level: "prod", line: row.lineCode, view: "now" }), ...(many ? [row.line] : []), shareCell(row.achievement), place(row.best), place(row.weakest)]),
     show: "tgt",
-    source: from("Monthly Closing"),
+    source: PUBLISHED,
   });
 }
 
 // ── the SFE Manager and the Marketing Manager ───────────────────────────────────────────────────
-
-export function stoppedAnswer(input: {
-  count: number;
-  href: string;
-  line: string;
-  otherLines: string[];
-  period: string;
-  pharmacies: Array<{ area: string; before: number; lastBought: string | null; name: string }>;
-  today: string;
-  value: number;
-}): FinoAnswer {
-  const month = monthText(input.period, input.today);
-  const others = input.otherLines.length ? t(` The page has ${input.otherLines.join(" and ")} too.`, ` الصفحة فيها كمان ${input.otherLines.join(" و")}.`) : t("", "");
-  return buildAnswer({
-    actions: [openPage("Pharmacies to Visit", input.href)],
-    after: input.count
-      ? { ar: ["أكبرهم مكتوب الأول يا {n}.", ""], en: ["The biggest buyer is first, {n}.", ""], feel: "care" }
-      : { ar: ["محدش وقف يا {n}!", ""], en: ["Nobody stopped, {n}!", ""], feel: "proud" },
-    cols: [t("Pharmacy", "الصيدلية"), AREA, t("Last bought", "آخر شراء"), t("Used to buy, EGP a month", "كانت بتشتري، جنيه في الشهر")],
-    head: input.count
-      ? t(
-          `${countEn(input.count, "pharmacy", "pharmacies")} stopped buying ${input.line} in ${month.en}.`,
-          `${countAr(input.count, "صيدلية واحدة بطلت تشتري", "صيدليتين بطلوا يشتروا", "صيدليات بطلت تشتري", "صيدلية بطلت تشتري")} ${input.line} في ${month.ar}.`,
-        )
-      : t(`No pharmacy stopped buying ${input.line} in ${month.en}.`, `مفيش صيدلية بطلت تشتري ${input.line} في ${month.ar}.`),
-    line: input.count
-      ? t(`They bought in the months before: EGP ${wholeText(input.value)} a month together.${others.en}`, `كانوا بيشتروا في الشهور اللي قبله: ${wholeText(input.value)} جنيه في الشهر مع بعض.${others.ar}`)
-      : t(`Compared with the closings before it.${others.en}`, `بالمقارنة بالإقفالات اللي قبله.${others.ar}`),
-    next: ["weeks", "nval", "low"],
-    num: [3],
-    rows: input.pharmacies.map((row) => [row.name, row.area, row.lastBought ? monthText(row.lastBought, input.today) : DASH, wholeText(row.before)]),
-    show: input.count ? "pin" : undefined,
-    source: from("Pharmacies to Visit"),
-  });
-}
 
 export function satoslimAnswer(input: { day: string; href: string; late: boolean; orders: number; today: string; units: number; value: number }): FinoAnswer {
   const day = dayText(input.day, input.today);

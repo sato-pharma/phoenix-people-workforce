@@ -35,6 +35,9 @@ const SFE = ["SFE Manager"] as const;
 const FINANCE = ["Finance Manager"] as const;
 const HIRING = ["HR Resourcing"] as const;
 const CEO = ["CEO"] as const;
+/** Every seat that reads sales: its own area, its own team, its own products, or the company. */
+const SALES_TEAMS = [...TEAMS, ...CEO, ...SFE] as const;
+const SALES_READERS = [...REP, ...TEAMS, ...MARKETERS, ...CEO, ...SFE] as const;
 /** The QPPV, the Toll Manufacturing Manager and Regulatory hold these two: their pages name the people themselves. */
 const NAMED = ["Manager", "Employee"] as const;
 
@@ -61,8 +64,8 @@ export const FINO_QUESTIONS = [
   { admin: null, ar: "ترتيبي كام في Phoenix Ranks؟", i: "target", id: "rank", k: "rank ranks place phoenix position ترتيب ترتيبي كام رانك المركز", p: "Phoenix Ranks", portal: "/employee-portals/ranks", seats: REP, section: "job", t: "What is my place in Phoenix Ranks?" },
   { admin: null, ar: "سجلت إيه النهارده وامبارح؟", i: "history", id: "rec", k: "record recorded day today yesterday سجلت تسجيل يوم النهارده امبارح", p: "Private Calendar", portal: "/employee-portals/private-calendar", seats: REP, section: "job", t: "What did I record today and yesterday?" },
   // the district, regional and national sales managers
-  { admin: null, ar: "أنهي منطقة أبعد واحدة عن التارجت؟", i: "target", id: "dist", k: "district furthest target manager منطقه ابعد التارجت عن انهي مدير", p: "DSMs Performance", portal: "/employee-portals/dsms-performance", seats: NATIONAL, section: "job", t: "Which district is furthest from target?" },
-  { admin: null, ar: "مين أحسن وأضعف مندوبين عندي؟", i: "user-round", id: "best", k: "best weakest reps top worst احسن اضعف مندوبين عندي", p: "MRs Performance", portal: "/employee-portals/med-reps-performance", seats: NATIONAL, section: "job", t: "Who are my best and weakest reps?" },
+  { admin: "/sales/rankings", ar: "أنهي منطقة أبعد واحدة عن التارجت؟", i: "target", id: "dist", k: "district furthest target manager منطقه ابعد التارجت عن انهي مدير", p: "Rankings", portal: "/employee-portals/dsms-performance", portalName: "DSMs Performance", seats: [...NATIONAL, ...CEO, ...SFE], section: "job", t: "Which district is furthest from target?" },
+  { admin: "/sales/rankings", ar: "مين أحسن وأضعف مندوبين عندي؟", i: "user-round", id: "best", k: "best weakest reps top worst احسن اضعف مندوبين عندي", p: "Rankings", portal: "/employee-portals/med-reps-performance", portalName: "MRs Performance", seats: [...NATIONAL, ...CEO, ...SFE], section: "job", t: "Who are my best and weakest reps?" },
   { admin: null, ar: "إيه المناطق الفاضية؟", i: "map-pin", id: "vacp", k: "vacant areas empty seats vacancy فاضيه الفاضيه مناطق المناطق", p: "Vacancies", portal: "/employee-portals/vacancies", seats: NATIONAL, section: "job", t: "Which areas are vacant?" },
   { admin: null, ar: "كام عميل البوتنشال بتاعه صفر، لكل منطقة؟", i: "pill", id: "zreg", k: "customers zero potential region district many كام عميل بوتنشال البوتنشال صفر منطقه", p: "Potential summary", portal: "/employee-portals/potential-summary", seats: NATIONAL, section: "job", t: "How many customers are at zero potential, by region?" },
   { admin: null, ar: "مين من فريقي إجازة النهارده؟", i: "calendar-days", id: "tleave", k: "team leave off today who فريقي فريق اجازه النهارده مين", p: "Vacation Report", portal: "/employee-portals/vacation-report", seats: TEAMS, section: "job", t: "Who in my team is on leave today?" },
@@ -96,8 +99,17 @@ export const FINO_QUESTIONS = [
   { admin: "/admin/phoenix-crm/validation-progress", ar: "مين المندوبين اللي عندهم عملاء مش متفلديت؟", i: "stethoscope", id: "nval", k: "reps customers validated not yet validation مندوبين عملاء متفلديت مش فاليديشن", p: "List Validation", portal: null, seats: SFE, section: "job", t: "Which reps have customers not validated yet?" },
   { admin: "/admin/phoenix-crm/far-visit-holds", ar: "إيه الزيارات البعيدة اللي اترفضت؟", i: "map-pin", id: "far", k: "far visits refused held زيارات بعيده البعيده اترفضت مرفوضه الموقوفه", p: "Far Visits Held", portal: null, seats: SFE, section: "job", t: "Which far visits were refused lately?" },
   { admin: "/admin/doctor-list-changes", ar: "إيه تعديلات لستة الدكاترة اللي مستنية مدير؟", i: "user-round", id: "dlc", k: "doctor list changes waiting manager تعديلات لسته الدكاتره مستنيه مدير", p: "Doctor List Changes", portal: null, seats: SFE, section: "job", t: "Which doctor-list changes are waiting for a manager?" },
-  { admin: "/admin/field-sales/source-of-sales", ar: "أنهي صيدليات بطلت تشتري؟", i: "store", id: "stopped", k: "pharmacies stopped buying dropped صيدليات بطلت تشتري شراء", p: "Pharmacies to Visit", portal: null, seats: SFE, section: "job", t: "Which pharmacies stopped buying?" },
   { admin: "/sales/weekly/stock", ar: "أنهي منتجات فاضل لها أقل أسابيع ستوك؟", i: "store", id: "weeks", k: "products weeks stock fewest منتجات اسابيع ستوك اقل فاضل مخزون", p: "Weekly Stock", portal: null, seats: SFE, section: "job", t: "Which products have the fewest weeks of stock?" },
+  // sales: the published Monthly Closing, and nothing else (closing-sources.ts)
+  { admin: "/sales/vs-target", ar: "المبيعات ماشية إزاي، شهر بشهر؟", i: "history", id: "smon", k: "sales sold sell month monthly months trend growth grow grew history compare last previous weekly week business review source of sales drilldown مبيعات المبيعات بعت بعنا بيع شهر بشهر شهور شهري اسبوع اسبوعي اسبوعيه نمو زادت قلت مقارنه ماشيه", p: "Sales vs Target", portal: "/employee-portals/sales-vs-target", seats: SALES_READERS, section: "job", t: "How are sales going, month by month?" },
+  { admin: "/sales/vs-target", ar: "كل منتج عمل كام من التارجت؟", i: "pill", id: "sprod", k: "product products target targets achievement sales each منتج منتجات المنتجات تارجت التارجت اتشيفمنت مبيعات عمل كام", p: "Sales vs Target", portal: "/employee-portals/sales-vs-target", seats: SALES_TEAMS, section: "job", t: "How did each product do against target?" },
+  { admin: "/sales/vs-target", ar: "أنهي مناطق تحت التارجت؟", i: "map-pin", id: "sarea", k: "area areas territory below under target sales achievement منطقه مناطق المناطق تحت التارجت تارجت مبيعات انهي", p: "Sales vs Target", portal: "/employee-portals/sales-vs-target", seats: SALES_TEAMS, section: "job", t: "Which areas are below target?" },
+  { admin: "/admin/field-sales/source-of-sales", ar: "أنهي صيدليات بتشتري أكتر؟", i: "store", id: "buy", k: "pharmacies pharmacy buy most top biggest best customers صيدليه صيدليات بتشتري اكتر اكبر اعلي شراء", p: "Pharmacies to Visit", portal: "/employee-portals/source-of-sales", portalName: "Source of Sales", seats: SALES_READERS, section: "job", t: "Which pharmacies buy the most?" },
+  { admin: "/admin/field-sales/source-of-sales", ar: "أنهي صيدليات بطلت تشتري؟", i: "store", id: "stopped", k: "pharmacies pharmacy stopped stop buying lost صيدليه صيدليات بطلت وقفت تشتري شراء", p: "Pharmacies to Visit", portal: "/employee-portals/source-of-sales", portalName: "Source of Sales", seats: SALES_READERS, section: "job", t: "Which pharmacies stopped buying?" },
+  { admin: "/admin/field-sales/source-of-sales", ar: "أنهي صيدليات قللت الشراء؟", i: "store", id: "less", k: "pharmacies pharmacy buy less dropped dropping drop decreased صيدليه صيدليات قللت قلت نقصت اقل شراء الشراء", p: "Pharmacies to Visit", portal: "/employee-portals/source-of-sales", portalName: "Source of Sales", seats: SALES_READERS, section: "job", t: "Which pharmacies buy less than before?" },
+  { admin: "/admin/field-sales/source-of-sales", ar: "أنهي بريكات مفيهاش بيع؟", i: "map-pin", id: "dry", k: "brick bricks no sales nothing zero empty untapped بريك بريكات البريكات مفيهاش مفيش بيع مبيعات صفر", p: "Pharmacies to Visit", portal: "/employee-portals/source-of-sales", portalName: "Source of Sales", seats: [...REP, ...TEAMS], section: "job", t: "Which bricks have no sales?" },
+  { admin: "/sales/customer-count", ar: "كام صيدلية اشترت الشهر اللي فات؟", i: "user-round", id: "count", k: "how many pharmacies pharmacy bought count customer customers number last month كام عدد صيدليه صيدليات اشترت الشهر فات عملاء", p: "Customer Count", portal: "/employee-portals/customer-count", seats: [...TEAMS, ...MARKETERS, ...CEO, ...SFE], section: "job", t: "How many pharmacies bought last month?" },
+  { admin: null, ar: "أنهي مندوبين تحت التارجت، وفي أنهي منتج؟", i: "target", id: "rach", k: "reps rep below under target product achievement sales weakest مندوب مندوبين تحت التارجت تارجت منتج اتشيفمنت مبيعات انهي", p: "Rep Achievement", portal: "/employee-portals/training-manager/rep-achievement", seats: TRAINING, section: "job", t: "Which reps are below target, and in which product?" },
   // finance
   { admin: "/admin/marketing-requests/finance-ageing", ar: "أنهي طلبات ماركتنج مستنية المالية، ومن إمتى؟", i: "inbox", id: "fstop", k: "marketing requests stopped where finance waiting long طلب طلبات واقف فين ماركتنج الماليه مستني", p: "Finance Ageing", portal: null, seats: FINANCE, section: "job", t: "Which marketing requests are stopped at Finance, and for how long?" },
   { admin: "/admin/direct-orders?view=needs-action", ar: "أنهي دايركت أوردرز مستنية وقيمتها كام؟", i: "inbox", id: "dow", k: "direct orders waiting worth value دايركت اوردرز اوردر مستنيه قيمتها كام", p: "D.Orders Approvals", portal: null, seats: FINANCE, section: "job", t: "Which direct orders are waiting, and what are they worth?" },
@@ -138,11 +150,13 @@ export type FinoQuestionId = (typeof FINO_QUESTIONS)[number]["id"];
 export const FINO_LINES: ReadonlyArray<FinoLine & { id: FinoQuestionId }> = FINO_QUESTIONS;
 
 /** Answered in sales-sources.ts. */
-export type FinoSalesQuestionId = Extract<FinoQuestionId, "best" | "close" | "dist" | "inc" | "needs" | "nocoach" | "pclose" | "slim" | "stock" | "stopped" | "survey" | "tar" | "tprob" | "trep" | "vacc" | "vacp" | "weeks">;
+export type FinoSalesQuestionId = Extract<FinoQuestionId, "best" | "close" | "dist" | "inc" | "needs" | "nocoach" | "pclose" | "slim" | "stock" | "survey" | "tar" | "tprob" | "trep" | "vacc" | "vacp" | "weeks">;
 /** Answered in field-sources.ts. */
 export type FinoFieldQuestionId = Extract<FinoQuestionId, "clsa" | "dlc" | "doc" | "far" | "freq" | "kpi" | "low" | "nval" | "nvis" | "place" | "plan" | "rank" | "rec" | "said" | "tleave" | "tpot" | "tvis" | "vis" | "zline" | "zreg" | "zrep">;
 /** Answered in team-sources.ts. */
 export type FinoTeamQuestionId = Extract<FinoQuestionId, "tcov" | "tfreq">;
+/** Answered in closing-sources.ts. */
+export type FinoClosingQuestionId = Extract<FinoQuestionId, "buy" | "count" | "dry" | "less" | "rach" | "sarea" | "smon" | "sprod" | "stopped">;
 /** Answered in office-sources.ts. */
 export type FinoOfficeQuestionId = Extract<FinoQuestionId, "allreq" | "dosum" | "dow" | "fstop" | "iv" | "leaving" | "left1" | "lots" | "mcv" | "mgrleave" | "mreq" | "offers" | "order" | "owe" | "papers" | "recall" | "roi" | "scr" | "sheet" | "signed" | "trial" | "unpaid" | "wait">;
 

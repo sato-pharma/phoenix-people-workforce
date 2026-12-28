@@ -9,8 +9,8 @@ import { AREA, buildAnswer, DASH, from, openPage, t, type Cell, type Draft } fro
 import type { FinoAnswer, FinoText } from "./types.ts";
 import { countAr, countEn, dayText, figure, monthText } from "./words.ts";
 
-/** The three lists behind a rep's name. */
-export const REP_LISTS = ["freq", "cov", "vis"] as const;
+/** What stands behind a rep's name: three lists of customers, and the products sold in the last published month. */
+export const REP_LISTS = ["freq", "cov", "vis", "sale"] as const;
 export type RepList = (typeof REP_LISTS)[number];
 
 const REP_KEY = "rep:";
@@ -18,7 +18,7 @@ const REP_KEY = "rep:";
 export const repKey = (list: RepList, hrId: string) => `${REP_KEY}${list}:${hrId}`;
 export const isRepKey = (key: string) => key.startsWith(REP_KEY);
 export function readRepKey(key: string): { hrId: string; list: RepList } | null {
-  const found = /^rep:(freq|cov|vis):(.+)$/.exec(key);
+  const found = /^rep:(freq|cov|sale|vis):(.+)$/.exec(key);
   return found ? { hrId: found[2], list: found[1] as RepList } : null;
 }
 
@@ -29,6 +29,7 @@ export const pressRep = (name: FinoText, list: RepList, hrId: string | null): Ce
 const LIST_NAME: Record<RepList, FinoText> = {
   cov: t("Not covered yet", "اللي لسه مش متغطيين"),
   freq: t("Short of visits", "اللي ناقصهم زيارات"),
+  sale: t("Sales by product", "المبيعات بالمنتج"),
   vis: t("No visit this month", "اللي محدش زارهم الشهر ده"),
 };
 /** The rep's other lists, one press away. */
@@ -111,7 +112,7 @@ export function repCoverageAnswer(input: { customers: FinoUncovered[]; hrId: str
     .sort((a, b) => Number(a.ahead !== null) - Number(b.ahead !== null) || (a.grade ?? "~").localeCompare(b.grade ?? "~") || (a.day ?? "").localeCompare(b.day ?? "") || (a.name ?? "~").localeCompare(b.name ?? "~"));
   const passed = rows.filter((row) => row.ahead === null).length;
   return buildAnswer({
-    actions: [openPage("Coverage", input.href), ...repActions(input.hrId, ["freq", "vis"])],
+    actions: [openPage("Coverage", input.href), ...repActions(input.hrId, ["freq", "vis", "sale"])],
     after: rows.length
       ? { ar: ["اللي ميعاده عدى مكتوب الأول يا {n}.", ""], en: ["Those whose day has passed are first, {n}.", ""], feel: "smile" }
       : { ar: ["كلهم اتزاروا يا {n}!", ""], en: ["Every one was seen, {n}!", ""], feel: "cheer" },
@@ -142,7 +143,7 @@ export function repUnvisitedAnswer(input: { customers: FinoUnvisited[]; hrId: st
   const of = (list: string) => rows.filter((row) => row.list === list).length;
   const classA = rows.filter((row) => row.grade === "A").length;
   return buildAnswer({
-    actions: [openPage("Phoenix CRM", input.href), ...repActions(input.hrId, ["freq", "cov"])],
+    actions: [openPage("Phoenix CRM", input.href), ...repActions(input.hrId, ["freq", "cov", "sale"])],
     after: rows.length
       ? { ar: ["كلاس A مكتوب الأول يا {n}.", ""], en: ["Class A is first, {n}.", ""], feel: "smile" }
       : { ar: ["كلهم اتزاروا يا {n}!", ""], en: ["Every one was visited, {n}!", ""], feel: "cheer" },

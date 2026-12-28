@@ -3,10 +3,12 @@
  * Every sales and target figure is the published Monthly Closing's. A loader that hides a failed read behind an empty
  * answer is asked together with one that throws, so "nothing" is said only when it was really read.
  */
-import { canAccess, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
+import { canAccess, type AccessContext } from "@/lib/auth/permissions";
+import { canonicalHrIdKey } from "@/lib/hr-id";
 
-import { probationAnswer, t } from "./answers.ts";
-import { loadPeople, unreadable, type Ask, type Source } from "./people.ts";
+import { LINE, MANAGER, probationAnswer, t } from "./answers.ts";
+import { isRole, NOT_PUBLISHED, WHEN_PUBLISHED } from "./closing-sources.ts";
+import { inPortal, loadPeople, unreadable, type Ask, type Source } from "./people.ts";
 import type { FinoSalesQuestionId } from "./questions.ts";
 import {
   closingAnswer,
@@ -17,7 +19,6 @@ import {
   rankingAnswer,
   satoslimAnswer,
   stockAnswer,
-  stoppedAnswer,
   surveyAnswer,
   targetAnswer,
   trainingNeedsAnswer,
@@ -28,11 +29,7 @@ import {
 } from "./sales-answers.ts";
 import { daysBetween, jobText, shiftDay } from "./words.ts";
 
-const isRole = (access: AccessContext, roles: readonly PhoenixRole[]) => (roles as readonly string[]).includes(access.role);
 const both = async (first: boolean, second: () => Promise<boolean>) => first && (await second());
-
-const NOT_PUBLISHED = t("No closing is published for you yet.", "لسه مفيش إقفال منشور ليك.");
-const WHEN_PUBLISHED = t("The figures come the moment the closing is published.", "الأرقام بتظهر أول ما الإقفال يتنشر.");
 
 /** Throws when the list of published closings cannot be read: the pages' own loaders answer that with "none published". */
 async function closingsAreReadable(today: string): Promise<void> {
@@ -66,19 +63,52 @@ async function readBoard(ask: Ask, kind: "districts" | "reps"): Promise<{ board:
   return period ? { board: await load(period), period } : null;
 }
 
+/** The company's own board, for the seats that read every line: the Rankings page, one published month. */
+async function companyRanking(ask: Ask, asked: "best" | "district") {
+  const [people, { buildRankingsPage }, { loadPublishedClosingRows }, { totalRows }] = await Promise.all([
+    loadPeople(ask.access),
+    import("@/lib/sales/rankings-page"),
+    import("@/lib/sales/published-closing-rows"),
+    import("@/lib/sales/vs-target"),
+  ]);
+  const { rows } = await loadPublishedClosingRows(ask.access);
+  const period = rows.reduce((last, row) => (row.period > last ? row.period : last), "");
+  const href = ask.page(asked === "district" ? "dist" : "best");
+  if (!period) return noFigureAnswer({ body: WHEN_PUBLISHED, head: NOT_PUBLISHED, href, next: ["smon"], page: "Rankings" });
+  const { boards } = await buildRankingsPage({ mode: "month", period });
+  const total = totalRows(rows.filter((row) => row.period === period));
+  return rankingAnswer({
+    ask: asked,
+    beside: LINE,
+    href,
+    page: "Rankings",
+    period,
+    rows: (asked === "district" ? boards.districtManagers : boards.overall).map((row) => ({
+      ...score(row.salesValue, row.targetValue),
+      beside: t(row.lineLabel, row.lineLabel),
+      hrId: canonicalHrIdKey(row.hrId),
+      who: people.who(row.hrId, { name: row.name }),
+    })),
+    team: { ...score(total.actualValue, total.targetValue), name: t("The company", "الشركة كلها") },
+    today: ask.today,
+  });
+}
+
 const ranking = (kind: "districts" | "reps", asked: "best" | "district" | "far") => async (ask: Ask) => {
+  if (!inPortal(ask.access)) return companyRanking(ask, kind === "districts" ? "district" : "best");
   const id = kind === "districts" ? "dist" : asked === "best" ? "best" : "trep";
   const page = kind === "districts" ? "DSMs Performance" : ask.access.role === "District Manager" ? "Team Performance" : "MRs Performance";
   const [people, read] = await Promise.all([loadPeople(ask.access), readBoard(ask, kind)]);
   const href = id === "trep" && page === "MRs Performance" ? ask.page("best") : ask.page(id);
-  if (!read) return noFigureAnswer({ body: WHEN_PUBLISHED, head: t("I found no published month for your areas.", "ملقتش شهر منشور لمناطقك."), href, next: ["appr", "tvis"], page });
+  if (!read) return noFigureAnswer({ body: WHEN_PUBLISHED, head: t("I found no published month for your areas.", "ملقتش شهر منشور لمناطقك."), href, next: ["smon", "tvis"], page });
   return rankingAnswer({
     ask: asked,
+    beside: MANAGER,
     href,
     page,
     period: read.period,
-    rows: read.board.members.map((row) => ({ ...score(row.totalSales, row.totalTarget), manager: people.named(row.managerName), who: people.who(row.hrId, { name: row.name }) })),
-    team: score(read.board.sales, read.board.target),
+    rows: read.board.members.map((row) => ({ ...score(row.totalSales, row.totalTarget), beside: people.named(row.managerName), hrId: canonicalHrIdKey(row.hrId), who: people.who(row.hrId, { name: row.name }) })),
+    team: { ...score(read.board.sales, read.board.target), name: t("The whole team", "الفريق كله") },
     today: ask.today,
   });
 };
@@ -88,19 +118,19 @@ const ranking = (kind: "districts" | "reps", asked: "best" | "district" | "far")
 type Closing = Awaited<ReturnType<(typeof import("@/lib/sales/monthly-closing-portal"))["loadPortalMonthlyClosing"]>>;
 
 /** The last published closing of every line this person may open, one line after the other. */
-async function readClosings(ask: Ask): Promise<Array<{ closing: Closing; line: string; period: string }>> {
-  const [{ loadPortalMonthlyClosing }] = await Promise.all([import("@/lib/sales/monthly-closing-portal"), closingsAreReadable(ask.today)]);
+async function readClosings(ask: Ask): Promise<Array<{ closing: Closing; code: string; line: string; period: string }>> {
+  const [{ loadPortalMonthlyClosing }, { resolveTargetLineCode }] = await Promise.all([import("@/lib/sales/monthly-closing-portal"), import("@/lib/sales/monthly-targets"), closingsAreReadable(ask.today)]);
   const first = await loadPortalMonthlyClosing({ access: ask.access });
   const rest = await Promise.all(first.availableLines.filter((line) => line !== first.line).map((line) => loadPortalMonthlyClosing({ access: ask.access, line })));
-  return [first, ...rest].flatMap((closing) => (closing.matrix && closing.line && closing.selectedPeriod ? [{ closing, line: closing.line, period: closing.selectedPeriod }] : []));
+  return [first, ...rest].flatMap((closing) => (closing.matrix && closing.line && closing.selectedPeriod ? [{ closing, code: resolveTargetLineCode(closing.line) ?? "", line: closing.line, period: closing.selectedPeriod }] : []));
 }
 
 /** The line's own total: national direct orders stand beside the grand total, not inside it. */
 const wholeLine = (closing: Closing) => closing.matrix!.companyTotal ?? closing.matrix!.grandTotal;
 
-const lineScore = ({ closing, line, period }: Awaited<ReturnType<typeof readClosings>>[number]): FinoLineClosing => {
+const lineScore = ({ closing, code, line, period }: Awaited<ReturnType<typeof readClosings>>[number]): FinoLineClosing => {
   const total = wholeLine(closing).rowTotal;
-  return { ...score(total.salesValue, total.targetValue ?? 0), line, period };
+  return { ...score(total.salesValue, total.targetValue ?? 0), code, line, period };
 };
 
 const CLOSING_LINES = ["CNS", "Anti Infective", "Pedia"];
@@ -140,12 +170,12 @@ const readReps = async (access: AccessContext) => (await import("@/lib/coaching/
 export const SALES_SOURCES: Record<FinoSalesQuestionId, Source> = {
   best: {
     answer: ranking("reps", "best"),
-    may: (access) => both(isRole(access, ["National Sales Manager", "Regional Manager"]), () => canAccess(access, "sales")),
+    may: (access) => both(inPortal(access) ? isRole(access, ["National Sales Manager", "Regional Manager"]) : isRole(access, ["CEO", "SFE Manager", "Super Admin"]), () => canAccess(access, "sales")),
   },
   close: {
     answer: async (ask) => {
       const closings = (await readClosings(ask)).map(lineScore);
-      if (!closings.length) return noFigureAnswer({ body: WHEN_PUBLISHED, head: NOT_PUBLISHED, href: ask.page("close"), next: ["vacc"], page: "Monthly Closing" });
+      if (!closings.length) return noFigureAnswer({ body: WHEN_PUBLISHED, head: NOT_PUBLISHED, href: ask.page("close"), next: ["smon"], page: "Monthly Closing" });
       const read = new Set(closings.map((row) => lineKey(row.line)));
       return closingAnswer({ href: ask.page("close"), lines: closings, today: ask.today, unpublished: CLOSING_LINES.filter((line) => !read.has(lineKey(line))) });
     },
@@ -153,7 +183,7 @@ export const SALES_SOURCES: Record<FinoSalesQuestionId, Source> = {
   },
   dist: {
     answer: ranking("districts", "district"),
-    may: (access) => both(isRole(access, ["National Sales Manager", "Regional Manager"]), () => canAccess(access, "sales")),
+    may: (access) => both(inPortal(access) ? isRole(access, ["National Sales Manager", "Regional Manager"]) : isRole(access, ["CEO", "SFE Manager", "Super Admin"]), () => canAccess(access, "sales")),
   },
   inc: {
     answer: async (ask) => {
@@ -220,8 +250,8 @@ export const SALES_SOURCES: Record<FinoSalesQuestionId, Source> = {
   pclose: {
     answer: async (ask) => {
       const [closings, { isSyntheticDirectArea }] = await Promise.all([readClosings(ask), import("@/lib/sales/closing-direct-area")]);
-      if (!closings.length) return noFigureAnswer({ body: WHEN_PUBLISHED, head: NOT_PUBLISHED, href: ask.page("pclose"), next: ["said", "mreq"], page: "Monthly Closing" });
-      const products = closings.flatMap(({ closing, line }): FinoProductClosing[] => {
+      if (!closings.length) return noFigureAnswer({ body: WHEN_PUBLISHED, head: NOT_PUBLISHED, href: ask.page("pclose"), next: ["smon"], page: "Monthly Closing" });
+      const products = closings.flatMap(({ closing, code, line }): FinoProductClosing[] => {
         const areas = closing.matrix!.regions.flatMap((region) => region.areas).filter((area) => !isSyntheticDirectArea(area));
         return closing.matrix!.columns.flatMap((column, index) => {
           const total = wholeLine(closing).cells[index];
@@ -229,7 +259,7 @@ export const SALES_SOURCES: Record<FinoSalesQuestionId, Source> = {
           const spots = areas
             .flatMap((area) => (area.cells[index]?.achievement == null ? [] : [{ area: area.areaName, share: area.cells[index].achievement! }]))
             .sort((a, b) => b.share - a.share);
-          return [{ ...score(total.salesValue, total.targetValue ?? 0), best: spots[0] ?? null, line, name: column.productName, weakest: spots.length > 1 ? spots.at(-1)! : null }];
+          return [{ ...score(total.salesValue, total.targetValue ?? 0), best: spots[0] ?? null, code: column.productCode, line, lineCode: code, name: column.productName, weakest: spots.length > 1 ? spots.at(-1)! : null }];
         });
       });
       return productClosingAnswer({ href: ask.page("pclose"), lines: closings.map(lineScore), products, today: ask.today });
@@ -264,24 +294,6 @@ export const SALES_SOURCES: Record<FinoSalesQuestionId, Source> = {
     answer: (ask) => readStock(ask, "stock"),
     may: async (access) => both((await import("@/lib/sales/weekly/stock-dashboard-service")).isPortalWeeklyStockRole(access.role), () => canAccess(access, "sales")),
   },
-  stopped: {
-    answer: async (ask) => {
-      const [{ loadPortalPharmacyActions }] = await Promise.all([import("@/lib/sales/sos-pharmacy-actions-loader"), closingsAreReadable(ask.today)]);
-      const read = await loadPortalPharmacyActions({ access: ask.access });
-      if (!read.actions?.latestPeriod || !read.line) return noFigureAnswer({ body: WHEN_PUBLISHED, head: t("There is no published closing to compare.", "مفيش إقفال منشور أقارن بيه."), href: ask.page("stopped"), next: ["weeks", "nval"], page: "Pharmacies to Visit" });
-      return stoppedAnswer({
-        count: read.actions.counts.stopped,
-        href: ask.page("stopped"),
-        line: read.line,
-        otherLines: read.availableLines.filter((line) => line !== read.line),
-        period: read.actions.latestPeriod,
-        pharmacies: read.actions.stopped.slice(0, 40).map((row) => ({ area: row.areaName, before: row.priorAverage, lastBought: row.lastBoughtPeriod, name: row.name })),
-        today: ask.today,
-        value: read.actions.valueAtStake.stopped,
-      });
-    },
-    may: (access) => both(isRole(access, ["CEO", "SFE Manager", "Super Admin"]), () => canAccess(access, "sales")),
-  },
   survey: {
     answer: async (ask) => {
       const [people, { quarter, raters }] = await Promise.all([loadPeople(ask.access), import("@/lib/coaching/skills-survey/outstanding").then((survey) => survey.getSkillsSurveyRaterStanding(ask.access))]);
@@ -312,7 +324,7 @@ export const SALES_SOURCES: Record<FinoSalesQuestionId, Source> = {
       return targetAnswer({
         href: ask.page("tar"),
         period: data.period,
-        products: data.products.map((row) => ({ achievement: row.current.achievementValue, name: row.name, sales: row.current.actualValue, target: row.current.targetValue })),
+        products: data.products.map((row) => ({ achievement: row.current.achievementValue, code: row.key, name: row.name, sales: row.current.actualValue, target: row.current.targetValue })),
         today: ask.today,
         total: { achievement: data.totals.achievementValue, sales: data.totals.actualValue, target: data.totals.targetValue },
       });

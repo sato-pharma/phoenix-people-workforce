@@ -7,7 +7,7 @@ for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
 
-`src/lib/fino/questions.ts` is the whole list: 72 questions that belong to a seat, and eight about
+`src/lib/fino/questions.ts` is the whole list: 80 questions that belong to a seat, and eight about
 the person asking. Every question names its page on each side of Phoenix (`admin`, `portal`; null = that side has no such
 page, and nobody on it is offered the question) and the seats it belongs to. The answer is that page's OWN function, asked
 as the signed-in person. Fino works out no figure and holds no rule of any module.
@@ -15,7 +15,8 @@ as the signed-in person. Fino works out no figure and holds no rule of any modul
 | File | What is in it |
 | --- | --- |
 | `service.ts` | who may ask what, the HR Manager's questions and everybody's about themselves, the news |
-| `sales-sources.ts` · `sales-answers.ts` | the closing, targets, stock, vacancies, coaching |
+| `closing-sources.ts` · `closing-answers.ts` | sales by month, product, area and rep, and the pharmacies: the published closing only |
+| `sales-sources.ts` · `sales-answers.ts` | who closed, targets, incentives, stock, vacancies, coaching |
 | `field-sources.ts` · `field-answers.ts` | Phoenix CRM, the KPIs, Phoenix Ranks, a team's leave |
 | `team-sources.ts` · `team-answers.ts` | a manager's reps: frequency, coverage and unvisited customers, by name |
 | `office-sources.ts` · `office-answers.ts` | marketing, finance, hiring, the CEO, the QPPV, the planner |
@@ -41,6 +42,21 @@ A person's name typed in the box opens their card (`@<HR ID>`), for somebody the
 
 A question he has no answer to is kept only when the person presses Enter on it, thirty a day at most. That list
 (`fino_missed_questions`) is where the next questions come from.
+
+## Sales
+
+Every sales answer is the published Monthly Closing (owner, 28 December 2026). `src/lib/sales/published-closing-rows.ts`
+gives one viewer's rows, from the Sales vs Target page's own functions: their reach, the merged areas, who held the seat
+that month, and the publication gate, which here holds for every role. The pharmacies come from the Source of Sales lists
+and the Customer Count page, whose loaders read published closings only.
+
+Pressing a name opens the level under it (`@cl:<view>:<level>:<line>:<code>`, and `@ph:<list>:<line>` for another line's
+pharmacies): a line its products, a product its areas, an area its products, a district its reps, a rep what they sold.
+The server looks the name up again in the asker's own rows, so a key typed by hand gives nothing more. On 28 December 2026
+the totals equalled the published closing in all 15 published line-months, sales and target.
+
+The three lines may be published on different days. Each line then shows its own last month, the answer names the months,
+and a month with a line missing is not compared with a whole one.
 
 ## Fino Questions, the Super Admin's page
 
