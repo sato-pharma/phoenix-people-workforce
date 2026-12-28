@@ -5,6 +5,8 @@ paths:
   - "app/api/fino/**"
   - "app/(admin)/admin/fino-questions/**"
   - "src/components/admin/fino-questions-view.tsx"
+  - "src/components/admin/fino-rep-switches.tsx"
+  - "app/api/admin/fino-switch/**"
   - "public/fino/**"
   - "docs/fino.md"
   - "tests/fino*"
@@ -35,6 +37,8 @@ Account: `docs/fino.md`. His words, 27 Dec 2026: *"I don't want to pay, but I wa
 - 🔴 **WHAT A PERSON TYPES IS MATCHED IN `match.ts`, AND A FOREIGN WORD IN ARABIC LETTERS IS ONE WORD WHATEVER ITS VOWELS** (28 Dec 2026: a rep typed «مين واقع الدكاتره اللى ماخدتش فركونسى» and was told there was no answer; the list only knew «فريكونسي»). A question somebody typed and got nothing for goes word for word into `testWhatARepTypes` before it is fixed. Below `isAnswer` he says he has no answer and never guesses.
 - 🔒 **HE NEVER SLOWS OR COVERS A PAGE** — nothing of his is asked for before the page has loaded and is idle, a failure of his leaves the page untouched, and he stands on top of a page's own bottom bar (`finoGround`), so Approve and Reject stay free on a phone. His OPEN box is a phone's whole screen, so while it is open he comes over that bar and the portal's "+" (`data-open`): both stood on it and hid words (28 Dec 2026). Below 1024px he stands beside the "+", never under it (`finoPlace`).
 - 🔒 **WHAT A MEDICAL REP ASKS IS KEPT WITH THE ANSWER, FOR THE SUPER ADMIN'S PAGE ALONE** (owner, 28 Dec 2026: "make admin page for every question a rep asked and the answer he received"). `askFino` writes `fino_asked` after a real press (`POST /api/fino/answer`); the GET is how he reads ahead and how a seat is looked at, and keeps nothing. No other role's question is kept, a lost row never costs the answer, and `/admin/fino-questions` shows the kept answer, never a fresh one.
+- 🔒 **THE OWNER TURNS HIM OFF AND ON FOR ONE MEDICAL REP** (28 Dec 2026: "a toggle per rep") — on `/admin/fino-questions`, kept in `fino_people.off_since`, asked in one place, `answerAsFino`. An off rep's doors answer 200 `{ off: true }` and never a refusal: every page asks once, and a refusal is filed with a picture of the rep's screen. View as Seat shows him gone too. Nobody is told.
+- 🔒 **A REP WITH NO ANSWER IS SENT TO THE CEO, AND A HOLIDAY WAITS FOR HR** (owner, 28 Dec 2026) — the name comes from the directory (`CEO_HR_ID`), never from code, and only a medical rep is told; the holiday answer always says that it is taken only after HR's official announcement.
 - 🔴 **A CHANGED DRAWING GOES IN UNDER A NEW FILE NAME** — `public/fino/art` is kept by browsers for a year.
 <!-- module-memory:rules:end -->
 

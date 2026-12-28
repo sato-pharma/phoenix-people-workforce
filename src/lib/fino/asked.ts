@@ -7,7 +7,7 @@
  */
 import { cairoMidnightUtcIso } from "@/lib/attendance/timezone";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { getEmployeeDirectoryRows, isActiveDirectoryEmployee } from "@/lib/employees/employee-directory";
+import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey, hrIdForStorage } from "@/lib/hr-id";
 import { toApiError } from "@/lib/http/api-errors";
@@ -20,6 +20,7 @@ import { cairoDay } from "./people.ts";
 import { FINO_LINES } from "./questions.ts";
 import { answerFinoQuestion } from "./service.ts";
 import { keepMissedQuestion } from "./store.ts";
+import { repsOf } from "./switch.ts";
 import type { FinoAnswer, FinoCell } from "./types.ts";
 import { callText, isWoman, shiftDay } from "./words.ts";
 
@@ -137,10 +138,7 @@ export async function loadFinoAsked(filter: FinoAskedFilter): Promise<FinoAskedB
   });
   return {
     pages: Math.max(1, Math.ceil((count ?? 0) / PAGE)),
-    reps: people
-      .filter((row) => /medical rep/i.test(row.jobTitle ?? "") && isActiveDirectoryEmployee(row))
-      .map((row) => ({ hrId: hrIdForStorage(row.hrId) ?? row.hrId, name: row.displayName }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    reps: repsOf(people).map((row) => ({ hrId: hrIdForStorage(row.hrId) ?? row.hrId, name: row.displayName })),
     rows,
     total: count ?? 0,
   };

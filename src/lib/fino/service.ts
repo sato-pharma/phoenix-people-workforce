@@ -42,7 +42,7 @@ import { readOtherQueues } from "./queues.ts";
 import { SALES_SOURCES } from "./sales-sources.ts";
 import { isRepKey, readRepKey, REP_LISTS, repActions, type RepList } from "./team-answers.ts";
 import { answerRep, TEAM_SOURCES } from "./team-sources.ts";
-import { cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
+import { CEO_HR_ID, cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
 import { keepFinoDay, readFinoState, type FinoPersonState } from "./store.ts";
 import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart } from "./types.ts";
 import { callText, isWoman, shiftDay } from "./words.ts";
@@ -692,6 +692,8 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   ]);
   const me = hrId ? rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId)) : undefined;
   if (!me && hrId) throw forbiddenError("This account has no employee record.");
+  // A rep whose question has no answer is told to contact the CEO (owner, 28 Dec 2026). No other seat is.
+  const contact = access.role === "Medical Rep" ? rows.find((row) => canonicalHrIdKey(row.hrId) === CEO_HR_ID) : undefined;
 
   const day =
     state &&
@@ -710,6 +712,7 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   }))];
 
   return {
+    ...(contact ? { contact: callText(contact) } : {}),
     birthday: keeps && isBirthday(me?.birthDate, today) && state?.birthdaySeenOn !== today,
     keeps,
     news: newsCard({

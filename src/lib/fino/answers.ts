@@ -661,7 +661,7 @@ export function holidayAnswer(input: {
   const span = spanText(first.start, first.end, input.today);
   return buildAnswer({
     ...base,
-    after: { ar: ["{جهّز|جهّزي} نفسك يا {n}!", ""], en: ["Get ready, {n}!", ""], feel: "yum" },
+    after: away <= 0 ? { ar: ["إجازة سعيدة يا {n}!", ""], en: ["Enjoy it, {n}!", ""], feel: "yum" } : { ar: ["{استنى|استني} إعلان الـ HR يا {n}.", ""], en: ["Wait for HR's announcement, {n}.", ""], feel: "smile" },
     cols: [t("Holiday", "الإجازة"), t("Day", "اليوم"), t("Days from now", "بعد كام يوم")],
     head:
       away <= 0
@@ -670,7 +670,10 @@ export function holidayAnswer(input: {
     line:
       away <= 0
         ? t(span.en + ".", span.ar + ".")
-        : t(`${name.en}, ${away === 1 ? "tomorrow" : `in ${daysText(away).en}`}.`, `${name.ar}، ${away === 1 ? "بكرة" : `بعد ${daysText(away).ar}`}.`),
+        : t(
+            `${name.en}, ${away === 1 ? "tomorrow" : `in ${daysText(away).en}`}. We take it only after HR announces it officially.`,
+            `${name.ar}، ${away === 1 ? "بكرة" : `بعد ${daysText(away).ar}`}. مش بناخد الإجازة إلا بعد الإعلان الرسمي من الـ HR.`,
+          ),
     num: [2],
     rows: input.holidays.slice(0, 4).map((holiday) => [
       holidayText(holiday.name),

@@ -4,6 +4,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { forbiddenError, toApiError } from "@/lib/http/api-errors";
 
 import { finoIsOnFor } from "./access.ts";
+import { finoIsSwitchedOff } from "./switch.ts";
 
 /** Everything Fino is told is one person's own: it is never kept by the browser or by anything on the way. */
 const PRIVATE = { "Cache-Control": "no-store" };
@@ -16,6 +17,8 @@ export async function answerAsFino(session: Promise<AccessContext>, run: (access
       return NextResponse.json({ error: "unauthorized", message: "Sign in first.", success: false }, { headers: PRIVATE, status: 401 });
     }
     if (!finoIsOnFor(access)) throw forbiddenError("Fino is not on for this account.");
+    // Not a refusal: the page asks on every load, and a refusal is filed with a picture of the person's screen.
+    if (await finoIsSwitchedOff(access)) return NextResponse.json({ off: true }, { headers: PRIVATE });
     return NextResponse.json((await run(access)) ?? { success: true }, { headers: PRIVATE });
   } catch (error) {
     const known = toApiError(error, "Fino could not do that just now.");
