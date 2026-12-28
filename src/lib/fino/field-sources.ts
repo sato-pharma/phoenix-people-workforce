@@ -3,6 +3,7 @@
  * person. Phoenix CRM's viewer decides whose territories are read; nothing here widens it, and nothing here writes.
  */
 import { canAccess, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
+import type { KpiCoverageDetail, KpisBoard } from "@/lib/crm/kpis-board";
 import { canonicalHrIdKey, hrIdsMatch } from "@/lib/hr-id";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
