@@ -189,7 +189,8 @@ export type PharmacyInput = {
   /** How many the page counts, listed here or not. */
   count: number;
   href: string;
-  line: string;
+  /** What they buy: the line, or a Product Manager's own products of it. */
+  goods: FinoText;
   list: Exclude<PharmacyList, "dry">;
   otherLines: string[];
   page: string;
@@ -206,7 +207,7 @@ const otherLines = (list: PharmacyList, lines: string[]): NonNullable<Draft["act
 
 export function pharmaciesAnswer(input: PharmacyInput): FinoAnswer {
   const month = monthText(input.period, input.today);
-  const { count, line, list } = input;
+  const { count, goods, list } = input;
   const shown = input.pharmacies.length;
   const first = input.pharmacies[0];
   const listed = list !== "buy" && count > shown ? t(` The ${figure(shown)} biggest are here; the page has them all.`, ` هنا أكبر ${figure(shown)}، والصفحة فيها الكل.`) : t("", "");
@@ -215,24 +216,24 @@ export function pharmaciesAnswer(input: PharmacyInput): FinoAnswer {
     buy: {
       cols: [PHARMACY, AREA, SALES, t("Share of the pharmacies' sales", "نصيبها من مبيعات الصيدليات")],
       head: first
-        ? t(`${first.name} bought the most ${line} in ${month.en}: EGP ${wholeText(first.now)}.`, `${first.name} أكتر صيدلية اشترت ${line} في ${month.ar}: ${wholeText(first.now)} جنيه.`)
-        : t(`No pharmacy bought ${line} in ${month.en}.`, `مفيش صيدلية اشترت ${line} في ${month.ar}.`),
+        ? t(`${first.name} was the biggest buyer of ${goods.en} in ${month.en}: EGP ${wholeText(first.now)}.`, `${first.name} أكتر صيدلية اشترت ${goods.ar} في ${month.ar}: ${wholeText(first.now)} جنيه.`)
+        : t(`No pharmacy bought ${goods.en} in ${month.en}.`, `مفيش صيدلية اشترت ${goods.ar} في ${month.ar}.`),
       line: t(`The ${figure(shown)} biggest of the month, wholesalers and warehouses left out.`, `أكبر ${figure(shown)} في الشهر، من غير تجار الجملة والمخازن.`),
       row: (row) => [row.name, row.area, wholeText(row.now), row.share === null ? DASH : percentText(row.share)],
     },
     less: {
       cols: [PHARMACY, AREA, t("Used to buy, EGP a month", "كانت بتشتري، جنيه في الشهر"), t(`${month.en}, EGP`, `${month.ar}، جنيه`)],
       head: count
-        ? t(`${pharmaciesEn(count)} bought at least 30% less ${line} in ${month.en}.`, `${countAr(count, "صيدلية واحدة اشترت", "صيدليتين اشتروا", "صيدليات اشترت", "صيدلية اشترت")} ${line} أقل بـ 30% أو أكتر في ${month.ar}.`)
-        : t(`No pharmacy bought 30% less ${line} in ${month.en}.`, `مفيش صيدلية اشترت ${line} أقل بـ 30% في ${month.ar}.`),
+        ? t(`${pharmaciesEn(count)} ${count === 1 ? "cut its" : "cut their"} buying of ${goods.en} by at least 30% in ${month.en}.`, `${countAr(count, "صيدلية واحدة اشترت", "صيدليتين اشتروا", "صيدليات اشترت", "صيدلية اشترت")} ${goods.ar} أقل بـ 30% أو أكتر في ${month.ar}.`)
+        : t(`No pharmacy cut its buying of ${goods.en} by 30% in ${month.en}.`, `مفيش صيدلية اشترت ${goods.ar} أقل بـ 30% في ${month.ar}.`),
       line: t(`Compared with their average over ${lost.en}. Those with the most lost are first.${listed.en}`, `بالمقارنة بمتوسطهم في ${lost.ar}. اللي نقص أكتر مكتوب الأول.${listed.ar}`),
       row: (row) => [row.name, row.area, wholeText(row.before), wholeText(row.now)],
     },
     stopped: {
       cols: [PHARMACY, AREA, t("Last bought", "آخر شراء"), t("Used to buy, EGP a month", "كانت بتشتري، جنيه في الشهر")],
       head: count
-        ? t(`${pharmaciesEn(count)} stopped buying ${line} in ${month.en}.`, `${countAr(count, "صيدلية واحدة بطلت تشتري", "صيدليتين بطلوا يشتروا", "صيدليات بطلت تشتري", "صيدلية بطلت تشتري")} ${line} في ${month.ar}.`)
-        : t(`No pharmacy stopped buying ${line} in ${month.en}.`, `مفيش صيدلية بطلت تشتري ${line} في ${month.ar}.`),
+        ? t(`${pharmaciesEn(count)} stopped buying ${goods.en} in ${month.en}.`, `${countAr(count, "صيدلية واحدة بطلت تشتري", "صيدليتين بطلوا يشتروا", "صيدليات بطلت تشتري", "صيدلية بطلت تشتري")} ${goods.ar} في ${month.ar}.`)
+        : t(`No pharmacy stopped buying ${goods.en} in ${month.en}.`, `مفيش صيدلية بطلت تشتري ${goods.ar} في ${month.ar}.`),
       line: count
         ? t(`They bought in ${lost.en}: EGP ${wholeText(input.value)} a month together.${listed.en}`, `كانوا بيشتروا في ${lost.ar}: ${wholeText(input.value)} جنيه في الشهر مع بعض.${listed.ar}`)
         : t(`Compared with ${lost.en}.`, `بالمقارنة بـ${lost.ar}.`),
@@ -260,7 +261,7 @@ export function pharmaciesAnswer(input: PharmacyInput): FinoAnswer {
 }
 
 /** The bricks of the viewer's areas where no pharmacy bought in any closing of the window. */
-export function dryBricksAnswer(input: { bricks: Array<{ area: string; name: string }>; closings: number; href: string; line: string; otherLines: string[]; page: string; period: string; today: string }): FinoAnswer {
+export function dryBricksAnswer(input: { bricks: Array<{ area: string; name: string }>; closings: number; goods: FinoText; href: string; otherLines: string[]; page: string; period: string; today: string }): FinoAnswer {
   const count = input.bricks.length;
   const month = monthText(input.period, input.today);
   const bricksAr = countAr(count, "بريك واحد مفيش صيدلية فيه اشترت", "بريكين مفيش صيدلية فيهم اشترت", "بريكات مفيش صيدلية فيها اشترت", "بريك مفيش صيدلية فيهم اشترت");
@@ -269,7 +270,7 @@ export function dryBricksAnswer(input: { bricks: Array<{ area: string; name: str
     actions: [openPage(input.page, input.href), ...otherLines("dry", input.otherLines)],
     after: count ? { ar: ["دي فرصة يا {n}.", ""], en: ["There is a chance here, {n}.", ""], feel: "curious" } : { ar: ["كل بريك بيشتري يا {n}!", ""], en: ["Every brick buys, {n}!", ""], feel: "proud" },
     cols: count ? [t("Brick", "البريك"), AREA] : [],
-    head: count ? t(`No pharmacy in ${countEn(count, "brick")} bought ${input.line}.`, `${bricksAr} ${input.line}.`) : t(`Every brick has a pharmacy that buys ${input.line}.`, `كل بريك فيه صيدلية بتشتري ${input.line}.`),
+    head: count ? t(`No pharmacy in ${countEn(count, "brick")} bought ${input.goods.en}.`, `${bricksAr} ${input.goods.ar}.`) : t(`Every brick has a pharmacy that buys ${input.goods.en}.`, `كل بريك فيه صيدلية بتشتري ${input.goods.ar}.`),
     line: t(
       `Over ${span.en}. A wholesaler's sales are shared over its whole city, so they show in no brick.`,
       `في ${span.ar}. مبيعات تجار الجملة بتتوزع على المدينة كلها، فمش بتظهر في بريك.`,

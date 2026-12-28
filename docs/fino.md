@@ -20,6 +20,7 @@ as the signed-in person. Fino works out no figure and holds no rule of any modul
 | `field-sources.ts` · `field-answers.ts` | Phoenix CRM, the KPIs, Phoenix Ranks, a team's leave |
 | `team-sources.ts` · `team-answers.ts` | a manager's reps: frequency, coverage and unvisited customers, by name |
 | `office-sources.ts` · `office-answers.ts` | marketing, finance, hiring, the CEO, the QPPV, the planner |
+| `marketing/` | everything else on the menu of the Marketing, Group Product and Product Manager, in four groups |
 | `queues.ts` | what waits for a person's decision, on their own side of Phoenix |
 
 A `*-sources.ts` file asks the page; a `*-answers.ts` file only words it. `may` is the page's own gate, and it is asked
@@ -57,6 +58,21 @@ the totals equalled the published closing in all 15 published line-months, sales
 
 The three lines may be published on different days. Each line then shows its own last month, the answer names the months,
 and a month with a line missing is not compared with a whole one.
+
+## The marketing jobs
+
+The Marketing Manager, the Group Product Manager and the Product Managers have an answer from every page on their portal
+menu (owner, 28 December 2026). `src/lib/fino/marketing/` holds the four groups, each with its questions, its sources and its
+answers: `kpis` (the reps' figures and customer potential), `visits` (visits, double visits, plans), `business` (return,
+requests, awareness, orders) and `people` (approvals, the team, hiring, their own papers). The list in the box stands
+under headings (`marketing/topics.ts`), because it is long.
+
+A name that opens more is `pressMore(text, question, code)`. The press asks that question's gate again, and the group's
+drill finds the code in the page's own rows for that person, or refuses. Weekly Sales is the one page he answers from
+another source: the published closing, by the owner's order.
+
+`tests/fino-marketing.test.ts` walks the portal's real menu for the three jobs. A page with no answer fails it, and so does
+a page whose name, typed in the box, opens another page's answer.
 
 ## Fino Questions, the Super Admin's page
 

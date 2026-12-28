@@ -208,7 +208,9 @@ export async function answerPharmacies(ask: Ask, list: PharmacyList, line: strin
   const href = ask.page(list);
   const { actions } = read;
   if (!actions?.latestPeriod || !read.line) return noFigureAnswer({ body: WHEN_PUBLISHED, head: t("There is no published closing to compare.", "مفيش إقفال منشور أقارن بيه."), href, next: ["smon"], page });
-  const base = { href, line: read.line, otherLines: read.availableLines.filter((other) => other !== read.line), page, period: actions.latestPeriod, today: ask.today };
+  // A Product Manager's list is of their own products, and the answer says so.
+  const goods = read.productCodes ? t(`your ${read.line} products`, `منتجاتك (${read.line})`) : t(read.line, read.line);
+  const base = { goods, href, otherLines: read.availableLines.filter((other) => other !== read.line), page, period: actions.latestPeriod, today: ask.today };
   if (list === "dry") return dryBricksAnswer({ ...base, bricks: actions.untappedBricks.map((brick) => ({ area: brick.areaName || "—", name: brick.brickName })), closings: actions.priorPeriods.length + 1 });
   const { count, rows, value } = {
     buy: { count: actions.counts.activePharmacies, rows: actions.top, value: actions.latestTotals.pharmacies },

@@ -232,7 +232,7 @@ export function vacantAnswer(input: { href: string; page: string; seats: FinoSea
       : count
         ? t(`The oldest has been open since ${dayText(seats[0].since, input.today).en}.`, `أقدمهم فاضية من ${dayText(seats[0].since, input.today).ar}.`)
         : t("Open seats only.", "الوظايف المفتوحة بس."),
-    next: input.whole ? ["left1", "close", "scr"] : ["best", "dist", "tprob"],
+    next: input.whole ? ["left1", "close", "scr"] : ["best", "dist", "tprob", "horg", "hteam"],
     rows: seats.map((seat) => [seat.job, seat.area ?? seat.region ?? DASH, seat.line ?? DASH, dayText(seat.since, input.today)]),
     show: count ? "pin" : undefined,
     source: from(input.page),

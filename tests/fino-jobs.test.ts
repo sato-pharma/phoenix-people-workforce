@@ -72,14 +72,17 @@ async function offered(role: PhoenixRole, hrId: string, over: Partial<AccessCont
   return { job: of("job"), more: of("more") };
 }
 
-/** The questions about a territory need one, so with an empty database they are not here. */
-const OFFERED: Array<[PhoenixRole, string, string]> = [
+/**
+ * The questions about a territory need one, so with an empty database they are not here.
+ * `true`: the list only begins so. The rest is in tests/fino-marketing.test.ts, against the whole menu of the seat.
+ */
+const OFFERED: Array<[PhoenixRole, string, string, true?]> = [
   ["CEO", "ZZ-1", "inb dist best close smon sprod sarea buy stopped less count vacc unpaid mgrleave left1 zline"],
   ["Finance Manager", "ZZ-1", "inb fstop dow dosum leaving"],
   ["Finance Manager", "B-185", "inb fstop dow dosum owe leaving"],
   ["HR Resourcing", "ZZ-1", "iv scr offers papers mcv vacc"],
   ["Training Manager", "ZZ-1", "nocoach needs survey tprob rach"],
-  ["Product Manager", "ZZ-1", "pclose said mreq roi trial recall smon buy stopped less count"],
+  ["Product Manager", "ZZ-1", "inc stock pclose smon sprod sarea buy stopped less dry count wait mreq roi trial recall", true],
   ["Medical Rep", "ZZ-1", "freq kpi tar inc stock rank rec smon buy stopped less dry"],
   ["Employee", "ZZ-1", ""],
   ["Manager", "ZZ-1", ""],
@@ -89,9 +92,9 @@ const OFFERED: Array<[PhoenixRole, string, string]> = [
 
 async function testEachSeatHasItsOwnQuestions() {
   const seen: string[] = [];
-  for (const [role, hrId] of OFFERED) {
+  for (const [role, hrId, expected, begins] of OFFERED) {
     const { job, more } = await offered(role, hrId);
-    seen.push(`${role} ${hrId}: ${job.join(" ")}`);
+    seen.push(`${role} ${hrId}: ${(begins ? job.slice(0, expected.split(" ").length) : job).join(" ")}`);
     assert.deepEqual(more, [], `${role} is offered the questions of another job`);
   }
   assert.deepEqual(seen, OFFERED.map(([role, hrId, expected]) => `${role} ${hrId}: ${expected}`));
@@ -120,8 +123,8 @@ async function testNobodyReachesAnotherSeat() {
     ] as Array<[PhoenixRole, string]>) {
       await assert.rejects(answerFinoQuestion(as(role), id), status(403), `${role} asked "${id}"`);
     }
-    // A rep's list is the manager's own team's: no other seat asks it, and a rep of another team is not there.
-    for (const role of ["Medical Rep", "Product Manager", "HR Resourcing", "CEO"] as PhoenixRole[]) for (const list of team.REP_LISTS.filter((entry) => entry !== "sale")) {
+    // A rep's list is for the field managers and the marketing seats, each inside their own scope: no other seat asks it, and a rep of another team is not there.
+    for (const role of ["Medical Rep", "Training Manager", "HR Resourcing", "CEO"] as PhoenixRole[]) for (const list of team.REP_LISTS.filter((entry) => entry !== "sale")) {
       await assert.rejects(answerFinoQuestion(as(role), `@${team.repKey(list, "ZZ-9")}`), status(403), `${role} asked for a rep's "${list}"`);
     }
     // A customer is the rep's own, and typing an id by hand gives nobody else's.
@@ -202,7 +205,7 @@ const NOVEMBER = [{ line: "CNS", period: "2026-11" }];
 const PART = (name: string, sales: number, target: number, extra: Partial<closing.ClosingPart> = {}): closing.ClosingPart => ({ achievement: target > 0 ? sales / target : null, cells: [text(name), "CNS"], name: text(name), sales, target, ...extra });
 const PARTS = { href: "/x", lead: [text("Area"), text("Line")], next: ["smon"], page: "Sales vs Target", subject: text("Your areas"), today: TODAY, words: closing.PART.areas };
 const SHOP = { area: "Maadi", before: 900, lastBought: "2026-10", name: "El Nour", now: 100, share: 0.2 };
-const SHOPS = { behind: 3, count: 1, href: "/x", line: "CNS", otherLines: ["Pedia"], page: "Source of Sales", period: "2026-11", pharmacies: [SHOP], today: TODAY, value: 900 };
+const SHOPS = { behind: 3, count: 1, goods: text("CNS"), href: "/x", otherLines: ["Pedia"], page: "Source of Sales", period: "2026-11", pharmacies: [SHOP], today: TODAY, value: 900 };
 
 /** Every answer with something in it and with nothing in it. */
 const DRAWN: Record<string, FinoAnswer[]> = {
@@ -289,8 +292,8 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   less: [closing.pharmaciesAnswer({ ...SHOPS, list: "less" }), closing.pharmaciesAnswer({ ...SHOPS, behind: 1, count: 0, list: "less", pharmacies: [] })],
   stopped: [closing.pharmaciesAnswer({ ...SHOPS, count: 573, list: "stopped" }), closing.pharmaciesAnswer({ ...SHOPS, count: 0, list: "stopped", pharmacies: [] })],
   dry: [
-    closing.dryBricksAnswer({ bricks: [{ area: "Maadi", name: "Degla" }], closings: 4, href: "/x", line: "CNS", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
-    closing.dryBricksAnswer({ bricks: [], closings: 4, href: "/x", line: "CNS", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
+    closing.dryBricksAnswer({ bricks: [{ area: "Maadi", name: "Degla" }], closings: 4, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
+    closing.dryBricksAnswer({ bricks: [], closings: 4, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
   ],
   count: [
     closing.pharmacyCountAnswer({ by: "rep", gained: 3, href: "/x", lost: 1, months: { before: "2026-10", last: "2026-11" }, page: "Customer Count", rows: [{ before: 2, name: "Sherif Adel", now: 4 }], today: TODAY, total: { before: 2, now: 4 } }),

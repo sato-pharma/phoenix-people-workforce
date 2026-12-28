@@ -165,14 +165,16 @@ export function startFino(opts) {
     setDir(false);
     const sv = [...saved].filter(k => Q[k]),
       of = s => START.questions.filter(q => q.section === s && !sv.includes(q.id) && (q.id !== "news" || !NEWS.length)).map(q => q.id),
-      part = (t, l) => l.length ? `<div class="sec">${t}</div>${l.map(k => qrow(k)).join("")}` : "";
+      part = (t, l) => l.length ? `<div class="sec">${t}</div>${l.map(k => qrow(k)).join("")}` : "",
+      // a long list stands under its headings, in the order the headings first come
+      jobs = l => [...new Set(l.map(k => Q[k].topic || "Questions for your job"))].map(t => part(t, l.filter(k => (Q[k].topic || "Questions for your job") === t))).join("");
     out.innerHTML = (NEWS.length && Q.news ? part("Today", ["news"]) : "") + (sv.length ? `<div class="sec">Saved by you</div>${sv.map(k => row({
       go: k,
       i: "bookmark",
       full: 1,
       html: esc(Q[k].t),
       w: Q[k].p
-    })).join("")}` : "") + part("Questions for your job", of("job")) + part("About you", of("mine")) + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
+    })).join("")}` : "") + jobs(of("job")) + part("About you", of("mine")) + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
     pick(0);
   }
   function list(q) {
@@ -180,7 +182,7 @@ export function startFino(opts) {
     const ar = isAr(q);
     setDir(ar);
     const r = find(q),
-      good = r.qs.filter(isAnswer).slice(0, 3);
+      good = r.qs.filter(isAnswer).slice(0, 5);
     if (!good.length && !r.people.length && !r.pages.length) {
       const near = r.qs.slice(0, 3);
       out.innerHTML = you(`<div class="none"><h2>${ar ? "لسه مفيش إجابة جاهزة للسؤال ده." : "There is no ready answer for this yet."}</h2><p id="kept">${ar ? "فينو مش بيخمّن. {اضغط|اضغطي} Enter لو {عايز|عايزة} السؤال يتحفظ ويتضاف." : "Fino does not guess. Press Enter to keep your question, so it can be added."}</p><p>${ar ? "دي أقرب أسئلة:" : "These are the closest:"}</p></div>`) + near.map(x => qrow(x[0], ar ? q : "")).join("") + '<div style="height:12px"></div>';
