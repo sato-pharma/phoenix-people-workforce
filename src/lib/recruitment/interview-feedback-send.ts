@@ -8,7 +8,9 @@
 //   * WHATSAPP opens the chat with the message written; the person presses Send there, so the history
 //     says `opened`, never `sent`.
 //
-// THE GATE is the invitation's own: the calendar's "book" level on the interview's week.
+// THE GATE: the calendar's owners alone — the Super Admin, HR Operations and Talent Acquisition (owner,
+// 2026-12-28: "not automated, HR or Talent Acquisition manual press and send"). Editor access to the
+// calendar, which books and invites, does not send this.
 
 import { createHash } from "node:crypto";
 
@@ -18,23 +20,21 @@ import type { SendPhoenixEmailResult } from "@/lib/email/send-phoenix-email";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { isQueuedForRetry, sendDurableEmail } from "@/lib/notifications/durable-email";
 import { emailNotificationsEnabled } from "@/lib/notifications/email";
-import { isCandidateTitle } from "@/lib/recruitment/candidate-greeting";
 import { recruitmentDb } from "@/lib/recruitment/db";
 import {
   getInterviewBooking,
   loadPeople,
   personName,
-  requireCalendarAccess,
+  maySendInterviewFeedback,
   type InterviewCalendarCaller,
 } from "@/lib/recruitment/interview-calendar";
 import type { InterviewBooking } from "@/lib/recruitment/interview-calendar-types";
-import { weekStartFor } from "@/lib/recruitment/interview-calendar-week";
 import {
   buildInterviewFeedbackMessage,
-  DEFAULT_CANDIDATE_TITLE,
   INTERVIEW_FEEDBACK_KIND,
   interviewFeedbackTemplateFor,
   isInterviewFeedbackTemplate,
+  isInterviewFeedbackTitle,
   lastInterviewFeedback,
   type InterviewFeedbackLogEntry,
   type InterviewFeedbackMessage,
@@ -46,7 +46,7 @@ import type { InvitationChannel } from "@/lib/recruitment/interview-invitation";
 import { candidateContact } from "@/lib/recruitment/interview-invitations";
 import { satoEmailFrom } from "@/lib/sato-email/service";
 
-const NOT_FOR_THIS_ONE = "Feedback is for a candidate who came to the interview and was rejected. This one is not, so nothing was sent.";
+const NOT_FOR_THIS_ONE = "Feedback is for a candidate who came to the interview and was not selected. This one is not, so nothing was sent.";
 
 async function loadLog(booking: InterviewBooking): Promise<InterviewFeedbackLogEntry[]> {
   const ref = { candidate_id: booking.candidateId, id: booking.id, starts_at: booking.startsAt };
@@ -65,20 +65,18 @@ async function loadLog(booking: InterviewBooking): Promise<InterviewFeedbackLogE
 
 async function prepare(caller: InterviewCalendarCaller, bookingId: string): Promise<{ booking: InterviewBooking; plan: InterviewFeedbackPlan }> {
   const booking = await getInterviewBooking(caller, bookingId);
-  requireCalendarAccess(caller, "book", weekStartFor(booking.dateKey));
+  if (!maySendInterviewFeedback(caller)) throw new Error("Forbidden: only HR and Talent Acquisition send interview feedback.");
   // The booking carries `feedback` only for a rejected candidate who came (interviewFeedbackProblem).
   if (!booking.feedback) throw new Error(NOT_FOR_THIS_ONE);
   const { contact, dial } = await candidateContact(booking);
-  const jobTitle = booking.jobTitle ?? booking.candidateJobTitle;
   return {
     booking,
     plan: {
       bookingId: booking.id,
       email: contact.email,
-      facts: { candidateName: booking.candidateName, dateKey: booking.dateKey, jobTitle },
+      candidateName: booking.candidateName,
       log: await loadLog(booking),
-      template: interviewFeedbackTemplateFor(jobTitle),
-      title: DEFAULT_CANDIDATE_TITLE,
+      template: interviewFeedbackTemplateFor(booking.jobTitle ?? booking.candidateJobTitle),
       whatsappDial: dial,
       whatsappDisplay: contact.whatsappDisplay,
       whatsappSource: contact.whatsappSource,
@@ -111,17 +109,18 @@ async function writeLog(
   if (error) console.error("interview_feedback_log_failed", error.message);
 }
 
-export type InterviewFeedbackRequest = { title: unknown; template: unknown; again?: unknown };
+export type InterviewFeedbackRequest = { title: unknown; template: unknown; withPraise: unknown; again?: unknown };
 
 function messageFor(plan: InterviewFeedbackPlan, input: InterviewFeedbackRequest): InterviewFeedbackMessage {
-  if (!isCandidateTitle(input.title)) throw new Error("Choose Mr, Dr or Ms.");
+  if (!isInterviewFeedbackTitle(input.title)) throw new Error("Choose the title.");
   if (!isInterviewFeedbackTemplate(input.template)) throw new Error("Choose the template.");
+  if (typeof input.withPraise !== "boolean") throw new Error("Say whether to keep the praise.");
   // A second one goes only when the sender said so after being shown the first: two people can have
   // the same interview open.
   if (input.again !== true && lastInterviewFeedback(plan.log)) {
     throw new Error("Feedback already went to this candidate. Close this and open it again to see when.");
   }
-  return buildInterviewFeedbackMessage({ facts: plan.facts, template: input.template, title: input.title });
+  return buildInterviewFeedbackMessage({ candidateName: plan.candidateName, template: input.template, title: input.title, withPraise: input.withPraise });
 }
 
 /** The person opened the WhatsApp chat. Phoenix cannot know it was sent, so "opened" is all it says. */
