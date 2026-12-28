@@ -235,6 +235,8 @@ export function runKpiCoverageRepSelectionTests() {
   assert.equal(selectKpiCoverageRep(rows, "502")?.agentCrmId, 502, "a rep on the board opens by his key");
   assert.equal(selectKpiCoverageRep(rows, "hr:phx-900")?.agentHrId, "phx-900", "so does a rep with no CRM id");
   // 3. THE URL CANNOT WIDEN SCOPE.
+  const known = rows.find((row) => row.agentCrmId === 502)!;
+  assert.equal(selectKpiCoverageRep([...rows.filter((row) => row !== known), { ...known, agentHrId: "phx-502" }], "hr:phx-502")?.agentCrmId, 502, "and a rep with a CRM id opens by the HR ID too");
   assert.equal(selectKpiCoverageRep(rows, "503"), null, "a rep outside the viewer's reach opens nothing, even by his real key");
   assert.equal(selectKpiCoverageRep(rows, "nobody"), null, "an unknown key opens nothing");
   assert.equal(selectKpiCoverageRep(rows, null), null, "with several reps, nothing opens until one is chosen");
