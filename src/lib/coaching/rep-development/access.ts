@@ -110,6 +110,15 @@ export function isRepDevelopmentFiller(person: Pick<EmployeeDirectoryRow, "jobTi
   return fillerRoles.has(resolveJobFunctionRole(person.jobTitle)) || fillerRoles.has(resolveJobFunctionRole(person.positionTitle));
 }
 
+/**
+ * Who has a list of the Field Coaching Reports he wrote (./my-reports.ts, owner, 28 Dec 2026: "anyone who
+ * can submit a coaching report"): the District Manager and the Training Manager, the two
+ * `canWriteCoachingReportForRep` ever says yes to.
+ */
+export function writesFieldCoachingReports(viewer: RepDevelopmentViewer): boolean {
+  return canFillRepDevelopment(viewer) || (viewer.role === "Training Manager" && Boolean(normalizeHrId(viewer.hrId)));
+}
+
 export function canGiveHrSignOff(viewer: RepDevelopmentViewer): boolean {
   return hrSignOffRoles.has(viewer.role);
 }

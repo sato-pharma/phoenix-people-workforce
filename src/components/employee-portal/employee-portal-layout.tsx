@@ -431,6 +431,7 @@ function buildEmployeePortalSections({
   showTrainingManagerWeeklyPlanTab = false,
   showCoachingSkillsSurveyTab = false,
   showRepDevelopmentTab = false,
+  showWrittenCoachingReportsTab = false,
   showReportItTab = false,
   showReportItDashboardTab = false,
   showRoiIntelligenceTab = false,
@@ -670,6 +671,8 @@ function buildEmployeePortalSections({
         // the MR Performance Appraisal. A Medical Rep opens his own three forms from the same row once it
         // is opened to the reps (rollout.ts holds the one switch; showRepDevelopmentTab reads it).
         ...(showRepDevelopmentTab ? [{ href: "/employee-portals/rep-development", label: "Rep Development", icon: ClipboardList }] : []),
+        // The reports he wrote and who has acknowledged each (owner, 28 Dec 2026): District and Training Managers.
+        ...(showWrittenCoachingReportsTab ? [{ href: "/employee-portals/my-coaching-reports", label: "My Coaching Reports", icon: ClipboardCheck }] : []),
       ],
     },
     {

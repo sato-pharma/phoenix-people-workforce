@@ -143,6 +143,13 @@ export type EmployeePortalNavVisibility = {
    * (src/lib/coaching/rep-development/access.ts); the page enforces it.
    */
   showRepDevelopmentTab?: boolean;
+  /**
+   * My Coaching Reports (owner, 28 Dec 2026): the Field Coaching Reports the viewer wrote and who has
+   * acknowledged each. The District Manager and the Training Manager only — mirrors writesFieldCoachingReports
+   * (src/lib/coaching/rep-development/access.ts); the page enforces it. Not `showMyCoachingTab`, which is
+   * the Medical Rep's older page.
+   */
+  showWrittenCoachingReportsTab?: boolean;
   showReportItTab?: boolean;
   showReportItDashboardTab?: boolean;
   showFingerprintReportTab?: boolean;
@@ -1053,6 +1060,7 @@ export function resolveEmployeePortalNavVisibility(
       isNationalSalesManager ||
       isTrainingManager ||
       (isMedicalRep && REP_DEVELOPMENT_REP_DOOR_OPEN),
+    showWrittenCoachingReportsTab: resolvedRole === "District Manager" || isTrainingManager,
     // Regional Manager included: getEmployeePortalVacancies already has an RM branch that bounds
     // open seats to the RM's own line AND the regions in their management subtree, so the data was
     // there — the missing `vacancies` grant (added to defaultPermissionMatrix) and this flag were

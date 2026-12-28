@@ -308,6 +308,8 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Rep Development (owner, 9 Dec 2026) — the three forms; a Medical Rep opens his own from this row
   // once it is opened to the reps (rollout.ts holds the one switch).
   { label: "Develop", fullLabel: "Rep Development", href: "/employee-portals/rep-development", icon: ClipboardList, flags: ["showRepDevelopmentTab"], permission: { resource: "rep_development", action: "read" } },
+  // The Field Coaching Reports he wrote and who has acknowledged each (owner, 28 Dec 2026).
+  { label: "My reports", fullLabel: "My Coaching Reports", href: "/employee-portals/my-coaching-reports", icon: ClipboardCheck, flags: ["showWrittenCoachingReportsTab"], permission: { resource: "rep_development", action: "read" } },
   { label: "Org", fullLabel: "Organogram", href: "/employee-portals/organogram", icon: Building2, flags: ["showOrganogramTab"], permission: { resource: "organogram", action: "read" } },
   // Expenses
   { label: "My exp", fullLabel: "My Outstation Expenses", href: "/employee-portals/expenses", icon: ReceiptText, flags: ["showMedicalRepExpensesTab"], permission: { resource: "expenses", action: "read" } },
