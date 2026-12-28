@@ -1,3 +1,4 @@
+import { isAnswer, normal as norm, rankQuestions } from "@/lib/fino/match";
 import { finoPlace, finoReach, finoSpotAt } from "@/lib/fino/place";
 
 /**
@@ -77,7 +78,6 @@ export function startFino(opts) {
     ">": "&gt;",
     '"': "&quot;"
   })[c]);
-  const norm = s => s.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").replace(/\s+/g, " ").trim();
   const isAr = s => /[\u0600-\u06ff]/.test(s);
   // {n} is the person's name, {a|b} is how Arabic speaks to a man or to a woman
   const you = t => t.replace(/(يا )?\{n\}/g, m => (m[0] === "{" ? "" : "يا ") + CALL[isAr(t) ? "ar" : "en"]).replace(/يا (?=دكتور)|Dr (?=\S)|(دكتورة?) (?=\S)/g, m => m.trim() + "\u00a0").replace(/\{([^|{}]*)\|([^{}]*)\}/g, (_, m, f) => START.person.female ? f : m);
@@ -119,7 +119,8 @@ export function startFino(opts) {
   // The words the person typed last, sent with the question they lead to.
   let wrote = "";
   const hl = (t, q) => {
-    const w = q.trim().split(/\s+/).filter(x => x.length > 1);
+    // «ال» and other two-letter pieces would light up inside every other word.
+    const w = q.trim().split(/\s+/).filter(x => x.length > 2 || /^[a-z0-9]{2}$/i.test(x));
     let r = esc(t);
     for (const x of w) {
       const e = x.replace(/[^\p{L}\p{N}]/gu, "").replace(/[اأإآ]/g, "[اأإآ]").replace(/[ةه]/g, "[ةه]").replace(/[يى]/g, "[يى]");
@@ -127,21 +128,8 @@ export function startFino(opts) {
     }
     return r;
   };
-  const bare = w => /^ال..../.test(w) ? w.slice(2) : w;
-  function score(o, q) {
-    const w = norm(q).split(" ").filter(Boolean).map(bare),
-      hay = norm(o.t + " " + (o.ar || "") + " " + o.k).split(" ").map(bare);
-    let s = 0;
-    for (const x of w) {
-      if (x.length < 2 && x !== "0") continue;
-      if (hay.some(h => h === x)) s += 2;else if (x.length > 2 && hay.some(h => h.startsWith(x) || h.length > 4 && x.endsWith(h))) s += 1.2;
-    }
-    return s / Math.max(1.6, Math.sqrt(w.length));
-  }
-  const stop = new Set("why what how who did is my i the a in of do have has which me drop dropped".split(" "));
   function find(q) {
-    const c = norm(q).split(" ").filter(w => !stop.has(w) && w.length > 1).join(" ");
-    const qs = Object.entries(Q).filter(([, o]) => !o.hide).map(([id, o]) => [id, score(o, q), c ? score(o, c) : 0]).sort((a, b) => b[2] * 2 + b[1] - (a[2] * 2 + a[1]));
+    const qs = rankQuestions(Object.entries(Q).filter(([, o]) => !o.hide), q);
     const n = norm(q);
     const word = t => !!t && (norm(t).split(" ").some(w => w.startsWith(n)) || norm(t).includes(n));
     return {
@@ -192,7 +180,7 @@ export function startFino(opts) {
     const ar = isAr(q);
     setDir(ar);
     const r = find(q),
-      good = r.qs.filter(x => x[2] >= .9 && x[1] >= .9).slice(0, 3);
+      good = r.qs.filter(isAnswer).slice(0, 3);
     if (!good.length && !r.people.length && !r.pages.length) {
       const near = r.qs.slice(0, 3);
       out.innerHTML = you(`<div class="none"><h2>${ar ? "لسه مفيش إجابة جاهزة للسؤال ده." : "There is no ready answer for this yet."}</h2><p id="kept">${ar ? "فينو مش بيخمّن. {اضغط|اضغطي} Enter لو {عايز|عايزة} السؤال يتحفظ ويتضاف." : "Fino does not guess. Press Enter to keep your question, so it can be added."}</p><p>${ar ? "دي أقرب أسئلة:" : "These are the closest:"}</p></div>`) + near.map(x => qrow(x[0], ar ? q : "")).join("") + '<div style="height:12px"></div>';
@@ -2491,7 +2479,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       till: G.clock + 1.6
     };
     const w = WORDS.find(w => w[0].test(v));
-    const plain = w && (w[5] || !find(v).qs.some(x => x[2] >= .9 && x[1] >= .9));
+    const plain = w && (w[5] || !find(v).qs.some(isAnswer));
     if (plain) {
       home();
       if (phone()) {
@@ -2550,7 +2538,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   inp.addEventListener("keydown", e => {
     const v = inp.value.trim();
     const w = WORDS.find(w => w[0].test(v));
-    if (e.key === "Enter" && w && (w[5] || !find(v).qs.some(x => x[2] >= .9 && x[1] >= .9))) {
+    if (e.key === "Enter" && w && (w[5] || !find(v).qs.some(isAnswer))) {
       e.preventDefault();
       e.stopPropagation();
       inp.value = "";

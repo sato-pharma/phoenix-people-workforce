@@ -7,7 +7,7 @@ for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
 
-`src/lib/fino/questions.ts` is the whole list: 69 questions that belong to a seat, and eight about
+`src/lib/fino/questions.ts` is the whole list: 70 questions that belong to a seat, and eight about
 the person asking. Every question names its page on each side of Phoenix (`admin`, `portal`; null = that side has no such
 page, and nobody on it is offered the question) and the seats it belongs to. The answer is that page's OWN function, asked
 as the signed-in person. Fino works out no figure and holds no rule of any module.
