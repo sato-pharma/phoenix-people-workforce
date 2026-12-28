@@ -22,6 +22,8 @@ export type Ask = {
   /** The address of the question's page on this person's own side of Phoenix: the admin menu or the employee portal. */
   page: (id: FinoQuestionId) => string;
   today: string;
+  /** The month (`2026-11`) or the day (`2026-12-28`) the person chose, already checked. Absent: the question's own. */
+  when?: string;
 };
 
 /** `may` is the page's own gate. `answer` calls the page's own function, and throws when it could not be read. */

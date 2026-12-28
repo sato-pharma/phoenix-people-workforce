@@ -23,8 +23,8 @@ export function readRepKey(key: string): { hrId: string; list: RepList } | null 
 }
 
 /** `ask:` is answered inside his box; every other address is a page. */
-const askHref = (list: RepList, hrId: string) => `ask:@${repKey(list, hrId)}`;
-export const pressRep = (name: FinoText, list: RepList, hrId: string | null): Cell => (hrId ? { href: askHref(list, hrId), text: name } : name);
+const askHref = (list: RepList, hrId: string, month?: string) => `ask:@${repKey(list, hrId)}${month && list !== "vis" ? `~${month}` : ""}`;
+export const pressRep = (name: FinoText, list: RepList, hrId: string | null, month?: string): Cell => (hrId ? { href: askHref(list, hrId, month), text: name } : name);
 
 const LIST_NAME: Record<RepList, FinoText> = {
   cov: t("Not covered yet", "اللي لسه مش متغطيين"),
@@ -32,7 +32,9 @@ const LIST_NAME: Record<RepList, FinoText> = {
   vis: t("No visit this month", "اللي محدش زارهم الشهر ده"),
 };
 /** The rep's other lists, one press away. */
-export const repActions = (hrId: string, lists: readonly RepList[]): NonNullable<Draft["actions"]> => lists.map((list) => ({ ...LIST_NAME[list], href: askHref(list, hrId) }));
+export const repActions = (hrId: string, lists: readonly RepList[], month?: string): NonNullable<Draft["actions"]> =>
+  // "Nobody saw them this month" is about now, and is not offered from a month that is over.
+  lists.filter((list) => !month || list !== "vis").map((list) => ({ ...LIST_NAME[list], href: askHref(list, hrId, month) }));
 
 const CUSTOMER = t("Customer", "العميل");
 const CLASS = t("Class", "الكلاس");
@@ -59,6 +61,7 @@ export function teamCustomersAnswer(input: {
   today: string;
 }): FinoAnswer {
   const month = monthText(input.month, input.today);
+  const over = input.month < input.today.slice(0, 7);
   const freq = input.list === "freq";
   const name = freq ? t("Frequency", "الفريكونسي") : t("Coverage", "الكافريدج");
   const reps = [...input.reps].sort((a, b) => Number(a.tooNew) - Number(b.tooNew) || b.short - a.short || a.name.en.localeCompare(b.name.en));
@@ -75,11 +78,15 @@ export function teamCustomersAnswer(input: {
     cols: all ? [t("Rep", "المندوب"), AREA, name, freq ? t("Customers still short", "عملاء ناقصهم زيارات") : t("Customers not covered", "عملاء لسه مش متغطيين")] : [],
     head: !all
       ? t("Nobody in your team can be measured yet.", "لسه مفيش حد في فريقك يتقاس.")
-      : left
+      : left && over
         ? freq
-          ? t(`${figure(left)} of ${countEn(all, "rep")} ${left === 1 ? "has" : "have"} customers who still need a visit.`, `${repsAr(left)} من ${figure(all)} ${left === 1 ? "عنده" : "عندهم"} عملاء لسه محتاجين زيارة.`)
-          : t(`${figure(left)} of ${countEn(all, "rep")} ${left === 1 ? "has" : "have"} customers not covered yet.`, `${repsAr(left)} من ${figure(all)} ${left === 1 ? "عنده" : "عندهم"} عملاء لسه مش متغطيين.`)
-        : t(`No rep has a customer left in ${month.en}.`, `مفيش مندوب عنده عميل ناقص في ${month.ar}.`),
+          ? t(`${figure(left)} of ${countEn(all, "rep")} had customers short of visits in ${month.en}.`, `${repsAr(left)} من ${figure(all)} كان ${left === 1 ? "عنده" : "عندهم"} عملاء ناقصهم زيارات في ${month.ar}.`)
+          : t(`${figure(left)} of ${countEn(all, "rep")} had customers not covered in ${month.en}.`, `${repsAr(left)} من ${figure(all)} كان ${left === 1 ? "عنده" : "عندهم"} عملاء مش متغطيين في ${month.ar}.`)
+        : left
+          ? freq
+            ? t(`${figure(left)} of ${countEn(all, "rep")} ${left === 1 ? "has" : "have"} customers who still need a visit.`, `${repsAr(left)} من ${figure(all)} ${left === 1 ? "عنده" : "عندهم"} عملاء لسه محتاجين زيارة.`)
+            : t(`${figure(left)} of ${countEn(all, "rep")} ${left === 1 ? "has" : "have"} customers not covered yet.`, `${repsAr(left)} من ${figure(all)} ${left === 1 ? "عنده" : "عندهم"} عملاء لسه مش متغطيين.`)
+          : t(`No rep has a customer left in ${month.en}.`, `مفيش مندوب عنده عميل ناقص في ${month.ar}.`),
     line: t(
       `${input.figure === null ? `There is no team figure for ${month.en} yet.` : `The team's ${name.en.toLowerCase()} in ${month.en} is ${figure(input.figure)}%${target.en}.`}${noPlan.en}${press.en}`,
       `${input.figure === null ? `لسه مفيش رقم للفريق في ${month.ar}.` : `${name.ar} بتاعة الفريق في ${month.ar} ${figure(input.figure)}%${target.ar}.`}${noPlan.ar}${press.ar}`,
@@ -87,7 +94,7 @@ export function teamCustomersAnswer(input: {
     next: freq ? ["tcov", "clsa", "trep"] : ["tfreq", "clsa", "trep"],
     num: [2, 3],
     rows: reps.map((rep) => [
-      pressRep(rep.name, input.list, rep.short ? rep.hrId : null),
+      pressRep(rep.name, input.list, rep.short ? rep.hrId : null, over ? input.month : undefined),
       orDash(rep.area),
       rep.tooNew ? t(`${figure(rep.pct)}%, just started`, `${figure(rep.pct)}%، لسه بادئ`) : `${figure(rep.pct)}%`,
       figure(rep.short),
@@ -110,14 +117,15 @@ export function repCoverageAnswer(input: { customers: FinoUncovered[]; hrId: str
     })
     .sort((a, b) => Number(a.ahead !== null) - Number(b.ahead !== null) || (a.grade ?? "~").localeCompare(b.grade ?? "~") || (a.day ?? "").localeCompare(b.day ?? "") || (a.name ?? "~").localeCompare(b.name ?? "~"));
   const passed = rows.filter((row) => row.ahead === null).length;
+  const over = input.month < input.today.slice(0, 7);
   return buildAnswer({
-    actions: [openPage("Coverage", input.href), ...repActions(input.hrId, ["freq", "vis"])],
+    actions: [openPage("Coverage", input.href), ...repActions(input.hrId, ["freq", "vis"], over ? input.month : undefined)],
     after: rows.length
       ? { ar: ["اللي ميعاده عدى مكتوب الأول يا {n}.", ""], en: ["Those whose day has passed are first, {n}.", ""], feel: "smile" }
       : { ar: ["كلهم اتزاروا يا {n}!", ""], en: ["Every one was seen, {n}!", ""], feel: "cheer" },
     cols: rows.length ? [CUSTOMER, CLASS, BRICK, t("Planned day", "يوم الخطة")] : [],
     head: rows.length
-      ? t(`${input.rep.en}: ${countEn(rows.length, "customer")} not covered yet in ${month.en}.`, `${input.rep.ar}: ${customersAr(rows.length)} لسه مش ${rows.length === 1 ? "متغطي" : "متغطيين"} في ${month.ar}.`)
+      ? t(`${input.rep.en}: ${countEn(rows.length, "customer")} not covered ${over ? "" : "yet "}in ${month.en}.`, `${input.rep.ar}: ${customersAr(rows.length)} ${over ? "" : "لسه "}مش ${rows.length === 1 ? "متغطي" : "متغطيين"} في ${month.ar}.`)
       : t(`${input.rep.en}: every planned customer is covered in ${month.en}.`, `${input.rep.ar}: كل عملاء الخطة متغطيين في ${month.ar}.`),
     line: t(
       `Coverage is ${figure(input.pct)}% of ${countEn(input.planned, "planned customer")}.${rows.length ? ` ${passed ? `${figure(passed)} of the ${figure(rows.length)} had their planned day already.` : "Their planned days are still ahead."}` : ""}`,

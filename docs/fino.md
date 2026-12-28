@@ -7,7 +7,7 @@ for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
 
-`src/lib/fino/questions.ts` is the whole list: 72 questions that belong to a seat, and nine about
+`src/lib/fino/questions.ts` is the whole list: 73 questions that belong to a seat, and nine about
 the person asking. Every question names its page on each side of Phoenix (`admin`, `portal`; null = that side has no such
 page, and nobody on it is offered the question) and the seats it belongs to. The answer is that page's OWN function, asked
 as the signed-in person. Fino works out no figure and holds no rule of any module.
@@ -47,6 +47,21 @@ A person's name typed in the box opens their card (`@<HR ID>`), for somebody the
 
 A question he has no answer to is kept only when the person presses Enter on it, thirty a day at most. That list
 (`fino_missed_questions`) is where the next questions come from.
+
+## He asks back
+
+`src/lib/fino/clarify.ts` lists the questions that are about a month or a day (`FINO_PERIODS`), reads a period out of the
+typed words in Arabic or English, and otherwise gives the browser the question to ask with up to three choices. The chosen
+period is part of the question's address (`plan~2026-12-28`), is checked again on the server, and reaches the source as
+`ask.when`. The same question about another month or day stands under every such answer. Two questions that fit almost
+equally are both offered under "Which one do you mean?", and Enter does not choose for the person. Sales and incentive have
+no month to choose yet.
+
+## The rep's bell
+
+`src/lib/fino/notices.ts` puts the bell's own notices in both languages. The question "What is new in my notifications?"
+reads the newest 20. Beside the page he hears the list the bell is drawn from (`subscribePulseNotices`, about once a
+minute) and tells what is new, once a day for each notice until it is opened. The bell's own badge follows within a minute.
 
 ## Fino Questions, the Super Admin's page
 

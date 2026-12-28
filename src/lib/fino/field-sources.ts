@@ -39,7 +39,7 @@ import { cairoDay, loadPeople, unreadable, type Ask, type People, type Source } 
 import type { FinoFieldQuestionId } from "./questions.ts";
 import { noFigureAnswer } from "./sales-answers.ts";
 import type { FinoAnswer, FinoPerson, FinoText } from "./types.ts";
-import { shiftDay } from "./words.ts";
+import { monthText, shiftDay } from "./words.ts";
 
 const isRole = (access: AccessContext, roles: readonly PhoenixRole[]) => (roles as readonly string[]).includes(access.role);
 
@@ -309,10 +309,16 @@ export async function mayReadKpis(access: AccessContext): Promise<boolean> {
   return canSeeDoctorCoverage(access.role) && (await canAccess(access, "crm_visits"));
 }
 
+/** No figure at all in the month that was asked about. */
+const noneIn = (ask: Ask, month: string, en: string, ar: string): FinoText => {
+  const name = monthText(month, ask.today);
+  return month === ask.today.slice(0, 7) ? t(`You have no ${en} this month yet.`, `لسه مفيش ${ar} ليك الشهر ده.`) : t(`You have no ${en} in ${name.en}.`, `مفيش ${ar} ليك في ${name.ar}.`);
+};
+
 /** `rep`: with the customers behind one rep, as the Frequency page reads them. "" is the only rep on the asker's own board. */
 export const readBoard = async (ask: Ask, rep?: string) => {
   const { getKpisBoard } = await import("@/lib/crm/kpis-board");
-  const board = await getKpisBoard({ access: ask.access, coverageDoctors: rep === undefined ? null : { rep: rep || null }, includeReports: false, month: ask.today.slice(0, 7), todayIso: ask.today });
+  const board = await getKpisBoard({ access: ask.access, coverageDoctors: rep === undefined ? null : { rep: rep || null }, includeReports: false, month: ask.when ?? ask.today.slice(0, 7), todayIso: ask.today });
   if (board.scopeReason) throw new Error(board.scopeReason);
   return board;
 };
@@ -324,8 +330,8 @@ export async function frequencyFrom(input: { ask: Ask; board: KpisBoard; href: s
   const summary = list && detail.kpiRepFrequencySummary(list);
   if (!list || !summary || summary.pct === null) {
     return rep
-      ? noFigureAnswer({ body: t("It comes once customers with a class are on the list and in the plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على اللستة وفي الخطة."), head: t(`${rep.en}: no frequency this month yet.`, `${rep.ar}: لسه مفيش فريكونسي الشهر ده.`), href, next: ["tfreq", "tcov"], page: "Frequency" })
-      : noFigureAnswer({ body: t("It comes once customers with a class are on your list and in your plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على لستتك وفي خطتك."), head: t("There is no frequency for you this month yet.", "لسه مفيش فريكونسي ليك الشهر ده."), href, next: ["plan", "vis"], page: "Frequency" });
+      ? noFigureAnswer({ body: t("It comes once customers with a class are on the list and in the plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على اللستة وفي الخطة."), head: t(`${rep.en}: no frequency in ${monthText(board.month, ask.today).en}.`, `${rep.ar}: مفيش فريكونسي في ${monthText(board.month, ask.today).ar}.`), href, next: ["tfreq", "tcov"], page: "Frequency" })
+      : noFigureAnswer({ body: t("It comes once customers with a class are on your list and in your plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على لستتك وفي خطتك."), head: noneIn(ask, board.month, "frequency", "فريكونسي"), href, next: ["plan", "vis"], page: "Frequency" });
   }
   return frequencyAnswer({
     customers: detail.kpiFrequencyFirstSteps(list, ask.today, Number.POSITIVE_INFINITY).map(({ doctor, frequency, owed }) => ({
@@ -450,7 +456,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
       const [board, { AM_CALL_RATE_TARGET, PM_CALL_RATE_TARGET }] = await Promise.all([readBoard(ask), import("@/lib/crm/call-rate")]);
       const me = board.reps.find((row) => canonicalHrIdKey(row.agentHrId) === canonicalHrIdKey(ask.hrId));
       if (!me) {
-        return noFigureAnswer({ body: t("They come with your first visits in the field.", "بتظهر مع أول زيارات ليك في الفيلد."), head: t("You have no KPIs this month yet.", "لسه مفيش KPIs ليك الشهر ده."), href: ask.page("kpi"), next: ["plan", "vis"], page: "KPIs" });
+        return noFigureAnswer({ body: t("They come with your first visits in the field.", "بتظهر مع أول زيارات ليك في الفيلد."), head: noneIn(ask, board.month, "KPIs", "KPIs"), href: ask.page("kpi"), next: ["plan", "vis"], page: "KPIs" });
       }
       return myKpisAnswer({
         amNotAsked: Boolean(me.amNotAsked),
@@ -514,7 +520,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     may: (access) => mayReadCrm(access, async (viewer) => (await crmAccess()).readsTeamPlaceChecks(viewer)),
   },
   plan: ownCrm(async (ask, viewer) => {
-    const day = shiftDay(ask.today, 1);
+    const day = ask.when ?? shiftDay(ask.today, 1);
     const [{ loadPlannedDay }, { loadPlannedActivitiesOn }, hours] = await Promise.all([import("@/lib/phoenix-crm/server/visits"), import("@/lib/phoenix-crm/server/plan-activities"), clinicHours(viewer, day)]);
     const [days, activities] = await Promise.all([
       Promise.all(viewer.ownTerritories.map((seat) => loadPlannedDay(seat.seatId, viewer.isTestPersona, day))),
@@ -540,11 +546,12 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     answer: async (ask) => {
       const [{ loadRankBoard }, { RANK_PILLARS }] = await Promise.all([import("@/lib/rep-ranks/server/read"), import("@/lib/rep-ranks/scoring")]);
       // The portal's own copy of the board: the office's carries figures a rep must never see.
-      const board = await loadRankBoard({ audience: "portal", kind: "month", windowKey: null });
+      const board = await loadRankBoard({ audience: "portal", kind: "month", windowKey: ask.when ?? null });
       // The ranks keep an HR ID without its dash.
       const me = board.rows.find((row) => hrIdsMatch(row.hrIdKey, ask.hrId));
       if (!board.window || !me) {
-        return noFigureAnswer({ body: t("It comes after your first days in the field.", "بييجي بعد أول أيام ليك في الفيلد."), head: t("You are not in the ranks yet.", "{إنت|إنتي} لسه مش في الترتيب."), href: ask.page("rank"), next: ["kpi", "plan"], page: "Phoenix Ranks" });
+        const month = ask.when && monthText(ask.when, ask.today);
+        return noFigureAnswer({ body: t("It comes after your first days in the field.", "بييجي بعد أول أيام ليك في الفيلد."), head: month ? t(`You are not in the ranks of ${month.en}.`, `{إنت|إنتي} مش في ترتيب ${month.ar}.`) : t("You are not in the ranks yet.", "{إنت|إنتي} لسه مش في الترتيب."), href: ask.page("rank"), next: ["kpi", "plan"], page: "Phoenix Ranks" });
       }
       return rankAnswer({
         all: me.companyCount,
@@ -565,7 +572,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
   rec: {
     answer: async (ask) => {
       const [{ getPrivateCalendarDayEvidence }, { summarizePrivateCalendarVisits }] = await Promise.all([import("@/lib/private-calendar/service"), import("@/lib/private-calendar/activity-kinds")]);
-      const dates = [ask.today, shiftDay(ask.today, -1)];
+      const dates = ask.when ? [ask.when] : [ask.today, shiftDay(ask.today, -1)];
       const read = [...(await getPrivateCalendarDayEvidence(dates.map((date) => ({ date, employeeHrId: ask.hrId })))).values()];
       return recordedAnswer({
         days: dates.map((date) => {
