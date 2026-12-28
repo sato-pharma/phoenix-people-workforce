@@ -19,6 +19,7 @@
 
 import {
   formatEvidenceCoordinateLine,
+  UNRESOLVED_LOCATION_LABEL_PREFIX,
   type EvidenceLocationStamp,
 } from "@/lib/evidence/location-stamp";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
@@ -87,7 +88,7 @@ function unresolvedLookup(
     regionName: null,
   };
   return {
-    label: `Unresolved location at ${formatEvidenceCoordinateLine(stamp).replace(/^GPS: /, "")}`,
+    label: `${UNRESOLVED_LOCATION_LABEL_PREFIX}${formatEvidenceCoordinateLine(stamp).replace(/^GPS: /, "")}`,
     lines: [
       // Distinct from "no brick matched": that is an answer, this is the absence of one. An
       // approver must be able to tell "we looked and the pin is nowhere near a Phoenix brick"
