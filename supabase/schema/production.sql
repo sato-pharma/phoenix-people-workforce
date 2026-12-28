@@ -68836,6 +68836,28 @@ COMMENT ON TABLE public.field_workforce_compliance_monthly_summary IS 'Monthly e
 COMMENT ON COLUMN public.field_workforce_compliance_monthly_summary.no_activity_pattern IS 'Deterministic no-activity pattern signals for HR review prioritization only.';
 
 --
+-- Name: fino_asked; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.fino_asked (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    question text,
+    asked text NOT NULL,
+    typed text,
+    language text NOT NULL,
+    answer jsonb,
+    asked_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT fino_asked_answer CHECK (((question IS NOT NULL) OR (answer IS NULL))),
+    CONSTRAINT fino_asked_language CHECK ((language = ANY (ARRAY['ar'::text, 'en'::text]))),
+    CONSTRAINT fino_asked_question CHECK (((question IS NULL) OR ((char_length(question) >= 1) AND (char_length(question) <= 80)))),
+    CONSTRAINT fino_asked_typed CHECK (((typed IS NULL) OR ((char_length(typed) >= 1) AND (char_length(typed) <= 300)))),
+    CONSTRAINT fino_asked_words CHECK (((char_length(asked) >= 1) AND (char_length(asked) <= 300)))
+);
+
+ALTER TABLE public.fino_asked OWNER TO postgres;
+
+--
 -- Name: fino_missed_questions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -87664,6 +87686,13 @@ ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
     ADD CONSTRAINT field_workforce_compliance_monthly_summary_pkey PRIMARY KEY (id);
 
 --
+-- Name: fino_asked fino_asked_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_asked
+    ADD CONSTRAINT fino_asked_pkey PRIMARY KEY (id);
+
+--
 -- Name: fino_missed_questions fino_missed_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -95230,6 +95259,18 @@ CREATE INDEX field_workforce_summary_import_employee_idx ON public.field_workfor
 --
 
 CREATE INDEX field_workforce_summary_month_key_idx ON public.field_workforce_compliance_monthly_summary USING btree (month_key, employee_code);
+
+--
+-- Name: fino_asked_asked_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX fino_asked_asked_at_idx ON public.fino_asked USING btree (asked_at DESC);
+
+--
+-- Name: fino_asked_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX fino_asked_hr_id_idx ON public.fino_asked USING btree (hr_id, asked_at DESC);
 
 --
 -- Name: fino_missed_questions_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -104254,6 +104295,13 @@ ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
     ADD CONSTRAINT field_workforce_compliance_monthly_summary_import_id_fkey FOREIGN KEY (import_id) REFERENCES public.field_workforce_compliance_imports(id) ON DELETE CASCADE;
 
 --
+-- Name: fino_asked fino_asked_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fino_asked
+    ADD CONSTRAINT fino_asked_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE;
+
+--
 -- Name: fino_missed_questions fino_missed_questions_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -109441,6 +109489,12 @@ CREATE POLICY field_workforce_imports_service_role_all ON public.field_workforce
 --
 
 CREATE POLICY field_workforce_summary_service_role_all ON public.field_workforce_compliance_monthly_summary TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: fino_asked; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.fino_asked ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: fino_missed_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -122538,6 +122592,12 @@ GRANT ALL ON TABLE public.field_workforce_compliance_live_snapshots TO service_r
 --
 
 GRANT ALL ON TABLE public.field_workforce_compliance_monthly_summary TO service_role;
+
+--
+-- Name: TABLE fino_asked; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT ON TABLE public.fino_asked TO service_role;
 
 --
 -- Name: TABLE fino_missed_questions; Type: ACL; Schema: public; Owner: postgres

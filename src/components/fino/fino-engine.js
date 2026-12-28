@@ -116,6 +116,8 @@ export function startFino(opts) {
     ...(await api.answer(id)),
     got: Date.now()
   };
+  // The words the person typed last, sent with the question they lead to.
+  let wrote = "";
   const hl = (t, q) => {
     const w = q.trim().split(/\s+/).filter(x => x.length > 1);
     let r = esc(t);
@@ -322,9 +324,10 @@ export function startFino(opts) {
     if (d.href) leaveTo(d.href);else if (d.go) {
       const o = Q[d.go];
       if (!o) return;
+      const typed = inp.value.trim();
       wide = false;
       inp.value = ar ? o.ar : o.t;
-      ask(d.go, ar);
+      ask(d.go, ar, typed === wrote ? typed : "");
     } else if (d.star) rate(+d.star);else if (d.why) pickWhy(t);else if (d.send) told();else if (d.skip) skipWhy();else if (d.others) {
       others = true;
       home();
@@ -2477,6 +2480,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   inp.addEventListener("input", () => {
     const v = inp.value.trim(),
       ar = isAr(v);
+    wrote = v;
     if (v.length > 1) KNOWN = G.ln = ar ? "ar" : "en";
     G.nod = .24;
     G.eyesTo = {
@@ -2631,7 +2635,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   const busy = on => {
     G.busy = on;
   };
-  async function ask(id, ar) {
+  async function ask(id, ar, typed = "") {
     const no = ++askNo,
       o = Q[id];
     cur = id;
@@ -2642,7 +2646,11 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
     const from = performance.now();
     let ok = true;
     try {
-      await fetchAnswer(id);
+      // Asked, so always read again: an answer he fetched by himself is only for offering it.
+      DONE[id] = {
+        ...(await api.ask(id, ar, typed)),
+        got: Date.now()
+      };
     } catch {
       ok = false;
     }
