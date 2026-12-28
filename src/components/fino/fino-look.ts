@@ -97,7 +97,8 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:6
  .app.rest>.bird{--s:54px}
  .bird.small{--s:44px;display:block;position:relative;left:auto;bottom:auto;right:auto;pointer-events:none}
  .app.open>.bird,.app.open>.cake,.app.open>.news{visibility:hidden}
- .shade{inset:0;width:auto}.box{max-height:none;height:100%;border:0;box-shadow:none}
+ :host([data-open]){z-index:50}
+ .shade{inset:0;width:auto}.box{max-height:none;height:100%;border:0;box-shadow:none;padding-top:env(safe-area-inset-top)}.scroll{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
  .ask{padding:0 8px 0 16px;min-height:60px}[dir=rtl] .ask{padding:0 16px 0 8px}.ask textarea{font-size:17px;margin:15px 0}.ask>kbd,.keys{display:none!important}.clear{width:44px;height:44px}
  .row{padding-inline-end:16px;min-height:52px}.row .w{display:none}.row .t{font-size:15.5px}
  .ans{padding:18px 16px}.ans h2{font-size:22px}.q{gap:12px}.save span{display:none}.save{width:40px;height:40px;margin-top:-4px;justify-content:center}.save svg.i{width:20px;height:20px}

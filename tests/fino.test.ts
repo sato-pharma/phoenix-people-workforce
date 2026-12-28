@@ -337,6 +337,15 @@ function testHisDrawingsAreThere() {
   const engine = readFileSync("src/components/fino/fino-engine.js", "utf8");
   // The writing line measures itself, and shut it measures 0: his box opened without its own hint (28 Dec 2026).
   assert.match(/function open\(yes = true\) \{([\s\S]*?)\n  \}/.exec(engine)?.[1] ?? "", /home0\(\);[\s\S]*fit\(\);/, "the writing line is measured once the box is open");
+  // On a phone his open box is the whole screen: a rep's bar and "+" stood on top of it and hid words (28 Dec 2026).
+  assert.match(engine, /HOST\.toggleAttribute\("data-open", yes\)/);
+  const phoneLook = readFileSync("src/components/fino/fino-look.ts", "utf8").split("@media (max-width:720px){")[1] ?? "";
+  const over = Number(/:host\(\[data-open\]\)\{z-index:(\d+)\}/.exec(phoneLook)?.[1]);
+  const layer = (file: string, found: RegExp) => Number(found.exec(readFileSync(`src/components/employee-portal/${file}`, "utf8"))?.[1]);
+  const bar = layer("employee-portal-bottom-nav.tsx", /fixed inset-x-0 bottom-0 z-\[?(\d+)/);
+  const plus = layer("portal-bottom-nav-widgets.tsx", /fixed right-3 z-\[(\d+)\]/);
+  const sheet = layer("portal-bottom-nav-widgets.tsx", /fixed inset-0 z-\[(\d+)\]/);
+  assert.ok(over > bar && over > plus && over < sheet, `his open box is layer ${over}: the bar is ${bar}, the "+" ${plus}, its sheet ${sheet}`);
   const art = new Set(readdirSync("public/fino/art").map((file) => file.replace(/\.webp$/, "")));
   const bodies = /const BODY = \{([\s\S]*?)\n    \}/.exec(engine)?.[1] ?? "";
   const drawn = [...bodies.matchAll(/"(\w+)": \[[\d.]+, [\d.]+, ([01])/g)];
