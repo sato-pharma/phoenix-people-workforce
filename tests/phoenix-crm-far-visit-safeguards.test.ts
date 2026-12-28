@@ -7,6 +7,7 @@ import {
   FAR_VISIT_REFUSED_BY_RULE_NOTE,
   FAR_VISIT_REJECTED_LABEL,
   FAR_VISIT_REJECTED_NOTE,
+  FAR_VISIT_REJECTED_SAVE_NOTE,
   FAR_VISIT_REJECTED_POINT_LABELS,
   IMPOSSIBLE_LOCATION_REFUSED,
   READINGS_APART_FLOOR_METERS,
@@ -29,13 +30,15 @@ import {
   type FarTry,
   type TimedReading,
 } from "../src/lib/phoenix-crm/far-visit-safeguards.ts";
+import { cairoBusinessDay } from "../src/lib/phoenix-crm/calendar.ts";
 import { distanceMeters } from "../src/lib/phoenix-crm/geo.ts";
 import { placesToRecheck, recheckSentence, type RecheckPlace } from "../src/lib/phoenix-crm/places-to-recheck-rules.ts";
 import { parseRefusedReason, refusalSentence } from "../src/lib/phoenix-crm/refused-readings-rules.ts";
-import { closeOffPlanApprovalOfRefusedFarVisit, loadHeldVisitIdsAmong } from "../src/lib/phoenix-crm/server/far-visit-safeguards.ts";
+import { closeOffPlanApprovalOfRefusedFarVisit, farVisitOutcome, loadHeldVisitIdsAmong } from "../src/lib/phoenix-crm/server/far-visit-safeguards.ts";
 import { kpiHoldBackOf, visitCountsInKpi } from "../src/lib/phoenix-crm/unplanned-rules.ts";
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
+import { lastDefinerSql } from "./support/sql-definer.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The four safeguards around a customer's place (owner, 2026-11-10: "how to avoid these issues so they
@@ -260,7 +263,7 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
     assert.ok(outcomeAt > 0, "saveVisit asks farVisitOutcome");
     assert.ok(saveVisit.indexOf("claimRequiredRecording(") > outcomeAt, "before a required recording is claimed");
     assert.ok(saveVisit.indexOf('"phoenix_crm_save_visit"') > outcomeAt, "🔴 and the hold row is written BEFORE the visit — it is never counted for an instant");
-    assert.match(saveVisit, /farHoldNote: keptAsRefused \? FAR_VISIT_REJECTED_NOTE : null,/, "🔴 the rep reads that the visit was rejected, never that an approval is coming");
+    assert.match(saveVisit, /farHoldNote: keptAsRefused \? FAR_VISIT_REJECTED_SAVE_NOTE : null,/, "🔴 the rep reads that the visit was rejected, never that an approval is coming");
     assert.match(saveVisit, /if \(keptAsRefused\) await stampFarVisitHoldDay\(visitId, String\(result\.visit_date\)\);/, "and the hold carries the visit's own day");
     // Its off-plan approval is closed with it, so nobody is asked to decide it; were it not closed, he is told as before.
     assert.match(saveVisit, /const approvalClosed = keptAsRefused && unplannedKind === "out_of_plan" \? await closeOffPlanApprovalOfRefusedFarVisit\(visitId\) : false;/, "🔴 a refused far visit never waits in the manager's queue");
@@ -630,6 +633,90 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
       assert.equal(statusOf("decided"), "approved", "a decision already taken is never rewritten");
       assert.deepEqual([...((await loadHeldVisitIdsAmong(["far", "let-through", "no-hold"])) ?? [])], ["far"], "of the visits asked about, the ones that count in nothing");
     });
+  }
+
+  // ── A rejected visit never uses up the customer's day (owner, 28 Dec 2026: "Allow second try") ───
+  {
+    assert.ok(FAR_VISIT_REJECTED_SAVE_NOTE.startsWith(FAR_VISIT_REJECTED_NOTE), "the save says the same words as the card");
+    assert.match(FAR_VISIT_REJECTED_SAVE_NOTE, /log this customer again today from the customer's place\.$/, "and then the way out");
+    assert.doesNotMatch(FAR_VISIT_REJECTED_SAVE_NOTE, /approv|SFE|\d+ ?m\b/i, "never an approval, never his metres");
+
+    // Five sharp tries at one spot over more than two minutes: the next one from there is kept as rejected.
+    const now = new Date();
+    const tries = [600, 500, 400, 300, 200].map((secondsAgo, index) => ({
+      id: `try-${index}`,
+      seat_id: "SEAT-X",
+      rep_hr_id: "CN-1",
+      customer_id: "doctor",
+      is_test: true,
+      reason: "far_from_place",
+      subject_kind: "visit",
+      visit_date: cairoBusinessDay(now),
+      refused_at: new Date(now.getTime() - secondsAgo * 1000).toISOString(),
+      lat: 30.5564,
+      lon: 31.011,
+      accuracy_meters: 5,
+      place_id: "place",
+      distance_meters: 340,
+    }));
+    const attempt = (visitId: string) =>
+      farVisitOutcome({
+        visitId,
+        visit: { lat: 30.5564, lon: 31.011, accuracyMeters: 5, photoLat: null, photoLon: null, photoAccuracyMeters: null, photoPath: null, deviceCapturedAt: null, deviceMocked: false },
+        seat: { seatId: "SEAT-X" } as Parameters<typeof farVisitOutcome>[0]["seat"],
+        repHrId: "CN-1",
+        customerId: "doctor",
+        placeId: "place",
+        metres: 340,
+        farMeters: 300,
+        isTest: true,
+        now,
+      });
+    const rejected = { id: "first", seat_id: "SEAT-X", customer_id: "doctor", visit_date: cairoBusinessDay(now), is_test: true, far_refused: true };
+    const worldWith = (visits: Array<Record<string, unknown>>): StandIn => ({
+      tables: { phoenix_crm_refused_readings: [...tries], phoenix_crm_far_visit_holds: [], phoenix_crm_visits: visits },
+    });
+
+    const fresh = worldWith([]);
+    await withPostgrestStandIn(fresh, async () => assert.equal((await attempt("first")).hold, true, "the first one is kept as rejected, as before"));
+    const second = worldWith([rejected]);
+    await withPostgrestStandIn(second, async () => {
+      assert.equal((await attempt("second")).hold, false, "🔴 one rejected visit a customer a day: a later try from the wrong place is refused at the door");
+      assert.equal(second.tables.phoenix_crm_far_visit_holds!.length, 0, "and leaves no second hold");
+      assert.equal((await attempt("first")).hold, true, "🔴 a save sent again is the same visit, so it keeps its hold");
+    });
+
+    // The database draws the line; the screens draw the same one. A body runs to its own grants, whatever its quoting.
+    const liveFunctionBody = (name: string): string => {
+      const header = `create or replace function public.${name}(`;
+      const sqlOfFile = lastDefinerSql(new RegExp(`create or replace function public\\.${name}\\(`), name);
+      const from = sqlOfFile.indexOf(header);
+      const to = sqlOfFile.indexOf(`revoke execute on function public.${name}(`, from);
+      assert.ok(from >= 0 && to > from, `${name} is followed by its own grants`);
+      return sqlOfFile.slice(from, to);
+    };
+    const sql = read("supabase/migrations/20261228192711_phoenix_crm_second_try_after_a_rejected_visit.sql").replace(/\r/g, "");
+    assert.match(sql, /create unique index phoenix_crm_visits_one_a_day_kept\s+on public\.phoenix_crm_visits \(seat_id, customer_id, visit_date, is_test\) where not far_refused;/, "one visit a customer a day, among the visits that are not rejected");
+    assert.match(sql, /after insert or delete or update of status on public\.phoenix_crm_far_visit_holds/, "the mark follows the hold, whenever it is written");
+    for (const name of ["phoenix_crm_save_visit", "phoenix_crm_admin_enter_visit"]) {
+      const body = liveFunctionBody(name);
+      const guard = body.slice(0, body.indexOf("raise exception 'phoenix_crm:already_visited'"));
+      assert.match(guard.slice(-500), /and not v\.far_refused\s*\) then\s*$/, `🔴 ${name}: a rejected visit is not the day's visit`);
+    }
+    for (const name of ["phoenix_crm_save_visit", "phoenix_crm_edit_visit_detail"]) {
+      assert.match(liveFunctionBody(name), /on conflict \(seat_id, customer_id, visit_date, is_test\) where not far_refused do nothing/, `${name}: the pharmacy it files names the index as it now is, or every save naming one fails`);
+    }
+    assert.match(liveFunctionBody("phoenix_crm_save_visit"), /exists \(select 1 from public\.phoenix_crm_far_visit_holds h where h\.visit_id = v_id and h\.status <> 'approved'\)\s*\);/, "🔴 a rejected visit is born marked");
+    assert.match(liveFunctionBody("phoenix_crm_shared_place_day_cap"), /and not v\.far_refused;/, "and takes no room in its building");
+    assert.match(liveFunctionBody("phoenix_crm_report_plan_vs_actual"), /and not \(v\.far_refused and exists \(/, "🔴 plan against actual counts the planned customer once");
+
+    const visits = stripComments(read("src/lib/phoenix-crm/server/visits.ts"));
+    assert.match(visits, /const visitedToday = new Set\(visitRows\.filter\(usesUpTheDay\)\.map\(/, "🔴 Add visit offers him again");
+    assert.match(functionBody(visits, /export async function loadVisitRowsForDay\(/), /\.filter\(usesUpTheDay\)/, "🔴 and his stop on Today is still to do");
+    assert.doesNotMatch(functionBody(visits, /export async function loadVisitDay\(/), /usesUpTheDay/, "the day's own list still shows the rejected try with its map");
+    for (const file of ["src/lib/phoenix-crm/server/missed-records.ts", "src/lib/private-calendar/visit-claims.ts", "src/lib/phoenix-crm/server/camera-items.ts"]) {
+      assert.match(stripComments(read(file)), /\.eq\("far_refused", false\)/, `${file}: the day is free there too`);
+    }
   }
 
   console.log("phoenix-crm-far-visit-safeguards: PASS");

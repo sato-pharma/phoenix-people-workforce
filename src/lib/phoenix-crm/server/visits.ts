@@ -67,7 +67,7 @@ import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { assertLoggedFromPhoneOrTablet } from "@/lib/phoenix-crm/server/visit-device";
 import { checkVisitLocation } from "@/lib/phoenix-crm/geo";
 import { customerKindMissing } from "@/lib/phoenix-crm/speciality-list";
-import { FAR_VISIT_REJECTED_NOTE, farRefusalLineFor } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { FAR_VISIT_REJECTED_SAVE_NOTE, farRefusalLineFor } from "@/lib/phoenix-crm/far-visit-safeguards";
 import { BLIND_LOCATION, visitLocationFor, type VisitLocationFlag } from "@/lib/phoenix-crm/visit-location-words";
 import { pickLastVisitProducts, type LastVisitProducts } from "@/lib/phoenix-crm/last-visit-products";
 import { isEnteredForRep } from "@/lib/phoenix-crm/missed-records";
@@ -384,6 +384,8 @@ const VISIT_COLUMNS =
   // `lat` and `lon` are read only to say whether the row holds a reading; `mapVisitRow` passes no coordinate on.
   "lat, lon, accuracy_meters, distance_meters, location_flag, device_skew_minutes, is_unplanned, unplanned_kind, " +
   "next_step, next_step_on, objection, objection_note, samples_given, " +
+  // A visit rejected as too far away: it never uses up the customer's day (`usesUpTheDay`).
+  "far_refused, " +
   // `validated_at` and `list_type` are the other half of "does this count" (`visitCountsInKpi`): the approval half is
   // the embedded `unplanned` row, and a reader of the raw table has to ask for both by name.
   "customer:phoenix_crm_customers!customer_id(name, status, validated_at, list_type), " +
@@ -604,6 +606,15 @@ async function loadVisitRows(seatId: string, isTest: boolean, date: string): Pro
     { cursorColumn: "id", cursorOf: (row) => String(row.id) },
   );
   return rows.sort((left, right) => String(right.captured_at).localeCompare(String(left.captured_at)));
+}
+
+/**
+ * 🔴 A VISIT REJECTED AS TOO FAR AWAY NEVER USES UP THE CUSTOMER'S DAY (owner, 28 Dec 2026: "Allow second try").
+ * The rejected try stays on the day's list with its map, and the rep logs the same customer again from the right
+ * place. The save draws the same line (`far_refused` in phoenix_crm_save_visit and phoenix_crm_visits_one_a_day).
+ */
+function usesUpTheDay(row: Row): boolean {
+  return row.far_refused !== true;
 }
 
 /** Whether the viewer may enter this territory's visits (territoryForVisit, answered for a screen). */
@@ -1154,9 +1165,11 @@ async function loadLastVisits(
  *
  * The Today screen reads this rather than the raw rows, so one visit reads the same on both screens
  * and a change to `mapVisitRow` cannot leave the two disagreeing about a name.
+ *
+ * A rejected visit is left out: that customer is still to be seen today, so his stop must not read done.
  */
 export async function loadVisitRowsForDay(seatId: string, isTest: boolean, date: string, options: { sight: LocationSight; org: OrgIndex }): Promise<VisitRow[]> {
-  const rows = await loadVisitRows(seatId, isTest, date);
+  const rows = (await loadVisitRows(seatId, isTest, date)).filter(usesUpTheDay);
   const [names, productManagerRoles] = await Promise.all([loadPeopleNames(visitPeople(rows)), productManagerRolesFor(options.org, seatId)]);
   return rows.map((row) => mapVisitRow(row, names, { ...options, productManagerRoles }));
 }
@@ -1496,7 +1509,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
   // `planDay.status` is TODAY's status, so a week returned for one other day still offers today's plan.
   const planned = new Set(isPlanSentForReview(planDay.status) ? planDay.customerIds : []);
   const products = productFamilies.map((entry) => entry.family);
-  const visitedToday = new Set(visitRows.map((row) => String(row.customer_id)));
+  const visitedToday = new Set(visitRows.filter(usesUpTheDay).map((row) => String(row.customer_id)));
   const ramadan = isRamadanDay(today, viewer.config.ramadanOverrides);
   const settings = viewer.config.settings;
 
@@ -2463,7 +2476,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     // Every recorded visit, of every type, waits for approval before it counts. Said once, plainly,
     // with no person and no check named (Golden Rule #1).
     recordingNote: recorded ? RECORDED_VISIT_REP_NOTE : null,
-    farHoldNote: keptAsRefused ? FAR_VISIT_REJECTED_NOTE : null,
+    farHoldNote: keptAsRefused ? FAR_VISIT_REJECTED_SAVE_NOTE : null,
     visitAskNote: visitAskSavedNote(visitAsk),
     doubleVisitNote: doubleVisitSavedNote(doubleVisit, doubleVisitRequest?.dropped ?? null),
     pharmacyNote: savedPharmacyNote(result),

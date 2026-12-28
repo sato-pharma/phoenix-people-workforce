@@ -281,7 +281,9 @@ export async function farVisitOutcome(input: {
   // Its time rides along: the alert below counts this try in the two-minute spread (STUCK_MIN_SPAN_SECONDS).
   const reading = { lat: input.visit.lat, lon: input.visit.lon, accuracyMeters: input.visit.accuracyMeters, at: now.toISOString() };
   const verdict = holdInsteadOfRefuse(earlier, reading);
-  if (verdict.hold) {
+  // One rejected visit a customer a day is enough to show who tried (owner, 28 Dec 2026, "Allow second try"): since a
+  // rejected one no longer uses up the day, a later try from the wrong place is refused at the door, never kept again.
+  if (verdict.hold && !(await rejectedAlreadyThatDay({ ...input, visitDate: input.captureDay ?? visitDate }))) {
     const held = await writeHold({
       visitId: input.visitId,
       seatId: input.seat.seatId,
@@ -321,6 +323,23 @@ export async function farVisitOutcome(input: {
     });
   }
   return { hold: false };
+}
+
+/** Whether ANOTHER visit to this customer was already kept as rejected that day. An unreadable answer keeps the visit, as before. */
+async function rejectedAlreadyThatDay(input: { visitId: string; seat: OrgSeat; customerId: string; isTest: boolean; visitDate: string }): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_visits")
+    .select("id")
+    .eq("seat_id", input.seat.seatId)
+    .eq("customer_id", input.customerId)
+    .eq("visit_date", input.visitDate)
+    .eq("is_test", input.isTest)
+    .eq("far_refused", true)
+    .is("imported_from_ireports360_at", null)
+    // The visit being saved is never its own earlier try, so a save sent again keeps its hold.
+    .neq("id", input.visitId)
+    .limit(1);
+  return !error && (data ?? []).length > 0;
 }
 
 async function writeHold(input: {
