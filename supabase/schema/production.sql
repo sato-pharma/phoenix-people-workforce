@@ -68885,6 +68885,8 @@ CREATE TABLE public.fino_people (
     news_seen_on date,
     birthday_seen_on date,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    off_since timestamp with time zone,
+    off_by text,
     CONSTRAINT fino_people_saved CHECK ((cardinality(saved_questions) <= 40)),
     CONSTRAINT fino_people_since CHECK (((news_since IS NULL) OR (news_since < figures_on)))
 );

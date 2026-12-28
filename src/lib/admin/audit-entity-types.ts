@@ -254,6 +254,7 @@ const AUDIT_ENTITY_TYPE_PRESENT: Record<AuditEntityType, true> = {
   younis_export: true,
   performance_record_export: true,
   support_bot_fix: true,
+  fino_switch: true,
   workflow_registry: true,
 };
 

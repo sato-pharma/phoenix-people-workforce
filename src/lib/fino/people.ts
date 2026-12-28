@@ -29,6 +29,9 @@ export type Source = { answer: (ask: Ask) => Promise<FinoAnswer>; may: (access: 
 
 export const inPortal = (access: AccessContext) => resolveNavigationMode(access) === "employee-portal";
 
+/** Read as every key here is, by `canonicalHrIdKey`. */
+export const CEO_HR_ID = canonicalHrIdKey("AA");
+
 export type People = {
   /** A person by HR ID. `fallback` is the name the page holds, for somebody who is not in the directory. */
   who: (hrId: string | null | undefined, fallback?: { job?: string | null; name?: string | null }) => FinoWho;

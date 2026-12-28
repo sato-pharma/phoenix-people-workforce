@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { POST as switchRoute } from "@/app/api/admin/fino-switch/route.ts";
 import { GET as answerRoute, POST as askRoute } from "@/app/api/fino/answer/route.ts";
 import { POST as missedRoute } from "@/app/api/fino/missed/route.ts";
+import { GET as startRoute } from "@/app/api/fino/start/route.ts";
 import type { AccessContext } from "@/lib/auth/permissions.ts";
 import { invalidateEmployeeDirectoryCache } from "@/lib/employees/employee-directory.ts";
 import { finoAskedHref, readFinoAskedFilter } from "@/lib/fino/asked-shape.ts";
 import { askFino, loadFinoAsked } from "@/lib/fino/asked.ts";
+import { holidayAnswer } from "@/lib/fino/answers.ts";
+import { loadFinoReps } from "@/lib/fino/switch.ts";
 
 import { DEV_AUTH_ENV, devAuthRequest, withPostgrestStandIn, writesTo, writtenRow, type Row } from "./support/postgrest-stand-in.ts";
 
@@ -117,6 +121,73 @@ async function testThePageReadsThemBack() {
   });
 }
 
+const BOSS = { hrId: "HR-1", role: "Super Admin" };
+const flip = (who: { hrId: string; role: string }, body: Record<string, unknown>) => switchRoute(devAuthRequest("POST", "/api/admin/fino-switch", who, body));
+const start = (who: { hrId: string; role: string }) => startRoute(new Request("http://localhost:3000/api/fino/start", { headers: devAuthRequest("POST", "/", who).headers }));
+
+/** Owner, 28 Dec 2026: "a toggle per rep to be able to turn off fino for a rep and back turn it on anytime". */
+async function testHeIsSwitchedOffForOneRep() {
+  invalidateEmployeeDirectoryCache();
+  const kept = { figures: { inb: { count: 2 } }, figures_on: "2026-12-27", hr_id: "MR-1", saved_questions: [PAYSLIP] };
+  const tables: Record<string, Row[]> = { ...tablesOf(), audit_logs: [], fino_people: [kept] };
+  await withPostgrestStandIn(
+    { tables },
+    async (seen) => {
+      const states = async () => (await loadFinoReps()).map((rep) => [rep.name, rep.on]);
+      assert.deepEqual(await states(), [["Mona Galal", true], ["Sherif Adel", true]], "he is on until somebody switches him off");
+
+      for (const who of [REP, { hrId: "MR-2", role: "District Manager" }, { hrId: "MR-2", role: "CEO" }]) assert.equal((await flip(who, { hrId: "MR-1", on: false })).status, 403, who.role);
+      assert.equal((await flip(BOSS, { hrId: "HR-1", on: false })).status, 404, "only a medical rep has a switch");
+      assert.equal((await flip(BOSS, { hrId: "MR-1", on: "no" })).status, 400);
+      assert.deepEqual(writesTo(seen, "fino_people"), [], "a refused press changes nothing");
+
+      assert.equal((await flip(BOSS, { hrId: "mr-1", on: false })).status, 200);
+      assert.deepEqual(await states(), [["Mona Galal", false], ["Sherif Adel", true]]);
+      assert.equal(tables.fino_people.length, 1);
+      assert.deepEqual([tables.fino_people[0].off_by, tables.fino_people[0].figures_on, tables.fino_people[0].saved_questions], ["HR-1", "2026-12-27", [PAYSLIP]], "what Fino remembers of the rep stays");
+      assert.equal(writesTo(seen, "audit_logs").length, 1);
+
+      const answer = await ask(REP, { question: PAYSLIP });
+      assert.deepEqual([answer.status, await answer.json()], [200, { off: true }], "no answer, and no refusal to file");
+      assert.deepEqual(await (await start(REP)).json(), { off: true });
+      assert.deepEqual(writesTo(seen, "fino_asked"), []);
+      assert.equal("off" in (await (await ask({ hrId: "MR-2", role: "Medical Rep" }, { question: PAYSLIP })).json()), false, "the others keep him");
+
+      assert.equal((await flip(BOSS, { hrId: "MR-1", on: true })).status, 200);
+      assert.deepEqual(await states(), [["Mona Galal", true], ["Sherif Adel", true]]);
+      assert.equal((await (await ask(REP, { question: PAYSLIP })).json()).off, undefined, "and he is back");
+    },
+    { env: DEV_AUTH_ENV },
+  );
+}
+
+/** Owner, 28 Dec 2026: with no answer a rep is told to contact the CEO, and a holiday waits for HR's announcement. */
+async function testWhoAnswersInsteadAndTheHoliday() {
+  invalidateEmployeeDirectoryCache();
+  const boss = { ...person("AA", "Adam Aziz", "آدم عزيز", "Male"), job_title: "CEO" };
+  await withPostgrestStandIn(
+    { tables: { ...tablesOf(), employees: [...PEOPLE, boss] } },
+    async () => {
+      assert.deepEqual((await (await start(REP)).json()).contact, { ar: "دكتور آدم", en: "Dr Adam" });
+      assert.equal((await (await start({ hrId: "MR-2", role: "District Manager" })).json()).contact, undefined, "a rep's line alone");
+    },
+    { env: DEV_AUTH_ENV },
+  );
+  const holiday = (today: string, onGoogle = true) => holidayAnswer({ holidays: [{ end: null, name: "Coptic Christmas Day", onGoogle, start: "2027-01-07" }], href: "/x", reachable: true, today });
+  const soon = holiday("2026-12-28");
+  assert.deepEqual([soon.ar.h, soon.ar.s], ["على Google Calendar، الخميس 7 يناير 2027 عيد الميلاد المجيد.", "لازم نستنى إعلان الـ HR الرسمي قبل ما ناخد الإجازة. بعد 10 أيام."]);
+  assert.deepEqual([soon.en.h, soon.en.s], ["On Google Calendar, Thursday 7 January 2027 is Coptic Christmas Day.", "We must wait for HR's official announcement before taking it. It is in 10 days."]);
+  for (const today of ["2026-12-28", "2027-01-06", "2027-01-07"]) {
+    for (const answer of [holiday(today), holiday(today, false)]) {
+      assert.match(answer.ar.s, /^لازم نستنى إعلان الـ HR الرسمي/, `any national holiday waits for HR, on ${today}`);
+      assert.match(answer.en.s, /^We must wait for HR's official announcement/);
+    }
+  }
+  assert.equal(holiday("2027-01-07", false).en.h, "Today is Coptic Christmas Day.", "a date HR put in is not called Google's");
+  const engine = readFileSync("src/components/fino/fino-engine.js", "utf8");
+  assert.match(engine, /class="none">[^\n]*CONTACT \?[^\n]*id="kept"/, "said in the box, above keeping the question");
+}
+
 function testTheAddress() {
   assert.deepEqual(readFinoAskedFilter({ from: "yesterday", page: "-3", rep: ["a", "b"], show: "x" }), { from: null, page: 1, rep: null, show: "all", to: null });
   const filter = readFinoAskedFilter({ from: "2026-12-01", rep: "MR-1", show: "none" });
@@ -134,4 +205,6 @@ export async function runFinoQuestionsTests() {
   await testALostRowNeverCostsTheAnswer();
   await testAQuestionWithNoAnswerIsKept();
   await testThePageReadsThemBack();
+  await testHeIsSwitchedOffForOneRep();
+  await testWhoAnswersInsteadAndTheHoliday();
 }
