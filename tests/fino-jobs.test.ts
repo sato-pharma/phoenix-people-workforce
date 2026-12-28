@@ -74,13 +74,13 @@ async function offered(role: PhoenixRole, hrId: string, over: Partial<AccessCont
 
 /**
  * The questions about a territory need one, so with an empty database they are not here.
- * `true`: the list only begins so. The rest is in tests/fino-marketing.test.ts, against the whole menu of the seat.
+ * `true`: the list only begins so. The rest is in tests/fino-marketing.test.ts and tests/fino-hr.test.ts, against the whole menu of the seat.
  */
 const OFFERED: Array<[PhoenixRole, string, string, true?]> = [
   ["CEO", "ZZ-1", "inb dist best close smon sprod sarea buy stopped less count vacc unpaid mgrleave left1 zline"],
   ["Finance Manager", "ZZ-1", "inb fstop dow dosum leaving"],
   ["Finance Manager", "B-185", "inb fstop dow dosum owe leaving"],
-  ["HR Resourcing", "ZZ-1", "iv scr offers papers mcv vacc"],
+  ["HR Resourcing", "ZZ-1", "ycal yrem yeve ypri yplc yme ymyx ymyf iv scr offers papers mcv", true],
   ["Training Manager", "ZZ-1", "nocoach needs survey tprob rach"],
   ["Product Manager", "ZZ-1", "inc stock pclose smon sprod sarea buy stopped less dry count wait mreq roi trial recall", true],
   ["Medical Rep", "ZZ-1", "bell freq kpi tar inc stock rank rec smon buy stopped less dry"],
@@ -117,6 +117,14 @@ async function testNobodyReachesAnotherSeat() {
       ["Manager", "order"],
       ["Employee", "lots"],
       ["HR Resourcing", "leaving"],
+      ["HR Resourcing", "zrun"],
+      ["HR Resourcing", "zday"],
+      ["HR Resourcing", "yfin"],
+      ["HR Resourcing", "gcv"],
+      ["HR Resourcing", "eexit"],
+      ["CEO", "zhold"],
+      ["Finance Manager", "zrel"],
+      ["District Manager", "yrev"],
       ["Financial Advisor", "dow"],
       ["Product Manager", "allreq"],
       ["Super Admin", "signed"],
@@ -238,7 +246,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
     field.frequencyAnswer({ customers: [], href: "/x", lift: null, month: "2026-12", rep: null, summary: { judged: 1, notDue: 2, passing: 1, pct: 100, ungraded: 0 }, today: TODAY, tooNew: true }),
   ],
   tfreq: [
-    team.teamCustomersAnswer({ figure: 41, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 1, reps: [TEAM_REP, { ...TEAM_REP, hrId: "ZZ-8", name: text("Rana Adel"), short: 20 }, { ...TEAM_REP, name: text("Hany Samir"), pct: 100, short: 0 }], today: TODAY }),
+    team.teamCustomersAnswer({ figure: 41, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 1, reps: [TEAM_REP, { ...TEAM_REP, hrId: "ZZ-8", name: text("Rana Fawzy"), short: 20 }, { ...TEAM_REP, name: text("Hany Samir"), pct: 100, short: 0 }], today: TODAY }),
     team.teamCustomersAnswer({ figure: null, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 3, reps: [], today: TODAY }),
     field.frequencyAnswer({
       customers: [{ asked: 3, grade: "A", lastVisit: null, made: 0, name: "Dr Samy Fouad", owed: 3 }],
@@ -260,7 +268,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   ],
   fstop: [office.financeWaitingAnswer({ coming: 2, href: "/x", requests: [{ by: text("Sherif Adel"), cost: 4000, customer: "Dr Samy", days: 9 }], today: TODAY }), office.financeWaitingAnswer({ coming: null, href: "/x", requests: [], today: TODAY })],
   iv: [office.interviewsAnswer({ href: "/x", interviews: [{ candidate: "Mona Adel", date: TODAY, declined: false, done: false, job: text("Medical Representative"), place: null, platform: "zoom", start: 660 }], others: 1, today: TODAY }), office.interviewsAnswer({ href: "/x", interviews: [], others: 0, today: TODAY })],
-  leaving: [office.leaversAnswer({ href: "/x", people: [{ approved: true, lastDay: "2026-12-31", who: who("Hany Samir") }, { approved: false, lastDay: "2026-12-10", who: who("Rana Adel") }], today: TODAY }), office.leaversAnswer({ href: "/x", people: [], today: TODAY })],
+  leaving: [office.leaversAnswer({ href: "/x", people: [{ approved: true, lastDay: "2026-12-31", who: who("Hany Samir") }, { approved: false, lastDay: "2026-12-10", who: who("Rana Fawzy") }], today: TODAY }), office.leaversAnswer({ href: "/x", people: [], today: TODAY })],
   left1: [office.leftAnswer({ from: "2026-04-30", href: "/x", left: 10, lines: [{ here: 5, left: 10, line: "CNS", middle: 120 }], middle: 120, threeMonths: 4, today: TODAY, withoutLastDay: 1, withStart: 9 })],
   lots: [
     office.lotsAnswer({ expired: [], href: "/x", lots: [{ days: 9, expires: "2027-01-06", left: text("12 kg"), name: text("Sorbitol"), place: text("Factory") }], settingRead: true, today: TODAY, warnDays: 180 }),
@@ -317,7 +325,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   signed: [office.signedSheetsAnswer({ href: "/x", order: "newest", people: [{ date: "2026-12-01", key: "mona", name: "Mona Adel", sheets: 1, training: "PV" }], today: TODAY })],
   slim: [sales.satoslimAnswer({ day: "2026-12-27", href: "/x", late: false, orders: 3, today: TODAY, units: 4, value: 900 }), sales.satoslimAnswer({ day: "2026-12-27", href: "/x", late: false, orders: 0, today: TODAY, units: 0, value: 0 })],
   tprob: [
-    probationAnswer({ href: "/x", page: "Probation Tracker", people: [{ daysLeft: -150, end: "2026-07-31", who: who("Rana Adel") }, { daysLeft: 4, end: "2027-01-01", who: who("Hany Samir") }], today: TODAY, until: "2027-01-27" }),
+    probationAnswer({ href: "/x", page: "Probation Tracker", people: [{ daysLeft: -150, end: "2026-07-31", who: who("Rana Fawzy") }, { daysLeft: 4, end: "2027-01-01", who: who("Hany Samir") }], today: TODAY, until: "2027-01-27" }),
     probationAnswer({ href: "/x", people: [], today: TODAY, until: "2027-01-27" }),
   ],
   trial: [office.trialsAnswer({ checked: "2026-12-27", failed: 1, href: "/x", noProducts: false, today: TODAY, total: 0, trials: [] }), office.trialsAnswer({ checked: null, failed: 0, href: "/x", noProducts: true, today: TODAY, total: 0, trials: [] })],
@@ -397,7 +405,7 @@ function testFrequencySaysWhoAndHowMany() {
 /** A manager's answer is the reps; pressing one opens that rep's customers by name, and only for a rep with some left. */
 function testAManagerGetsNames() {
   const [reps, nobody, one] = DRAWN.tfreq;
-  assert.deepEqual(reps.en.rows.map((row) => row[0]), [["Rana Adel", "ask:@rep:freq:ZZ-8"], ["Sherif Adel", "ask:@rep:freq:ZZ-9"], "Hany Samir"]);
+  assert.deepEqual(reps.en.rows.map((row) => row[0]), [["Rana Fawzy", "ask:@rep:freq:ZZ-8"], ["Sherif Adel", "ask:@rep:freq:ZZ-9"], "Hany Samir"]);
   assert.match(reps.en.s, /^The team's frequency in December is 41%\. 1 rep has no plan to measure yet\./, "frequency has no target, so none is named");
   assert.match(nobody.en.s, /no team figure/, "a team with nothing planned is not at 0%");
   assert.equal(one.en.h, "Sherif Adel: 1 customer still needs a visit in December.");

@@ -7,7 +7,7 @@ const href = "/x";
 const month = "2026-12";
 const name = (en: string, ar: string): FinoText => ({ ar, en });
 const SHERIF = name("Sherif Adel", "شريف عادل");
-const RANA = name("Rana Adel", "رنا عادل");
+const RANA = name("Rana Fawzy", "رنا فوزي");
 const MONA = name("Mona Adel", "منى عادل");
 const HANY = name("Hany Samir", "هاني سمير");
 const targets = { am: 2, coverage: 95, pm: 10 };

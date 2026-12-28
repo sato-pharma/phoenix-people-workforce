@@ -525,6 +525,14 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // Names HR Resourcing in FINO_SEATS, added 2026-12-28 when the owner opened Fino for all 16 jobs. Reviewed verdict: it
   // draws the assistant on the seat's pages. What the assistant may say there is the entry above.
   "src/lib/fino/access.ts",
+  // Fino's HR answers, added 2026-12-28 (owner: "now teach Fino the HR"). Reviewed verdict: none of the four GRANTS
+  // anything. seats.ts says whose list the questions stand on (HR Resourcing and the Super Admin). The other three repeat,
+  // role by role, the list a page itself asks for (Daily Deductions, Deductions, the probation board, My Workspace), so a
+  // question is closed wherever its page is; the seats' own page fences and permission keys are asked on top of them.
+  "src/lib/fino/hr/seats.ts",
+  "src/lib/fino/hr/pay-sources.ts",
+  "src/lib/fino/hr/records-sources.ts",
+  "src/lib/fino/hr/time-sources.ts",
   // Names HR Resourcing in trainingHrRecipients, added 2026-12-27 with the training courses: the owner named the seats of
   // Human Resources that are copied. Reviewed verdict: it GRANTS nothing. It is an address list: the seat is told of a new
   // joiner's pharmacovigilance training, and the page the notice opens (/admin/training-passes) keeps its own gate.

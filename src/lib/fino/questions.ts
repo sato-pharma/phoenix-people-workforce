@@ -5,6 +5,10 @@
  */
 import type { PhoenixRole } from "@/lib/auth/permissions";
 
+import { HIRING_QUESTIONS } from "./hr/hiring-questions.ts";
+import { PAY_QUESTIONS } from "./hr/pay-questions.ts";
+import { RECORDS_QUESTIONS } from "./hr/records-questions.ts";
+import { TIME_QUESTIONS } from "./hr/time-questions.ts";
 import { BUSINESS_QUESTIONS } from "./marketing/business-questions.ts";
 import { KPIS_QUESTIONS } from "./marketing/kpis-questions.ts";
 import { PEOPLE_QUESTIONS } from "./marketing/people-questions.ts";
@@ -23,6 +27,8 @@ export type FinoLine = Pick<FinoQuestion, "ar" | "i" | "id" | "k" | "t"> & {
   portal: string | null;
   /** Only where the portal's menu has another name for the same page. */
   portalName?: string;
+  /** Only where the Talent Acquisition menu has another name for the same page. */
+  hrName?: string;
   seats?: readonly PhoenixRole[];
   section: "job" | "mine";
 };
@@ -37,7 +43,7 @@ const MARKETING = ["Marketing Manager"] as const;
 const TRAINING = ["Training Manager"] as const;
 const SFE = ["SFE Manager"] as const;
 const FINANCE = ["Finance Manager"] as const;
-const HIRING = ["HR Resourcing"] as const;
+const HIRING = ["HR Resourcing", ...OWNER] as const;
 const CEO = ["CEO"] as const;
 /** Every seat that reads sales: its own area, its own team, its own products, or the company. */
 const SALES_TEAMS = [...TEAMS, ...CEO, ...SFE] as const;
@@ -52,8 +58,8 @@ export const FINO_QUESTIONS = [
   { admin: "/admin/field-absence", ar: "مين من الفيلد ملوش تسجيل النهارده؟", i: "circle-help", id: "norec", k: "record recorded today nothing missing who field absent سجل مسجلش تسجيل النهارده مين غايب الفيلد", p: "Field Absence Calendar", portal: "/employee-portals/field-absence", seats: [...OWNER, "National Sales Manager"], section: "job", t: "Who in the field has no record today?" },
   { admin: "/admin/deductions?tab=disputes", ar: "إيه الاعتراضات اللي مستنية رد؟", i: "scale", id: "disputes", k: "dispute disputes deduction open answer waiting اعتراض اعتراضات خصم مستني رد مفتوح", p: "Deduction Disputes", portal: null, seats: OWNER, section: "job", t: "Which deduction disputes are waiting for an answer?" },
   { admin: "/probation", ar: "مين فترة اختباره بتخلص خلال 30 يوم؟", i: "history", id: "prob", k: "probation ends end days next decision اختبار اختباره فتره بتخلص يوم قرار", p: "Probation Cases", portal: null, seats: OWNER, section: "job", t: "Whose probation ends in the next 30 days?" },
-  { admin: "/contracts", ar: "مين عقده ميعاد تجديده قرب؟", i: "history", id: "contract", k: "contract contracts ends soon renewal renew manager opinion عقد عقده قرب يخلص تجديد راي المدير", p: "Contract Renewal", portal: null, seats: OWNER, section: "job", t: "Whose contract is due for renewal soon?" },
-  { admin: "/retention/leaving", ar: "مين انضم ومين ساب الشهر ده؟", i: "user-round", id: "join", k: "joined left join people month hired resigned leavers new انضم ساب استقال الشهر كام جديد مشي", p: "When People Leave", portal: null, seats: OWNER, section: "job", t: "Who joined and who left this month?" },
+  { admin: "/contracts", ar: "مين عقده ميعاد تجديده قرب؟", i: "history", id: "contract", k: "contract contracts ends soon renewal renew manager opinion عقد عقده قرب يخلص تجديد راي المدير العقود عقود هتخلص بتخلص تخلص", p: "Contract Renewal", portal: null, seats: OWNER, section: "job", t: "Whose contract is due for renewal soon?" },
+  { admin: "/retention/leaving", ar: "مين انضم ومين ساب الشهر ده؟", i: "user-round", id: "join", k: "joined left join people month hired resigned leavers new انضم ساب استقال الشهر كام جديد مشي سابنا سابونا مشيوا", p: "When People Leave", portal: null, seats: OWNER, section: "job", t: "Who joined and who left this month?" },
   { admin: "/employees/record-gaps", ar: "مين ناقصه بيانات البنك أو التأمينات؟", i: "id-card", id: "gaps", k: "bank insurance details missing account medical social number بنك البنك التأمينات تامينات ناقصه بيانات حساب طبي", p: "Record Gaps", portal: null, seats: OWNER, section: "job", t: "Who has bank or insurance details missing?" },
   { admin: "/devices", ar: "اللي مشي لسه معاه إيه: لابتوب ولا تابلت ولا موبايل؟", i: "tablet-smartphone", id: "holds", k: "leaver left hold holds laptop tablet phone device custody ماشي مشي معاه لابتوب تابلت موبايل عهده جهاز", p: "Device Custody", portal: null, seats: OWNER, section: "job", t: "What do people who left still hold?" },
   // the medical rep
@@ -99,9 +105,9 @@ export const FINO_QUESTIONS = [
   ...BUSINESS_QUESTIONS,
   ...PEOPLE_QUESTIONS,
   // training
-  { admin: "/coaching/rep-development", ar: "مين المندوبين اللي لسه مالهمش تقرير كوتشينج؟", i: "user-round", id: "nocoach", k: "reps coaching report no yet مندوبين كوتشينج تقرير مالهمش لسه", p: "Rep Development", portal: "/employee-portals/rep-development", seats: TRAINING, section: "job", t: "Which reps have no coaching report yet?" },
-  { admin: "/coaching/rep-development", ar: "كل فريق محتاج تدريب على إيه؟", i: "circle-help", id: "needs", k: "training team need most تدريب فريق محتاج ايه", p: "Rep Development", portal: "/employee-portals/rep-development", seats: TRAINING, section: "job", t: "What training does each team need most?" },
-  { admin: "/coaching/skills-survey", ar: "مين مديرين المناطق اللي مملوش استبيان المهارات؟", i: "inbox", id: "survey", k: "survey skills district managers filled استبيان المهارات مديرين المناطق مملوش", p: "Coaching Skills Survey", portal: "/employee-portals/coaching-skills-survey", seats: TRAINING, section: "job", t: "Which district managers have not filled in the skills survey?" },
+  { admin: "/coaching/rep-development", ar: "مين المندوبين اللي لسه مالهمش تقرير كوتشينج؟", i: "user-round", id: "nocoach", k: "reps coaching report no yet مندوبين كوتشينج تقرير مالهمش لسه", p: "Rep Development", portal: "/employee-portals/rep-development", seats: [...TRAINING, ...OWNER], section: "job", t: "Which reps have no coaching report yet?" },
+  { admin: "/coaching/rep-development", ar: "كل فريق محتاج تدريب على إيه؟", i: "circle-help", id: "needs", k: "training team need most تدريب فريق محتاج ايه", p: "Rep Development", portal: "/employee-portals/rep-development", seats: [...TRAINING, ...OWNER], section: "job", t: "What training does each team need most?" },
+  { admin: "/coaching/skills-survey", ar: "مين مديرين المناطق اللي مملوش استبيان المهارات؟", i: "inbox", id: "survey", k: "survey skills district managers filled استبيان المهارات مديرين المناطق مملوش", p: "Coaching Skills Survey", portal: "/employee-portals/coaching-skills-survey", seats: [...TRAINING, ...OWNER], section: "job", t: "Which district managers have not filled in the skills survey?" },
   { admin: null, ar: "مين فترة اختباره قربت تخلص؟", i: "history", id: "tprob", k: "probation ends soon اختبار اختباره فتره قربت تخلص", p: "Probation Tracker", portal: "/employee-portals/probation", seats: [...TEAMS, ...TRAINING], section: "job", t: "Whose probation ends soon?" },
   // SFE
   { admin: "/admin/kpis", ar: "أنهي لاين أقل واحد في الكول ريت والكافريدج والفريكونسي؟", i: "phone-call", id: "low", k: "line lowest call rate coverage frequency لاين اقل كول ريت كافريدج فريكونسي", p: "KPIs", portal: null, seats: SFE, section: "job", t: "Which line is lowest in call rate, coverage or frequency?" },
@@ -127,12 +133,16 @@ export const FINO_QUESTIONS = [
   { admin: "/resignations", ar: "مين ماشي وآخر يوم شغل ليه إمتى؟", i: "user-round", id: "leaving", k: "leaving leave resignation last working day who ماشي اخر يوم شغل استقاله مين", p: "Resignations", portal: null, seats: FINANCE, section: "job", t: "Who is leaving, and what is the last working day?" },
   // hiring
   { admin: "/recruitment/interview-calendar", ar: "عندي مقابلات مع مين النهارده وبكرة؟", i: "calendar-days", id: "iv", k: "interview interviews today tomorrow who مقابلات مقابله النهارده بكره مين", p: "Interview Calendar", portal: null, seats: HIRING, section: "job", t: "Who do I interview today and tomorrow?" },
-  { admin: "/recruitment/screening", ar: "أنهي CVs مستنية فرز؟", i: "inbox", id: "scr", k: "cv cvs waiting screening فرز سيره سي في مستنيه", p: "Screening Queue", portal: null, seats: HIRING, section: "job", t: "Which CVs are waiting for screening?" },
+  { admin: "/recruitment/screening", ar: "أنهي CVs مستنية فرز؟", i: "inbox", id: "scr", k: "cv cvs waiting screening فرز سيره سي في مستنيه السيفيهات سيفيهات السيفي", p: "Screening Queue", portal: null, seats: HIRING, section: "job", t: "Which CVs are waiting for screening?" },
   { admin: "/offers", ar: "أنهي عروض شغل لسه مجاش رد عليها؟", i: "inbox", id: "offers", k: "offers offer answer yet job عروض عرض شغل رد مجاش", p: "Job Offers", portal: null, seats: HIRING, section: "job", t: "Which offers have no answer yet?" },
   { admin: "/recruitment/hiring-docs-tracker", ar: "مين الجداد اللي لسه ناقصهم ورق؟", i: "file-spreadsheet", id: "papers", k: "joiners papers documents owe missing new ورق ناقصهم الجداد جديد مستندات", p: "Hiring Docs Tracker", portal: null, seats: HIRING, section: "job", t: "Which joiners still owe papers?" },
   { admin: "/recruitment/manager-engagement", ar: "مين المديرين اللي مردوش على الـ CVs؟", i: "user-round", id: "mcv", k: "managers cv cvs answered not مديرين المديرين مردوش سي في رد", p: "Manager CV Engagement", portal: null, seats: HIRING, section: "job", t: "Which managers have not answered on their CVs?" },
+  ...HIRING_QUESTIONS,
+  ...RECORDS_QUESTIONS,
+  ...TIME_QUESTIONS,
+  ...PAY_QUESTIONS,
   // the CEO, and the seats report the hiring seat shares
-  { admin: "/reports/vacancies", ar: "كام وظيفة فاضية، وفين؟", i: "map-pin", id: "vacc", k: "vacant seats where many vacancies كام وظيفه وظائف وظايف فاضيه فين شاغره", p: "Vacancies Report", portal: null, seats: [...CEO, ...HIRING], section: "job", t: "How many seats are vacant, and where?" },
+  { admin: "/reports/vacancies", ar: "كام وظيفة فاضية، وفين؟", i: "map-pin", id: "vacc", k: "vacant seats where many vacancies كام وظيفه وظائف وظايف فاضيه فين شاغره الشواغر شواغر شاغر الاماكن اماكن فاضي فين الفاضيه", p: "Vacancies Report", portal: null, seats: [...CEO, ...HIRING], section: "job", t: "How many seats are vacant, and where?" },
   { admin: "/admin/marketing-requests/ceo-approvals", ar: "أنهي طلبات وافقت عليها والمالية لسه مصرفتهاش؟", i: "receipt-text", id: "unpaid", k: "requests approved finance paid not yet طلبات وافقت الماليه مصرفتهاش لسه صرف", p: "CEO Approvals", portal: null, seats: CEO, section: "job", t: "Which requests did I approve that Finance has not paid yet?" },
   { admin: "/admin/ceo-command-center", ar: "مين من المديرين إجازة النهارده؟", i: "calendar-days", id: "mgrleave", k: "managers leave today off مديرين المديرين اجازه النهارده", p: "CEO Command Center", portal: null, seats: CEO, section: "job", t: "Which managers are on leave today?" },
   { admin: "/retention/leaving", ar: "كام واحد ساب، وقعدوا قد إيه؟", i: "history", id: "left1", k: "people left year long stayed many كام ساب السنه قعدوا مده سابوا", p: "When People Leave", portal: null, seats: CEO, section: "job", t: "How many people left, and how long had they stayed?" },
@@ -144,7 +154,7 @@ export const FINO_QUESTIONS = [
   { admin: "/admin/production-planning", ar: "أنهي خامات قربت تنتهي صلاحيتها؟", i: "history", id: "lots", k: "lots lot expire expiry soon material تشغيلات تشغيله خامات تنتهي صلاحيتها قربت صلاحيه", p: "Production Planner", portal: "/employee-portals/production-planning", seats: NAMED, section: "job", t: "Which materials expire soon?" },
   // about the person asking
   { admin: "", ar: "إيه اللي اتغير من آخر مرة؟", i: "history", id: "news", k: "news new changed change since yesterday morning last time اخبار الاخبار الجديد جديد اتغير امبارح ايه", p: "Phoenix", portal: "", section: "mine", t: "What changed since last time?" },
-  { admin: "/workspace/leave-management/vacation-request", ar: "باقي لي كام يوم إجازة؟", i: "calendar-days", id: "left", k: "leave left balance days annual vacation remaining رصيد اجازات اجازه باقي كام يوم", p: "Vacation Request", portal: "/employee-portals/vacation-request", section: "mine", t: "How many leave days do I have left?" },
+  { admin: "/workspace/leave-management/vacation-request", ar: "باقي لي كام يوم إجازة؟", i: "calendar-days", id: "left", k: "leave left balance days annual vacation remaining رصيد اجازات اجازه باقي كام يوم رصيد اجازاتي اجازتي", p: "Request Vacation", portal: "/employee-portals/vacation-request", portalName: "Vacation Request", section: "mine", t: "How many leave days do I have left?" },
   { admin: "/workspace/leave-management/vacation-report", ar: "طلب إجازتي مستني مين؟", i: "history", id: "reqw", k: "request sent status my leave waiting who طلب اجازتي مستني مين حاله", p: "Vacation Report", portal: "/employee-portals/vacation-report", section: "mine", t: "Who is my leave request waiting for?" },
   { admin: "/workspace/leave-management/vacation-request", ar: "إمتى الإجازة الرسمية الجاية؟", i: "calendar-days", id: "hol", k: "official public holiday next eid feast اجازه رسميه الرسميه الجايه امتي عيد", p: "Official holidays", portal: "/employee-portals/vacation-request", section: "mine", t: "When is the next official holiday?" },
   { admin: "/workspace/deductions", ar: "عندي خصم الشهر ده؟", i: "receipt-text", id: "ded", k: "deduction deductions deducted why salary my month اتخصم اتخصملي مني عليا خصومات خصوماتي خصم خصمت مخصوم ليه الشهر عندي", p: "Deductions", portal: "/employee-portals/deductions", section: "mine", t: "Do I have a deduction this month?" },
@@ -156,8 +166,12 @@ export const FINO_QUESTIONS = [
 
 export type FinoQuestionId = (typeof FINO_QUESTIONS)[number]["id"];
 
-/** The same list with every line's optional parts in its type (`seats`, `portalName`). */
+/** The same list with every line's optional parts in its type (`seats`, `portalName`, `hrName`). */
 export const FINO_LINES: ReadonlyArray<FinoLine & { id: FinoQuestionId }> = FINO_QUESTIONS;
+
+/** The page's name as this person's own menu shows it. */
+export const pageNameFor = (question: FinoLine, role: PhoenixRole, portal: boolean): string =>
+  (portal ? question.portalName : role === "HR Resourcing" ? question.hrName : undefined) ?? question.p;
 
 /** Answered in sales-sources.ts. */
 export type FinoSalesQuestionId = Extract<FinoQuestionId, "best" | "close" | "dist" | "inc" | "needs" | "nocoach" | "pclose" | "slim" | "stock" | "survey" | "tar" | "tprob" | "trep" | "vacc" | "vacp" | "weeks">;

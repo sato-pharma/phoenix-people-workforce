@@ -43,7 +43,17 @@ import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, is
 import { mayBeAskedAbout, splitAsked } from "./clarify.ts";
 import { noticesToKnow } from "./notices.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
-import { FINO_LINES, type FinoClosingQuestionId, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId, type FinoTeamQuestionId } from "./questions.ts";
+import { FINO_LINES, pageNameFor, type FinoClosingQuestionId, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId, type FinoTeamQuestionId } from "./questions.ts";
+import type { HiringQuestionId } from "./hr/hiring-questions.ts";
+import { HIRING_DRILLS, HIRING_SOURCES } from "./hr/hiring-sources.ts";
+import type { PayQuestionId } from "./hr/pay-questions.ts";
+import { PAY_DRILLS, PAY_SOURCES } from "./hr/pay-sources.ts";
+import type { RecordsQuestionId } from "./hr/records-questions.ts";
+import { RECORDS_DRILLS, RECORDS_SOURCES } from "./hr/records-sources.ts";
+import type { TimeQuestionId } from "./hr/time-questions.ts";
+import { TIME_DRILLS, TIME_SOURCES } from "./hr/time-sources.ts";
+import { HR_SEATS } from "./hr/seats.ts";
+import { HR_TOPIC_NAMES, hrTopicOf } from "./hr/topics.ts";
 import type { BusinessQuestionId } from "./marketing/business-questions.ts";
 import { BUSINESS_DRILLS, BUSINESS_SOURCES } from "./marketing/business-sources.ts";
 import type { KpisQuestionId } from "./marketing/kpis-questions.ts";
@@ -157,7 +167,7 @@ async function answerBell({ access, today }: Ask): Promise<FinoAnswer> {
 }
 
 /** The questions of the HR Manager's seat, and everybody's about themselves. The other seats' are in the three files beside this one. */
-const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId | FinoClosingQuestionId | BusinessQuestionId | KpisQuestionId | PeopleQuestionId | VisitsQuestionId>, Source> = {
+const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId | FinoClosingQuestionId | BusinessQuestionId | KpisQuestionId | PeopleQuestionId | VisitsQuestionId | HiringQuestionId | PayQuestionId | RecordsQuestionId | TimeQuestionId>, Source> = {
   // The bell is the person's own and asks for no page's permission.
   bell: { answer: answerBell, may: async (access) => Boolean(access.hrId?.trim()) },
   cause: {
@@ -483,8 +493,8 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
   },
 };
 
-const SOURCES: Record<FinoQuestionId, Source> = { ...OWN_SOURCES, ...FIELD_SOURCES, ...OFFICE_SOURCES, ...SALES_SOURCES, ...TEAM_SOURCES, ...CLOSING_SOURCES, ...KPIS_SOURCES, ...VISITS_SOURCES, ...BUSINESS_SOURCES, ...PEOPLE_SOURCES };
-const DRILLS: Partial<Record<FinoQuestionId, Drill>> = { ...KPIS_DRILLS, ...VISITS_DRILLS, ...BUSINESS_DRILLS, ...PEOPLE_DRILLS };
+const SOURCES: Record<FinoQuestionId, Source> = { ...OWN_SOURCES, ...FIELD_SOURCES, ...OFFICE_SOURCES, ...SALES_SOURCES, ...TEAM_SOURCES, ...CLOSING_SOURCES, ...KPIS_SOURCES, ...VISITS_SOURCES, ...BUSINESS_SOURCES, ...PEOPLE_SOURCES, ...HIRING_SOURCES, ...RECORDS_SOURCES, ...TIME_SOURCES, ...PAY_SOURCES };
+const DRILLS: Partial<Record<FinoQuestionId, Drill>> = { ...KPIS_DRILLS, ...VISITS_DRILLS, ...BUSINESS_DRILLS, ...PEOPLE_DRILLS, ...HIRING_DRILLS, ...RECORDS_DRILLS, ...TIME_DRILLS, ...PAY_DRILLS };
 
 async function askFor(access: AccessContext): Promise<Ask> {
   const hrId = access.hrId?.trim() ?? "";
@@ -518,17 +528,23 @@ async function mayAsk(access: AccessContext, question: (typeof FINO_LINES)[numbe
   return SOURCES[question.id].may(access);
 }
 
+/** The headings of a seat whose list is long; the other seats' lists have none. */
+function headingsOf(role: string): { names: readonly string[]; of: (id: string) => string | undefined } | null {
+  if ((MARKETERS as readonly string[]).includes(role)) return { names: TOPIC_NAMES, of: topicOf };
+  return (HR_SEATS as readonly string[]).includes(role) ? { names: HR_TOPIC_NAMES, of: hrTopicOf } : null;
+}
+
 /** The person's own list, as the box shows it: their seat's questions first, and the other seats' behind one press. */
 async function allowedQuestions(access: AccessContext): Promise<Array<FinoQuestion & { id: FinoQuestionId }>> {
   const allowed = await Promise.all(FINO_LINES.map(async (question) => ((await mayAsk(access, question)) ? question : null)));
-  const topics = (MARKETERS as readonly string[]).includes(access.role);
+  const topics = headingsOf(access.role);
   const list = allowed.flatMap((question): Array<FinoQuestion & { id: FinoQuestionId }> => {
     if (!question) return [];
     const { ar, i, id, k, seats, t } = question;
     const section = question.section === "job" && seats && !seats.includes(access.role) ? "more" : question.section;
-    return [{ ar, href: pageOf(access, question) ?? "", i, id, k, p: (inPortal(access) && question.portalName) || question.p, section, t, ...(topics && section === "job" ? { topic: topicOf(id) } : {}) }];
+    return [{ ar, href: pageOf(access, question) ?? "", i, id, k, p: pageNameFor(question, access.role, inPortal(access)), section, t, ...(topics && section === "job" ? { topic: topics.of(id) } : {}) }];
   });
-  return topics ? list.sort((a, b) => TOPIC_NAMES.indexOf(a.topic ?? "") - TOPIC_NAMES.indexOf(b.topic ?? "")) : list;
+  return topics ? list.sort((a, b) => topics.names.indexOf(a.topic ?? "") - topics.names.indexOf(b.topic ?? "")) : list;
 }
 
 /** The pages that ask a phone for its owner's fingerprint before they open. */

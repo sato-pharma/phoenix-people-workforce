@@ -1,5 +1,5 @@
 import { choicesOf, clarify, FINO_PERIODS, fitsMoreThanOne, periodQuestion, saysNothingYet, splitAsked } from "@/lib/fino/clarify";
-import { isAnswer, isHalfUnderstood, normal as norm, rankQuestions } from "@/lib/fino/match";
+import { isAnswer, isHalfUnderstood, meansThePage, normal as norm, rankQuestions } from "@/lib/fino/match";
 import { noticesToKnow, tellNotices } from "@/lib/fino/notices";
 import { NOT_OFFICIAL } from "@/lib/fino/not-official";
 import { finoPlace, finoReach, finoSpotAt } from "@/lib/fino/place";
@@ -150,6 +150,8 @@ export function startFino(opts) {
     const qs = rankQuestions(Object.entries(Q).filter(([, o]) => !o.hide && !o.of), q);
     const n = norm(q);
     const word = t => !!t && (norm(t).split(" ").some(w => w.startsWith(n)) || norm(t).includes(n));
+    // The name of a page nobody asks a question about: the page is offered, not the nearest question.
+    if (qs.length && meansThePage(Q[qs[0][0]], q, START.pages)) qs.forEach(x => { x[1] = x[2] = 0; });
     return {
       qs,
       people: n.length > 1 ? START.people.filter(p => word(p.name) || word(p.nameAr)).slice(0, 8) : [],
