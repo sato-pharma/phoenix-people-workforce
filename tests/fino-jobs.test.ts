@@ -292,8 +292,8 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   less: [closing.pharmaciesAnswer({ ...SHOPS, list: "less" }), closing.pharmaciesAnswer({ ...SHOPS, behind: 1, count: 0, list: "less", pharmacies: [] })],
   stopped: [closing.pharmaciesAnswer({ ...SHOPS, count: 573, list: "stopped" }), closing.pharmaciesAnswer({ ...SHOPS, count: 0, list: "stopped", pharmacies: [] })],
   dry: [
-    closing.dryBricksAnswer({ bricks: [{ area: "Maadi", name: "Degla" }], closings: 4, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
-    closing.dryBricksAnswer({ bricks: [], closings: 4, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
+    closing.dryBricksAnswer({ bricks: [{ area: "Maadi", name: "Degla" }], closings: 4, count: 431, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
+    closing.dryBricksAnswer({ bricks: [], closings: 4, count: 0, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
   ],
   count: [
     closing.pharmacyCountAnswer({ by: "rep", gained: 3, href: "/x", lost: 1, months: { before: "2026-10", last: "2026-11" }, page: "Customer Count", rows: [{ before: 2, name: "Sherif Adel", now: 4 }], today: TODAY, total: { before: 2, now: 4 } }),
@@ -424,6 +424,7 @@ function testTheClosingIsSaidWhole() {
   assert.match(months.en.s, /Published closings only/);
   assert.equal(partial.en.h, "The company: EGP 20 in November, without Pedia.", "a month with a line missing is never compared with a whole one");
   assert.match(DRAWN.stopped[0].en.s, /The 1 biggest are here/, "a list that is cut says so beside its count");
+  assert.match(DRAWN.dry[0].en.h + DRAWN.dry[0].en.s, /^No pharmacy in 431 bricks.*1 of them are here; the page has them all\.$/, "the count is the page's, never the length of a cut list");
   assert.deepEqual(DRAWN.stopped[0].actions.map((action) => action.href), ["/x", "ask:@ph:stopped:Pedia"]);
   for (const id of ["sarea", "smon", "buy", "less", "stopped", "dry", "count", "rach"]) for (const answer of DRAWN[id]) assert.equal(answer.source.en, "From the published Monthly Closing.");
   assert.ok(!/EGP|جنيه/.test(said(DRAWN.rach[0])), "the Training Manager's page holds shares only");

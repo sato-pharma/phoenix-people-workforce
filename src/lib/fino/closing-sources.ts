@@ -211,7 +211,7 @@ export async function answerPharmacies(ask: Ask, list: PharmacyList, line: strin
   // A Product Manager's list is of their own products, and the answer says so.
   const goods = read.productCodes ? t(`your ${read.line} products`, `منتجاتك (${read.line})`) : t(read.line, read.line);
   const base = { goods, href, otherLines: read.availableLines.filter((other) => other !== read.line), page, period: actions.latestPeriod, today: ask.today };
-  if (list === "dry") return dryBricksAnswer({ ...base, bricks: actions.untappedBricks.map((brick) => ({ area: brick.areaName || "—", name: brick.brickName })), closings: actions.priorPeriods.length + 1 });
+  if (list === "dry") return dryBricksAnswer({ ...base, bricks: actions.untappedBricks.map((brick) => ({ area: brick.areaName || "—", name: brick.brickName })), closings: actions.priorPeriods.length + 1, count: actions.counts.untappedBricks });
   const { count, rows, value } = {
     buy: { count: actions.counts.activePharmacies, rows: actions.top, value: actions.latestTotals.pharmacies },
     less: { count: actions.counts.dropping, rows: actions.dropping, value: actions.valueAtStake.dropping },

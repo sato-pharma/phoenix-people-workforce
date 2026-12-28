@@ -261,8 +261,10 @@ export function pharmaciesAnswer(input: PharmacyInput): FinoAnswer {
 }
 
 /** The bricks of the viewer's areas where no pharmacy bought in any closing of the window. */
-export function dryBricksAnswer(input: { bricks: Array<{ area: string; name: string }>; closings: number; goods: FinoText; href: string; otherLines: string[]; page: string; period: string; today: string }): FinoAnswer {
-  const count = input.bricks.length;
+export function dryBricksAnswer(input: { bricks: Array<{ area: string; name: string }>; closings: number; /** How many the page counts, listed here or not. */ count: number; goods: FinoText; href: string; otherLines: string[]; page: string; period: string; today: string }): FinoAnswer {
+  const { count } = input;
+  const shown = input.bricks.length;
+  const cut = count > shown ? t(` ${figure(shown)} of them are here; the page has them all.`, ` هنا ${figure(shown)} منهم، والصفحة فيها الكل.`) : t("", "");
   const month = monthText(input.period, input.today);
   const bricksAr = countAr(count, "بريك واحد مفيش صيدلية فيه اشترت", "بريكين مفيش صيدلية فيهم اشترت", "بريكات مفيش صيدلية فيها اشترت", "بريك مفيش صيدلية فيهم اشترت");
   const span = t(`the last ${countEn(input.closings, "published closing")}, up to ${month.en}`, `آخر ${countAr(input.closings, "إقفال منشور واحد", "إقفالين منشورين", "إقفالات منشورة", "إقفال منشور")}، لحد ${month.ar}`);
@@ -272,8 +274,8 @@ export function dryBricksAnswer(input: { bricks: Array<{ area: string; name: str
     cols: count ? [t("Brick", "البريك"), AREA] : [],
     head: count ? t(`No pharmacy in ${countEn(count, "brick")} bought ${input.goods.en}.`, `${bricksAr} ${input.goods.ar}.`) : t(`Every brick has a pharmacy that buys ${input.goods.en}.`, `كل بريك فيه صيدلية بتشتري ${input.goods.ar}.`),
     line: t(
-      `Over ${span.en}. A wholesaler's sales are shared over its whole city, so they show in no brick.`,
-      `في ${span.ar}. مبيعات تجار الجملة بتتوزع على المدينة كلها، فمش بتظهر في بريك.`,
+      `Over ${span.en}. A wholesaler's sales are shared over its whole city, so they show in no brick.${cut.en}`,
+      `في ${span.ar}. مبيعات تجار الجملة بتتوزع على المدينة كلها، فمش بتظهر في بريك.${cut.ar}`,
     ),
     next: ["buy", "stopped", "less"],
     rows: [...input.bricks].sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name)).map((brick) => [brick.name, brick.area]),
