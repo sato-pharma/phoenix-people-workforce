@@ -598,6 +598,11 @@ function ActionForm({ action, endDay, onDone }: { action: MedicalInsuranceAction
     void save(() => sendJson(`/api/medical-insurance/members/${action.memberId}`, "PATCH", { action: "end", coverageEnd: day, endReason: reason }), onDone);
   }
   function saveException() {
+    // Excluded while still on cover: undoing that Exclude is what keeps them on, never a second exception beside it.
+    if (action.excludedBy) {
+      void save(() => sendJson(`/api/medical-insurance/exceptions/${action.excludedBy}`, "DELETE"), onDone);
+      return;
+    }
     void save(() => sendJson("/api/medical-insurance/exceptions", "POST", { decision: adding ? "keep_out" : "keep_in", hrId: action.hrId, reason }), onDone);
   }
 
@@ -723,7 +728,7 @@ function ExceptionsPanel({ canEdit, view }: { canEdit: boolean; view: MedicalIns
   }
 
   return (
-    <AdminTableShell description="Medical insurance is optional. Someone who does not want it is excluded here, and the add list stops asking for them. An exception beats the everyone-from-day-one rule in either direction and keeps its reason; removing it puts the rule back." title="Excluded and kept on">
+    <AdminTableShell description="Medical insurance is optional. Someone who does not want it is excluded here, and the add list stops asking for them; if they are on cover they go under To remove, so the deletion can be sent. An exception beats the everyone-from-day-one rule in either direction and keeps its reason; removing it puts the rule back." title="Excluded and kept on">
       {view.exceptions.length === 0 ? (
         <p className="p-4 text-sm font-semibold text-phx-ink-soft">No exceptions. Everyone follows the rule.</p>
       ) : (

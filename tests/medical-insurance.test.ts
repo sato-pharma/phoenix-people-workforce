@@ -325,13 +325,35 @@ function testSomeoneWhoDeclinesIsExcluded() {
   const actionsSource = stripComments(readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8"));
   assert.match(actionsSource, /decision: "keep_out", hrId: action.hrId, reason: DECLINED_REASON/, "the Exclude press records a keep-off exception with the decline reason");
   const membersSource = stripComments(readFileSync("src/components/medical-insurance/medical-insurance-members.tsx", "utf8"));
-  assert.match(membersSource, /action: "end", coverageEnd: member.coverageStart, endReason: declined, keepOut: true/, "excluding someone on the register ends them from their first day and keeps them off");
+  assert.match(membersSource, /medical-insurance\/exceptions", "POST", \{ decision: "keep_out", hrId: member\.hrId, reason: declined \}/, "excluding someone on cover records the Exclude and leaves their cover for the Send to end");
+  assert.doesNotMatch(membersSource, /coverageEnd: member\.coverageStart/, "Exclude never ends cover without the insurer being told");
+}
+
+/**
+ * Someone still working here, on cover, who does not want it (owner, 29 Dec 2026: "she didn't resign but I want to take
+ * her off … let me send the email"): Exclude lists them under To remove, once, until the deletion is sent.
+ */
+function testSomeoneExcludedWhileOnCoverIsListedToRemove() {
+  const out = { decision: "keep_out" as const, hrId: "T-1", id: "e-1", reason: "Does not want medical insurance" };
+  const day = "2026-12-29";
+  const listed = actionsFor([employee()], [member(), member({ id: "m-2", memberType: "spouse", name: "Test Spouse", principalMemberId: "m-1" })], [out], day);
+  assert.equal(listed.length, 1, "one row, the family counted on it");
+  const row = listed[0]!;
+  assert.deepEqual([row.kind, row.key, row.timing, row.reason, row.excludedBy, row.dependants], ["remove", "remove:m-1", "now", out.reason, "e-1", 1]);
+  assert.equal(defaultDeletionDay(row, { coverStart: POLICY.startsOn, policyStartsOn: POLICY.startsOn, sendingDay: day }), "2026-12-15", "the deletion goes as far back as Libano-Suisse accepts");
+  assert.equal(actionsFor([employee()], [member()], [], day).length, 0, "with no Exclude, someone working here is never listed to remove");
+  assert.equal(actionsFor([employee()], [member({ coverageEnd: "2026-12-15" })], [out], day).length, 0, "once sent, they are neither to remove nor to add");
+  assert.equal(actionsFor([employee()], [member({ coverageEnd: "2027-01-05" })], [out], day).length, 0, "an end already sent for a later day is not asked for twice");
+  const leaving = actionsFor([employee({ employmentStatus: "resigned", exitDay: day })], [member()], [out], day);
+  assert.deepEqual(leaving.map((action) => [action.kind, action.reason, action.excludedBy]), [["remove", "Has left", undefined]], "a leaver who was excluded is one row, as a leaver");
+  const actionsSource = stripComments(readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8"));
+  assert.match(actionsSource, /if \(action\.excludedBy\) \{\s*void save\(\(\) => sendJson\(`\/api\/medical-insurance\/exceptions\/\$\{action\.excludedBy\}`, "DELETE"\)/, "Keep on the policy undoes the Exclude, never adds a second exception");
 }
 
 /**
  * The three service fixes that rode on a review, each pinned so reverting it turns something red:
  *   1. an employee on leave is still an employee (the lifecycle set, not the literal "active");
- *   2. Exclude/keep-out is refused for someone with an open row, and a reinstate is refused when another open row exists;
+ *   2. Exclude is taken for someone on cover and never touches their cover itself, and a reinstate is refused when another open row exists;
  *   3. Put back and Add someone both revoke a live keep_out, each with its own audit row, and Put back revokes FIRST.
  * (1) is behaviour; the rest is database work no unit can run, so the service's own text is held to its order.
  */
@@ -347,7 +369,7 @@ function testTheServiceFixesCannotBeRevertedQuietly() {
 
   const guardStart = service.indexOf("export async function addMedicalInsuranceException(");
   const guard = service.slice(guardStart, service.indexOf("export async function revokeMedicalInsuranceException("));
-  assert.match(guard, /if \(input\.decision === "keep_out"\) \{[\s\S]*?\.is\("coverage_ends_on", null\)[\s\S]*?already on the register/, "a bare keep_out is refused for someone with an open row");
+  assert.doesNotMatch(guard, /medical_insurance_members|already on the register/, "an Exclude is taken for someone on cover, and never touches the register itself");
 
   const reinstate = service.slice(service.indexOf('input.action === "reinstate"'), service.indexOf('const coverageStart = cleanDay(input.coverageStart, "The start of cover") ?? member.coverage_starts_on;'));
   const precheck = reinstate.indexOf('.neq("id", memberId)');
@@ -1257,6 +1279,7 @@ export async function runMedicalInsuranceTests() {
   testFamilyFollowTheirEmployee();
   testSomeoneIsPutUnderAnEmployeeWithTheirFamily();
   testSomeoneWhoDeclinesIsExcluded();
+  testSomeoneExcludedWhileOnCoverIsListedToRemove();
   testTheServiceFixesCannotBeRevertedQuietly();
   testALateJoinerIsCoveredFromTheDayTheyJoin();
   testEachEmployeeShowsTheirHrNumberHireDayLineAndArea();
