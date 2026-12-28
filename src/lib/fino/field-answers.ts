@@ -280,10 +280,13 @@ export function frequencyAnswer(input: {
         ? { ar: ["اللي ناقصه زيارة واحدة مكتوب الأول يا {n}.", ""], en: ["Those who need one visit are first, {n}.", ""], feel: "smile" }
         : { ar: ["كل عملائك واخدين زياراتهم يا {n}!", ""], en: ["Every customer has their visits, {n}!", ""], feel: "cheer" },
     cols: short ? [CUSTOMER, t("Class", "الكلاس"), t("Visits this month", "زيارات الشهر"), t("Still needs", "لسه محتاج"), t("Last visit", "آخر زيارة")] : [],
-    head: t(`Your frequency in ${month.en} is ${figure(summary.pct)}%.`, `الفريكونسي بتاعتك في ${month.ar} ${figure(summary.pct)}%.`),
+    // The question is "who", so the customers come before the percentage (owner, 28 Dec 2026: "not only % but reply with names").
+    head: short
+      ? t(`${countEn(short, "customer still needs", "customers still need")} a visit in ${month.en}.`, `${customersAr(short)} لسه ${short === 1 ? "محتاج" : "محتاجين"} زيارة في ${month.ar}.`)
+      : t(`No customer is short of a visit in ${month.en}.`, `مفيش عميل ناقصه زيارة في ${month.ar}.`),
     line: t(
-      `${figure(summary.passing)} of ${countEn(summary.judged, "customer")} ${summary.passing === 1 ? "has" : "have"} all the visits their class asks for.${short ? ` ${figure(short)} still ${short === 1 ? "needs" : "need"} a visit.` : ""}${apart.map((text) => text.en).join("")}`,
-      `${figure(summary.passing)} من ${customersAr(summary.judged)} خدوا كل الزيارات اللي الكلاس بتاعهم محتاجها.${short ? ` ${customersAr(short)} لسه ${short === 1 ? "محتاج" : "محتاجين"} زيارة.` : ""}${apart.map((text) => text.ar).join("")}`,
+      `Your frequency is ${figure(summary.pct)}%: ${figure(summary.passing)} of ${countEn(summary.judged, "customer")} ${summary.passing === 1 ? "has" : "have"} all the visits their class asks for.${apart.map((text) => text.en).join("")}`,
+      `الفريكونسي بتاعتك ${figure(summary.pct)}%: ${figure(summary.passing)} من ${customersAr(summary.judged)} خدوا كل الزيارات اللي الكلاس بتاعهم محتاجها.${apart.map((text) => text.ar).join("")}`,
     ),
     next: ["vis", "plan", "kpi"],
     rows: customers.map((row) => [orDash(row.name), orDash(row.grade), t(`${figure(row.made)} of ${figure(row.asked)}`, `${figure(row.made)} من ${figure(row.asked)}`), t(countEn(row.owed, "visit"), countAr(row.owed, "زيارة واحدة", "زيارتين", "زيارات", "زيارة")), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),

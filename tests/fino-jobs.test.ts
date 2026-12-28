@@ -323,8 +323,8 @@ function testAmAndPmStayApart() {
 /** A rep typed "frequency" and got the percentage alone (28 Dec 2026): it says who is short, by how much, and what one visit each would do. */
 function testFrequencySaysWhoAndHowMany() {
   const [short, whole] = DRAWN.freq;
-  assert.match(short.en.h, /December is 60%/);
-  assert.match(short.en.s, /^3 of 5 customers have all the visits their class asks for\. 2 still need a visit\. Not counted: 4 customers with no class yet\./);
+  assert.equal(short.en.h, "2 customers still need a visit in December.", "who comes before the percentage");
+  assert.match(short.en.s, /^Your frequency is 60%: 3 of 5 customers have all the visits their class asks for\. Not counted: 4 customers with no class yet\./);
   assert.deepEqual(short.en.rows.map((row) => [row[0], row[2], row[3]]), [["Dr Samy Fouad", "2 of 3", "1 visit"], ["—", "0 of 2", "2 visits"]]);
   assert.match(short.en.d?.[1] ?? "", /1 customer needs only one more visit\. Seeing that one brings your frequency to 80%/);
   assert.ok(!/3 visits/.test(said(short)), "AM and PM visits owed are never one sum");
