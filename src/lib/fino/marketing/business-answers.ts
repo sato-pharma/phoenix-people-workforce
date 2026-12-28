@@ -27,6 +27,8 @@ const RESULT = t("Result", "النتيجة");
 const NOTHING = t("", "");
 
 const same = (value: string): FinoText => t(value, value);
+/** Money as a manager reads it: no piastres. */
+const egp = (value: number): FinoText => moneyText(Math.round(value));
 const orDash = (value: string | null | undefined): FinoText => (value?.trim() ? same(value.trim()) : DASH);
 /** Names one after the other: a comma of each language. */
 export const listText = (names: ReadonlyArray<FinoText | string>): FinoText => {
@@ -114,8 +116,8 @@ export function requestStepsAnswer(input: { cost: number; customer: string; href
       ? t(`${input.customer}: the request is with ${deskText(at.step, at.who).en}.`, `${input.customer}: الطلب عند ${deskText(at.step, at.who).ar}.`)
       : t(`${input.customer}: ${state.en.charAt(0).toLowerCase()}${state.en.slice(1)}.`, `${input.customer}: ${state.ar}.`),
     line: t(
-      `It costs ${moneyText(input.cost).en}${input.products.length ? `, for ${products.en}` : ""}.${input.sent ? ` It was sent on ${dayText(input.sent, input.today).en}.` : ""}${why ? ` ${why.who.en} wrote: ${why.note}` : ""}`,
-      `تكلفته ${moneyText(input.cost).ar}${input.products.length ? `، على ${products.ar}` : ""}.${input.sent ? ` اتبعت يوم ${dayText(input.sent, input.today).ar}.` : ""}${why ? ` ملحوظة ${why.who.ar}: ${why.note}` : ""}`,
+      `It costs ${egp(input.cost).en}${input.products.length ? `, for ${products.en}` : ""}.${input.sent ? ` It was sent on ${dayText(input.sent, input.today).en}.` : ""}${why ? ` ${why.who.en} wrote: ${why.note}` : ""}`,
+      `تكلفته ${egp(input.cost).ar}${input.products.length ? `، على ${products.ar}` : ""}.${input.sent ? ` اتبعت يوم ${dayText(input.sent, input.today).ar}.` : ""}${why ? ` ملحوظة ${why.who.ar}: ${why.note}` : ""}`,
     ),
     next: input.next,
     rows: input.steps.map((step) => [step.step, step.who, ANSWERED[step.status] ?? t("Its turn has not come", "لسه دوره مجاش"), step.day ? dayText(step.day, input.today) : DASH]),
@@ -144,7 +146,7 @@ export function ownRequestsAnswer(input: { href: string; requests: FinoOwnReques
     after: count ? smile("Press a customer, {n}. I will show every step.", "{اضغط|اضغطي} على أي عميل يا {n}، وأوريك كل خطوة.") : undefined,
     cols: count ? [CUSTOMER, PRODUCTS, COST, t("Where it stands", "واقف فين"), SINCE] : [],
     head: count
-      ? t(`You sent ${countEn(count, "marketing request")}, for ${moneyText(sum(rows, (row) => row.cost)).en}.`, `{بعت|بعتي} ${requestsAr(count)} للتسويق، بـ ${moneyText(sum(rows, (row) => row.cost)).ar}.`)
+      ? t(`You sent ${countEn(count, "marketing request")}, for ${egp(sum(rows, (row) => row.cost)).en}.`, `{بعت|بعتي} ${requestsAr(count)} للتسويق، بـ ${egp(sum(rows, (row) => row.cost)).ar}.`)
       : t("You have not sent a marketing request yet.", "لسه مفيش طلب تسويق باسمك."),
     line: count
       ? t(
@@ -173,7 +175,7 @@ export function comingRequestsAnswer(input: { href: string; requests: Array<{ by
     actions: [openPage("Marketing Inbox", input.href)],
     cols: count ? [CUSTOMER, ASKED_BY, COST, t("With now", "عند مين دلوقتي"), t("Sent on", "اتبعت يوم")] : [],
     head: count
-      ? t(`${countEn(count, "request is", "requests are")} on the way to you, for ${moneyText(sum(rows, (row) => row.cost)).en}.`, `${requestsAr(count)} في السكة لك، بـ ${moneyText(sum(rows, (row) => row.cost)).ar}.`)
+      ? t(`${countEn(count, "request is", "requests are")} on the way to you, for ${egp(sum(rows, (row) => row.cost)).en}.`, `${requestsAr(count)} في السكة لك، بـ ${egp(sum(rows, (row) => row.cost)).ar}.`)
       : t("Nothing is on its way to you.", "مفيش طلب في السكة لك."),
     line: count
       ? t(`Your turn comes after the people named here.${pressFor("every step", "كل الخطوات").en}`, `دورك بعد الأسماء اللي هنا.${pressFor("every step", "كل الخطوات").ar}`)
@@ -228,7 +230,7 @@ export function watchedRequestsAnswer(input: { href: string; names: string[]; re
     actions: [openPage("Watched Products", input.href)],
     cols: count ? [CUSTOMER, PRODUCTS, COST, ASKED_BY, NOW] : [],
     head: count
-      ? t(`${countEn(count, "request asks", "requests ask")} for ${names.en}, for ${moneyText(sum(rows, (row) => row.cost)).en}.`, `${requestsAr(count)} على ${names.ar}، بـ ${moneyText(sum(rows, (row) => row.cost)).ar}.`)
+      ? t(`${countEn(count, "request asks", "requests ask")} for ${names.en}, for ${egp(sum(rows, (row) => row.cost)).en}.`, `${requestsAr(count)} على ${names.ar}، بـ ${egp(sum(rows, (row) => row.cost)).ar}.`)
       : t(`Nobody has asked for ${names.en} yet.`, `لسه محدش طلب على ${names.ar}.`),
     line: count
       ? t(`${figure(moving)} still in approval, ${figure(approved)} approved, ${figure(returned)} returned, ${figure(rejected)} rejected and ${figure(cancelled)} cancelled.`, `لسه بيتوافق عليه: ${figure(moving)}، اتوافق عليه: ${figure(approved)}، رجع لصاحبه: ${figure(returned)}، اترفض: ${figure(rejected)}، اتلغى: ${figure(cancelled)}.`)
@@ -253,12 +255,12 @@ export function ceoApprovalsAnswer(input: { from: string; href: string; requests
     actions: [openPage("CEO Approvals", input.href)],
     cols: rows.length ? [CUSTOMER, ASKED_BY, COST, t("Approved on", "اتوافق عليه يوم"), t("The money", "الفلوس")] : [],
     head: month.length
-      ? t(`The CEO approved ${countEn(month.length, "request")} since ${since.en}, for ${moneyText(sum(month, (row) => row.cost)).en}.`, `الرئيس التنفيذي وافق على ${requestsAr(month.length)} من ${since.ar}، بـ ${moneyText(sum(month, (row) => row.cost)).ar}.`)
+      ? t(`The CEO approved ${countEn(month.length, "request")} since ${since.en}, for ${egp(sum(month, (row) => row.cost)).en}.`, `الرئيس التنفيذي وافق على ${requestsAr(month.length)} من ${since.ar}، بـ ${egp(sum(month, (row) => row.cost)).ar}.`)
       : t(`The CEO has approved no request since ${since.en}.`, `الرئيس التنفيذي موافقش على طلبات من ${since.ar}.`),
     line: rows.length
       ? t(
-          `Finance has still to pay ${countEn(unpaid.length, "request")}, for ${moneyText(sum(unpaid, (row) => row.cost)).en}${earlier ? `, and ${figure(earlier)} of them ${earlier === 1 ? "is" : "are"} from before this month` : ""}. They are first here.`,
-          `المالية لسه عليها ${requestsAr(unpaid.length)}، بـ ${moneyText(sum(unpaid, (row) => row.cost)).ar}${earlier ? `، منهم ${figure(earlier)} من قبل الشهر ده` : ""}. دول مكتوبين الأول.`,
+          `Finance has still to pay ${countEn(unpaid.length, "request")}, for ${egp(sum(unpaid, (row) => row.cost)).en}${earlier ? `, and ${figure(earlier)} of them ${earlier === 1 ? "is" : "are"} from before this month` : ""}. They are first here.`,
+          `المالية لسه عليها ${requestsAr(unpaid.length)}، بـ ${egp(sum(unpaid, (row) => row.cost)).ar}${earlier ? `، منهم ${figure(earlier)} من قبل الشهر ده` : ""}. دول مكتوبين الأول.`,
         )
       : t("And no earlier one is waiting for Finance.", "ومفيش حاجة قديمة مستنية المالية."),
     next: ["allreq", "bdone", "bprod"],
@@ -333,10 +335,10 @@ export function productReturnAnswer(input: { cost: number; goal: number; href: s
     after: top ? smile("Press a product, {n}. I will name its customers.", "{اضغط|اضغطي} على المنتج يا {n}، وأقول لك عملاءه بالاسم.") : undefined,
     cols: top ? [PRODUCT, REQUESTS, SPENT, BACK, t("Goal, EGP", "المطلوب، جنيه")] : [],
     head: top
-      ? t(`${moneyText(input.cost).en} went on ${countEn(input.requests, "request")}, and ${moneyText(input.sales).en} of sales came back.`, `اتصرف ${moneyText(input.cost).ar} على ${requestsAr(input.requests)}، ورجع مبيعات بـ ${moneyText(input.sales).ar}.`)
+      ? t(`${egp(input.cost).en} went on ${countEn(input.requests, "request")}, and ${egp(input.sales).en} of sales came back.`, `اتصرف ${egp(input.cost).ar} على ${requestsAr(input.requests)}، ورجع مبيعات بـ ${egp(input.sales).ar}.`)
       : t("No approved marketing money is on your products yet.", "لسه مفيش فلوس تسويق متوافق عليها لمنتجاتك."),
     line: top
-      ? t(`The most went to ${top.name}: ${moneyText(Math.round(top.cost)).en}. The goal for all of it is ${moneyText(input.goal).en} of sales.${waiting.en}`, `أكتر واحد ${top.name}: ${moneyText(Math.round(top.cost)).ar}. والمطلوب منهم كلهم مبيعات بـ ${moneyText(input.goal).ar}.${waiting.ar}`)
+      ? t(`The most went to ${top.name}: ${egp(top.cost).en}. The goal for all of it is ${egp(input.goal).en} of sales.${waiting.en} These sales are worked out again every hour, so they can differ a little from the ROI Tracker.`, `أكتر واحد ${top.name}: ${egp(top.cost).ar}. والمطلوب منهم كلهم مبيعات بـ ${egp(input.goal).ar}.${waiting.ar} المبيعات دي بتتحسب من جديد كل ساعة، فممكن تفرق حاجة بسيطة عن الـ ROI Tracker.`)
       : t("It counts here once a request is approved and paid.", "بتتحسب هنا بعد ما الطلب يتوافق عليه ويتصرف."),
     next: ["bloss", "bcust", "bwho"],
     num: [1, 2, 3, 4],
@@ -353,10 +355,10 @@ export function productRequestsAnswer(input: { cost: number; cut: boolean; href:
   return buildAnswer({
     actions: [openPage("ROI Dashboard", input.href)],
     cols: rows.length ? [CUSTOMER, COST, BACK, t("Pay date", "يوم الصرف"), RESULT] : [],
-    head: t(`${input.product}: ${countEn(rows.length, "request")}, ${moneyText(Math.round(input.cost)).en} spent on it.`, `${input.product}: ${requestsAr(rows.length)}، واتصرف عليه ${moneyText(Math.round(input.cost)).ar}.`),
+    head: t(`${input.product}: ${countEn(rows.length, "request")}, ${egp(input.cost).en} spent on it.`, `${input.product}: ${requestsAr(rows.length)}، واتصرف عليه ${egp(input.cost).ar}.`),
     line: t(
-      `It brought back ${moneyText(input.sales).en}.${input.cut ? " Only the first hundred are listed." : ""} The cost beside a customer is the whole request's, with its other products.`,
-      `رجّع مبيعات بـ ${moneyText(input.sales).ar}.${input.cut ? " دول أول مية بس." : ""} التكلفة اللي جنب العميل بتاعة الطلب كله، بباقي منتجاته.`,
+      `It brought back ${egp(input.sales).en}.${input.cut ? " Only the first hundred are listed." : ""} The cost beside a customer is the whole request's, with its other products.`,
+      `رجّع مبيعات بـ ${egp(input.sales).ar}.${input.cut ? " دول أول مية بس." : ""} التكلفة اللي جنب العميل بتاعة الطلب كله، بباقي منتجاته.`,
     ),
     next: ["bprod", "bloss", "bcust"],
     num: [1, 2],
@@ -379,7 +381,7 @@ export function lossAnswer(input: { cut: boolean; href: string; requests: FinoMo
     after: count || !input.total ? undefined : cheer("Nothing came back short, {n}!", "مفيش حاجة رجعت ناقصة يا {n}!"),
     cols: count ? [CUSTOMER, LINE, SPENT, BACK, RESULT] : [],
     head: count
-      ? t(`${countEn(count, "request")} brought back less than the goal, for ${moneyText(sum(rows, (row) => row.cost)).en} spent.`, `${requestsAr(count)} جابوا أقل من المطلوب، واتصرف عليهم ${moneyText(sum(rows, (row) => row.cost)).ar}.`)
+      ? t(`${countEn(count, "request")} brought back less than the goal, for ${egp(sum(rows, (row) => row.cost)).en} spent.`, `${requestsAr(count)} جابوا أقل من المطلوب، واتصرف عليهم ${egp(sum(rows, (row) => row.cost)).ar}.`)
       : input.total
         ? t("No request whose months are over is below its goal.", "مفيش طلب شهوره خلصت وجاب أقل من المطلوب.")
         : t("No approved marketing money is on your lines yet.", "لسه مفيش فلوس تسويق متوافق عليها للاين بتاعك."),
@@ -402,7 +404,7 @@ export function moneyCardAnswer(input: { href: string; request: FinoMoneyRow; to
   return buildAnswer({
     actions: [openPage("ROI Dashboard", input.href)],
     cols: [t("What", "إيه"), t("Figure", "الرقم")],
-    head: t(`${row.customer}: ${moneyText(row.cost).en} spent, ${moneyText(row.sales).en} of sales back.`, `${row.customer}: اتصرف ${moneyText(row.cost).ar}، ورجع مبيعات بـ ${moneyText(row.sales).ar}.`),
+    head: t(`${row.customer}: ${egp(row.cost).en} spent, ${egp(row.sales).en} of sales back.`, `${row.customer}: اتصرف ${egp(row.cost).ar}، ورجع مبيعات بـ ${egp(row.sales).ar}.`),
     line: row.result === "awaiting_data" ? t("Its months are not over, so this is not its last figure.", "شهوره لسه مخلصتش، يعني ده مش آخر رقم.") : row.result === "on_track" ? t("It reached its goal.", "وصل للمطلوب.") : t(`${lossText(row).en}.`, `${lossText(row).ar}.`),
     next: ["bloss", "bprod", "bcust"],
     num: [1],
@@ -410,8 +412,8 @@ export function moneyCardAnswer(input: { href: string; request: FinoMoneyRow; to
       [LINE, same(row.line)],
       [t("Pay date", "يوم الصرف"), row.paid ? dayText(row.paid, input.today) : DASH],
       [t("Months counted", "الشهور المحسوبة"), figure(row.months)],
-      [t("Sales it should bring", "المبيعات المطلوبة منه"), moneyText(row.goal)],
-      [t("Still to bring", "لسه عليه"), moneyText(left)],
+      [t("Sales it should bring", "المبيعات المطلوبة منه"), egp(row.goal)],
+      [t("Still to bring", "لسه عليه"), egp(left)],
     ],
     source: from("ROI Dashboard"),
   });
@@ -430,7 +432,7 @@ export function customerReturnAnswer(input: { cost: number; customers: Array<{ c
     after: rows.length ? smile("Press a customer, {n}. I will show every request.", "{اضغط|اضغطي} على أي عميل يا {n}، وأوريك كل طلباته.") : undefined,
     cols: rows.length ? [CUSTOMER, REQUESTS, SPENT, BACK, t("Months not over", "لسه شهوره مخلصتش")] : [],
     head: rows.length
-      ? t(`${moneyText(input.cost).en} went on ${countEn(rows.length, "customer")}, and ${moneyText(input.sales).en} of sales came back.`, `اتصرف ${moneyText(input.cost).ar} على ${customersAr(rows.length)}، ورجع مبيعات بـ ${moneyText(input.sales).ar}.`)
+      ? t(`${egp(input.cost).en} went on ${countEn(rows.length, "customer")}, and ${egp(input.sales).en} of sales came back.`, `اتصرف ${egp(input.cost).ar} على ${customersAr(rows.length)}، ورجع مبيعات بـ ${egp(input.sales).ar}.`)
       : t("No approved request is on a customer of your lines yet.", "لسه مفيش طلب متوافق عليه لعميل في اللاين بتاعك."),
     line: rows.length
       ? t(`${figure(none)} ${none === 1 ? "has" : "have"} no sales back yet, and ${figure(again)} had more than one request.${until.en}`, `${figure(none)} لسه مرجعش منهم مبيعات، و${figure(again)} ليهم أكتر من طلب.${until.ar}`)
@@ -452,7 +454,7 @@ export function customerRequestsAnswer(input: { customer: string; href: string; 
   return buildAnswer({
     actions: [openPage(TRACKER, input.href)],
     cols: [PRODUCTS, ASKED_BY, COST, BACK, RESULT],
-    head: t(`${input.customer}: ${countEn(rows.length, "request")}, ${moneyText(sum(rows, (row) => row.cost)).en} spent and ${moneyText(input.sales).en} back.`, `${input.customer}: ${requestsAr(rows.length)}، اتصرف ${moneyText(sum(rows, (row) => row.cost)).ar} ورجع ${moneyText(input.sales).ar}.`),
+    head: t(`${input.customer}: ${countEn(rows.length, "request")}, ${egp(sum(rows, (row) => row.cost)).en} spent and ${egp(input.sales).en} back.`, `${input.customer}: ${requestsAr(rows.length)}، اتصرف ${egp(sum(rows, (row) => row.cost)).ar} ورجع ${egp(input.sales).ar}.`),
     line: t("Press the products of a request for its steps.", "{اضغط|اضغطي} على منتجات أي طلب عشان {تشوف|تشوفي} خطواته."),
     next: ["bcust", "bloss", "bwho"],
     num: [2, 3],
@@ -471,7 +473,7 @@ export function openRequestsAnswer(input: { href: string; requests: Array<{ by: 
   return buildAnswer({
     actions: [openPage(TRACKER, input.href)],
     cols: count ? [CUSTOMER, ASKED_BY, COST, t("Where it is", "واقف فين"), t("There since", "هناك من يوم")] : [],
-    head: count ? t(`${countEn(count, "request is", "requests are")} still open, for ${moneyText(sum(rows, (row) => row.cost)).en}.`, `${requestsAr(count)} لسه ${count === 1 ? "مفتوح" : "مفتوحين"}، بـ ${moneyText(sum(rows, (row) => row.cost)).ar}.`) : t("No request of your lines is open.", "مفيش طلب مفتوح في اللاين بتاعك."),
+    head: count ? t(`${countEn(count, "request is", "requests are")} still open, for ${egp(sum(rows, (row) => row.cost)).en}.`, `${requestsAr(count)} لسه ${count === 1 ? "مفتوح" : "مفتوحين"}، بـ ${egp(sum(rows, (row) => row.cost)).ar}.`) : t("No request of your lines is open.", "مفيش طلب مفتوح في اللاين بتاعك."),
     line: count
       ? t(
           `${desks.size ? `${busiest.en}.` : ""}${back ? ` Went back to the sender: ${figure(back)}.` : ""}${pressFor("every step", "كل الخطوات").en}`.trim(),
@@ -494,10 +496,10 @@ export function requestersAnswer(input: { approved: number; asked: number; href:
     after: top ? smile("Press a name, {n}. I will show what each one asked for.", "{اضغط|اضغطي} على أي اسم يا {n}، وأوريك طلب إيه.") : undefined,
     cols: top ? [ASKED_BY, REQUESTS, t("Asked for, EGP", "طلب بكام، جنيه"), t("Approved, EGP", "اتوافق على، جنيه"), BACK] : [],
     head: top
-      ? t(`${countEn(rows.length, "person", "people")} asked for ${moneyText(input.asked).en}, and ${moneyText(input.approved).en} was approved.`, `${countAr(rows.length, "شخص واحد", "شخصين", "أشخاص", "شخص")} ${rows.length === 1 ? "طلب" : "طلبوا"} ${moneyText(input.asked).ar}، واتوافق على ${moneyText(input.approved).ar}.`)
+      ? t(`${countEn(rows.length, "person", "people")} asked for ${egp(input.asked).en}, and ${egp(input.approved).en} was approved.`, `${countAr(rows.length, "شخص واحد", "شخصين", "أشخاص", "شخص")} ${rows.length === 1 ? "طلب" : "طلبوا"} ${egp(input.asked).ar}، واتوافق على ${egp(input.approved).ar}.`)
       : t("Nobody on your lines has asked for marketing money yet.", "لسه محدش في اللاين بتاعك طلب فلوس تسويق."),
     line: top
-      ? t(`${top.name.en} asked for the most: ${moneyText(top.asked).en}. The approved money brought back ${moneyText(input.sales).en} of sales.${until.en}`, `أكتر طلبات من ${top.name.ar}: ${moneyText(top.asked).ar}. واللي اتوافق عليه رجّع مبيعات بـ ${moneyText(input.sales).ar}.${until.ar}`)
+      ? t(`${top.name.en} asked for the most: ${egp(top.asked).en}. The approved money brought back ${egp(input.sales).en} of sales.${until.en}`, `أكتر طلبات من ${top.name.ar}: ${egp(top.asked).ar}. واللي اتوافق عليه رجّع مبيعات بـ ${egp(input.sales).ar}.${until.ar}`)
       : t("The first request sent shows here.", "أول طلب يتبعت هيظهر هنا."),
     next: ["bcust", "bopen", "bprod"],
     num: [1, 2, 3, 4],
@@ -511,7 +513,7 @@ export function requesterAnswer(input: { href: string; name: FinoText; requests:
   return buildAnswer({
     actions: [openPage(TRACKER, input.href)],
     cols: rows.length ? [CUSTOMER, PRODUCTS, COST, BACK, NOW] : [],
-    head: t(`${input.name.en}: ${countEn(rows.length, "request")}, for ${moneyText(sum(rows, (row) => row.cost)).en}.`, `${input.name.ar}: ${requestsAr(rows.length)}، بـ ${moneyText(sum(rows, (row) => row.cost)).ar}.`),
+    head: t(`${input.name.en}: ${countEn(rows.length, "request")}, for ${egp(sum(rows, (row) => row.cost)).en}.`, `${input.name.ar}: ${requestsAr(rows.length)}، بـ ${egp(sum(rows, (row) => row.cost)).ar}.`),
     line: t("Press a customer for every step of the request.", "{اضغط|اضغطي} على العميل عشان {تشوف|تشوفي} كل خطوات الطلب."),
     next: ["bwho", "bcust", "bopen"],
     num: [2, 3],
@@ -674,8 +676,8 @@ export function reviewManagerAnswer(input: { areas: Array<{ name: string; reach:
   return buildAnswer({
     actions: [openPage(REVIEW, input.href)],
     cols: rows.length ? [AREA, REP, t("Sales, EGP", "المبيعات، جنيه"), t("Of target", "من التارجت"), t("Marketing money, EGP", "فلوس التسويق، جنيه")] : [],
-    head: t(`${manager.name.en}: ${moneyText(Math.round(manager.sales)).en} of sales, ${manager.reach === null ? "with no target" : `${figure(manager.reach)}% of target`}.`, `${manager.name.ar}: مبيعات بـ ${moneyText(Math.round(manager.sales)).ar}، ${manager.reach === null ? "من غير تارجت" : `${figure(manager.reach)}% من التارجت`}.`),
-    line: t(`${countEn(rows.length, "area")}, the best first. Marketing money on the team: ${moneyText(Math.round(manager.spent)).en}.`, `${countAr(rows.length, "منطقة واحدة", "منطقتين", "مناطق", "منطقة")}، الأحسن الأول. فلوس التسويق على الفريق: ${moneyText(Math.round(manager.spent)).ar}.`),
+    head: t(`${manager.name.en}: ${egp(manager.sales).en} of sales, ${manager.reach === null ? "with no target" : `${figure(manager.reach)}% of target`}.`, `${manager.name.ar}: مبيعات بـ ${egp(manager.sales).ar}، ${manager.reach === null ? "من غير تارجت" : `${figure(manager.reach)}% من التارجت`}.`),
+    line: t(`${countEn(rows.length, "area")}, the best first. Marketing money on the team: ${egp(manager.spent).en}.`, `${countAr(rows.length, "منطقة واحدة", "منطقتين", "مناطق", "منطقة")}، الأحسن الأول. فلوس التسويق على الفريق: ${egp(manager.spent).ar}.`),
     next: ["bdist", "sarea"],
     num: [2, 3, 4],
     rows: rows.map((row) => [same(row.name), row.reps.length ? listText(row.reps) : t("No rep", "مفيش مندوب"), wholeText(row.sales), ofTarget(row.reach), wholeText(row.spent)]),
@@ -717,7 +719,7 @@ export function directOrdersAnswer(input: { href: string; orders: Array<{ forMe:
   return buildAnswer({
     actions: [openPage("Direct Orders", input.href)],
     cols: count ? [t("Pharmacy", "الصيدلية"), PRODUCTS, t("Value, EGP", "القيمة، جنيه"), NOW, t("Sent on", "اتبعت يوم")] : [],
-    head: count ? t(`You have ${countEn(count, "direct order")}, for ${moneyText(sum(rows, (row) => row.value)).en}.`, `عندك ${countAr(count, "أوردر مباشر واحد", "أوردرين مباشرين", "أوردرات مباشرة", "أوردر مباشر")}، بـ ${moneyText(sum(rows, (row) => row.value)).ar}.`) : t("You have not sent a direct order yet.", "لسه مفيش أوردر مباشر باسمك."),
+    head: count ? t(`You have ${countEn(count, "direct order")}, for ${egp(sum(rows, (row) => row.value)).en}.`, `عندك ${countAr(count, "أوردر مباشر واحد", "أوردرين مباشرين", "أوردرات مباشرة", "أوردر مباشر")}، بـ ${egp(sum(rows, (row) => row.value)).ar}.`) : t("You have not sent a direct order yet.", "لسه مفيش أوردر مباشر باسمك."),
     line: count ? t(`${waiting.en}${pressFor("every step", "كل الخطوات").en}`, `${waiting.ar}${pressFor("every step", "كل الخطوات").ar}`) : waiting,
     next: ["bmine", "count", "stock"],
     num: [2],
@@ -734,7 +736,7 @@ export function directOrderStepsAnswer(input: { href: string; pharmacy: string; 
     actions: [openPage("Direct Orders", input.href)],
     cols: input.steps.length ? [t("Step", "الخطوة"), t("Who", "مين"), t("Answer", "الرد"), t("On", "يوم")] : [],
     head: input.status === "pending_approval" && open ? t(`${input.pharmacy}: the order is with ${deskText(open.step, open.who).en}.`, `${input.pharmacy}: الأوردر عند ${deskText(open.step, open.who).ar}.`) : t(`${input.pharmacy}: ${state.en}.`, `${input.pharmacy}: ${state.ar}.`),
-    line: t(`${input.products.length ? `${listText(input.products).en}, for` : "Its value is"} ${moneyText(input.value).en}.${why ? ` ${why.who.en} wrote: ${why.note}` : ""}`, `${input.products.length ? `${listText(input.products).ar}، بـ` : "قيمته"} ${moneyText(input.value).ar}.${why ? ` ملحوظة ${why.who.ar}: ${why.note}` : ""}`),
+    line: t(`${input.products.length ? `${listText(input.products).en}, for` : "Its value is"} ${egp(input.value).en}.${why ? ` ${why.who.en} wrote: ${why.note}` : ""}`, `${input.products.length ? `${listText(input.products).ar}، بـ` : "قيمته"} ${egp(input.value).ar}.${why ? ` ملحوظة ${why.who.ar}: ${why.note}` : ""}`),
     next: ["border", "bmine"],
     rows: input.steps.map((step) => [step.step, step.who, step.status === "pending" ? (step === open && input.status === "pending_approval" ? ANSWERED.current : t("Not answered", "مردش")) : ANSWERED[step.status] ?? DASH, step.day ? dayText(step.day, input.today) : DASH]),
     source: from("Direct Orders"),
@@ -784,7 +786,7 @@ export function awarenessAnswer(input: { activities: Array<{ area: string; cost:
     actions: [openPage("Market Awareness", input.href)],
     after: count ? smile("Press an activity, {n}. I will show its area's sales before it and after it.", "{اضغط|اضغطي} على أي نشاط يا {n}، وأوريك مبيعات منطقته قبله وبعده.") : undefined,
     cols: count ? [t("Activity", "النشاط"), AREA, PRODUCTS, COST, NOW] : [],
-    head: count ? t(`${countEn(count, "awareness activity", "awareness activities")}, and ${figure(yes.length)} approved for ${moneyText(sum(yes, (row) => row.cost)).en}.`, `${activitiesAr(count)} توعية، واتوافق على ${figure(yes.length)} بـ ${moneyText(sum(yes, (row) => row.cost)).ar}.`) : t("There is no awareness activity of yours yet.", "لسه مفيش نشاط توعية باسمك."),
+    head: count ? t(`${countEn(count, "awareness activity", "awareness activities")}, and ${figure(yes.length)} approved for ${egp(sum(yes, (row) => row.cost)).en}.`, `${activitiesAr(count)} توعية، واتوافق على ${figure(yes.length)} بـ ${egp(sum(yes, (row) => row.cost)).ar}.`) : t("There is no awareness activity of yours yet.", "لسه مفيش نشاط توعية باسمك."),
     line: count ? t("The newest is first.", "الأحدث الأول.") : t("A conference or a speaker meeting you ask for shows here.", "أي مؤتمر أو ندوة {تطلبها|تطلبيها} هتظهر هنا."),
     next: ["bmine", "bprod"],
     num: [3],
@@ -802,7 +804,7 @@ export function activityAnswer(input: { area: string; closed: string | null; day
   const after = input.months.filter((row) => row.after && row.area > 0);
   const average = (rows: typeof input.months) => sum(rows, (row) => row.area) / rows.length;
   // One that was refused or taken back changed nothing, so its months are not compared.
-  const move = HELD_ONES.has(input.status) && !several && before.length && after.length ? t(` The average month was ${moneyText(Math.round(average(before))).en} before it, and ${moneyText(Math.round(average(after))).en} since.`, ` متوسط الشهر كان ${moneyText(Math.round(average(before))).ar} قبله، و${moneyText(Math.round(average(after))).ar} من بعده.`) : NOTHING;
+  const move = HELD_ONES.has(input.status) && !several && before.length && after.length ? t(` The average month was ${egp((average(before))).en} before it, and ${egp((average(after))).en} since.`, ` متوسط الشهر كان ${egp((average(before))).ar} قبله، و${egp((average(after))).ar} من بعده.`) : NOTHING;
   const value = (amount: number) => (amount > 0 ? wholeText(amount) : t("None on file", "مفيش مسجل"));
   return buildAnswer({
     actions: [openPage("Market Awareness", input.href)],
