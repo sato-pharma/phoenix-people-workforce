@@ -3378,6 +3378,20 @@ export const ACKNOWLEDGED_LEDGER_ORPHANS = new Map<string, string>([
       + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
       + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
   ],
+  [
+    "20261228143309 search_direct_order_requests",
+    "production. public.phx_search_direct_order_requests(text,uuid,text[]), applied on 28 Dec 2026 for PR 1785, which was "
+      + "closed unmerged: PR 1784 fixed the same Orders search without a function (its body md5 "
+      + "9005e329b9eed20adec73c04a681536a). Dropped from both projects the same day on the owner's word; pg_proc "
+      + "held no function of that name afterwards.",
+  ],
+  [
+    "20261228143255 search_direct_order_requests",
+    "staging. public.phx_search_direct_order_requests(text,uuid,text[]), applied on 28 Dec 2026 for PR 1785, which was "
+      + "closed unmerged: PR 1784 fixed the same Orders search without a function (its body md5 "
+      + "9005e329b9eed20adec73c04a681536a). Dropped from both projects the same day on the owner's word; pg_proc "
+      + "held no function of that name afterwards.",
+  ],
 ]);
 
 /**
