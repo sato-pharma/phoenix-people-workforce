@@ -27,7 +27,7 @@ export default async function FinoQuestionsPage({ searchParams }: { searchParams
   };
   const [board, reps] = await Promise.all([
     loadFinoAsked(filter).catch<FinoAskedBoard | null>(unread("the questions")),
-    loadFinoReps().catch(unread("who he is on for")),
+    loadFinoReps().catch(unread("who Fino is on for")),
   ]);
 
   return (
