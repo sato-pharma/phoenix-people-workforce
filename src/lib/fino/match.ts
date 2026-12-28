@@ -4,7 +4,8 @@
  * because the list only knew «فريكونسي»: a foreign word in Arabic letters is spelled as each person hears it, so two
  * spellings with the same consonants are one word.
  */
-export type FinoAsked = { ar?: string; k: string; t: string };
+/** `p`: the page's own name, which is what many people type. */
+export type FinoAsked = { ar?: string; k: string; p?: string; t: string };
 
 export const normal = (text: string): string =>
   text.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -19,7 +20,7 @@ const bones = (word: string): string => {
 
 export function matchScore(question: FinoAsked, typed: string): number {
   const words = normal(typed).split(" ").filter(Boolean).map(bare);
-  const own = normal(`${question.t} ${question.ar || ""} ${question.k}`).split(" ").map(bare);
+  const own = normal(`${question.t} ${question.ar || ""} ${question.k} ${question.p || ""}`).split(" ").map(bare);
   const spelled = new Set(own.map(bones).filter(Boolean));
   let score = 0;
   for (const word of words) {
@@ -28,6 +29,8 @@ export function matchScore(question: FinoAsked, typed: string): number {
     else if (spelled.has(bones(word))) score += 1.8;
     else if (word.length > 2 && own.some((known) => known.startsWith(word) || (known.length > 4 && word.endsWith(known)))) score += 1.2;
   }
+  // The page's own name, whole, is that page: "CRM" is not every page with CRM in its name.
+  if (question.p && normal(question.p) === normal(typed)) score += 4;
   return score / Math.max(1.6, Math.sqrt(words.length));
 }
 

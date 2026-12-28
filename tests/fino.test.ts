@@ -78,6 +78,8 @@ function testWords() {
 
 function testUnreadIsNeverZero() {
   const queue = (count: number | null) => ({ count, href: "/x", name: text("Plans"), page: "Plan Approvals" });
+  const asked = waitingAnswer({ href: "/a", leave: [{ days: 2, end: "2026-12-29", start: "2026-12-28", type: null, waitingDays: 1, who: { href: null, job: { ar: "", en: "" }, name: { ar: "كريم", en: "Karim" } } }], others: [], today: TODAY });
+  assert.equal(asked.en.rows[0][1], "2 days", "a manager is told the days, never the type");
   const clear = waitingAnswer({ href: "/a", leave: [], others: [queue(0)], today: TODAY });
   assert.equal(clear.en.h, "Nothing is waiting for your approval.");
   const half = waitingAnswer({ href: "/a", leave: [], others: [queue(null)], today: TODAY });

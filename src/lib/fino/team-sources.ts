@@ -47,7 +47,7 @@ export const TEAM_SOURCES: Record<FinoTeamQuestionId, Source> = { tcov: team("co
 const withRep = (href: string, key: string) => `${href}${href.includes("?") ? "&" : "?"}rep=${encodeURIComponent(key)}`;
 
 /** One rep's customers by name, or null when that rep is not in this viewer's own team. */
-export async function answerRep(ask: Ask, { hrId, list }: { hrId: string; list: RepList }): Promise<FinoAnswer | null> {
+export async function answerRep(ask: Ask, { hrId, list }: { hrId: string; list: Exclude<RepList, "sale"> }): Promise<FinoAnswer | null> {
   const key = canonicalHrIdKey(hrId);
   if (!key) return null;
   const people = await loadPeople(ask.access);
