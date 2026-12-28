@@ -57,3 +57,14 @@ export function isHalfUnderstood(question: FinoAsked, typed: string): boolean {
   const known = core.filter((word) => matchScore(question, word) > 0).length;
   return core.length >= 4 && known / core.length < 0.4;
 }
+
+/**
+ * The typed words are the name of a page, and the likeliest question does not know all of them ("View as Seat"): the
+ * page is what the person wants, not the nearest question. A question that knows every word stays ("Weekly Sales" is
+ * answered by the published closing).
+ */
+export function meansThePage(question: FinoAsked | undefined, typed: string, pages: ReadonlyArray<{ label: string }>): boolean {
+  if (!pages.some((page) => normal(page.label) === normal(typed))) return false;
+  const words = normal(typed).split(" ").filter((word) => !LITTLE.has(word) && word.length > 1);
+  return !question || words.some((word) => matchScore(question, word) === 0);
+}
