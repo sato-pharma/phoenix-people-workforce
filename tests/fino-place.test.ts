@@ -55,6 +55,14 @@ export function runFinoPlaceTests() {
   const phone: FinoScreen = { foot: 56, height: 780, phone: true, rest: false, size: 146, width: 360 };
   assert.deepEqual([finoPlace(phone, null).left, finoPlace(phone, null).bottom, finoPlace(phone, null).onLeft], [6, 8, true]);
 
+  // Up to 1023px the portal keeps its "+" in the right corner (12px from the side, 48px wide): he stands beside it.
+  for (const width of [768, 820, 1023]) for (const rest of [false, true]) {
+    const size = rest ? 62 : 190;
+    const { left } = finoPlace({ ...desk, rest, size, width }, null);
+    assert.ok(left + size <= width - 60 && left > width / 2, `${width}: he stands under the "+"`);
+  }
+  assert.equal(finoPlace({ ...desk, rest: true, size: 62, width: 1024 }, null).left, 1024 - 62 - 12);
+
   // Put down beside his own corner he is in it; anywhere else the spot is kept, and it moves with the window.
   assert.equal(finoSpotAt(desk, drawn.left - 10), null);
   assert.notEqual(finoSpotAt(desk, drawn.left - 40), null, "a real move is kept");

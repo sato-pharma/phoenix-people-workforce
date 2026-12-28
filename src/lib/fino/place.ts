@@ -38,6 +38,9 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 const BOX_WIDTH = 760;
 const NEWS_WIDTH = 470;
 const SIDE = 24;
+/** Below this width the portal draws its "+" in the right corner, 60px wide with its margin: he stands beside it. */
+const PLUS_BELOW = 1024;
+const PLUS = 68;
 
 /** How far left and right he can stand: his picture has an empty margin of an eighth at each side. */
 export function finoReach(screen: Pick<FinoScreen, "size" | "width">): { max: number; min: number } {
@@ -46,7 +49,8 @@ export function finoReach(screen: Pick<FinoScreen, "size" | "width">): { max: nu
 
 /** His left edge in the corner he was drawn in. */
 function cornerLeft({ phone, rest, size, width }: FinoScreen): number {
-  return phone ? (rest ? 8 : 6) : width - size - (rest ? 12 : 30);
+  if (phone) return rest ? 8 : 6;
+  return width - size - (width < PLUS_BELOW ? PLUS : rest ? 12 : 30);
 }
 
 /** What is kept when he is put down: his centre as a share of the width, or null when that is his own corner again. */
