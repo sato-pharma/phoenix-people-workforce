@@ -88,6 +88,7 @@ const OUTCOME: Record<string, FinoText> = {
   did_not_come: t("Did not come", "مجاش"),
   no_answer: t("Did not come, no answer", "مجاش، ومردش"),
   prioritized: t("Top pick", "الأولوية ليه"),
+  selected: t("Selected", "وقع عليه الاختيار"),
   rejected: STATUS.rejected,
   shortlisted: STATUS.shortlisted,
   will_reschedule: t("Did not come, wants a new time", "مجاش، وعايز ميعاد تاني"),
@@ -415,7 +416,7 @@ export function interviewResultsAnswer(input: { from: string; href: string; rows
   const open = rows.filter((row) => !row.outcome).length;
   const missed = rows.filter((row) => row.outcome && /^(did_not_come|no_answer|will_reschedule|withdrew)$/.test(row.outcome)).length;
   const undecided = rows.filter((row) => row.outcome === "attended").length;
-  const good = rows.filter((row) => row.outcome === "shortlisted" || row.outcome === "prioritized").length;
+  const good = rows.filter((row) => row.outcome === "shortlisted" || row.outcome === "prioritized" || row.outcome === "selected").length;
   const since = dayText(input.from, input.today);
   return buildAnswer({
     actions: [openPage("Interview Calendar", input.href)],
