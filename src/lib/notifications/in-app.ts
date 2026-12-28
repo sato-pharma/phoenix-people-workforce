@@ -57,7 +57,7 @@ export type InAppNotificationView = {
   category: string;
   details: InAppNotificationDetail[];
   /** What kind of notice it is, for a reader that words it itself (src/lib/fino/notices.ts). */
-  eventType: string | null;
+  noticeType: string | null;
   href: string | null;
   id: string;
   isRead: boolean;
@@ -790,7 +790,7 @@ export async function listInAppNoticeBundleForViewer(
       const ask = asks.get(view.id)?.ask;
       return {
         ...view,
-        eventType: asks.get(view.id)?.facts.type ?? null,
+        noticeType: asks.get(view.id)?.facts.type ?? null,
         isRead: Boolean(state?.read_at),
         module: source?.module ?? null,
         needsAction: ask?.asks === true && (ask.open ? stillWaiting.has(view.id) : ask.leaves || !state?.read_at),

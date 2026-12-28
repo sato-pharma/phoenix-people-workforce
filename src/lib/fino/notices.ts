@@ -11,7 +11,7 @@ import type { InAppNotificationView } from "@/lib/notifications/in-app";
 import type { FinoText } from "./types.ts";
 import { countAr, countEn, dayText, spanText } from "./words.ts";
 
-export type BellNotice = Pick<InAppNotificationView, "details" | "eventType" | "href" | "id" | "isRead" | "module" | "needsAction" | "sentAt" | "title">;
+export type BellNotice = Pick<InAppNotificationView, "details" | "noticeType" | "href" | "id" | "isRead" | "module" | "needsAction" | "sentAt" | "title">;
 
 /** One thing to know. `ids`: every bell notice it stands for, so opening it marks them all. */
 export type FinoNotice = { day: string; href: string | null; ids: string[]; needs: boolean; text: FinoText };
@@ -136,7 +136,7 @@ export function noticesToKnow(bell: readonly BellNotice[], today: string): FinoN
   const lines = new Map<string, FinoNotice>();
   const newest = [...bell].sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""));
   for (const notice of newest) {
-    const kind = `${notice.module ?? ""}:${notice.eventType ?? ""}`;
+    const kind = `${notice.module ?? ""}:${notice.noticeType ?? ""}`;
     const day = cairoDay(notice.sentAt);
     if ((notice.isRead && !notice.needsAction) || SILENT.test(kind)) continue;
     // "Due tonight" is over the next morning.

@@ -96,7 +96,7 @@ function testHeSaysWhenHeIsNotSure() {
 
 const notice = (id: string, kind: string, title: string, over: Partial<BellNotice> = {}): BellNotice => {
   const [module, ...type] = kind.split(":");
-  return { details: [], eventType: type.join(":"), href: "/employee-portals/field-crm/list", id, isRead: false, module, needsAction: false, sentAt: "2026-12-28T08:00:00.000Z", title, ...over };
+  return { details: [], noticeType: type.join(":"), href: "/employee-portals/field-crm/list", id, isRead: false, module, needsAction: false, sentAt: "2026-12-28T08:00:00.000Z", title, ...over };
 };
 const LEAVE = { details: [{ label: "Period", value: "2026-12-22 → 2026-12-23" }], href: "/employee-portals/vacation-report" };
 
