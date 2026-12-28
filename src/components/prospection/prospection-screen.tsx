@@ -25,12 +25,11 @@ import { insideBounds } from "@/lib/phoenix-crm/my-map-geometry";
 import { compareMyMapNames } from "@/lib/phoenix-crm/my-map-rules";
 import { prospectSheet } from "@/lib/prospection/export-sheet";
 import { foldPlaceName, type ProspectKind } from "@/lib/prospection/open-places";
-import { isUnstated, PROSPECT_KIND_COLOUR, PROSPECT_KIND_LABEL, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectChoice, type ProspectionView } from "@/lib/prospection/rules";
+import { PROSPECT_KIND_COLOUR, PROSPECT_KIND_LABEL, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectChoice, type ProspectionView } from "@/lib/prospection/rules";
 import { cn } from "@/lib/utils";
 
 const SEARCH_SETTLES_AFTER_MS = 250;
 const LINE = "line";
-const UNSTATED = "unstated";
 
 const WHY_EMPTY: Record<NonNullable<ProspectionView["unavailable"]>, { message: string; title: string }> = {
   map: { message: "The places did not load, so nothing is drawn rather than an empty map. Refresh in a minute.", title: "Prospection could not be read just now" },
@@ -38,10 +37,8 @@ const WHY_EMPTY: Record<NonNullable<ProspectionView["unavailable"]>, { message: 
   no_territory: { message: "The map opens for a territory. Yours appears here as soon as one is given to you.", title: "No territory yet" },
 };
 
-/** A general hospital holds every speciality; a door that states none is shown only when it is asked for. */
+/** A general hospital or clinic holds every speciality. */
 function speaksTo(place: Prospect, speciality: string): boolean {
-  if (speciality === UNSTATED) return isUnstated(place);
-  if (isUnstated(place)) return false;
   return speciality === LINE || place.speciality === null || place.speciality === speciality;
 }
 
@@ -89,7 +86,6 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
     for (const place of view.places) if (place.speciality) counts.set(place.speciality, (counts.get(place.speciality) ?? 0) + 1);
     return [...counts].sort((left, right) => left[0].localeCompare(right[0], "en"));
   }, [view.places]);
-  const unstated = useMemo(() => view.places.filter(isUnstated).length, [view.places]);
 
   const searchable = useMemo(() => new Map(view.places.map((place) => [place.id, foldPlaceName([place.name, place.address, place.brick, place.area].filter(Boolean).join(" "))])), [view.places]);
   const beforeKinds = useMemo(
@@ -115,7 +111,7 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
   const sheet = useMemo(
     () =>
       prospectSheet({
-        filter: { kinds, search: settled, speciality: speciality === LINE ? lineWords : speciality === UNSTATED ? "Speciality not stated" : speciality },
+        filter: { kinds, search: settled, speciality: speciality === LINE ? lineWords : speciality },
         places: shown,
         release: view.release,
         where: here?.name ?? "",
@@ -251,7 +247,6 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
                   {specialities.map(([name, count]) => (
                     <option key={name} value={name}>{`${name} (${countText(count)})`}</option>
                   ))}
-                  {unstated > 0 ? <option value={UNSTATED}>{`Speciality not stated (${countText(unstated)})`}</option> : null}
                 </CrmSelect>
               </CrmField>
               {territoryPicker}
@@ -291,9 +286,6 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
                   : `The dark line is ${view.scope === "rep" ? "your area" : "this rep's area"}.`}{" "}
                 {`Phoenix draws it from the bricks, so it is close, not a survey.`}
               </p>
-              {unstated > 0 && speciality !== UNSTATED ? (
-                <p>{`${plural(unstated, "more doctor or clinic here does", "more doctors and clinics here do")} not say a speciality on the map. Choose "Speciality not stated" to see ${unstated === 1 ? "it" : "them"}.`}</p>
-              ) : null}
               <p>These come from a free public map, not from Phoenix, so call before you go. A pin can be a street away, and a clinic may have moved or closed.</p>
               {view.onOurLists > 0 ? <p>{`${plural(view.onOurLists, "place", "places")} already on our reps' lists ${view.onOurLists === 1 ? "is" : "are"} left out. One written another way can still show.`}</p> : null}
               <p>

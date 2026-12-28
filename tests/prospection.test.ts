@@ -8,6 +8,7 @@ import { buildOrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { nameFinder, samePersonNameWord } from "@/lib/phoenix-crm/signboard-name-spelling";
 import { doctorFullNameProblem } from "@/lib/phoenix-crm/pm-name-rules";
+import { DOCTOR_SPECIALITIES } from "@/lib/phoenix-crm/speciality-list";
 import { areaMark, type AreaPolygon } from "@/lib/prospection/area-marks";
 import { canReadProspection, marketerReach } from "@/lib/prospection/audience";
 import { buildPhoenixTableWorkbook } from "@/lib/export/table-workbook";
@@ -15,8 +16,8 @@ import { prospectSheet } from "@/lib/prospection/export-sheet";
 import { doctorNameOnMap, newCustomerStart } from "@/lib/prospection/new-customer-start";
 import { prospectAddHref, readProspectHandOff, writeProspectHandOff, type ProspectHandOff } from "@/lib/prospection/hand-off";
 import { areaBox, buildProspects, kmBetween, ourListsMatcher, ownBrick, PROSPECT_REACH_KM, withoutStrays, type ListedCustomer, type ProspectBrick } from "@/lib/prospection/match";
-import { egyptPhone, OPEN_PLACE_SAME_POINT_MOST, sortOpenPlace, sortOpenPlaces, type OpenPlaceRow } from "@/lib/prospection/open-places";
-import { isUnstated, LINE_SPECIALITIES, lineVisits, phoneText, PROSPECT_KIND_COLOUR, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectRow } from "@/lib/prospection/rules";
+import { egyptPhone, OPEN_PLACE_SAME_POINT_MOST, sortOpenPlace, sortOpenPlaces, type OpenPlaceRow, type ProvenAnswer } from "@/lib/prospection/open-places";
+import { isUnproven, LINE_SPECIALITIES, lineVisits, phoneText, PROSPECT_KIND_COLOUR, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectRow } from "@/lib/prospection/rules";
 import { areasOf, marksOf, pickScope, prospectScopes, seatsCovering, type LineArea } from "@/lib/prospection/scopes";
 
 import { stripComments } from "./support/comment-strip.ts";
@@ -66,6 +67,24 @@ function sorting() {
   assert.equal(what("سمير للمطابخ والأثاث", "doctors_office"), null, "🔴 the map's tag alone makes nobody a doctor");
   assert.deepEqual(what("سمير فاروق أنف وأذن"), ["doctor", "ENT"], "his own name saying what he treats does");
   assert.equal(sortOpenPlace(open("دكتور سمير فاروق", { confidence: 0.4 })), null, "the map itself doubts it");
+
+  // 🔒 A silent name is looked up, never shown as "not stated" (owner, 28 Dec 2026): what was proven of him by his map id
+  // comes first, then his own email and website, and the name still decides before either.
+  const silent = (more: Partial<OpenPlaceRow>, answer?: ProvenAnswer, name = "دكتور سمير فاروق") => {
+    const sorted = sortOpenPlace(open(name, { id: "p", ...more }), answer ? { p: answer } : {});
+    return sorted && [sorted.kind, sorted.speciality];
+  };
+  assert.deepEqual([silent({}, "ENT"), silent({}, "not_for_us"), silent({ category: "dentist" }, "Chest")], [["doctor", "ENT"], null, ["doctor", "Chest"]], "what was proven beats the map's tag");
+  assert.deepEqual(silent({}, "Chest", "دكتور سمير فاروق أطفال"), ["doctor", "Pediatrics"], "his own name beats what was looked up");
+  assert.deepEqual([silent({ websites: ["http://samir.dentalclinic.com/"] }), silent({ emails: ["samir.neurosurgery@example.com"] }), silent({ emails: ["president.europe.center@example.com"] })], [null, ["doctor", "Neuro Surgery"], ["doctor", null]], "a short word inside another says nothing");
+  assert.deepEqual([what("مركز سمير للحقن المجهري والمناظير"), what("Samir Dental Clinic"), what("بنك الدم مستشفى النور")], [null, null, null], "🔴 an IVF centre with an endoscope is no gastroenterologist");
+  assert.deepEqual([what("دكتور سمير فاروق قلب والحالات الحرجة")?.[1], what("وحدة الحالات الحرجة د سمير فاروق")], ["Cardiology", null], "critical care rules out only a name that says nothing else");
+  // A clinic is a general one when its name says so or it was proven; one that says nothing is nobody's visit.
+  assert.deepEqual([what("عيادات النور التخصصية"), what("Alpha Clinic"), silent({}, "several", "Alpha Clinic"), silent({}, "Urology", "Alpha Clinic"), silent({}, "several")], [["clinic", null], null, ["clinic", null], ["clinic", "Urology"], ["clinic", null]]);
+  // The file holds map ids and answers alone: this repository is public.
+  const proven = Object.entries(JSON.parse(readFileSync("scripts/prospect-places/proven-specialities.json", "utf8")) as Record<string, string>);
+  assert.ok(proven.length > 300);
+  for (const [id, answer] of proven) assert.ok(/^[0-9a-f-]{36}$/.test(id) && (answer === "several" || answer === "not_for_us" || (DOCTOR_SPECIALITIES as readonly string[]).includes(answer)), `${id}: ${answer}`);
 
   assert.deepEqual([egyptPhone(["+20 127 000 0001"]), egyptPhone(["+20233000001"]), egyptPhone(["+966500000001", "01000000001"]), egyptPhone(["+966500000001"]), egyptPhone(null)], ["01270000001", "0233000001", "01000000001", null, null]);
 
@@ -128,13 +147,13 @@ function wholeArea() {
     bricks: [brick("A", 0), brick("B", 10_000)],
     customers: [listed("سمير فاروق حامد", 0)],
     lineCode: "pedia",
-    places: [place("دكتور سمير فاروق حامد", 100), place("دكتور عادل منصور اطفال", 200, { speciality: "Pediatrics" }), place("دكتور عادل زكي مسالك", 300, { speciality: "Urology" }), place("دكتور هاني زكي", 400), place("دكتور هاني رشدي", 9_000)],
+    places: [place("دكتور سمير فاروق حامد", 100, { speciality: "Pediatrics" }), place("دكتور عادل منصور اطفال", 200, { speciality: "Pediatrics" }), place("دكتور عادل زكي مسالك", 300, { speciality: "Urology" }), place("دكتور هاني زكي", 400), place("مركز النور الطبي", 500, { kind: "clinic" }), place("دكتور هاني رشدي", 9_000)],
   });
   assert.equal(built.onOurLists, 1);
-  // 🔴 A urologist is no Pedia visit, so he never leaves the server for a Pedia rep; one who states nothing is told apart.
-  assert.deepEqual(built.places.map((entry) => [entry.name, entry.brick, entry.area, isUnstated(entry)]), [
+  // 🔴 A urologist is no Pedia visit, so he never leaves the server for a Pedia rep; nor does a doctor nobody has proven. A general clinic is everybody's.
+  assert.deepEqual(built.places.map((entry) => [entry.name, entry.brick, entry.area, isUnproven(entry)]), [
     ["دكتور عادل منصور اطفال", "Brick of A", null, false],
-    ["دكتور هاني زكي", "Brick of A", null, true],
+    ["مركز النور الطبي", "Brick of A", null, false],
   ]);
   assert.ok(built.places.every((entry) => !("release" in entry)));
   assert.deepEqual(["pedia", "cns", "anti_infective"].map((line) => [lineVisits(line, "Pediatrics"), lineVisits(line, "Psychiatry"), lineVisits(line, "Urology"), lineVisits(line, "Cardiology"), lineVisits(line, null)]), [
@@ -336,7 +355,7 @@ function whoSeesWhat() {
 async function theExcelFile() {
   const at = (name: string, more: Partial<Prospect> = {}): Prospect => ({ address: null, area: null, brick: null, id: name, kind: "doctor", lat: 30, lon: 31, name, phone: null, speciality: null, ...more });
   const long = "شارع النصر ".repeat(8).trim();
-  const places = [at("دكتور سمير", { address: long, area: "Area B", phone: "01279902206", speciality: "ENT" }), at("مستشفى النور", { area: "Area A", kind: "hospital" }), at("دكتور فاروق", { area: "Area A" })];
+  const places = [at("دكتور سمير", { address: long, area: "Area B", phone: "01279902206", speciality: "ENT" }), at("مستشفى النور", { area: "Area A", kind: "hospital" }), at("مركز فاروق الطبي", { area: "Area A", kind: "clinic" })];
   const filter = { kinds: new Set(PROSPECT_KINDS), search: "", speciality: "What CNS visits" };
   const sheet = prospectSheet({ filter, places, release: "2026-12-16.0", where: "Delta (1)" });
   const book = new ExcelJS.Workbook();
@@ -349,7 +368,7 @@ async function theExcelFile() {
   assert.equal(page.getCell("A2").value, "What CNS visits · Call before you go · © Overture Maps Foundation, December 2026");
   assert.deepEqual(row(3), ["Kind", "Name", "Speciality", "Phone", "Address", "Brick", "Area", "Directions"]);
   assert.deepEqual(row(4), ["Hospital", "مستشفى النور", "General hospital", "", "", "", "Area A", link]);
-  assert.deepEqual(row(5), ["Doctor", "دكتور فاروق", "Speciality not stated", "", "", "", "Area A", link]);
+  assert.deepEqual(row(5), ["Clinic or medical centre", "مركز فاروق الطبي", "General clinic", "", "", "", "Area A", link]);
   assert.deepEqual(row(6), ["Doctor", "دكتور سمير", "ENT", "01279902206", long, "", "Area B", link], "the phone keeps its zero");
   assert.equal(page.rowCount, 6, "the places handed to it and no total");
   assert.ok((page.getColumn(5).width ?? 0) > long.length, "a long address is never cut");
@@ -358,6 +377,8 @@ async function theExcelFile() {
   const narrowed = prospectSheet({ filter: { kinds: new Set(["doctor", "hospital"] as const), search: " النصر ", speciality: "ENT" }, places: [at("دكتور سمير")], release: null, where: "Qena" });
   assert.ok(!narrowed.columns.some((column) => column.key === "area"));
   assert.equal(narrowed.subtitle, "ENT · Only: Hospitals, Doctors · Search: النصر · Call before you go · © Overture Maps Foundation");
+
+  assert.ok(!/not stated/i.test(readFileSync("src/components/prospection/prospection-screen.tsx", "utf8") + readFileSync("src/lib/prospection/rules.ts", "utf8")), "🔒 nobody on the page has no speciality");
 
   // 🔴 The screen hands it `shown`, which every filter has already narrowed, and never the whole list.
   const screen = stripComments(readFileSync("src/components/prospection/prospection-screen.tsx", "utf8"));

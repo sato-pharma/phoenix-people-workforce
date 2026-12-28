@@ -6,6 +6,9 @@
  * a doctor's rooms as a hospital). So THE PLACE'S OWN NAME DECIDES: what it is, and what it treats when it says so. Its tag
  * is asked only what a doctor or a clinic treats, and only when the name is silent about it.
  *
+ * 🔒 AND A SILENT NAME IS LOOKED UP, NEVER SHOWN AS "NOT STATED" (owner, 28 Dec 2026). What was proven of a place, by its
+ * own website or page or by a doctors' directory, is kept by its map id in `scripts/prospect-places/proven-specialities.json`.
+ *
  * 🔴 ONLY WHAT OUR LINES VISIT. A dentist, a laboratory, a pharmacy, a beauty or eye centre, a physiotherapist and a
  * gynaecologist are left out here, never hidden on the screen.
  */
@@ -15,16 +18,22 @@ import { DOCTOR_SPECIALITIES } from "@/lib/phoenix-crm/speciality-list";
 export type ProspectKind = "clinic" | "doctor" | "hospital";
 export type ProspectSpeciality = (typeof DOCTOR_SPECIALITIES)[number];
 
+/** What was proven of a place whose name is silent: its speciality, several of them, or that no rep of ours visits it. */
+export type ProvenAnswer = ProspectSpeciality | "not_for_us" | "several";
+export type ProvenAnswers = Readonly<Record<string, ProvenAnswer>>;
+
 export type OpenPlaceRow = {
   address: string | null;
   category: string | null;
   confidence: number | null;
+  emails?: string[] | null;
   id: string;
   lat: number;
   lon: number;
   name: string | null;
   phones: string[] | null;
   town: string | null;
+  websites?: string[] | null;
 };
 
 export type SortedPlace = {
@@ -61,8 +70,29 @@ export function foldPlaceName(value: string): string {
 const NOT_FOR_US =
   /اصدقاء مستشف|علاقات العامه|تثقيف|بيطر|حيوان|صيدلي|معمل|معامل|مختبر|تحاليل|اشعه|اسنان|سنان|هوليود|بصريات|نظارات|عيون|رمد|ليزك|تجميل|ليزر|تخسيس|نحافه|سمنه|تغذيه|طبيعي|تاهيل|تخاطب|سماعات|اطراف صناعيه|مستلزمات|مستحضرات|شركه|تامين|اكاديمي|كليه|جامعه (?!.*مستشف)|معهد فني|نقابه|شعر|بشره|جلديه|نساء|توليد|عقم|خصوب|انابيب|حقن مجهري|عظام|مفاصل|عمود فقري|غضروف|اورام|علاج الالم|حجامه|اعشاب|اسعاف|تمريض|دار مسنين|رعايه مسنين|عياده الكترونيه|سياحه|تدريب|كورس|\b(?:vet|veterinary|pharmac\w*|labs?|laborator\w*|radiolog\w*|scans?|x ?ray|dent\w*|orthodon\w*|teeth|asnan|smile|optic\w*|eyes?|vision|lasik|ophthal\w*|cosmet\w*|plastic|aesthet\w*|beauty|pretty|glow|body|laser|slim\w*|diet\w*|nutrition\w*|physio\w*|physical therapy|rehab\w*|speech|hearing|prosthe\w*|suppl\w*|equipment|company|insurance|academy|college|faculty|syndicate|spa|hair|skin|derma\w*|gyn\w*|obstet\w*|fertility|ivf|women|ortho\w*|spine|joint|bone|oncolog\w*|cancer|pain|herbal|ambulance|nursing|travel|training|courses?|gym|fitness)\b/;
 
+/** Said by nobody a rep visits, and missed by the words above for years: read one by one on 28 Dec 2026. */
+const NOT_FOR_US_EITHER = /مجهري|صحه المراه|جنه المراه|نقل الدم|بنك الدم|مساج|\b(?:biomedical|massage|knee|shoulder|sports? medic\w*|infertility|maxillofacial|animal|pets?|\w*dental|\w*dentist)\b/;
+/** Ruled out by these only while his name says nothing of what he treats: a heart doctor may see critical cases too. */
+const SILENT_AND_NOT_FOR_US = /احتياجات|النحل|رعايه (?:ال)?مركزه|(?:ال)?حالات (?:ال)?حرجه|\b(?:hyperbaric|wellness|wellbeing|implants?|ladies|fetal)\b/;
+
+/**
+ * His email and website often say it when his name does not ("omar.dentalclinic.com"). Only long words that are inside no
+ * other: "ent" is in "center" and "uro" in "europe".
+ */
+const ADDRESS_NOT_FOR_US = /dental|dentist|orthodon|ortho(?:ped|paed)|spine|lasik|eyecent|eyeclinic|derma|skinc|gyne|gynec|obstet|womenc|womensh|\bivf|ivf\b|fertilit|oncolog|physio(?!log)|slimming|cosmetic|plasticsurg|plasticclinic|beautyclinic|radiolog|poultry/;
+const ADDRESS_SPECIALITIES: ReadonlyArray<readonly [RegExp, ProspectSpeciality]> = [
+  [/neuro-?surg/, "Neuro Surgery"],
+  [/neurolog/, "Neurology"],
+  [/pa?ediatric|drpedia|pediaclinic/, "Pediatrics"],
+  [/gastroclinic|gastroenter/, "Gastroenterologist"],
+  [/urolog/, "Urology"],
+  [/psychiatr/, "Psychiatry"],
+  [/cardiolog/, "Cardiology"],
+  [/diabet/, "Internal Medicine"],
+];
+
 const CATEGORY_NOT_FOR_US =
-  /dent|orthodon|laborator|cosmet|dermatolog|plastic|suppl|appliance|physical_therapy|physio|vision|eye|optomet|optic|ophthal|lasik|obstet|gynec|fertil|reproduct|matern|midwi|oncolog|orthop|podiat|chiro|naturo|acupunct|speech|psychotherapy|counsel|food|massage|hair|spa|veterin|pharmac|insurance|school|research|blood|ambulance|nursing|hospice|sleep|sport|weight|diet|nutrition|prosth|hearing|audio|radiolog|imaging|diagnos|paternity|tattoo|medical_service_organization/;
+  /maxillofac|endodon|periodon|perinatal|occupational_therapy|osteopath|home_health|biomedical|dent|orthodon|laborator|cosmet|dermatolog|plastic|suppl|appliance|physical_therapy|physio|vision|eye|optomet|optic|ophthal|lasik|obstet|gynec|fertil|reproduct|matern|midwi|oncolog|orthop|podiat|chiro|naturo|acupunct|speech|psychotherapy|counsel|food|massage|hair|spa|veterin|pharmac|insurance|school|research|blood|ambulance|nursing|hospice|sleep|sport|weight|diet|nutrition|prosth|hearing|audio|radiolog|imaging|diagnos|paternity|tattoo|medical_service_organization/;
 
 /** Two words that together are one speciality of their own, asked first: a surgeon of the brain is not a neurologist. */
 const PAIRED_WORDS: ReadonlyArray<readonly [RegExp, ProspectSpeciality]> = [
@@ -114,6 +144,8 @@ const SPECIALITY_CATEGORIES: ReadonlyArray<readonly [RegExp, ProspectSpeciality]
 const SAYS_HOSPITAL = /مستشف|\bhospitals?\b/;
 const SAYS_DOCTOR = /(?:^| )(?:د|ا د|اد|ا م د|دكتور\S*|الدكتور\S*|dr|prof|doctor|استاذ|استشاري|اخصائي)(?: |$)/;
 const SAYS_CLINIC = /عياد|مركز|مجمع|مستوصف|وحده|\bclinics?\b|cent(?:er|re)|polyclinic|medical/;
+/** A place that says it holds many doctors: a general one, as a general hospital is. */
+const SAYS_GENERAL = /عيادات|مجمع|تخصص|مستوصف|طبي|وحده|صحي|صحه|شامل|poly ?clinic|specialized clinics|medical (?:cent(?:er|re)|complex)/;
 /** Words that say only what a place is: a name made of nothing else names nobody. */
 const KIND_WORDS = new Set(
   "مستشفي المستشفي عياده العياده عيادات العيادات مركز المركز مجمع المجمع طبي الطبي طبيه الطبيه وحده الوحده صحه الصحه الصحي الصحيه تخصصي التخصصي التخصصيه تخصصيه خاص الخاص عام العام د دكتور دكتوره الدكتور الدكتوره طب ال في من و hospital clinic clinics center centre medical the dr doctor health care general private specialized".split(" "),
@@ -175,20 +207,36 @@ function tidy(value: string | null): string | null {
   return text || null;
 }
 
-/** One open place as Prospection shows it, or null when it is not for a rep. */
-export function sortOpenPlace(row: OpenPlaceRow): SortedPlace | null {
+/**
+ * One open place as Prospection shows it, or null when it is not for a rep. A null speciality is a general hospital, a
+ * general clinic, or a doctor nobody has proven yet: he is kept so he can be looked up, and never leaves the server.
+ */
+export function sortOpenPlace(row: OpenPlaceRow, proven: ProvenAnswers = {}): SortedPlace | null {
   const confidence = row.confidence ?? 0;
   const name = tidy((row.name ?? "").split(/\\n|\n/)[0]);
   const category = row.category ?? "";
   if (!name || name.length > 120 || confidence < OPEN_PLACE_LEAST_CONFIDENCE) return null;
   const folded = foldPlaceName(name);
-  if (NOT_FOR_US.test(folded)) return null;
+  if (NOT_FOR_US.test(folded) || NOT_FOR_US_EITHER.test(folded)) return null;
   if (folded.split(" ").filter((word) => word.length > 1 && !KIND_WORDS.has(word)).length === 0) return null;
-  const kind = kindOf(folded);
+  let kind = kindOf(folded);
   if (!kind) return null;
-  const speciality = kind === "hospital" ? hospitalSpecialityOf(folded) : specialityOf(folded, category);
-  // The tag rules a place out only while its name says nothing of what it treats.
-  if (kind !== "hospital" && !speciality && CATEGORY_NOT_FOR_US.test(category)) return null;
+  let speciality = kind === "hospital" ? hospitalSpecialityOf(folded) : specialityOf(folded, category);
+  if (kind !== "hospital" && !speciality) {
+    const answer = proven[row.id];
+    const addresses = [...(row.emails ?? []), ...(row.websites ?? [])].join(" ").toLowerCase();
+    if (answer === "not_for_us") return null;
+    // Several doctors under one doctor's name is a clinic.
+    if (answer === "several") kind = "clinic";
+    else if (answer) speciality = answer;
+    else {
+      // The tag and the addresses rule a place out only while nothing else says what it treats.
+      if (SILENT_AND_NOT_FOR_US.test(folded) || CATEGORY_NOT_FOR_US.test(category) || ADDRESS_NOT_FOR_US.test(addresses)) return null;
+      speciality = ADDRESS_SPECIALITIES.find(([words]) => words.test(addresses))?.[1] ?? null;
+      // A clinic that says neither what it treats nor that it is a general one is nobody's visit.
+      if (!speciality && kind === "clinic" && !SAYS_GENERAL.test(folded)) return null;
+    }
+  }
   const address = [tidy(row.address), tidy(row.town)].filter((part): part is string => Boolean(part));
   return {
     address: address.length === 2 && address[0].includes(address[1]) ? address[0] : address.join(", ") || null,
@@ -208,14 +256,14 @@ function metres(a: { lat: number; lon: number }, b: { lat: number; lon: number }
 }
 
 /** The whole file: sorted, a town's own pin left out, and a place listed twice kept once, the surer one. */
-export function sortOpenPlaces(rows: readonly OpenPlaceRow[]): SortedPlace[] {
+export function sortOpenPlaces(rows: readonly OpenPlaceRow[], proven: ProvenAnswers = {}): SortedPlace[] {
   const atPoint = new Map<string, number>();
   const pointOf = (row: { lat: number; lon: number }) => `${row.lat.toFixed(5)},${row.lon.toFixed(5)}`;
   for (const row of rows) atPoint.set(pointOf(row), (atPoint.get(pointOf(row)) ?? 0) + 1);
   const kept = new Map<string, SortedPlace[]>();
   const sorted = rows
     .filter((row) => (atPoint.get(pointOf(row)) ?? 0) <= OPEN_PLACE_SAME_POINT_MOST)
-    .map(sortOpenPlace)
+    .map((row) => sortOpenPlace(row, proven))
     .filter((place): place is SortedPlace => place !== null)
     .sort((a, b) => b.confidence - a.confidence || a.id.localeCompare(b.id));
   for (const place of sorted) {

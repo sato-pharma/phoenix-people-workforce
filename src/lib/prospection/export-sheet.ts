@@ -49,7 +49,7 @@ export function prospectSheet(input: { filter: ProspectSheetFilter; places: read
       kind: PROSPECT_KIND_ONE[place.kind],
       name: place.name,
       phone: place.phone,
-      speciality: specialityText(place) ?? "General hospital",
+      speciality: specialityText(place),
     }));
   // Whose area a place is in is said for a region alone, as on the screen.
   const columns: ExportColumn[] = [

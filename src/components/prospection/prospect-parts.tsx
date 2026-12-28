@@ -178,7 +178,7 @@ export function ProspectList({ addTo, onShow, places }: { addTo: string | null; 
                   <KindTag kind={place.kind} />
                 </div>
               </td>
-              <td className={crmTdClassName}>{specialityText(place) ?? "General hospital"}</td>
+              <td className={crmTdClassName}>{specialityText(place)}</td>
               <td className={crmTdClassName}>
                 <Where place={place} />
               </td>
