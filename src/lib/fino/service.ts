@@ -147,15 +147,8 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
   },
   ded: {
     answer: async ({ access, page, today }) => {
-      const [{ getPortalDeductionLedger }, { deductionCategoryName }] = await Promise.all([import("@/lib/deductions/portal"), import("@/lib/deductions/types")]);
-      const month = today.slice(0, 7);
-      const { rows } = await getPortalDeductionLedger({ access });
-      return myDeductionsAnswer({
-        href: page("ded"),
-        month,
-        rows: rows.filter((row) => row.monthKey === month).map((row) => ({ category: deductionCategoryName(row.category), dates: row.dates, outcome: row.outcome })),
-        today,
-      });
+      const { getPublishedDeductions } = await import("@/lib/deductions/published");
+      return myDeductionsAnswer({ ...(await getPublishedDeductions(access, today)), href: page("ded"), today });
     },
     may: (access) => canAccess(access, "employee_profile"),
   },
