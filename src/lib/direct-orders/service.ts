@@ -7484,6 +7484,17 @@ export async function listDirectOrderOperationalPage(
   const { data, error, count } = await query.range(from, from + pageSize - 1);
   // No retry-on-error path. A query error is a real fault and is thrown — the previous fallback
   // silently answered from an unscoped query, which is strictly worse than an error page.
+  //
+  // A page past the end is not a fault: an old link keeps its page number while the list gets shorter. PostgREST
+  // refuses it (PGRST103), or answers no rows when it starts exactly at the end. The last real page is shown, and
+  // it is asked of THIS function again, so its scope and filters are the same ones. The page number only goes
+  // down, so it ends at page 1 at the latest.
+  const pastTheEnd = page > 1 && (error ? error.code === "PGRST103" : (data ?? []).length === 0);
+  if (pastTheEnd) {
+    const first = await listDirectOrderOperationalPage(access, { ...input, page: 1 });
+    const last = Math.min(Math.ceil(first.totalCount / pageSize), page - 1);
+    return last <= 1 ? first : listDirectOrderOperationalPage(access, { ...input, page: last });
+  }
   if (error) throw error;
 
   return {
