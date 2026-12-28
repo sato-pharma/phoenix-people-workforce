@@ -32,7 +32,7 @@ export function matchScore(question: FinoAsked, typed: string): number {
 }
 
 /** Words that carry no meaning of their own, already in the shape `normal` leaves them. */
-const LITTLE = new Set("why what how who did is my i the a in of do have has which me drop dropped مين ايه اي كام انا انت اللي ده دي دول في علي عن من هو هي هل لي ليه بتاعي بتاعتي بتوعي بتاع بتاعت عايز عايزه اعرف".split(" "));
+export const LITTLE = new Set("why what how who did is my i the a in of do have has which me drop dropped مين ايه اي كام انا انت اللي ده دي دول في علي عن من هو هي هل لي ليه بتاعي بتاعتي بتوعي بتاع بتاعت عايز عايزه اعرف".split(" "));
 
 /** Every question with its two scores, the likeliest first: all the words, then the words that carry the meaning. */
 export function rankQuestions(questions: ReadonlyArray<readonly [string, FinoAsked]>, typed: string): Array<[string, number, number]> {
@@ -44,3 +44,13 @@ export function rankQuestions(questions: ReadonlyArray<readonly [string, FinoAsk
 
 /** Below this he says he has no ready answer, and never guesses. */
 export const isAnswer = ([, all, core]: readonly [string, number, number]): boolean => core >= 0.9 && all >= 0.9;
+
+/**
+ * A long question of which he only knows a word or two is not understood: on 28 Dec 2026 «محتاج ادخل دكتور في الليسته بس
+ * مش عارف اعملو validation علشان معندوش يفطه» was answered with the rep's frequency, for «محتاج» and «دكتور».
+ */
+export function isHalfUnderstood(question: FinoAsked, typed: string): boolean {
+  const core = [...new Set(normal(typed).split(" ").filter((word) => !LITTLE.has(word) && word.length > 1))];
+  const known = core.filter((word) => matchScore(question, word) > 0).length;
+  return core.length >= 4 && known / core.length < 0.4;
+}
