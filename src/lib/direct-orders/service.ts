@@ -7281,17 +7281,6 @@ const DIRECT_ORDER_REPORT_SEE_ALL_ROLES: PhoenixRole[] = [
  * Steps 3 and 5 must never swap. Paginating first and trimming after gives short pages and a total
  * that describes rows the viewer may not see.
  */
-/**
- * How many pharmacies / people a search term may resolve to before it stops being a search.
- *
- * NOT a silent truncation. Overflow is reported to the person as "narrow this down", because a
- * quietly capped list looks exactly like "your order is not here" — and the whole point of moving
- * this query server-side was to stop the list lying about what it contains.
- */
-const DIRECT_ORDER_SEARCH_MATCH_LIMIT = 400;
-
-type SearchMatches = { values: string[]; overflowed: boolean };
-
 /** PostgREST needs `in.()` members quoted once a value can hold a comma, a space or a paren.
  *
  * The escaping itself belongs to the shared helper, not here. PostgREST escapes a `"` inside a
@@ -7303,53 +7292,37 @@ type SearchMatches = { values: string[]; overflowed: boolean };
 const quoteInList = quotedInList;
 
 /**
- * Pharmacies whose NAME or CUSTOMER CODE matches, as ids this table can be filtered by.
+ * The order's own pharmacy, joined only so its name and code can be searched.
  *
- * `direct_order_requests` holds `pharmacy_id` and nothing else about the pharmacy, so searching by
- * name means resolving ids first. One indexed query, bounded — still far cheaper than the
- * full-table report read that used to back this search.
+ * 🔴 NEVER A LIST OF PHARMACY IDS. Until 28 Dec 2026 the matching pharmacies were read first and their ids put
+ * in the address of this query. "h" matches 208 of them, the address passed 16 KB, and Finance's Orders list
+ * answered with an error page. The database follows the order to its pharmacy itself, whatever the letters match.
  */
-async function findPharmacyIdsMatchingSearch(term: string): Promise<SearchMatches> {
-  // The term goes through the shared helper, which double-quotes it. Spliced in raw, a name
-  // holding a comma split the two conditions this asks for into four fragments — two of them
-  // carrying no operator at all — and PostgREST answered 400, so the search box simply stopped
-  // working for `El Salam, Nasr City`. The helper returns "" when the term has no searchable
-  // content left, and `.or("")` is itself a 400: that case is no pharmacy match, which is what
-  // the caller already handles (it only pushes `pharmacy_id.in.(…)` for a non-empty list).
-  const filter = ilikeAnyFilter(["pharmacy_name", "phoenix_pharmacy_code"], term);
-  if (!filter) return { values: [], overflowed: false };
-  const { data, error } = await getSupabaseAdmin()
-    .from("direct_order_pharmacies")
-    .select("id")
-    .or(filter)
-    // One over the limit, so overflow is DETECTED rather than assumed from a full page.
-    .limit(DIRECT_ORDER_SEARCH_MATCH_LIMIT + 1);
-  if (error) throw error;
-  const ids = ((data ?? []) as Array<{ id: string }>).map((row) => String(row.id));
-  return { values: ids.slice(0, DIRECT_ORDER_SEARCH_MATCH_LIMIT), overflowed: ids.length > DIRECT_ORDER_SEARCH_MATCH_LIMIT };
-}
+const SEARCHED_PHARMACY = "searched_pharmacy";
+const ORDER_WITH_SEARCHED_PHARMACY = `*, ${SEARCHED_PHARMACY}:direct_order_pharmacies!direct_order_requests_pharmacy_id_fkey(id)`;
 
 /**
- * People whose name matches, as the requester_hr_id values actually stored on the row.
+ * People whose name matches AND who have raised an order, as the requester_hr_id values stored on the rows.
  *
- * Costs no query: it is the cached list `nameLookup` reads, so whoever is named on a row can be searched for,
- * a person who has left included.
- * Each match is expanded through `hrIdLookupKeys` for the same reason the scope predicate is —
- * the column's casing is not guaranteed, and an exact match would silently lose rows.
+ * The names are the cached list `nameLookup` reads, so whoever is named on a row can be searched for, a person
+ * who has left included. Only those who raised an order are listed (19 of 266 on 28 Dec 2026): "h" is in 226
+ * names, and listing them all is the other half of what made the address too long. Compared through
+ * `hrIdLookupKeys` because the column's casing is not guaranteed, and an exact match would silently lose rows.
  */
-async function findRequesterHrIdsMatchingSearch(term: string): Promise<SearchMatches> {
+async function findRequesterHrIdsMatchingSearch(term: string): Promise<string[]> {
   const needle = term.trim().toLowerCase();
-  const employees = await getEmployeeDirectoryRows({ includeInactive: true });
-  const keys = new Set<string>();
-  let matched = 0;
+  const [employees, raised] = await Promise.all([
+    getEmployeeDirectoryRows({ includeInactive: true }),
+    getSupabaseAdmin().from("direct_order_requests").select("requester_hr_id"),
+  ]);
+  if (raised.error) throw raised.error;
+  const matched = new Set<string>();
   for (const employee of employees) {
     const haystack = `${employee.displayName ?? ""} ${employee.fullName ?? ""}`.toLowerCase();
-    if (!haystack.includes(needle)) continue;
-    matched += 1;
-    if (matched > DIRECT_ORDER_SEARCH_MATCH_LIMIT) break;
-    for (const key of hrIdLookupKeys(employee.hrId)) keys.add(key);
+    if (haystack.includes(needle)) for (const key of hrIdLookupKeys(employee.hrId)) matched.add(key);
   }
-  return { values: Array.from(keys), overflowed: matched > DIRECT_ORDER_SEARCH_MATCH_LIMIT };
+  const requesters = new Set(((raised.data ?? []) as Array<Record<string, unknown>>).map((row) => String(row.requester_hr_id ?? "")));
+  return [...requesters].filter((hrId) => matched.has(hrId) || hrIdLookupKeys(hrId).some((key) => matched.has(key)));
 }
 
 export async function listDirectOrderOperationalPage(
@@ -7422,10 +7395,12 @@ export async function listDirectOrderOperationalPage(
     );
   }
 
+  const q = (filters.q ?? "").trim();
+  const pharmacyFilter = q ? ilikeAnyFilter(["pharmacy_name", "phoenix_pharmacy_code"], q) : "";
   const supabase = getSupabaseAdmin();
   let query = supabase
     .from("direct_order_requests")
-    .select("*", { count: "exact" })
+    .select((pharmacyFilter ? ORDER_WITH_SEARCHED_PHARMACY : "*") as "*", { count: "exact" })
     .order("created_at", { ascending: false });
 
   // ── 3. AUTHORIZATION, as a predicate on the query ──────────────────────────
@@ -7456,11 +7431,10 @@ export async function listDirectOrderOperationalPage(
     query = query.eq("sales_month", filters.salesMonth);
   }
 
-  // Free text over the columns this table actually holds. Pharmacy name/code, area and region live
-  // on joined tables and are resolved for display AFTER the page is fetched, so they are not
-  // searchable here yet — see the note in the Orders view. Promising a field the query cannot match
-  // is worse than omitting it.
-  const q = (filters.q ?? "").trim();
+  // Free text over the product, the order's own id, its pharmacy's name and code, and the person who
+  // raised it. Area and region are resolved for display AFTER the page is fetched, so they are not
+  // searchable here — see the note in the Orders view. Promising a field the query cannot match is
+  // worse than omitting it.
   if (q) {
     // Quoted by the shared helper for the same reason as the pharmacy lookup above: `,` and `()`
     // are structural in this grammar, so a product name carrying one used to split the expression
@@ -7484,21 +7458,19 @@ export async function listDirectOrderOperationalPage(
     if (looksLikeDirectOrderId(q)) clauses.push(`id.eq.${q}`);
 
     // Pharmacy and person are what people actually search by, and neither is a column on this
-    // table — so they are resolved to ids first and matched here. Without this the server search
-    // would be NARROWER than the client-side one it replaces: a regression dressed as an
-    // optimisation, and one nobody would report as a bug. They would just stop trusting the box.
-    const [pharmacies, requesters] = await Promise.all([
-      findPharmacyIdsMatchingSearch(q),
-      findRequesterHrIdsMatchingSearch(q),
-    ]);
-    if (pharmacies.overflowed || requesters.overflowed) {
-      badRequest(
-        `"${q}" matches too many pharmacies or people to search by. Add a few more letters — a ` +
-          "partial list would look exactly like the order not being there.",
-      );
+    // table. Without them the server search would be NARROWER than the client-side one it replaces:
+    // a regression dressed as an optimisation, and one nobody would report as a bug. They would
+    // just stop trusting the box.
+    //
+    // The filter below empties the joined pharmacy unless it matches; the clause then keeps the
+    // orders that still have one. `ilikeAnyFilter` answers "" when the term has no searchable
+    // content left, and `.or("")` is a 400, so then there is neither a join nor a clause.
+    if (pharmacyFilter) {
+      query = query.or(pharmacyFilter, { referencedTable: SEARCHED_PHARMACY });
+      clauses.push(`${SEARCHED_PHARMACY}.not.is.null`);
     }
-    if (pharmacies.values.length) clauses.push(`pharmacy_id.in.(${quoteInList(pharmacies.values)})`);
-    if (requesters.values.length) clauses.push(`requester_hr_id.in.(${quoteInList(requesters.values)})`);
+    const requesters = await findRequesterHrIdsMatchingSearch(q);
+    if (requesters.length) clauses.push(`requester_hr_id.in.(${quoteInList(requesters)})`);
 
     // A term that resolved to nothing searchable and matched no pharmacy or person leaves no
     // clause at all, and `.or("")` is a 400 — so the page falls back to the SCOPED, unfiltered
