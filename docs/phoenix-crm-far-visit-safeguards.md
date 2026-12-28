@@ -246,3 +246,24 @@ second pass follows the deploy, for any hold the older code writes in between.
 **Pinned by** `tests/phoenix-crm-far-visit-safeguards.test.ts` (a hold is written refused; no decide function,
 route or button; the page keeps its map), `tests/owner-queue-shortcuts.test.ts` (six shortcuts) and
 `tests/phoenix-crm-far-visit-hold-filters.test.ts`.
+
+## 28 December 2026 — a rejected visit does not use up the day
+
+**What happened.** A rep was rejected at 17:31, about 370 m from a doctor's clinic. An hour later she stood at the
+clinic's own door and photographed its sign, and could not log him: the rejected visit was a row like any other, so
+the form said "already saved" and the save answered `already_visited`. His words: "Allow second try".
+
+**The rule now.** `phoenix_crm_visits.far_refused` marks a rejected visit. It is set as the visit is saved, and by a
+trigger on `phoenix_crm_far_visit_holds` for a visit held later.
+- One visit a customer a day holds among the visits that are **not** rejected (`phoenix_crm_visits_one_a_day` is
+  partial). An `on conflict` on those four columns must say `where not far_refused`, or it fails.
+- The rejected try stays on the rep's day with its map, on Far Visits Held and in the Far-Visit Week, and counts in
+  nothing. Nobody approves it.
+- The rep is told at the save that he can log the customer again today from the customer's place
+  (`FAR_VISIT_REJECTED_SAVE_NOTE`). Today keeps the stop to do, and Add visit offers the customer.
+- One rejected visit a customer a day is kept. A later try from the wrong place is refused at the door.
+- The Super Admin's missed visit, the calendar's unlogged visits and the Phoenix Camera treat the day as free too.
+- Plan against actual counts the planned customer once: the rejected row steps aside when the real one exists. With
+  no second try it reads as it always did.
+
+Pinned by `tests/phoenix-crm-far-visit-safeguards.test.ts`.

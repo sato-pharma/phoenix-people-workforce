@@ -99,7 +99,7 @@ async function readOwnListOn(viewer: PhoenixCrmViewer, hrId: string, date: strin
     const [{ customers }, plan, visitedRead] = await Promise.all([
       loadTerritoryCustomers(seat.seatId, false, { onListOnly: true }),
       plannedCustomersOn(seat.seatId, false, date),
-      getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", false).eq("visit_date", date),
+      getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", false).eq("visit_date", date).eq("far_refused", false),
     ]);
     if (visitedRead.error) throw visitedRead.error;
     // A draft or a returned week is the rep's own to edit and is no authority on who was planned — the line his

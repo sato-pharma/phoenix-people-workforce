@@ -7952,6 +7952,8 @@ begin
       and v.customer_id = v_customer.id
       and v.visit_date = v_date
       and v.is_test = v_is_test
+      -- A visit rejected as too far away is no visit, so it never uses up the day (owner, 28 Dec 2026).
+      and not v.far_refused
   ) then
     raise exception 'phoenix_crm:already_visited';
   end if;
@@ -12119,7 +12121,7 @@ begin
           v_visit.capture_source, null, null, now(),
           v_id
         )
-        on conflict (seat_id, customer_id, visit_date, is_test) do nothing
+        on conflict (seat_id, customer_id, visit_date, is_test) where not far_refused do nothing
         returning id into v_link_visit;
         v_filed := v_filed || jsonb_build_array(jsonb_build_object(
           'customer_id', v_link.id, 'name', v_link.name, 'visit_id', v_link_visit, 'created', v_link_created
@@ -12353,6 +12355,28 @@ end;
 $$;
 
 ALTER FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_far_hold_marks_visit(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_far_hold_marks_visit() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if tg_op = 'DELETE' then
+    update public.phoenix_crm_visits v set far_refused = false where v.id = old.visit_id and v.far_refused;
+    return old;
+  end if;
+  update public.phoenix_crm_visits v
+  set far_refused = (new.status <> 'approved')
+  where v.id = new.visit_id and v.far_refused is distinct from (new.status <> 'approved');
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_far_hold_marks_visit() OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_file_and_decide_request(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -13277,7 +13301,7 @@ begin
       from phx_import_rows r
       where not r.conflict
       order by r.visit_date, r.captured_at, r.id
-      on conflict (seat_id, customer_id, visit_date, is_test) do nothing
+      on conflict (seat_id, customer_id, visit_date, is_test) where not far_refused do nothing
       returning id
     )
     insert into phx_import_written (id) select ins.id from ins;
@@ -17804,6 +17828,16 @@ CREATE FUNCTION public.phoenix_crm_report_plan_vs_actual(p_seat_ids text[], p_fr
       and (p_include_test or not v.is_test)
       -- A visit the owner ruled out keeps no plan (26 Dec 2026): the planned day reads as not visited.
       and not exists (select 1 from public.phoenix_crm_visits_left_out lo where lo.visit_id = v.id)
+      -- 🔴 ONE CUSTOMER, ONE ROW A DAY. A rejected visit followed by the real one that day is two rows, and the
+      -- join below would count the planned customer twice, so the rejected one steps aside for the real one.
+      and not (v.far_refused and exists (
+        select 1 from public.phoenix_crm_visits kept
+        where kept.seat_id = v.seat_id
+          and kept.customer_id = v.customer_id
+          and kept.visit_date = v.visit_date
+          and kept.is_test = v.is_test
+          and not kept.far_refused
+      ))
   ),
   joined as (
     select
@@ -20340,6 +20374,8 @@ begin
       and v.customer_id = v_customer.id
       and v.visit_date = v_date
       and v.is_test = v_is_test
+      -- A visit rejected as too far away is no visit, so it never uses up the day (owner, 28 Dec 2026).
+      and not v.far_refused
   ) then
     raise exception 'phoenix_crm:already_visited';
   end if;
@@ -20441,7 +20477,8 @@ begin
     samples_given,
     dwell_seconds, form_open_seconds,
     capture_source, time_anchor_id, offline_seconds, synced_at,
-    photo_lat, photo_lon, photo_accuracy_meters, photo_captured_at
+    photo_lat, photo_lon, photo_accuracy_meters, photo_captured_at,
+    far_refused
   )
   values (
     v_id, v_seat, v_line, v_customer.id, v_list_type, v_date, v_captured_at, v_kind, v_rep, v_manager,
@@ -20465,7 +20502,9 @@ begin
     (p ->> 'photo_lat')::double precision,
     (p ->> 'photo_lon')::double precision,
     (p ->> 'photo_accuracy_meters')::numeric,
-    nullif(p ->> 'photo_captured_at', '')::timestamptz
+    nullif(p ->> 'photo_captured_at', '')::timestamptz,
+    -- Its hold is written before the save (far-visit-safeguards.ts), so a rejected visit is born marked.
+    exists (select 1 from public.phoenix_crm_far_visit_holds h where h.visit_id = v_id and h.status <> 'approved')
   );
 
   -- Everyone who came, BEFORE the off-plan row below: its reviewer trigger reads this list.
@@ -20583,7 +20622,7 @@ begin
           v_source, case when v_source = 'offline_anchor' then v_anchor_id else null end, v_offline_seconds, now(),
           v_id
         )
-        on conflict (seat_id, customer_id, visit_date, is_test) do nothing
+        on conflict (seat_id, customer_id, visit_date, is_test) where not far_refused do nothing
         returning id into v_link_visit;
         v_filed := v_filed || jsonb_build_array(jsonb_build_object(
           'customer_id', v_link.id, 'name', v_link.name, 'visit_id', v_link_visit, 'created', v_link_created
@@ -22223,7 +22262,9 @@ begin
   where pl.shared_place_id = v_shared
     and v.visit_date = new.visit_date
     and v.is_test = new.is_test
-    and not v.offplan_exempt;
+    and not v.offplan_exempt
+    -- A rejected visit is no visit, so the second try is not refused for the room the first one took.
+    and not v.far_refused;
 
   if v_placed >= v_cap then
     raise exception 'phoenix_crm:shared_place_day_full';
@@ -63701,6 +63742,7 @@ CREATE TABLE public.phoenix_crm_visits (
     ireports360_kpi_counted boolean DEFAULT false NOT NULL,
     archived_at timestamp with time zone,
     archive_reason text,
+    far_refused boolean DEFAULT false NOT NULL,
     CONSTRAINT phoenix_crm_visits_accuracy CHECK (((accuracy_meters IS NULL) OR (accuracy_meters >= (0)::numeric))),
     CONSTRAINT phoenix_crm_visits_archive_reason CHECK ((((archive_reason IS NULL) OR (archive_reason = ANY (ARRAY['campaign'::text, 'no_checkin_location'::text, 'far'::text]))) AND ((archived_at IS NULL) = (archive_reason IS NULL)))),
     CONSTRAINT phoenix_crm_visits_capture_source CHECK ((capture_source = ANY (ARRAY['slot'::text, 'offline_anchor'::text, 'server'::text, 'admin'::text]))),
@@ -63884,6 +63926,12 @@ COMMENT ON COLUMN public.phoenix_crm_visits.ireports360_kpi_counted IS 'A copied
 --
 
 COMMENT ON COLUMN public.phoenix_crm_visits.archived_at IS 'A copied visit that is not a visit (a campaign visit, or no check-in location), or a converted one whose check-in lay more than 500 m from the validated place (far, kept by the trigger phoenix_crm_visits_old_system_kpi). Owner, 2026-11-07. Never deleted, counted nowhere, shown on no visit screen. Its old visits are in phoenix_crm_visit_archive.';
+
+--
+-- Name: COLUMN phoenix_crm_visits.far_refused; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_visits.far_refused IS 'The visit was rejected as submitted away from the customer''s place (its phoenix_crm_far_visit_holds row is not approved). It counts in nothing and does not use up the day.';
 
 --
 -- Name: CONSTRAINT phoenix_crm_visits_list_type ON phoenix_crm_visits; Type: COMMENT; Schema: public; Owner: postgres
@@ -90153,13 +90201,6 @@ ALTER TABLE ONLY public.phoenix_crm_visits_left_out
     ADD CONSTRAINT phoenix_crm_visits_left_out_pkey PRIMARY KEY (visit_id);
 
 --
--- Name: phoenix_crm_visits phoenix_crm_visits_one_a_day; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.phoenix_crm_visits
-    ADD CONSTRAINT phoenix_crm_visits_one_a_day UNIQUE (seat_id, customer_id, visit_date, is_test);
-
---
 -- Name: phoenix_crm_visits phoenix_crm_visits_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -99114,6 +99155,12 @@ CREATE INDEX phoenix_crm_visits_objection_idx ON public.phoenix_crm_visits USING
 CREATE INDEX phoenix_crm_visits_offline_idx ON public.phoenix_crm_visits USING btree (capture_source, captured_at DESC) WHERE (capture_source <> 'slot'::text);
 
 --
+-- Name: phoenix_crm_visits_one_a_day; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_visits_one_a_day ON public.phoenix_crm_visits USING btree (seat_id, customer_id, visit_date, is_test) WHERE (NOT far_refused);
+
+--
 -- Name: phoenix_crm_visits_photo_uidx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101824,6 +101871,12 @@ CREATE CONSTRAINT TRIGGER phoenix_crm_customers_validated_has_place AFTER UPDATE
 --
 
 CREATE TRIGGER phoenix_crm_customers_write_contact_name_row AFTER INSERT OR UPDATE OF status, name, speciality, customer_type, phone ON public.phoenix_crm_customers FOR EACH ROW WHEN (((new.reference_contact_crm_id IS NULL) AND (NOT new.is_test) AND (new.status = ANY (ARRAY['active'::text, 'pending'::text, 'dropped'::text])) AND (NOT new.campaign_visit_holder))) EXECUTE FUNCTION public.phoenix_crm_customers_write_contact_name_row();
+
+--
+-- Name: phoenix_crm_far_visit_holds phoenix_crm_far_hold_marks_visit; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_far_hold_marks_visit AFTER INSERT OR DELETE OR UPDATE OF status ON public.phoenix_crm_far_visit_holds FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_far_hold_marks_visit();
 
 --
 -- Name: phoenix_crm_list_requests phoenix_crm_list_requests_with_rep_guard; Type: TRIGGER; Schema: public; Owner: postgres
@@ -116265,6 +116318,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_expire_manager_single_visit_days(p json
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_far_hold_marks_visit(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_far_hold_marks_visit() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_far_hold_marks_visit() TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_file_and_decide_request(p jsonb); Type: ACL; Schema: public; Owner: postgres
