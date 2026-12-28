@@ -30,7 +30,7 @@ const notKnownYet = () => "";
 /** Over the steps an iPhone may need first (`iphoneSavingSteps`). */
 const NOT_SAVED_ON_IPHONE = "It was not saved. Press the button once more. If the iPhone opens Settings instead of asking for your finger or face, do this once:";
 /** The iPhone says by itself, before any press, that it has nowhere to save the key. */
-const IPHONE_NOT_READY = "This iPhone cannot save your fingerprint or face for Phoenix CRM yet. Open Phoenix in Safari and do these steps once.";
+const IPHONE_NOT_READY = "This iPhone cannot save your fingerprint or face for Phoenix CRM yet. Do the steps below, then open Phoenix in Safari.";
 /** The sensor was dismissed, timed out, or this phone does not hold the key. The browser tells the three apart for nobody. */
 const sensorSaidNo = (error: unknown): boolean => ["NotAllowedError", "AbortError", "InvalidStateError", "SecurityError", "UnknownError", "NotSupportedError"].includes((error as { name?: string } | null)?.name ?? "");
 
