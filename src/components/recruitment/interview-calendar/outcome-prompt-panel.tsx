@@ -64,7 +64,7 @@ export function OutcomePromptPanel({
       <RecruitmentPanel
         bodyClassName="p-3 sm:p-4"
         count={bookings.length}
-        description="These are over. Open one and say how it went — Shortlisted, Back-up, Not Selected or Prioritized also moves the candidate in Recruitment. Nothing is sent to the candidate."
+        description="These are over. Open one and say how it went — Shortlisted, Back-up, Not Selected, Prioritized or Selected also moves the candidate in Recruitment. Nothing is sent to the candidate."
         icon={<ClipboardCheck aria-hidden className="h-4 w-4" />}
         title={bookings.length === 1 ? "An interview is waiting for its outcome" : "Interviews waiting for their outcome"}
       >

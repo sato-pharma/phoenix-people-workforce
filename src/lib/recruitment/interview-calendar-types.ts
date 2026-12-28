@@ -347,6 +347,8 @@ export function zoomStatusSentence(status: InterviewZoomStatus, error: string | 
 //   backup                    status → Back-up (a sixth candidate status, added the same day)
 //   rejected                  status → Rejected            — NOTHING is ever sent to the candidate
 //   prioritized               status → Shortlisted AND the 3-star "Top pick" rating
+//   selected                  the same as prioritized; the word says this is the one to send the offer to
+//                             and hire (owner, 2026-12-28). It makes no offer and hires nobody by itself.
 //
 // An outside person (no Recruitment record) has the interview marked and nothing more.
 
@@ -356,7 +358,7 @@ export function zoomStatusSentence(status: InterviewZoomStatus, error: string | 
 // decision yet); a follow-up REPLACES it, so one interview still carries exactly one word. Didn't
 // come's three reasons were his answer to "what should appear under it": they mark the interview only.
 export const interviewOutcomeGroups = {
-  attended: { followUps: ["shortlisted", "backup", "rejected", "prioritized"], parent: "attended" },
+  attended: { followUps: ["shortlisted", "backup", "rejected", "prioritized", "selected"], parent: "attended" },
   did_not_come: { followUps: ["will_reschedule", "no_answer", "withdrew"], parent: "did_not_come" },
 } as const;
 export type InterviewOutcomeGroup = keyof typeof interviewOutcomeGroups;
@@ -367,6 +369,7 @@ export const interviewOutcomes = [
   "backup",
   "rejected",
   "prioritized",
+  "selected",
   "did_not_come",
   "will_reschedule",
   "no_answer",
@@ -383,6 +386,7 @@ export const interviewOutcomeLabels: Record<InterviewOutcome, string> = {
   // The owner, 2026-12-28: an interview's "Rejected" reads this way. The stored word is still
   // `rejected`, and Recruitment's own status, which also covers CVs never interviewed, keeps its name.
   rejected: "Not Selected – Retained in Talent Pool",
+  selected: "Selected",
   shortlisted: "Shortlisted",
   will_reschedule: "Will reschedule",
   withdrew: "Withdrew",
@@ -445,6 +449,7 @@ export function interviewOutcomeCandidateEffect(outcome: InterviewOutcome): Inte
     case "rejected":
       return { rating: null, status: "rejected" };
     case "prioritized":
+    case "selected":
       return { rating: 3, status: "shortlisted" };
     default:
       return { rating: null, status: null };

@@ -59067,7 +59067,7 @@ CREATE TABLE public.ats_interview_bookings (
     CONSTRAINT ats_interview_bookings_location_length CHECK (((location IS NULL) OR (char_length(location) <= 300))),
     CONSTRAINT ats_interview_bookings_notes_length CHECK (((notes IS NULL) OR (length(notes) <= 1000))),
     CONSTRAINT ats_interview_bookings_office_has_no_meeting CHECK (((platform = 'zoom'::text) OR ((zoom_status = 'not_needed'::text) AND (zoom_meeting_id IS NULL) AND (zoom_join_url IS NULL)))),
-    CONSTRAINT ats_interview_bookings_outcome_valid CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['attended'::text, 'shortlisted'::text, 'backup'::text, 'rejected'::text, 'prioritized'::text, 'did_not_come'::text, 'will_reschedule'::text, 'no_answer'::text, 'withdrew'::text])))),
+    CONSTRAINT ats_interview_bookings_outcome_valid CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['attended'::text, 'shortlisted'::text, 'backup'::text, 'rejected'::text, 'prioritized'::text, 'selected'::text, 'did_not_come'::text, 'will_reschedule'::text, 'no_answer'::text, 'withdrew'::text])))),
     CONSTRAINT ats_interview_bookings_platform_valid CHECK ((platform = ANY (ARRAY['in_office'::text, 'zoom'::text, 'phone'::text]))),
     CONSTRAINT ats_interview_bookings_round_known CHECK (((interview_round IS NULL) OR (interview_round = ANY (ARRAY['hr_first'::text, 'dsm'::text, 'rsm'::text, 'hr_manager'::text, 'nsm_final'::text, 'joint_final'::text])))),
     CONSTRAINT ats_interview_bookings_zoom_status_valid CHECK ((zoom_status = ANY (ARRAY['not_needed'::text, 'created'::text, 'not_connected'::text, 'failed'::text])))
