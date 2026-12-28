@@ -1912,6 +1912,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(singleVisits, /<CrmChoice columns=\{3\} label="Choose an area" onChange=\{setAreaSeatId\} options=\{areaOptions\} value=\{areaSeatId\} \/>/, "My single visits opens on the areas");
   assert.match(singleVisits, /note: entry\.vacant \? VACANT_AREA_NOTE : \(entry\.repName \?\? "No rep"\)/, "a vacant area reads the same on both screens");
   assert.match(singleVisits, /vacantVisitPlaceError\(\{ vacant: logging\.vacant, address, captured: pin !== null \}\)/, "the form asks before it sends");
+  assert.match(singleVisits, /if \(locationRequired && pin === null\) \{\s*setError\(SINGLE_VISIT_LOCATION_NEEDED\);\s*return;/, "a manager whose visits need the location is asked for it before anything is sent");
   assert.equal(/\bdoctors?\b/i.test(singleVisits), false, "My single visits says customers, never doctors");
 
   // ── The place block is the Add-a-customer screen's, on EVERY single visit (owner, 2026-10-20) ───
@@ -1950,7 +1951,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(source("src/components/phoenix-crm/manager-customer-form.tsx"), /const \[name, setName\] = useState\(defaultName \?\? ""\);/, "the shared form takes the name already typed");
   assert.match(
     singleVisits,
-    /Where the customer is · \{logging\.vacant \? "one of the first two is needed" : "optional"\}/,
+    /Where the customer is · \{locationRequired \? "the location is required" : logging\.vacant \? "one of the first two is needed" : "optional"\}/,
     "the block says which of the two readings it is: required in a vacant area, optional everywhere else",
   );
   assert.match(singleVisits, /const \[address, setAddress\] = useState\(logging\.address\);/, "it opens on the address already on file, not empty");

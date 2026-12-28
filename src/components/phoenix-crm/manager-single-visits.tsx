@@ -23,6 +23,9 @@
  * as the screen when adding new customer"). Capture location, the address, and the area → brick cascade —
  * the same fields in the same order as `manager-customer-form.tsx`, optional everywhere but a vacant area.
  * It opens on what the system already knows: the customer's own area, and the address his own list holds.
+ *
+ * 🔴 WHERE THE DAY ANSWERS `locationRequired`, Capture location is required on every visit and the address is
+ * optional, in a vacant area too (owner, 28 Dec 2026; `SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS`).
  */
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -63,7 +66,7 @@ import {
   crmTextareaClassName,
   type CrmChoiceOption,
 } from "@/components/phoenix-crm/ui";
-import { dmSingleVisitLimitLine, MANAGER_CUSTOMER_ADDRESS_MAX, VACANT_AREA_NOTE, VACANT_LIST_LABEL, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
+import { dmSingleVisitLimitLine, MANAGER_CUSTOMER_ADDRESS_MAX, SINGLE_VISIT_LOCATION_NEEDED, VACANT_AREA_NOTE, VACANT_LIST_LABEL, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { MANAGER_VISIT_DETAIL_MAX } from "@/lib/phoenix-crm/manager-visit-detail-rules";
 import {
   isManagerSingleVisit,
@@ -260,6 +263,7 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
                   areas={view.areas}
                   companionOffers={view.companionOffers}
                   key={logging.clientRef}
+                  locationRequired={view.locationRequired}
                   logging={logging}
                   onCancel={() => {
                     setLogging(null);
@@ -409,6 +413,7 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
               {finding && !phoneOnly ? (
                 <FindCustomer
                   areas={view.areas}
+                  locationRequired={view.locationRequired}
                   onCancel={() => setFinding(false)}
                   onPick={(picked) => {
                     setFinding(false);
@@ -562,12 +567,14 @@ function VisitPlace({ place }: { place: string }) {
  */
 function FindCustomer({
   areas,
+  locationRequired,
   onCancel,
   onPick,
   ownList,
   test,
 }: {
   areas: ManagerTodayView["areas"];
+  locationRequired: boolean;
   onCancel: () => void;
   onPick: (logging: Logging) => void;
   ownList: ManagerTodayView["ownList"];
@@ -652,7 +659,7 @@ function FindCustomer({
         <CrmChoice columns={3} label="Choose an area" onChange={setAreaSeatId} options={areaOptions} value={areaSeatId} />
       ) : null}
       {/* Keyed by the area, so a new area starts its list, its search and its page from the top. */}
-      {areaSeatId ? <AreaList areaSeatId={areaSeatId} key={areaSeatId} onPick={onPick} test={test} /> : null}
+      {areaSeatId ? <AreaList areaSeatId={areaSeatId} key={areaSeatId} locationRequired={locationRequired} onPick={onPick} test={test} /> : null}
       <CrmField hint="A customer of your reps' lists, or of Manager's own list." label="Or find a customer by name">
         <div className="flex min-w-0 flex-wrap gap-2">
           <input
@@ -735,7 +742,17 @@ function FindCustomer({
 }
 
 /** One area's customers — a vacant area's are the previous rep's list — to log a visit to one of them. */
-function AreaList({ areaSeatId, onPick, test }: { areaSeatId: string; onPick: (logging: Logging) => void; test: boolean }) {
+function AreaList({
+  areaSeatId,
+  locationRequired,
+  onPick,
+  test,
+}: {
+  areaSeatId: string;
+  locationRequired: boolean;
+  onPick: (logging: Logging) => void;
+  test: boolean;
+}) {
   const idPrefix = useId();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(AREA_PAGE);
@@ -755,7 +772,9 @@ function AreaList({ areaSeatId, onPick, test }: { areaSeatId: string; onPick: (l
       <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-slate-500">{vacant ? `${VACANT_LIST_LABEL} · this area has no rep` : "The area's rep list"}</p>
       {vacant ? (
         <p className="break-words text-xs font-semibold leading-5 text-slate-500">
-          Logging a visit here needs the customer&apos;s address typed by hand, or Capture location, which fills in the address, area and brick.
+          {locationRequired
+            ? "Logging a visit here needs Capture location, which fills in the address, area and brick."
+            : "Logging a visit here needs the customer's address typed by hand, or Capture location, which fills in the address, area and brick."}
         </p>
       ) : null}
       <CrmSearchField id={`${idPrefix}-area-search`} label="Find a customer" onChange={setQuery} placeholder="Type a name" value={query} />
@@ -806,6 +825,7 @@ function VisitCompanions({ companions }: { companions: ManagerTodayCustomer["com
 function LogForm({
   areas,
   companionOffers,
+  locationRequired,
   logging,
   onCancel,
   onLogged,
@@ -818,6 +838,8 @@ function LogForm({
 }: {
   areas: ManagerTodayView["areas"];
   companionOffers: ManagerTodayView["companionOffers"];
+  /** His every single visit needs a captured location; the address is optional. */
+  locationRequired: boolean;
   logging: Logging;
   onCancel: () => void;
   onLogged: (view: ManagerTodayView) => void;
@@ -896,6 +918,10 @@ function LogForm({
 
   // `pressedAt` is read at the BUTTON, the one place React allows an impure call, and handed in.
   async function log(pressedAt: number) {
+    if (locationRequired && pin === null) {
+      setError(SINGLE_VISIT_LOCATION_NEEDED);
+      return;
+    }
     const placeError = vacantVisitPlaceError({ vacant: logging.vacant, address, captured: pin !== null });
     if (placeError) {
       setError(placeError);
@@ -1015,14 +1041,20 @@ function LogForm({
           address or the capture is required (owner, 2026-10-19). */}
       <div className="grid min-w-0 gap-4 border-t border-orange-200 pt-4">
         <p className="break-words text-phx-sm font-black uppercase tracking-[0.16em] text-orange-700">
-          Where the customer is · {logging.vacant ? "one of the first two is needed" : "optional"}
+          Where the customer is · {locationRequired ? "the location is required" : logging.vacant ? "one of the first two is needed" : "optional"}
         </p>
-        <CrmField hint="Stand at the customer and press it: the address, area and brick are filled in for you. Or fill them in below. No photo is needed." label="Location">
-          <CaptureLocation disabled={busy || locating} onChange={(next) => void capture(next)} value={pin} />
-        </CrmField>
+        {locationRequired ? (
+          <CrmField hint="Required. Stand at the customer and press it: the address, area and brick are filled in for you. No photo is needed." label="Location">
+            <CaptureLocation disabled={busy || locating} onChange={(next) => void capture(next)} value={pin} />
+          </CrmField>
+        ) : (
+          <CrmField hint="Stand at the customer and press it: the address, area and brick are filled in for you. Or fill them in below. No photo is needed." label="Location">
+            <CaptureLocation disabled={busy || locating} onChange={(next) => void capture(next)} value={pin} />
+          </CrmField>
+        )}
         {locating ? <CrmNote tone="info">Reading the address, area and brick from the location</CrmNote> : null}
         {located ? <CrmNote tone={located.complete ? "good" : "warn"}>{located.text}</CrmNote> : null}
-        <CrmField hint="Or type the customer's address by hand." htmlFor={`${idPrefix}-address`} label="Address">
+        <CrmField hint={locationRequired ? "Optional" : "Or type the customer's address by hand."} htmlFor={`${idPrefix}-address`} label="Address">
           <input
             autoComplete="off"
             className={crmInputClassName}

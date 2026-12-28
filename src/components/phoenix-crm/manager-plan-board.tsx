@@ -85,6 +85,7 @@ import {
   VACANT_AREA_NOTE,
   VACANT_LIST_LABEL,
   repDayState,
+  singleVisitLocationRequired,
   type ManagerHalf,
   type ManagerSlotKind,
 } from "@/lib/phoenix-crm/manager-plan-rules";
@@ -2208,7 +2209,9 @@ function SingleVisitPart({
                 </p>
                 {chosenVacant ? (
                   <p className="break-words text-xs font-semibold leading-5 text-slate-500">
-                    When you log the visit, type the customer&apos;s address or press Capture location — one of the two is needed in a vacant area.
+                    {singleVisitLocationRequired(view.manager?.hrId)
+                      ? "When you log the visit, press Capture location. The address is optional."
+                      : "When you log the visit, type the customer's address or press Capture location — one of the two is needed in a vacant area."}
                   </p>
                 ) : null}
                 {repList.length === 0 ? (

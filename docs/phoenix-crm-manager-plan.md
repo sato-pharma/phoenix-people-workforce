@@ -539,6 +539,15 @@ a multiple choice whether that binds the visit log, adding a customer to his own
 Migration `20261019103745` (staging and production, 19 Oct; additive, the 6 visits already logged keep
 `in_vacant_territory` false). Pinned at the end of `tests/phoenix-crm-manager-plan.test.ts`.
 
+## One manager's single visits need the location (28 Dec 2026)
+
+Owner, about the Anti Infective district manager of Giza (AI-0007) alone: *"in his single visits … capture
+location make it required and address optional"*. The list is `SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS`
+(`manager-plan-rules.ts`). For him every single visit, planned or not, in a vacant area or not, is refused
+without a captured location, on the form and at the save; the address is never required and never stands in for
+it. Before this, 6 of his 93 visits had no location, all in an area with a rep. Every other manager is unchanged.
+Pinned in `tests/phoenix-crm-manager-plan-review-fixes.test.ts`.
+
 ## The place block: the Add-a-customer screen's, on every single visit (2026-10-20)
 
 He sent three screenshots of My single visits with "Log an unplanned customer" ringed, and wrote: *"in
