@@ -657,7 +657,7 @@ export const RECORDS_SOURCES: Record<RecordsQuestionId, Source> = {
   emed: {
     answer: async (ask) => {
       const [{ getMedicalInsuranceView }, people] = await Promise.all([import("@/lib/medical-insurance/service"), loadPeople(ask.access)]);
-      const view = await getMedicalInsuranceView();
+      const view = await getMedicalInsuranceView({ readCards: false });
       if (!view) throw new Error("No medical insurance policy covers today.");
       return coverChangesAnswer({
         changes: view.actions.map((action) => ({

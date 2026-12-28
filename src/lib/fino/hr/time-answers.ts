@@ -538,6 +538,10 @@ export function hrCalendarAnswer(input: { days: HrDay[]; href: string; page: str
 
 export type Reminder = { day: string | null; mine: boolean; owner: FinoText; time: FinoText | null; title: string };
 
+/** A reminder is somebody's own words: one with a number in it, money, an illness or a private matter stays on the page. */
+export const privateReminder = (title: string): boolean =>
+  /(?:[0-9٠-٩][\s.,-]*){4,}|egp|جنيه|salar|\bpay\b|loan|advance|bonus|warning|penalt|investigat|complain|harass|terminat|dismiss|resign|sick|ill\b|medical|hospital|surger|pregnan|مرتب|راتب|سلف|مكاف|إنذار|انذار|جزاء|تحقيق|شكو|تحرش|فصل|استقال|مرض|مريض|علاج|مستشف|عملي[ةه]|حامل|وضع/i.test(title);
+
 export function remindersAnswer(input: { done: number; href: string; open: Reminder[]; today: string }): FinoAnswer {
   const late = input.open.filter((row) => row.day && row.day < input.today).length;
   const now = input.open.filter((row) => row.day === input.today).length;
@@ -562,7 +566,7 @@ export function remindersAnswer(input: { done: number; href: string; open: Remin
       cut(total),
     ]),
     next: ["ycal", "yeve", "yplc"],
-    rows: [...input.open].sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999")).slice(0, CAP).map((row) => [words(row.title), when(row), row.mine ? t("You", "{إنت|إنتي}") : row.owner]),
+    rows: [...input.open].sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999")).slice(0, CAP).map((row) => [privateReminder(row.title) ? t("Written on the page", "مكتوب في الصفحة") : words(row.title), when(row), row.mine ? t("You", "{إنت|إنتي}") : row.owner]),
     source: from("HR Reminders"),
   });
 }

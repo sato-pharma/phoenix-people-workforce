@@ -131,8 +131,8 @@ const ANSWERED: Record<string, FinoText> = {
   pm_launch: t("Launched a new product", "نزّل منتج جديد"),
   pm_ms_office: t("Office programs", "برامج الأوفيس"),
 };
-/** Words typed by the person may hold a phone number or a salary where neither was asked. */
-export const holdsPrivate = (typed: string): boolean => /(?:[0-9٠-٩][\s.,-]*){5,}|egp|جنيه|salary|مرتب|راتب/i.test(typed);
+/** Words typed by the person may hold a phone number, a salary or a birth year where none was asked. */
+export const holdsPrivate = (typed: string): boolean => /(?:[0-9٠-٩][\s.,-]*){4,}|egp|جنيه|salary|مرتب|راتب/i.test(typed);
 export const sayableAnswers = (answers: Array<{ key: string; value: string | null }>): Array<{ label: FinoText; value: string }> =>
   answers.flatMap(({ key, value }) => {
     const label = ANSWERED[key.replace(/^extra:/, "")];

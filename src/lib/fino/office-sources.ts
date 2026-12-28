@@ -32,7 +32,7 @@ import {
   unpaidAnswer,
   type FinoNotice,
 } from "./office-answers.ts";
-import { cairoDay, inPortal, loadPeople, unreadable, type Ask, type Source } from "./people.ts";
+import { cairoDay, inPortal, loadPeople, offersFor, unreadable, type Ask, type Source } from "./people.ts";
 import type { FinoOfficeQuestionId } from "./questions.ts";
 import type { FinoText } from "./types.ts";
 import { jobText, shiftDay } from "./words.ts";
@@ -331,8 +331,7 @@ export const OFFICE_SOURCES: Record<FinoOfficeQuestionId, Source> = {
   },
   offers: {
     answer: async (ask) => {
-      const [{ listOffers }, { isIsoDate, offerLetterLapsed, parseLetterDate }] = await Promise.all([import("@/lib/offers/service"), import("@/lib/offers/dates")]);
-      const offers = await listOffers();
+      const [{ isIsoDate, offerLetterLapsed, parseLetterDate }, offers] = await Promise.all([import("@/lib/offers/dates"), offersFor(ask.access)]);
       return offersAnswer({
         href: ask.page("offers"),
         offers: offers

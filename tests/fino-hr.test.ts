@@ -8,15 +8,19 @@
 import assert from "node:assert/strict";
 
 import { getNavigationSections } from "@/config/system-navigation";
-import { buildPermissionLookup, permissionMatrix, type PhoenixRole } from "@/lib/auth/permissions";
+import { buildPermissionLookup, createAccessContext, permissionMatrix, type PhoenixRole } from "@/lib/auth/permissions";
 import { splitAsked } from "@/lib/fino/clarify";
+import { holdsPrivate } from "@/lib/fino/hr/hiring-answers";
 import { HIRING_DRILLS, HIRING_SOURCES } from "@/lib/fino/hr/hiring-sources";
+import { holdReason } from "@/lib/fino/hr/pay-answers";
 import { PAY_DRILLS, PAY_SOURCES } from "@/lib/fino/hr/pay-sources";
 import { RECORDS_DRILLS, RECORDS_SOURCES } from "@/lib/fino/hr/records-sources";
+import { privateReminder } from "@/lib/fino/hr/time-answers";
 import { TIME_DRILLS, TIME_SOURCES } from "@/lib/fino/hr/time-sources";
 import { hrTopicOf } from "@/lib/fino/hr/topics";
 import { isMarketingKey, readMarketingKey } from "@/lib/fino/marketing/press";
 import { isAnswer, meansThePage, rankQuestions } from "@/lib/fino/match";
+import { offersFor } from "@/lib/fino/people";
 import { FINO_LINES, pageNameFor } from "@/lib/fino/questions";
 import type { FinoAnswer } from "@/lib/fino/types";
 import { getSections } from "@/lib/navigation/active-path";
@@ -25,6 +29,7 @@ import { DRAWN as HIRING } from "./support/fino-hr/hiring.ts";
 import { DRAWN as PAY } from "./support/fino-hr/pay.ts";
 import { DRAWN as RECORDS } from "./support/fino-hr/records.ts";
 import { DRAWN as TIME } from "./support/fino-hr/time.ts";
+import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
 /** The headings of the owner's menu that are HR's work. His other pages belong to other jobs. */
 const HR_HEADINGS = new Set([
@@ -169,6 +174,29 @@ function testEveryAnswerIsWholeAndNamesNoPay() {
   }
 }
 
+/** What somebody typed by hand can hold pay, an illness or a phone number, so it stays on its page. */
+function testTypedWordsStayOnThePage() {
+  for (const typed of ["sick leave after surgery", "loan 500", "Carried forward from July 2026 — paid by hand", "owes 1200"]) assert.equal(holdReason(typed).en, "Written on the page", typed);
+  assert.equal(holdReason("111").en, "Form 111 is missing");
+  assert.equal(holdReason("Carried forward from November 2026 — 111").en, "Form 111 is missing");
+  assert.equal(holdReason(" ").en, "No reason written");
+  for (const typed of ["8 years, now 9000", "born 1998", "call 010 1234 5678", "expected salary is high"]) assert.equal(holdsPrivate(typed), true, typed);
+  assert.equal(holdsPrivate("8 years in pharma"), false);
+  for (const title of ["Second warning letter for Sherif", "Call her on 01012345678", "advance for Mona", "إنذار تاني لـ شريف", "ميعاد العملية بتاعته"]) assert.equal(privateReminder(title), true, title);
+  for (const title of ["Send the holiday list", "Print the badges", "اطبعوا الكروت"]) assert.equal(privateReminder(title), false, title);
+}
+
+/** Somebody who applied to HR itself is never shown to the Talent Acquisition seat, an accepted offer included. */
+async function testAnHrApplicantIsNotTold() {
+  const offer = (id: string, candidate_name: string, title: string) => ({ candidate_name, created_at: "2026-12-20T09:00:00Z", id, start_date: "2027-01-10", status: "accepted", title, updated_at: "2026-12-20T09:00:00Z" });
+  const tables = { offer_joining_pending: [], offers: [offer("1", "Hany Samir", "Medical Representative"), offer("2", "Mona Adel", "Talent Acquisition")] };
+  await withPostgrestStandIn({ tables }, async () => {
+    const names = async (role: PhoenixRole) => (await offersFor(createAccessContext({ hrId: "ZZ-1", loginId: "someone", role, source: "session" }))).map((row) => row.candidateName).sort();
+    assert.deepEqual(await names("HR Resourcing"), ["Hany Samir"]);
+    assert.deepEqual(await names("Super Admin"), ["Hany Samir", "Mona Adel"]);
+  });
+}
+
 export async function runFinoHrTests() {
   testEveryHrPageAnswers();
   testTypingAPageNameOpensItsAnswer();
@@ -177,4 +205,6 @@ export async function runFinoHrTests() {
   testEveryQuestionStandsUnderAHeading();
   testAPageWithNoAnswerIsOffered();
   testEveryAnswerIsWholeAndNamesNoPay();
+  testTypedWordsStayOnThePage();
+  await testAnHrApplicantIsNotTold();
 }

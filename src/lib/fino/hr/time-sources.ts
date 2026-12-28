@@ -705,7 +705,7 @@ const compliance: Source = {
     const linked = field.filter((row) => row.crmIdentity?.confidence !== "unresolved");
     const rows = linked.map((row) => ({ code: key(row.hrId), days: row.timeline.filter((day) => day.countedAsNoActivityCandidate && day.attendanceCrossCheck !== "punch_no_visits").map((day) => day.dateIso), line: row.lineName, who: people.who(row.hrId, { name: row.employeeName }), worked: row.workedDays }));
     return complianceAnswer({
-      holidaysRead: preview.metadata.holidayCalendarReachable,
+      holidaysRead: preview.metadata.holidayCalendarReachable !== false,
       href: ask.page("ycmp"),
       month: month(ask),
       office: preview.employees.length - field.length,

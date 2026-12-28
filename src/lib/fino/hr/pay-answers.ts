@@ -4,6 +4,7 @@
  * Never here: a salary, an incentive, an insurance wage, the amount of a deduction or the value of a cheque. An expense
  * claim's amount is not pay, and is shown. A payroll run that is not published is called a draft every time.
  */
+import { stripCarriedForwardPrefix } from "@/lib/automated-payroll/hold-reason";
 import type { StepKey } from "@/lib/automated-payroll/types";
 import type { CheckKey } from "@/lib/outstation/approvals/types";
 
@@ -155,16 +156,16 @@ export function runAnswer(input: RunInput & { href: string; today: string }): Fi
   });
 }
 
-/** Why somebody is on hold, as it was typed on the page. A reason that holds an amount is not repeated. */
+/** Why somebody is on hold: the reasons the page always uses. Any other typed one may hold an amount or an illness, so it stays there. */
 export function holdReason(typed: string | null | undefined): FinoText {
-  const text = String(typed ?? "").trim();
+  const text = stripCarriedForwardPrefix(String(typed ?? "")).trim();
   if (!text || /^[-—.]+$/.test(text)) return t("No reason written", "مفيش سبب مكتوب");
   if (/^(missing form )?111$/i.test(text)) return t("Form 111 is missing", "فورم 111 ناقص");
   if (/^form 6$/i.test(text)) return t("Form 6", "فورم 6");
   if (/^resign(ed|ation)?$/i.test(text)) return t("Resigned", "استقالة");
   if (/^terminated$/i.test(text)) return t("Terminated", "إنهاء خدمة");
   if (/^under review$/i.test(text)) return t("Under review", "تحت المراجعة");
-  return /\d[\d,.]{3,}|EGP|جنيه/i.test(text) ? t("Written on the page", "مكتوب في الصفحة") : same(text);
+  return t("Written on the page", "مكتوب في الصفحة");
 }
 
 export type HeldRow = { deferredTo: string | null; month: string; reason: string | null; who: FinoWho };
@@ -210,7 +211,7 @@ const MOVE: Record<MoveKind, FinoText> = {
   left: t("Left", "مشي"),
 };
 /** Who came into the month's run and who went out of it, against the month before. */
-export function movesAnswer(input: { before: number; href: string; month: string; noBaseline: boolean; now: number; people: Array<{ day: string | null; kind: MoveKind; who: FinoWho }>; today: string }): FinoAnswer {
+export function movesAnswer(input: { before: number; draft: boolean; href: string; month: string; noBaseline: boolean; now: number; people: Array<{ day: string | null; kind: MoveKind; who: FinoWho }>; today: string }): FinoAnswer {
   const month = monthText(input.month, input.today);
   const order: MoveKind[] = ["gone", "joined", "joinedLeft", "left"];
   const rows = [...input.people].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || byName(a, b));
@@ -228,6 +229,7 @@ export function movesAnswer(input: { before: number; href: string; month: string
     line: join(
       t(`The run has ${peopleEn(input.now)}; the month before had ${figure(input.before)}.`, `فيها ${peopleAr(input.now)}، والشهر اللي قبله كان ${figure(input.before)}.`),
       !input.noBaseline && (gone ? t(`${peopleEn(gone)} ${gone === 1 ? "is" : "are"} missing with no resignation on file.`, `${peopleAr(gone)} ${agreeAr(gone, "مش موجود", "مش موجودين")} ومفيش استقالة متسجلة.`) : t("Nobody is missing without a resignation.", "مفيش حد ناقص من غير استقالة.")),
+      input.draft && t("The run is a draft, so this can still change.", "المرتبات لسه مسودة، فده ممكن يتغير."),
     ),
     next: ["zrun", "zhold", "join"],
     rows: rows.map((row) => [person(row.who), row.who.job, MOVE[row.kind], dayText(row.day, input.today)]),
@@ -412,7 +414,7 @@ export function noPayslipAnswer(input: { href: string; month: string | null; out
     line: join(
       month !== null && t(`${countEn(input.out, "payslip is", "payslips are")} out for it.`, `اتنشر منها ${countAr(input.out, "قسيمة واحدة", "قسيمتين", "قسائم", "قسيمة")}.`),
       held > 0 && t(`${figure(held)} of them ${held === 1 ? "was" : "were"} on hold when it was published.`, `${figure(held)} منهم كان مرتبهم متوقف وقت النشر.`),
-      input.thisMonth && t(`${monthText(input.thisMonth, input.today).en}'s payslips are not out for anybody yet.`, `قسائم ${monthText(input.thisMonth, input.today).ar} لسه منزلتش لحد.`),
+      input.thisMonth !== null && t(`${monthText(input.thisMonth, input.today).en}'s payslips are not out for anybody yet.`, `قسائم ${monthText(input.thisMonth, input.today).ar} لسه منزلتش لحد.`),
     ),
     next: ["zhold", "zrun", "zpay"],
     rows: rows.map((row) => {

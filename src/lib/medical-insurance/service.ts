@@ -362,14 +362,14 @@ type AdditionReadiness = { cardName: IdCardName | null; gaps: string[] };
  * that could not be read is left for half an hour), so a joiner from before the card was read at acceptance, or one
  * whose read failed then, is read the first time the list opens.
  */
-async function additionReadiness(actions: readonly MedicalInsuranceAction[], employeeRows: Map<string, EmployeeDirectoryRow>): Promise<Map<string, AdditionReadiness>> {
+async function additionReadiness(actions: readonly MedicalInsuranceAction[], employeeRows: Map<string, EmployeeDirectoryRow>, readCards = true): Promise<Map<string, AdditionReadiness>> {
   const adds = actions.filter((action) => action.kind === "add" && action.hrId);
   const readiness = new Map<string, AdditionReadiness>();
   if (adds.length === 0) return readiness;
   const hrIds = adds.map((action) => action.hrId as string);
   let names = await loadIdCardNames(hrIds);
   const now = Date.now();
-  const unread = hrIds.filter((hrId) => !names.has(hrId) && now - (idCardTriedAt.get(hrId) ?? 0) > ID_CARD_RETRY_MS).slice(0, ID_CARD_READS_PER_LOAD);
+  const unread = !readCards ? [] : hrIds.filter((hrId) => !names.has(hrId) && now - (idCardTriedAt.get(hrId) ?? 0) > ID_CARD_RETRY_MS).slice(0, ID_CARD_READS_PER_LOAD);
   if (unread.length > 0) {
     for (const hrId of unread) idCardTriedAt.set(hrId, now);
     await Promise.all(unread.map((hrId) => readAndSaveIdCardName(hrId, "medical-insurance-add-list")));
@@ -439,7 +439,8 @@ function sentWithoutFatherName(name: string): boolean {
   return name.trim().split(/\s+/).filter(Boolean).length < 3;
 }
 
-export async function getMedicalInsuranceView(): Promise<MedicalInsuranceView | null> {
+/** `readCards: false` leaves an ID card nobody has read unread: a caller that only looks saves nothing. */
+export async function getMedicalInsuranceView({ readCards = true }: { readCards?: boolean } = {}): Promise<MedicalInsuranceView | null> {
   const asOf = todayInCairo();
   const policy = await loadPolicy(asOf);
   if (!policy) return null;
@@ -480,7 +481,7 @@ export async function getMedicalInsuranceView(): Promise<MedicalInsuranceView | 
     state.actions.filter((action) => action.kind === kind && action.timing === timing).length;
 
   const sentBefore = sendAgainActions(state, asOf);
-  const readiness = await additionReadiness([...state.actions, ...sentBefore], state.employeeRows);
+  const readiness = await additionReadiness([...state.actions, ...sentBefore], state.employeeRows, readCards);
   const withGaps = (action: MedicalInsuranceAction) => {
     const ready = readiness.get(action.key);
     return ready ? { ...action, missing: ready.gaps } : action;

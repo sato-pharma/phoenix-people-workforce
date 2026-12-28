@@ -14,7 +14,7 @@ import type { WorkspaceRow } from "@/lib/recruitment/workspace/types";
 
 import { t } from "../answers.ts";
 import type { Drill } from "../marketing/press.ts";
-import { cairoDay, inPortal, loadPeople, unreadable, type Ask, type People, type Source } from "../people.ts";
+import { cairoDay, inPortal, loadPeople, offersFor, unreadable, type Ask, type People, type Source } from "../people.ts";
 import type { FinoQuestionId } from "../questions.ts";
 import type { FinoText } from "../types.ts";
 import { jobText, shiftDay } from "../words.ts";
@@ -281,8 +281,8 @@ async function interviewResults(ask: Ask) {
 const LATE_DAYS = 30;
 
 async function joiners(ask: Ask) {
-  const [{ listOffers }, { isIsoDate, parseLetterDate }] = await Promise.all([import("@/lib/offers/service"), import("@/lib/offers/dates")]);
-  const accepted = (await listOffers()).filter((offer) => offer.status === "accepted").map((offer) => ({ offer, start: isIsoDate(offer.startDate) ? offer.startDate : parseLetterDate(offer.startDate) }));
+  const [{ isIsoDate, parseLetterDate }, offers] = await Promise.all([import("@/lib/offers/dates"), offersFor(ask.access)]);
+  const accepted = offers.filter((offer) => offer.status === "accepted").map((offer) => ({ offer, start: isIsoDate(offer.startDate) ? offer.startDate : parseLetterDate(offer.startDate) }));
   return joinersAnswer({
     href: ask.page("gjoin"),
     people: accepted.flatMap(({ offer, start }) => {
@@ -492,7 +492,10 @@ const whatsappPress: Drill = async (ask, code) => {
 /** The list only: opening a chat is what marks it read, and nothing here opens one. */
 async function waitingChats(ask: Ask) {
   const [{ listInboxConversations }, people] = await Promise.all([import("@/lib/whatsapp-inbox/store"), loadPeople(ask.access)]);
-  const { conversations, totalCount } = await listInboxConversations({ access: ask.access, limit: 1000, readState: "waiting" });
+  const read = (limit?: number) => listInboxConversations({ access: ask.access, limit, readState: "waiting" });
+  const page = await read();
+  // The list has no ceiling: it returns as many as it is asked for, so the rest is asked for by its own count.
+  const { conversations, totalCount } = page.conversations.length < page.totalCount ? await read(page.totalCount) : page;
   if (conversations.length < totalCount) throw new Error("The list of waiting chats came back short.");
   return waitingChatsAnswer({
     chats: conversations.flatMap((chat) => {

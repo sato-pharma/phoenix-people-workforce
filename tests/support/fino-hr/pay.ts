@@ -147,9 +147,9 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
     holdAnswer({ before: [], href, month: null, now: [], today }),
   ],
   zin: [
-    movesAnswer({ before: 128, href, month, noBaseline: false, now: 126, people: [{ day: "2026-12-06", kind: "joined", who: SHERIF }, { day: null, kind: "gone", who: RANA }, { day: "2026-11-30", kind: "left", who: MONA }], today }),
-    movesAnswer({ before: 126, href, month, noBaseline: false, now: 126, people: [], today }),
-    movesAnswer({ before: 0, href, month, noBaseline: true, now: 126, people: [], today }),
+    movesAnswer({ before: 128, draft: true, href, month, noBaseline: false, now: 126, people: [{ day: "2026-12-06", kind: "joined", who: SHERIF }, { day: null, kind: "gone", who: RANA }, { day: "2026-11-30", kind: "left", who: MONA }], today }),
+    movesAnswer({ before: 126, draft: false, href, month, noBaseline: false, now: 126, people: [], today }),
+    movesAnswer({ before: 0, draft: true, href, month, noBaseline: true, now: 126, people: [], today }),
   ],
   zins: [
     insuranceAnswer({ active: 123, href, people: [{ joined: "2026-12-06", notOurs: false, who: SHERIF }, { joined: null, notOurs: true, who: RANA }], today }),

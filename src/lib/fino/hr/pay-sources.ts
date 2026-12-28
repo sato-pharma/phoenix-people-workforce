@@ -187,6 +187,7 @@ async function readMoves(ask: Ask): Promise<FinoAnswer> {
   const left = (hrId: string) => day(directory.get(keyOf(hrId))?.lastWorkingDate);
   return movesAnswer({
     before: diff.previousHeadcount,
+    draft: !run.publishedAt,
     href: ask.page("zin"),
     month: monthKey(run),
     noBaseline: diff.noBaseline,
@@ -492,7 +493,7 @@ const waitingClaim = (people: People, claim: DeskClaim): WaitingClaim => ({
   who: people.who(claim.hrId, { job: claim.employeeRole, name: claim.employeeName }),
 });
 
-const readTrips = async (ask: Ask) => (await import("@/lib/outstation/expense-command")).getOutstationExpenseCommandData(ask.access, { preset: "month" });
+const readTrips = async (ask: Ask) => (await import("@/lib/outstation/expense-command")).getOutstationExpenseCommandData(ask.access, { preset: "month" }, { mapPlaces: false });
 const stateOfTrip = async () => {
   const { expenseApprovalState } = await import("@/lib/outstation/approval-state");
   return (row: { hrApproved: boolean; status: string }): TripState => {

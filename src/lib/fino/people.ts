@@ -77,6 +77,13 @@ async function opensEmployee360(access: AccessContext, rows: EmployeeDirectoryRo
 export const nameOf = (row: Pick<EmployeeDirectoryRow, "displayName" | "nameAr">): FinoText => ({ ar: row.nameAr?.trim() || row.displayName, en: row.displayName });
 export const profileHref = (access: AccessContext, hrId: string) => `${inPortal(access) ? "/employee-portals" : ""}/employee-360/${encodeURIComponent(hrId)}`;
 
+/** The job offers this person may hear about: the Talent Acquisition seat never sees somebody who applied to HR itself. */
+export async function offersFor(access: AccessContext) {
+  const [{ listOffers }, { fenceApplies, isHrTitledInterview }] = await Promise.all([import("@/lib/offers/service"), import("@/lib/recruitment/workspace/fence")]);
+  const offers = await listOffers();
+  return fenceApplies(access) ? offers.filter((offer) => !isHrTitledInterview(offer.title)) : offers;
+}
+
 /** The Cairo day of a stored moment; a plain day stays the day it is. */
 export const cairoDay = (moment: string) => (/^\d{4}-\d{2}-\d{2}$/.test(moment) ? moment : currentCairoDateOnlyIso(new Date(moment)));
 

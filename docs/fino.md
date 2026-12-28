@@ -89,11 +89,12 @@ built like the marketing ones: `hiring` (candidates, CVs, interviews, WhatsApp, 
 leavers, probation, devices, requests to HR), `time` (attendance, leave, calendars, plans, the approvals desk) and `pay`
 (payroll, deductions, expenses, awards, coaching, safety reports). The headings are `hr/topics.ts`.
 
-He names no money there but the amount of an expense claim: a payroll question says who, which reason, which step and how
+He names no money there but the amount of an expense claim and the trip rates of Outstation Policy: a payroll question says who, which reason, which step and how
 many, and opens the page for the figure. Personal numbers (national ID, bank, insurance, phone) are said to exist or to be missing.
 
 Some HR loaders write while they read. They are not called: a CV search keeps an audit row, opening a WhatsApp chat clears
-its unread count, and a payroll run's view settles parked decisions. The answers read what is under them. The safety reports'
+its unread count, a payroll run's view settles parked decisions, the medical insurance list reads new ID cards, and the Expense Center looks up
+new places for its map (the last two take a switch that turns it off). The answers read what is under them. The safety reports'
 list keeps its audit line, because the module's own rule wants one for every reader.
 
 `tests/fino-hr.test.ts` walks both real menus: a page with no answer fails, so does a page whose name opens another page's
