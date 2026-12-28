@@ -89,11 +89,20 @@ A browser tells the page almost nothing about why. Since 26 December 2026 the ph
 iPhone pressed 17 times on 26 December 2026. Its page was out of sight for 3 to 22 seconds after almost every press (`activity_events` closes
 a page view the moment the page is hidden), and a picture of the screen it was sent to showed why: Settings, General, AutoFill & Passwords,
 with Google alone under "AutoFill from". Apple's own Passwords was not in the list. The screen therefore names every switch, in the iPhone's own menu names
-(`iphoneSavingSteps`): Passwords on, installed from the App Store if it is missing, then Sync this iPhone. That these steps are enough is not
-proven yet: no iPhone has opened the lock.
+(`iphoneSavingSteps`): Passwords on, installed from the App Store if it is missing, then Sync this iPhone. Two iPhones have opened
+the lock since 27 December 2026; another was still refused after these steps, see the end of this part.
 
 An iPhone is also asked for its key exactly as the sign-in asks (`residentKey: "required"`), because five iPhones had saved one that way. It was
 not the reason: the same iPhone was asked that way at 23:31 and still went to Settings.
+
+**An Android phone is told a finger or its PIN, never the face** (28 December 2026). The screen said "the fingerprint or the face" to every
+phone. A rep's OPPO (CPH1989) was asked for the key about ten times in seven minutes with the face, and the phone itself said no each time
+(`making: NotAllowedError`). It opened at 17:08, minutes after the words "not the face, a finger or the PIN" were given. Which of the two was used
+is not recorded, and why the face was refused is not proven. `lockScreenWords` holds what each phone reads.
+
+**An iPhone that is not ready says so before any press,** and reads the steps at once: its answer to "can this phone save a key?" is no. The
+same day two-factor and the passcode joined the steps. Apple's guide: "To use passkeys, iCloud Keychain and two-factor authentication must
+be turned on."
 
 ## What refuses a save
 
@@ -151,7 +160,7 @@ node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts --mode everyone --appl
 node scripts/run-ts.mjs --env scripts/phoenix-crm-lock.ts --mode off --apply
 ```
 
-An Android phone opened it at the first press on 26 December 2026; no iPhone has yet, so watch the first one that does. `off` opens it to everybody again at once and forgets nothing.
+An Android phone opened it at the first press on 26 December 2026, and the first iPhone on 27 December. `off` opens it to everybody again at once and forgets nothing.
 
 ## What it leaves out
 

@@ -9,12 +9,12 @@
 
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { Fingerprint } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { crmPostWithin, errorCodeOf, isRetryableFailure, messageOf } from "@/components/phoenix-crm/api";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
 import { deviceInstallId } from "@/lib/phoenix-crm/device-install";
-import { CRM_LOCK_NOT_ASKED_CODE, iphoneSavingSteps, type CrmLockAnswer } from "@/lib/phoenix-crm/lock-rules";
+import { CRM_LOCK_NOT_ASKED_CODE, iphoneSavingSteps, lockScreenWords, type CrmLockAnswer } from "@/lib/phoenix-crm/lock-rules";
 
 const LOCK_PATH = "/api/phoenix-crm/lock";
 type Stage = "ready" | "waiting_for_hr" | "no_number" | "refused";
@@ -23,17 +23,18 @@ type Stage = "ready" | "waiting_for_hr" | "no_number" | "refused";
 const ANSWER_WITHIN_MS = 20_000;
 const ask = (action: "start" | "finish" | "ask", more: Record<string, unknown> = {}) => crmPostWithin<CrmLockAnswer>(LOCK_PATH, { action, installId: deviceInstallId(), ...more }, "lock", ANSWER_WITHIN_MS);
 
-/** The sensor was dismissed, timed out, or this phone does not hold the key. The browser tells the three apart for nobody. */
-const NOT_READ = "It did not open. Press the button and try once more.";
+/** The phone's own name for itself. The server draws the page before it is known, so the first drawing has none. */
+const neverChanges = () => () => {};
+const thisPhone = () => navigator.userAgent;
+const notKnownYet = () => "";
 /** Over the steps an iPhone may need first (`iphoneSavingSteps`). */
 const NOT_SAVED_ON_IPHONE = "It was not saved. Press the button once more. If the iPhone opens Settings instead of asking for your finger or face, do this once:";
+/** The iPhone says by itself, before any press, that it has nowhere to save the key. */
+const IPHONE_NOT_READY = "This iPhone cannot save your fingerprint or face for Phoenix CRM yet. Do the steps below, then open Phoenix in Safari.";
+/** The sensor was dismissed, timed out, or this phone does not hold the key. The browser tells the three apart for nobody. */
 const sensorSaidNo = (error: unknown): boolean => ["NotAllowedError", "AbortError", "InvalidStateError", "SecurityError", "UnknownError", "NotSupportedError"].includes((error as { name?: string } | null)?.name ?? "");
 
-const WORDS: Record<Stage, { title: string; text: string }> = {
-  ready: {
-    title: "Open Phoenix CRM",
-    text: "Use the fingerprint or the face this phone already knows. Phoenix CRM asks for it every 3 hours. The first time, your phone asks to save it for Phoenix CRM.",
-  },
+const WORDS: Record<Exclude<Stage, "ready">, { title: string; text: string }> = {
   waiting_for_hr: {
     title: "HR has to approve this phone",
     text: "Phoenix CRM opens on one phone for each person, and it is not this one yet. HR has your request. When HR approves it, press the button again. If this is a private window, close it and open Phoenix in an ordinary one.",
@@ -53,6 +54,7 @@ const WORDS: Record<Stage, { title: string; text: string }> = {
  * `onNotAsked`: the Super Admin took this person off the lock while this screen was open, so it has nothing to ask and goes away.
  */
 export function CrmLock({ onNoSignal, onNotAsked, onOpened }: { onNoSignal?: () => void; onNotAsked: () => void; onOpened: (openedAt: number) => void }) {
+  const phone = useSyncExternalStore(neverChanges, thisPhone, notKnownYet);
   const [stage, setStage] = useState<Stage>("ready");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; steps?: string[] } | null>(null);
@@ -90,7 +92,7 @@ export function CrmLock({ onNoSignal, onNotAsked, onOpened }: { onNoSignal?: () 
       if (!sensorSaidNo(error)) return setProblem({ text: messageOf(error) });
       said.current = `${making.current ? "making" : "answering"}: ${(error as Error).name}: ${(error as Error).message}`.slice(0, 300);
       const steps = making.current ? iphoneSavingSteps(navigator.userAgent) : null;
-      setProblem(steps ? { steps, text: NOT_SAVED_ON_IPHONE } : { text: NOT_READ });
+      setProblem(steps ? { steps, text: NOT_SAVED_ON_IPHONE } : { text: lockScreenWords(navigator.userAgent).notRead });
     } finally {
       setBusy(false);
     }
@@ -107,21 +109,24 @@ export function CrmLock({ onNoSignal, onNotAsked, onOpened }: { onNoSignal?: () 
     });
   const askHr = () => run(async () => settle(await ask("ask", { said: said.current })));
 
-  const { text, title } = WORDS[stage];
+  const words = lockScreenWords(phone);
+  const { text, title } = stage === "ready" ? { text: words.text, title: "Open Phoenix CRM" } : WORDS[stage];
   const noSensor = stage === "ready" && sensor === false;
+  const iphoneSteps = noSensor ? iphoneSavingSteps(phone) : null;
+  const shown = problem ?? (iphoneSteps ? { steps: iphoneSteps, text: "Do this once:" } : null);
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 px-4 py-10 text-center" data-crm-lock={stage}>
       <Fingerprint aria-hidden className="h-14 w-14 text-orange-600" strokeWidth={1.4} />
       <h2 className="text-balance text-xl font-black text-slate-950">{title}</h2>
       <p className="text-balance text-sm font-medium leading-6 text-slate-600">
-        {noSensor ? "This browser cannot use the phone's fingerprint or face. Turn on the phone's screen lock, then open Phoenix in Chrome, or in Safari on an iPhone." : text}
+        {iphoneSteps ? IPHONE_NOT_READY : noSensor ? "This browser cannot use the phone's fingerprint or face. Turn on the phone's screen lock, then open Phoenix in Chrome." : text}
       </p>
-      {problem ? (
+      {shown ? (
         <div className="border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm font-semibold leading-6 text-rose-800" role="alert">
-          <p className={problem.steps ? "text-left" : undefined}>{problem.text}</p>
-          {problem.steps ? (
+          <p className={shown.steps ? "text-left" : undefined}>{shown.text}</p>
+          {shown.steps ? (
             <ol className="mt-2 grid list-decimal gap-2 pl-5 text-left">
-              {problem.steps.map((step) => (
+              {shown.steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
@@ -130,7 +135,7 @@ export function CrmLock({ onNoSignal, onNotAsked, onOpened }: { onNoSignal?: () 
       ) : null}
       {stage === "refused" ? null : (
         <CrmButton busy={busy} className="w-full" onClick={() => void open()} variant="primary">
-          {stage === "ready" ? "Open with fingerprint or face" : "Try again"}
+          {stage === "ready" ? words.button : "Try again"}
         </CrmButton>
       )}
       {stage === "ready" && (failedOnce || noSensor) ? (
