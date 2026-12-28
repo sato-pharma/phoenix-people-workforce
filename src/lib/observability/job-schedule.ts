@@ -253,6 +253,9 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // 04:17 Cairo nightly (owner, 2026-10-05): Phoenix Ranks rebuilds every window holding yesterday.
   // Must match scripts/cronjob-sync.mjs exactly, and lands in the SAME sitting as its cron job.
   { slug: "phoenix-rep-ranks", kind: "cron", schedule: "17 4 * * *", graceSeconds: 3 * HOUR },
+  // 08:33 Cairo, every morning (owner, 28 Dec 2026): the days the Daily Deductions checks list and HR has not decided,
+  // worked out once for Fino. Must match scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-deductions-found-days", kind: "cron", schedule: "33 8 * * *", graceSeconds: 2 * HOUR },
   { slug: "phoenix-crm-visit-rollup", kind: "cron", schedule: "49 * * * *", graceSeconds: 1 * HOUR },
   // 07:00 Cairo on Thursday (owner, 2026-10-07): the weekly visit-fraud scan, reporting the completed
   // Sat–Wed working week to the Super Admin and the SFE Managers. Weekly, so the heartbeat judges one

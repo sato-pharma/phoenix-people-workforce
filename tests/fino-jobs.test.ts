@@ -394,6 +394,13 @@ function testWhatARepTypes() {
     ["التارجيت فاضل كام", "tar"],
     ["الانسينتيف بتاعي كام", "inc"],
     ["رصيد اجازاتي كام", "left"],
+    ["ليه اتخصم مني", "ded"],
+    ["انا عليا خصم", "ded"],
+    ["do i have deductions", "ded"],
+    ["ايه اللي بيخصم", "cause"],
+    ["لو اتاخرت بيتخصم كام", "cause"],
+    ["امتى بيتخصم يوم", "cause"],
+    ["deduction rules", "cause"],
   ]) {
     const [first] = rankQuestions(mine, typed);
     assert.ok(isAnswer(first), `"${typed}" has no answer (${first})`);

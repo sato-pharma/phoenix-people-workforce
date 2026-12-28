@@ -9,13 +9,19 @@
 //                (.claude/rules/payroll-disputes.md, the frozen-step gap), and the ledger gives the days
 //   one part     somebody paid in one part gets it all with Part 1, for the days up to the 21st (cycle.ts)
 //   released     a daily deduction the Super Admin released is told to the person at once, before any payroll
+//   approved     HR approved it on the month's list, and the salary it belongs to is not out yet
+//   undecided    the module lists the day and HR has not decided: named as undecided, never as a deduction (owner, the same
+//                day: "list them for her but tell her the hr hasn't decide yet"). A day HR cleared is not listed.
 import type { AccessContext } from "@/lib/auth/permissions";
 import { findActiveRun, findPublishedRun, listDraftRows } from "@/lib/automated-payroll/draft-store";
 import type { DraftRow } from "@/lib/automated-payroll/types";
+import { loadSparedDailyDays, spareKey } from "@/lib/daily-deductions/accepted-dispute-days.ts";
+import { readFoundDays } from "@/lib/daily-deductions/found-days.ts";
 import { getPortalDailyDeductions } from "@/lib/daily-deductions/portal.ts";
 import { listOwnDailyLineDisputes } from "@/lib/dispute-center/daily.ts";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { normalizePayrollPaymentMode } from "@/lib/payroll/policy";
+import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { salaryRecordsColumnForCategory } from "./calculations.ts";
@@ -24,7 +30,8 @@ import { cycleWindow, monthKeyOf, shiftMonth, type PayrollMonth } from "./cycle.
 import { getPortalDeductionLedger } from "./portal.ts";
 import type { DeductionsCategory, DeductionsPortalLedgerRow } from "./types.ts";
 
-export type PublishedDeduction = { category: DeductionsCategory | "medical_insurance"; dates: string[] };
+/** `half`: the dates known to count as half a day. */
+export type PublishedDeduction = { category: DeductionsCategory | "medical_insurance"; dates: string[]; half?: string[] };
 
 export type SalaryPart = {
   /** Empty and not published means "not known yet", never "none". */
@@ -41,7 +48,55 @@ export type PublishedDeductions = {
   parts: SalaryPart[];
   /** Released to the person already, for days no published salary covers. */
   released: PublishedDeduction[];
+  /** Approved by HR for a salary that is not out yet. */
+  approved: PublishedDeduction[];
+  /** Listed by the module and not decided by HR. */
+  undecided: PublishedDeduction[];
+  /** The last day the module's morning checks covered; null when their result could not be read. */
+  checkedThrough: string | null;
 };
+
+type MineRow = Pick<DeductionsPortalLedgerRow, "category" | "dates" | "monthKey" | "outcome">;
+
+/** The days still open for one person: what the module lists, without what is released, decided, won back or paid. Pure. */
+export function openDays(input: {
+  /** Taken with the first part already, so it is said there. */
+  firstPart: PublishedDeduction[];
+  found: PublishedDeduction[];
+  /** The month's own list, as the person's Deductions page shows it. */
+  ledger: MineRow[];
+  paidThrough: string | null;
+  released: PublishedDeduction[];
+  /** The days of an accepted dispute, by category. */
+  won: (category: string) => ReadonlySet<string> | undefined;
+}): Pick<PublishedDeductions, "approved" | "undecided"> {
+  const { firstPart, found, ledger, paidThrough, released, won } = input;
+  const unpaid = (day: string) => !paidThrough || day > paidThrough;
+  // A row with no day of its own belongs to its month: it stays while that month is not paid in full.
+  const open = ledger.filter((row) => (row.dates.length ? row.dates.some(unpaid) : !paidThrough || row.monthKey > paidThrough.slice(0, 7)));
+  const daysOf = (rows: PublishedDeduction[]) => new Set(rows.flatMap((row) => row.dates));
+  const approvedRows = open.filter((row) => row.outcome === "on_payslip");
+  const taken = new Set([...daysOf(released), ...daysOf(approvedRows)]);
+  const cleared = new Set(ledger.filter((row) => row.outcome === "cleared").flatMap((row) => row.dates.map((day) => `${row.category} ${day}`)));
+  const approved = approvedRows
+    .filter((row) => !firstPart.some((part) => part.category === row.category))
+    .map(({ category, dates }) => ({ category, dates: dates.filter(unpaid) }));
+
+  const waiting = [...found, ...open.filter((row) => !["cleared", "on_payslip"].includes(row.outcome))];
+  const undecided = new Map<PublishedDeduction["category"], Set<string>>();
+  for (const { category, dates } of waiting) {
+    const left = dates.filter((day) => unpaid(day) && !taken.has(day) && !cleared.has(`${category} ${day}`) && !won(category)?.has(day));
+    if (left.length || !dates.length) undecided.set(category, new Set([...(undecided.get(category) ?? []), ...left]));
+  }
+  return {
+    approved,
+    undecided: [...undecided].map(([category, days]) => {
+      const dates = [...days].sort();
+      const halves = new Set(found.filter((row) => row.category === category).flatMap((row) => row.half ?? []));
+      return { category, dates, half: dates.filter((day) => halves.has(day)) };
+    }),
+  };
+}
 
 const MONTHS_BACK = 3;
 
@@ -96,8 +151,20 @@ export async function getPublishedDeductions(access: AccessContext, todayIso: st
   const compact = compactDeductionsHrId(access.hrId ?? "");
   if (!hrId || !compact) throw new Error("This account has no employee record.");
   const today: PayrollMonth = { month: Number(todayIso.slice(5, 7)), year: Number(todayIso.slice(0, 4)) };
-  const [onePart, ledger, daily, disputes] = await Promise.all([paidInOnePart(hrId), getPortalDeductionLedger({ access }), getPortalDailyDeductions({ access }), listOwnDailyLineDisputes(access)]);
-  const chargedIn = (monthKey: string) => ledger.rows.filter((row) => row.employeeHrIdCompact === compact && row.monthKey === monthKey && row.outcome === "on_payslip");
+  const [onePart, ledger, daily, disputes, spared, found] = await Promise.all([
+    paidInOnePart(hrId),
+    getPortalDeductionLedger({ access }),
+    getPortalDailyDeductions({ access }),
+    listOwnDailyLineDisputes(access),
+    loadSparedDailyDays(),
+    // The one read that may be missing: what is published is still said, and the person is told the rest was not read.
+    readFoundDays(compact).catch((error: unknown) => {
+      logError("The found deduction days could not be read", { error, labels: { event: "deductions_found_days_unreadable" } });
+      return null;
+    }),
+  ]);
+  const mine = ledger.rows.filter((row) => row.employeeHrIdCompact === compact);
+  const chargedIn = (monthKey: string) => mine.filter((row) => row.monthKey === monthKey && row.outcome === "on_payslip");
   const cycle = onePart ? "office" : "calendar";
 
   const parts: SalaryPart[] = [];
@@ -134,6 +201,14 @@ export async function getPublishedDeductions(access: AccessContext, todayIso: st
     .filter((line) => line.employeeHrIdCompact === compact && disputes.get(line.id)?.status !== "accepted")
     .map((line) => ({ category: line.category, dates: line.dates.filter((day) => !paidThrough || day > paidThrough).sort() }))
     .filter((line) => line.dates.length);
+  const open = openDays({
+    firstPart: parts.filter((part) => part.part === "first").flatMap((part) => part.deductions),
+    found: found?.days ?? [],
+    ledger: mine,
+    paidThrough,
+    released,
+    won: (category) => spared.get(spareKey(compact, category)),
+  });
   // Nothing out in any of these months: this month alone says so.
-  return { parts: parts.some((part) => part.published) ? parts : parts.slice(-1), released };
+  return { ...open, checkedThrough: found?.through ?? null, parts: parts.some((part) => part.published) ? parts : parts.slice(-1), released };
 }

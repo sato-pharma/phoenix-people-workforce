@@ -15,6 +15,7 @@ import { getEmployeeDirectory, getEmployeeDirectoryRows, type EmployeeDirectoryR
 import { finoKeeps } from "./access.ts";
 import {
   contractsAnswer,
+  deductionCausesAnswer,
   deductionText,
   disputesAnswer,
   holidayAnswer,
@@ -133,6 +134,16 @@ async function readMyDisputes({ access }: Ask) {
 
 /** The questions of the HR Manager's seat, and everybody's about themselves. The other seats' are in the three files beside this one. */
 const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId>, Source> = {
+  cause: {
+    answer: async ({ hrId, page }) => {
+      const [{ deductionCausesFor }, { readAttendancePolicy }] = await Promise.all([import("@/lib/deductions/causes"), import("@/lib/attendance/policy-explainer-loader")]);
+      const [rows, policy] = await Promise.all([getEmployeeDirectoryRows({ includeInactive: true }), readAttendancePolicy(hrId)]);
+      const me = rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId));
+      if (!me) throw new Error("This account has no employee record.");
+      return deductionCausesAnswer({ causes: deductionCausesFor({ hrId, jobTitle: me.jobTitle, punches: policy.punches }), hours: policy.explainer, href: page("cause") });
+    },
+    may: (access) => canAccess(access, "employee_profile"),
+  },
   contract: {
     answer: async (ask) => {
       const [people, rows] = await Promise.all([loadPeople(ask.access), readContracts(ask)]);

@@ -7,7 +7,7 @@ for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
 
-`src/lib/fino/questions.ts` is the whole list: 72 questions that belong to a seat, and eight about
+`src/lib/fino/questions.ts` is the whole list: 72 questions that belong to a seat, and nine about
 the person asking. Every question names its page on each side of Phoenix (`admin`, `portal`; null = that side has no such
 page, and nobody on it is offered the question) and the seats it belongs to. The answer is that page's OWN function, asked
 as the signed-in person. Fino works out no figure and holds no rule of any module.
@@ -36,6 +36,12 @@ Three readings that are easy to get wrong, all checked against production on 28 
 the day the step opened, never the day the request was sent; an approved order with no sales month is one person's step
 (`ownsDirectOrderBookingQueue`), whoever asks; and an approved request the CEO sees as unpaid includes the earlier months
 (`carry=1`).
+
+On deductions he says three things apart: what HR has published or released, what HR approved for a salary that is not out,
+and the days the Daily Deductions checks list that HR has not decided on (`src/lib/deductions/published.ts`). The checks are
+too slow to run for each question (up to 41 s), so a morning job keeps their result in `daily_deductions_found`, with no
+amount, and the answer names the last day it covers. "What can cause a deduction?" lists the causes for the person's own job
+(`src/lib/deductions/causes.ts`) and, for somebody who punches a device, their own hours.
 
 A person's name typed in the box opens their card (`@<HR ID>`), for somebody the viewer's employee directory already shows.
 

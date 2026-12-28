@@ -919,6 +919,7 @@ policy):
    | `phoenix-fuel-price-watch` | `13 9 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-lookalike-domains` | `29 9 * * 0` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-rep-ranks` | `17 4 * * *` | 3h | cron-job.org job `(set on first --apply)` · **in-house only** |
+   | `phoenix-deductions-found-days` | `33 8 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-retention-risk-sweep` | `40 7 * * *` | 1h | cron-job.org job `8397172` · **in-house only** |
    | `phoenix-retention-risk-pre-payroll` | `45 7 25 * *` | 2h | cron-job.org job `8397174` · **in-house only** |
    | `phoenix-mailbox-offboarding-sweep` | `15 8 * * *` | 1h | cron-job.org job `8350624` |
@@ -1079,6 +1080,7 @@ policy):
    | `phoenix-fuel-price-watch` | `hr in-house-only silent-when-clean` | Reads Egypt's petrol prices every morning from two public pages, for the per-km rate on Outstation Policy, and tells the Super Admin once when they change, never by email. It never changes the rate. A red means no price both pages agree on for three days, or a new price nobody could be told of. |
    | `phoenix-lookalike-domains` | `platform in-house-only silent-when-clean` | Asks two public name services every Sunday which web addresses spelled almost like satopharma.com are registered, and tells the Super Admin once about a new one, or about a known one that became able to receive email, never by email. A red means the name services did not answer, so the week was not looked at, or a new address nobody could be told of. |
    | `phoenix-rep-ranks` | `crm in-house-only` | Phoenix Ranks' nightly 04:17 scoring run over Phoenix CRM's own territories, visits, lists and plans. A red means the ranks every manager reads are a day or more stale. |
+   | `phoenix-deductions-found-days` | `hr in-house-only` | At 08:33 runs the Daily Deductions module's checks and keeps the days they list, for Fino to name the ones HR has not decided on. It charges nothing. A red means a check failed, so Fino speaks from an older day and says which. |
    | `phoenix-retention-risk-sweep` | `hr in-house-only silent-when-clean` | The daily 07:40 sweep for five or more consecutive working days of recorded leave, and for a Medical Rep with five or more and no CRM entry at all. A red means HR was not warned before the money moves. |
    | `phoenix-retention-risk-pre-payroll` | `hr in-house-only` | The "take care, HR" notice on the 25th, listing every employee currently flagged, several working days before Part 1 pays. It fires once a month, so a red is a whole month with nobody warned. |
    | `phoenix-mailbox-offboarding-sweep` | `hr` | The daily 08:15 mailbox-offboarding sweep: it opens a revocation task for any leaver still holding a mailbox the exit workflow missed, and alerts on overdue, lapsed forwarding and the rest. A red means a leaver can still read company mail. |
