@@ -91,7 +91,7 @@ export const chipToneClassName: Record<RecruitmentPillTone, string> = {
 // Interview outcome — what the row's chip says
 // ---------------------------------------------------------------------------------------------
 
-const PASSED = new Set(["shortlisted", "prioritized"]);
+const PASSED = new Set(["shortlisted", "prioritized", "selected"]);
 const NO_SHOW = new Set(["did_not_come", "no_answer", "withdrew", "will_reschedule"]);
 
 /** The interview chip: passed, failed, a no-show, or the booked time when there is no outcome yet. */
