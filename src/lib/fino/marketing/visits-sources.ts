@@ -1,6 +1,7 @@
 /** Where the marketing seats' answers about visits, double visits, plans and the lists of customers come from: each page's own gate and its own loader. Server only. */
 import { canAccess, type AccessContext } from "@/lib/auth/permissions";
 import type { CrmMasterRow } from "@/lib/crm/master";
+import { entryCountBucket } from "@/lib/double-visit-analytics/count-bucket";
 import type { DoubleVisitReportRow } from "@/lib/double-visit-analytics/types";
 import type { FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey, hrIdsMatch } from "@/lib/hr-id";
@@ -72,10 +73,11 @@ async function mayCrm(access: AccessContext, page: (viewer: PhoenixCrmViewer) =>
 }
 
 const none = (): FinoVisits => ({ am: 0, pharmacies: 0, pm: 0 });
-function add(visits: FinoVisits, list: VisitList, count = 1) {
+/** A visit with no period on record stays out of the three figures, as on the Double Visit pages. */
+function add(visits: FinoVisits, list: VisitList | null, count = 1) {
   if (list === "AM") visits.am += count;
   else if (list === "PM") visits.pm += count;
-  else visits.pharmacies += count;
+  else if (list === "Pharmacies") visits.pharmacies += count;
 }
 /** The three lists as the stored word: a customer of a pharmacy list is a pharmacy whatever the hour. */
 const listOf = (value: string | null | undefined): VisitList | null => {
@@ -329,7 +331,6 @@ const visitorsOf = (row: DoubleVisitReportRow): Visitor[] =>
     { hrId: row.doubleVisitorHrId, name: row.doubleVisitorName, role: row.doubleVisitorRole },
     { hrId: row.doubleVisitor2HrId ?? null, name: row.doubleVisitor2Name ?? null, role: row.doubleVisitor2Role ?? null },
   ].flatMap((one) => (one.hrId || one.name ? [{ ...one, key: sameKey(one.hrId) || String(one.name) }] : []));
-const visitList = (row: DoubleVisitReportRow): VisitList => row.countBucket ?? (row.period === "AM" ? "AM" : "PM");
 const repKey = (row: DoubleVisitReportRow) => sameKey(row.visitedHrId) || String(row.visitedName ?? "");
 
 const gaps: Source = {
@@ -370,7 +371,7 @@ const repDoubles: Drill = async (ask, code) => {
     const visitors = visitorsOf(row);
     const key = `${row.activityDate}|${visitors.map((one) => one.key).sort().join("|")}`;
     const line = lines.get(key) ?? { ...none(), day: row.activityDate, who: namesText(visitors.map((one) => people.who(one.hrId, { name: one.name }).name)) };
-    add(line, visitList(row), row.visitCount);
+    add(line, entryCountBucket(row), row.visitCount);
     lines.set(key, line);
   }
   return repDoubleVisitsAnswer({ days: LOOK_BACK_DAYS, href: ask.page("vgap"), rep: people.who(rep.hrId, { name: rep.name }).name, rows: [...lines.values()], today: ask.today });
@@ -392,7 +393,7 @@ const whoWent: Source = {
       people: [...groups.values()].map((entries) => {
         const { visitor } = entries[0];
         const visits = none();
-        for (const { row } of entries) add(visits, visitList(row), row.visitCount);
+        for (const { row } of entries) add(visits, entryCountBucket(row), row.visitCount);
         const who = people.who(visitor.hrId, { job: visitor.role, name: visitor.name });
         return { ...visits, days: new Set(entries.map(({ row }) => row.activityDate)).size, hrId: visitor.hrId, job: who.job, name: who.name, reps: new Set(entries.map(({ row }) => repKey(row))).size };
       }),
@@ -413,7 +414,7 @@ const whoWentWith: Drill = async (ask, code) => {
     href: ask.page("vwho"),
     reps: [...Map.groupBy(entries, ({ row }) => repKey(row)).values()].map((group) => {
       const visits = none();
-      for (const { row } of group) add(visits, visitList(row), row.visitCount);
+      for (const { row } of group) add(visits, entryCountBucket(row), row.visitCount);
       const { row } = group[0];
       const days = group.map((entry) => entry.row.activityDate).sort();
       return { ...visits, area: row.areaName, days: new Set(days).size, last: days[days.length - 1], name: people.who(row.visitedHrId, { name: row.visitedName }).name };
