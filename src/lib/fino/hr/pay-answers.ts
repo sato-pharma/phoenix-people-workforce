@@ -10,7 +10,7 @@ import type { CheckKey } from "@/lib/outstation/approvals/types";
 import { AREA, buildAnswer, DASH, type Cell, EMPLOYEE, type FinoWho, from, JOB, LINE, MANAGER, openPage, person, t } from "../answers.ts";
 import { pressMore } from "../marketing/press.ts";
 import type { FinoAnswer, FinoCell, FinoFeeling, FinoSheet, FinoText } from "../types.ts";
-import { countAr, countEn, dayText, daysBetween, daysText, figure, moneyText, monthText, spanText, wholeText } from "../words.ts";
+import { agreeAr, countAr, countEn, daysBetween, daysText, dayText, figure, moneyText, monthText, spanText, wholeText } from "../words.ts";
 
 const REASON = t("Reason", "السبب");
 const STANDS = t("Where it stands", "واقف فين");
@@ -182,7 +182,7 @@ export function holdAnswer(input: { before: HeldRow[]; href: string; month: stri
     after: all.length ? after("Whoever has no reason written is first, {n}.", "اللي مفيش سبب مكتوب له الأول يا {n}.", "care") : after("Nobody waits for a salary, {n}.", "مفيش حد مستني مرتبه يا {n}.", "proud"),
     cols: all.length ? [EMPLOYEE, JOB, MONTH, REASON] : [],
     head: !month
-      ? t(older.length ? `No salary run is open. ${peopleEn(olderPeople)} still ${olderPeople === 1 ? "waits" : "wait"} for a salary held before.` : "No salary run is open, and nobody waits for a held salary.", older.length ? `مفيش مرتبات مفتوحة دلوقتي. ${peopleAr(olderPeople)} لسه ليهم مرتب متوقف من قبل كده.` : "مفيش مرتبات مفتوحة دلوقتي، ومفيش حد له مرتب متوقف.")
+      ? t(older.length ? `No salary run is open. ${peopleEn(olderPeople)} still ${olderPeople === 1 ? "waits" : "wait"} for a salary held before.` : "No salary run is open, and nobody waits for a held salary.", older.length ? `مفيش مرتبات مفتوحة دلوقتي. ${peopleAr(olderPeople)} ${agreeAr(olderPeople, "لسه ليه", "لسه ليهم")} مرتب متوقف من قبل كده.` : "مفيش مرتبات مفتوحة دلوقتي، ومفيش حد له مرتب متوقف.")
       : now.length
         ? t(`${countEn(now.length, "salary is", "salaries are")} on hold in ${month.en}'s run.`, `${countAr(now.length, "مرتب واحد متوقف", "مرتبين متوقفين", "مرتبات متوقفة", "مرتب متوقف")} في مرتبات ${month.ar}.`)
         : t(`Nobody is on hold in ${month.en}'s run.`, `مفيش حد متوقف في مرتبات ${month.ar}.`),
@@ -227,7 +227,7 @@ export function movesAnswer(input: { before: number; href: string; month: string
         : t(`${month.en}'s run has the same people as the month before.`, `مرتبات ${month.ar} فيها نفس ناس الشهر اللي قبله.`),
     line: join(
       t(`The run has ${peopleEn(input.now)}; the month before had ${figure(input.before)}.`, `فيها ${peopleAr(input.now)}، والشهر اللي قبله كان ${figure(input.before)}.`),
-      !input.noBaseline && (gone ? t(`${peopleEn(gone)} ${gone === 1 ? "is" : "are"} missing with no resignation on file.`, `${peopleAr(gone)} مش موجودين ومفيش استقالة متسجلة.`) : t("Nobody is missing without a resignation.", "مفيش حد ناقص من غير استقالة.")),
+      !input.noBaseline && (gone ? t(`${peopleEn(gone)} ${gone === 1 ? "is" : "are"} missing with no resignation on file.`, `${peopleAr(gone)} ${agreeAr(gone, "مش موجود", "مش موجودين")} ومفيش استقالة متسجلة.`) : t("Nobody is missing without a resignation.", "مفيش حد ناقص من غير استقالة.")),
     ),
     next: ["zrun", "zhold", "join"],
     rows: rows.map((row) => [person(row.who), row.who.job, MOVE[row.kind], dayText(row.day, input.today)]),
@@ -864,7 +864,7 @@ export function chequesAnswer(input: { href: string; payees: number; rows: Array
     actions: [openPage("Award cheques", input.href)],
     cols: rows.length ? [EMPLOYEE, LINE, t("First in", "الأول في"), t("When", "إمتى")] : [],
     head: rows.length
-      ? t(`${peopleEn(new Set(rows.map((row) => row.who.name.en)).size)} came first lately, so an award cheque could be theirs.`, `${peopleAr(new Set(rows.map((row) => row.who.name.en)).size)} طلعوا الأوائل قريب، وممكن يتعمل لهم شيك جايزة.`)
+      ? t(`${peopleEn(new Set(rows.map((row) => row.who.name.en)).size)} came first lately, so an award cheque could be theirs.`, `${peopleAr(new Set(rows.map((row) => row.who.name.en)).size)} ${agreeAr(new Set(rows.map((row) => row.who.name.en)).size, "طلع", "طلعوا")} الأوائل قريب، وممكن يتعمل لهم شيك جايزة.`)
       : t("I found nobody who came first lately.", "ملقيتش حد طلع الأول قريب."),
     line: join(
       t("The page keeps no list of printed cheques, so I cannot tell you which were printed.", "الصفحة مش بتحتفظ بالشيكات اللي اتطبعت، فمقدرش أقول لك أنهي اتطبع."),
@@ -940,7 +940,7 @@ export function evaluationsAnswer(input: { href: string; left: number; reports: 
       ? t(`The last evaluation here is ${last.who.name.en}'s, on ${dayText(last.day, input.today).en}.`, `آخر تقييم هنا لـ ${last.who.name.ar}، ${dayText(last.day, input.today).ar}.`)
       : t("No evaluation of a rep who works here now is on the page.", "مفيش تقييمات لمندوبين شغالين دلوقتي في الصفحة."),
     line: join(
-      last && t(`${countEn(reports.length, "evaluation")} of ${countEn(reps, "rep")} who work here now. ${figure(unread)} ${unread === 1 ? "was" : "were"} never read by the rep.`, `${reportsAr(reports.length)} لـ ${countAr(reps, "مندوب واحد", "مندوبين", "مندوبين", "مندوب")} شغالين دلوقتي. ${figure(unread)} المندوب مقراهمش.`),
+      last && t(`${countEn(reports.length, "evaluation")} of ${countEn(reps, "rep")} who work here now. ${figure(unread)} ${unread === 1 ? "was" : "were"} never read by the rep.`, `${reportsAr(reports.length)} لـ ${countAr(reps, "مندوب واحد", "مندوبين", "مندوبين", "مندوب")} ${agreeAr(reps, "شغال", "شغالين")} دلوقتي. ${figure(unread)} المندوب مقراهمش.`),
       input.left > 0 && t(`${figure(input.left)} more are of reps who left.`, `و${figure(input.left)} لمندوبين مشيوا.`),
       t("This form takes no new report; the new ones are in Rep Development.", "الفورم ده مبقاش بياخد تقارير جديدة، والجديد في Rep Development."),
       cutTo(reports.length),

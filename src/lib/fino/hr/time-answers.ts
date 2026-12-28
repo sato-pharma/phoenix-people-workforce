@@ -7,7 +7,7 @@
 import { buildAnswer, type Cell, DASH, EMPLOYEE, type FinoWho, from, holidayText, JOB, LINE, openPage, person, t } from "../answers.ts";
 import { pressMore } from "../marketing/press.ts";
 import type { FinoAnswer, FinoFeeling, FinoText } from "../types.ts";
-import { clockText, countAr, countEn, dayText, daysBetween, daysText, figure, monthText, spanText, weekdayText } from "../words.ts";
+import { agreeAr, clockText, countAr, countEn, daysBetween, daysText, dayText, figure, monthText, spanText, weekdayText } from "../words.ts";
 
 const NOTHING = t("", "");
 const DAY = t("Day", "اليوم");
@@ -65,7 +65,7 @@ export function punchedAnswer(input: { finished: PunchRow[]; href: string; now: 
   return buildAnswer({
     actions: [openPage("Fingerprint Report", input.href)],
     cols: input.now.length + odd.length ? [EMPLOYEE, DAY, t("In and out", "دخول وخروج"), HAPPENED] : [],
-    head: input.now.length ? t(`${peopleEn(input.now.length)} punched in today.`, `${peopleAr(input.now.length)} بصموا النهارده.`) : t("Nobody has punched in today yet.", "لسه محدش بصم النهارده."),
+    head: input.now.length ? t(`${peopleEn(input.now.length)} punched in today.`, `${peopleAr(input.now.length)} ${agreeAr(input.now.length, "بصم", "بصموا")} النهارده.`) : t("Nobody has punched in today yet.", "لسه محدش بصم النهارده."),
     line: join([
       day
         ? odd.length
@@ -118,12 +118,12 @@ export function flexAnswer(input: { end: string; gone: number; href: string; peo
     actions: [openPage("Day-by-Day Report", input.href)],
     cols: input.people.length ? [EMPLOYEE, t("Late", "متأخر"), t("Short day", "يوم ناقص"), t("One punch or none", "بصمة واحدة أو مفيش")] : [],
     head: input.people.length
-      ? t(`${figure(some)} of ${peopleEn(input.people.length)} ${some === 1 ? "has" : "have"} a day to look at, ${span.en}.`, `${figure(some)} من ${peopleAr(input.people.length)} عندهم يوم محتاج نظرة، ${span.ar}.`)
+      ? t(`${figure(some)} of ${peopleEn(input.people.length)} ${some === 1 ? "has" : "have"} a day to look at, ${span.en}.`, `${figure(some)} من ${peopleAr(input.people.length)} ${agreeAr(input.people.length, "عنده", "عندهم")} يوم محتاج نظرة، ${span.ar}.`)
       : t("Nobody is on this report.", "مفيش حد في التقرير ده."),
     line: input.people.length
       ? join([
           t("Numbers are days. Press a name for this month, day by day.", "الأرقام أيام. {دوس|دوسي} على الاسم تطلع أيام الشهر ده يوم بيوم."),
-          input.gone ? t(`${peopleEn(input.gone)} who left ${input.gone === 1 ? "is" : "are"} still on the page and not counted here.`, `وفيه ${peopleAr(input.gone)} مشيوا ولسه في الصفحة، ومش محسوبين هنا.`) : NOTHING,
+          input.gone ? t(`${peopleEn(input.gone)} who left ${input.gone === 1 ? "is" : "are"} still on the page and not counted here.`, `وفيه ${peopleAr(input.gone)} ${agreeAr(input.gone, "مشي", "مشيوا")} ولسه في الصفحة، ومش محسوبين هنا.`) : NOTHING,
         ])
       : t("It lists the people on flexible hours only.", "بيعرض اللي مواعيدهم مرنة بس."),
     next: ["yfin", "ysum", "ypol"],
@@ -168,7 +168,7 @@ export function monthSummaryAnswer(input: {
     actions: [openPage("Monthly Summary", input.href)],
     cols: input.people.length ? [EMPLOYEE, t("Days in", "أيام الحضور"), t("No punch", "من غير بصمة"), t("Late", "متأخر")] : [],
     head: input.people.length
-      ? t(`${month.en} so far: ${peopleEn(input.people.length)} punched on ${figure(sum((row) => row.present))} of ${figure(sum((row) => row.expected))} working days.`, `${month.ar} لحد دلوقتي: ${peopleAr(input.people.length)} بصموا ${figure(sum((row) => row.present))} يوم من ${figure(sum((row) => row.expected))} يوم شغل.`)
+      ? t(`${month.en} so far: ${peopleEn(input.people.length)} punched on ${figure(sum((row) => row.present))} of ${figure(sum((row) => row.expected))} working days.`, `${month.ar} لحد دلوقتي: ${peopleAr(input.people.length)} ${agreeAr(input.people.length, "بصم", "بصموا")} ${figure(sum((row) => row.present))} يوم من ${figure(sum((row) => row.expected))} يوم شغل.`)
       : t(`Nobody is on the ${month.en} summary.`, `مفيش حد في ملخص ${month.ar}.`),
     line: join([
       none ? t(`${countEn(none, "day has", "days have")} no punch and no leave; it can be the field or a trip, not only absence.`, `${daysAr(none)} من غير بصمة ولا إجازة، وممكن يكون فيلد أو مأمورية مش غياب بس.`) : NOTHING,
@@ -460,7 +460,7 @@ export function policiesAnswer(input: { href: string; policies: Policy[] }): Fin
     actions: [openPage("Attendance Policies", input.href)],
     cols: input.policies.length ? [t("For whom", "لمين"), t("Hours", "المواعيد"), t("Room at the start", "سماح في البداية"), t("Working days", "أيام الشغل")] : [],
     head: input.policies.length
-      ? t(`${named ? `${peopleEn(named)} ${named === 1 ? "has" : "have"} hours of their own` : "Nobody has hours of their own"}, and the rest follow the common ones.`, `${named ? `${peopleAr(named)} ليهم مواعيد خاصة` : "مفيش حد له مواعيد خاصة"}، والباقي على المواعيد العامة.`)
+      ? t(`${named ? `${peopleEn(named)} ${named === 1 ? "has" : "have"} hours of their own` : "Nobody has hours of their own"}, and the rest follow the common ones.`, `${named ? `${peopleAr(named)} ${agreeAr(named, "ليه", "ليهم")} مواعيد خاصة` : "مفيش حد له مواعيد خاصة"}، والباقي على المواعيد العامة.`)
       : t("No attendance policy is active.", "مفيش سياسة حضور شغالة."),
     line: t("The hours below are the ones in force today.", "المواعيد دي هي اللي شغالة النهارده."),
     next: ["ydbd", "yfin", "yoff"],
@@ -688,7 +688,7 @@ export function planningAnswer(input: { clashes: Clash[]; end: string; href: str
     head: first
       ? t(`${countEn(count, "clash", "clashes")} ahead: ${with_(first).en}.`, `${countAr(count, "تعارض واحد", "تعارضين", "تعارضات", "تعارض")} جاي: ${with_(first).ar}.`)
       : input.planners.length
-        ? t(`${peopleEn(input.planners.length)} have a plan on the calendar, and no two go with the same rep on one day.`, `${peopleAr(input.planners.length)} ليهم خطة على الكالندر، ومفيش اتنين مع نفس المندوب في يوم واحد.`)
+        ? t(`${peopleEn(input.planners.length)} have a plan on the calendar, and no two go with the same rep on one day.`, `${peopleAr(input.planners.length)} ${agreeAr(input.planners.length, "ليه", "ليهم")} خطة على الكالندر، ومفيش اتنين مع نفس المندوب في يوم واحد.`)
         : t("Nobody has a plan for this week or the next.", "مفيش حد له خطة الأسبوع ده ولا الجاي."),
     line: join([
       input.planners.length ? t(`Numbers are planned days, up to ${dayText(input.end, input.today).en}. Press a name for the plan.`, `الأرقام أيام في الخطة، لحد ${dayText(input.end, input.today).ar}. {دوس|دوسي} على الاسم تطلع خطته.`) : NOTHING,
@@ -773,7 +773,7 @@ export function balancesAnswer(input: { href: string; people: Balance[] }): Fino
       ? t(`${few(done.map((row) => row.who.name)).en} ${done.length === 1 ? "has" : "have"} no annual leave left.`, `${few(done.map((row) => row.who.name)).ar}: مفيش رصيد سنوي باقي.`)
       : t("Nobody's annual leave is finished.", "مفيش حد رصيده السنوي خلص."),
     line: join([
-      t(`${peopleEn(open.length)} can take annual leave, the smallest balance first.`, `${peopleAr(open.length)} ليهم إجازة سنوية، والأقل رصيد مكتوب الأول.`),
+      t(`${peopleEn(open.length)} can take annual leave, the smallest balance first.`, `${peopleAr(open.length)} ${agreeAr(open.length, "ليه", "ليهم")} إجازة سنوية، والأقل رصيد مكتوب الأول.`),
       firsts ? t(`${figure(firsts)} more are in their first six months.`, `و${figure(firsts)} كمان لسه في أول ست شهور.`) : NOTHING,
       cut(open.length),
       open.length ? t("Press a name for their leave.", "{دوس|دوسي} على الاسم تطلع إجازاته.") : NOTHING,
@@ -822,7 +822,7 @@ export function activityAnswer(input: {
     actions: [openPage("Company Activity Report", input.href)],
     cols: count ? [EMPLOYEE, LINE, t("Days with nothing", "أيام فاضية"), t("Working days", "أيام الشغل")] : [],
     head: count
-      ? t(`${peopleEn(count)} ${count === 1 ? "has" : "have"} a working day with nothing recorded, ${span.en}.`, `${peopleAr(count)} عندهم يوم شغل من غير أي تسجيل، ${span.ar}.`)
+      ? t(`${peopleEn(count)} ${count === 1 ? "has" : "have"} a working day with nothing recorded, ${span.en}.`, `${peopleAr(count)} ${agreeAr(count, "عنده", "عندهم")} يوم شغل من غير أي تسجيل، ${span.ar}.`)
       : t(`Every working day has something recorded, ${span.en}.`, `كل أيام الشغل فيها حاجة متسجلة، ${span.ar}.`),
     line: join([
       t(`Out of ${peopleEn(input.total)}.`, `من ${peopleAr(input.total)}.`),

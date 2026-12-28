@@ -7,7 +7,7 @@
 import { AREA, buildAnswer, DASH, type Cell, EMPLOYEE, type FinoWho, from, JOB, LINE, MANAGER, openPage, person, t } from "../answers.ts";
 import { pressMore } from "../marketing/press.ts";
 import type { FinoAnswer, FinoFeeling, FinoText } from "../types.ts";
-import { clockText, countAr, countEn, dayText, daysBetween, daysText, figure, percentText } from "../words.ts";
+import { agreeAr, clockText, countAr, countEn, daysBetween, daysText, dayText, figure, percentText } from "../words.ts";
 
 /** The longest table he draws. A longer list says how long it really is. */
 export const SHOWN = 40;
@@ -505,7 +505,7 @@ export function badgesAnswer(input: { badges: number; course: { late: number; op
     actions: [openPage("Badges", input.href)],
     after: input.groups.length ? after("Press a training and I name everybody in it.", "{دوس|دوسي} على التدريب أقول لك مين فيه بالاسم.", "smile") : undefined,
     cols: input.groups.length ? [t("Training or project", "التدريب أو المشروع"), t("Day", "اليوم"), PEOPLE] : [],
-    head: input.badges ? t(`${countEn(input.holders, "person holds", "people hold")} ${countEn(input.badges, "badge")}.`, `${peopleAr(input.holders)} معاهم ${countAr(input.badges, "بادج واحد", "بادجين", "بادجات", "بادج")}.`) : t("No badge was given yet.", "لسه مفيش بادجات اتوزعت."),
+    head: input.badges ? t(`${countEn(input.holders, "person holds", "people hold")} ${countEn(input.badges, "badge")}.`, `${peopleAr(input.holders)} ${agreeAr(input.holders, "معاه", "معاهم")} ${countAr(input.badges, "بادج واحد", "بادجين", "بادجات", "بادج")}.`) : t("No badge was given yet.", "لسه مفيش بادجات اتوزعت."),
     line: join([
       input.none ? t(`${countEn(input.none, "person who works here has", "people who work here have")} none; they are in the last row.`, `و${peopleWhoAr(input.none, "شغال معانا مالوش ولا بادج، وهو", "شغالين معانا مالهمش ولا بادج، وهما")} في آخر سطر.`) : input.badges ? t("Everybody who works here has one.", "كل اللي شغالين معانا معاهم.") : NOTHING,
       input.course?.open ? t(`The training video of the first month: ${countEn(input.course.open, "person has", "people have")} not finished it${input.course.late ? `, ${figure(input.course.late)} late` : ""}.`, `فيديو تدريب أول شهر: ${peopleWhoAr(input.course.open, "لسه مخلصش", "لسه مخلصوش")}${input.course.late ? `، منهم ${figure(input.course.late)} متأخر` : ""}.`) : NOTHING,

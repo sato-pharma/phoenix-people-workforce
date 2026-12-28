@@ -8,7 +8,7 @@
 import { AREA, buildAnswer, DASH, type Cell, from, JOB, LINE, openPage, t } from "../answers.ts";
 import { pressMore } from "../marketing/press.ts";
 import type { FinoAnswer, FinoFeeling, FinoText } from "../types.ts";
-import { clockText, countAr, countEn, dayText, daysBetween, daysText, figure, percentText } from "../words.ts";
+import { agreeAr, clockText, countAr, countEn, daysBetween, daysText, dayText, figure, percentText } from "../words.ts";
 
 const CANDIDATE = t("Candidate", "المرشح");
 const WHAT = t("What", "إيه");
@@ -521,7 +521,7 @@ export function findCvAnswer(input: { days: number; href: string; newest: Array<
     line: join([
       t("An Arabic name is found however it is spelled. HR's own notes are not searched.", "الاسم العربي بيطلع مهما كانت كتابته. ملاحظات الـ HR مش بيتبحث فيها."),
       input.total
-        ? t(`${countEn(input.total, "CV")} came in the last ${input.days} days${input.total > input.newest.length ? `; here are the newest ${input.newest.length}` : ""}.`, `${cvsAr(input.total)} وصلوا في آخر ${input.days} أيام${input.total > input.newest.length ? `، ودول أحدث ${input.newest.length}` : ""}.`)
+        ? t(`${countEn(input.total, "CV")} came in the last ${input.days} days${input.total > input.newest.length ? `; here are the newest ${input.newest.length}` : ""}.`, `${cvsAr(input.total)} ${agreeAr(input.total, "وصل", "وصلوا")} في آخر ${input.days} أيام${input.total > input.newest.length ? `، ودول أحدث ${input.newest.length}` : ""}.`)
         : t(`No CV came in the last ${input.days} days.`, `مفيش CVs وصلت في آخر ${input.days} أيام.`),
     ]),
     next: ["gpipe", "gwa", "scr"],
@@ -547,7 +547,7 @@ export function newCvsAnswer(input: { all: number; from: string; href: string; r
     actions: [openPage("CV Database", input.href)],
     cols: count ? [CANDIDATE, t("For the job", "على وظيفة"), t("Works now as", "بيشتغل دلوقتي"), CAME] : [],
     head: count
-      ? t(`${countEn(count, "CV")} arrived since ${dayText(input.from, input.today).en}, and the database holds ${figure(input.all)}.`, `${cvsAr(count)} وصلوا من ${dayText(input.from, input.today).ar}، والقاعدة كلها فيها ${figure(input.all)}.`)
+      ? t(`${countEn(count, "CV")} arrived since ${dayText(input.from, input.today).en}, and the database holds ${figure(input.all)}.`, `${cvsAr(count)} ${agreeAr(count, "وصل", "وصلوا")} من ${dayText(input.from, input.today).ar}، والقاعدة كلها فيها ${figure(input.all)}.`)
       : t(`No CV arrived since ${dayText(input.from, input.today).en}. The database holds ${figure(input.all)}.`, `مفيش CVs وصلت من ${dayText(input.from, input.today).ar}. القاعدة كلها فيها ${figure(input.all)}.`),
     line: count
       ? join([

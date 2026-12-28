@@ -99,6 +99,30 @@ function testEveryQuestionStandsUnderAHeading() {
   assert.deepEqual(bare, []);
 }
 
+/** How HR writes it, spelling and all. */
+function testWhatHrTypes() {
+  const typed: Record<string, Record<string, string>> = {
+    "HR Resourcing": {
+      "interviews today": "iv", "job ads": "gpost", "medical rep candidates": "gmr", "اسئلة البوت": "gask", "الاذونات بتاعتي": "ymyx", "الاعلانات": "gpost", "البصمه بتاعتي": "ymyf",
+      "السيفيهات": "scr", "رصيد اجازاتي": "left", "متقدمين واتساب": "gwa", "مرشحين المندوبين": "gmr", "مقابلات النهارده": "iv", "مين مستني رد على الواتساب": "gchat", "مين هيبدأ": "gjoin", "مين واقف من زمان": "gstuck",
+    },
+    "Super Admin": {
+      "expenses waiting": "zexp", "how many employees": "edir", "is payroll published": "zrun", "medical insurance": "emed", "who has no leave balance": "ybal", "who is on hold in payroll": "zhold",
+      "who was late today": "yfin", "الاستقالات": "eexit", "الايام اللي لسه مقررتش فيها": "zday", "البادجات": "ebadge", "التأمين الطبي": "emed", "الشواغر": "vacc", "العقود اللي هتخلص": "contract",
+      "المرتبات خلصت؟": "zrun", "المواعيد والمذكرات": "yrem", "مين اتأخر النهارده": "yfin", "مين اتخصم منه الشهر ده": "zded", "مين تحت الاختبار": "eprob", "مين رصيده خلص": "ybal",
+      "مين سابنا": "join", "مين على الهولد في المرتبات": "zhold", "مين غايب النهارده": "off", "مين مقبضش": "zslip", "مين معاه لابتوب": "ehold", "مين ناقصه ورق": "edocs",
+    },
+  };
+  const wrong = SEATS.flatMap((role) => {
+    const theirs = questionsOf(role).map((question) => [question.id, question] as const);
+    return Object.entries(typed[role]).flatMap(([words, id]) => {
+      const [first] = rankQuestions(theirs, words);
+      return isAnswer(first) && first[0] === id ? [] : [`${role}: "${words}" opens ${isAnswer(first) ? first[0] : "nothing"}, not ${id}`];
+    });
+  });
+  assert.deepEqual(wrong, []);
+}
+
 /** The name of a page he has no answer from opens that page, never the nearest question. */
 function testAPageWithNoAnswerIsOffered() {
   const theirs = questionsOf("Super Admin").map((question) => [question.id, question] as const);
@@ -132,6 +156,7 @@ function testEveryAnswerIsWholeAndNamesNoPay() {
         assert.ok(sheet.rows.every((row) => row.length === sheet.cols.length), `${id} has a row that does not fit its columns`);
       }
       assert.ok(/[\u0600-\u06ff]/.test(answer.ar.h), `${id} has no Arabic headline`);
+      assert.ok(!/موظف واحد (?:\S+وا|ليهم|عندهم|معاهم)(?=[ .،]|$)/.test(words), `${id} speaks of one person as of many: ${words}`);
       assert.ok(answer.actions.length > 0, `${id} opens no page`);
       for (const next of answer.next) assert.ok(ids.has(next), `${id} offers "${next}", which is no question`);
       for (const href of cells.flatMap((cell) => (Array.isArray(cell) ? [cell[1]] : [])).concat(answer.actions.map((action) => action.href))) {
@@ -148,6 +173,7 @@ export async function runFinoHrTests() {
   testEveryHrPageAnswers();
   testTypingAPageNameOpensItsAnswer();
   testEveryQuestionOpensItselfInItsOwnWords();
+  testWhatHrTypes();
   testEveryQuestionStandsUnderAHeading();
   testAPageWithNoAnswerIsOffered();
   testEveryAnswerIsWholeAndNamesNoPay();
