@@ -515,13 +515,8 @@ export function runPostgrestSearchFilterTests() {
   // trivially on a file that stopped filtering at all.
   assert.match(
     directOrders,
-    /ilikeAnyFilter\(\["pharmacy_name", "phoenix_pharmacy_code"\], term\)/,
-    "the pharmacy search must resolve its filter through ilikeAnyFilter",
-  );
-  assert.match(
-    directOrders,
-    /ilikeContainsValue\(q\)/,
-    "the operational page's free-text search must resolve its pattern through ilikeContainsValue",
+    /const pattern = ilikeContainsPattern\(q\);/,
+    "the Orders search must resolve its pattern through ilikeContainsPattern: it travels in a request body, unquoted",
   );
   // Direct Orders' own `quoteInList` was the FOURTH implementation of this list quoting. It was
   // correct, which is exactly why it is the one to delete: the sweep leaves one implementation, so
@@ -825,7 +820,7 @@ export function runPostgrestSearchFilterTests() {
   );
 
   // Point 4 · the authorization boundary is independent of the search clause. The search was
-  // rewritten; the permission check, the scope predicate and the overflow refusal must all still
+  // rewritten; the permission check and the scope predicate must still
   // be there, and the scope predicate must still be applied with a column method rather than
   // folded into the `or(...)` expression the search builds.
   const pageStart = directOrders.indexOf("export async function listDirectOrderOperationalPage");
@@ -848,14 +843,10 @@ export function runPostgrestSearchFilterTests() {
   );
   assert.match(
     pageBody,
-    /pharmacies\.overflowed \|\| requesters\.overflowed/,
-    "the match-limit refusal must survive: a silently capped list reads as the order not existing",
+    /supabase\.rpc\("phx_search_direct_order_requests", search, \{ count: "exact" \}\)/,
+    "the search is a database function: nothing is capped, so nothing is refused, and nothing is folded into `or(...)`",
   );
-  assert.match(
-    pageBody,
-    /if \(clauses\.length\) query = query\.or\(clauses\.join\(","\)\)/,
-    "`.or(\"\")` is an HTTP 400, so an empty clause list must not reach it",
-  );
+  assert.doesNotMatch(pageBody, /\.limit\(/, "a silently capped list reads as the order not existing");
 
   // Point 6 · reintroduction, repo-wide, for the one shape the measurement supports.
   //
@@ -950,8 +941,6 @@ export function runPostgrestSearchFilterTests() {
         "`s` is a member of the module's own status vocabulary (resolveDirectOrderStatusGroupFilter), never user text",
       "...statusGroup.bookedStatuses.map((s) => `and(status.eq.${s},sales_month.not.is.null)`),":
         "same vocabulary, the booked half",
-      "if (looksLikeDirectOrderId(q)) clauses.push(`id.eq.${q}`);":
-        "guarded by looksLikeDirectOrderId, which is isUuid() — the arm exists only when `q` is a uuid",
     },
     "src/lib/payroll/service.ts": {
       ".or(`year.lt.${year},and(year.eq.${year},month.lt.${month})`)":
@@ -1049,7 +1038,7 @@ export function runPostgrestSearchFilterTests() {
   // exempt line loses its exemption, and the useful message in that case is the line itself rather
   // than this count. The count then catches the opposite drift — an exemption kept for code that no
   // longer needs it.
-  assert.equal(splicesExempt, 10, "the written-down exemptions must all still be reached, and no more of them");
+  assert.equal(splicesExempt, 9, "the written-down exemptions must all still be reached, and no more of them");
 
   // ── MR-B04 · the second sweep · every `in.(${…})` list in the tree ──────────────────────────
   //

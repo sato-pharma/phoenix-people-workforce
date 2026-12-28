@@ -215,9 +215,13 @@ export async function runDirectOrderOperationalQueryTests() {
     "listDirectOrderOperationalPage must build exactly ONE query. A second builder is where the " +
       "scope predicate gets forgotten — that is how the uuid-retry fallback leaked the whole table.",
   );
+  const helpers = service.slice(
+    service.indexOf("async function findRequesterHrIdsMatchingSearch"),
+    service.indexOf("export async function listDirectOrderOperationalPage("),
+  );
   assert.ok(
-    body.includes("looksLikeDirectOrderId(q)"),
-    "the id clause must be gated on the term actually looking like an id",
+    helpers.includes("looksLikeDirectOrderId(q) ? q : null"),
+    "the order id must be sent only for a term actually looking like an id",
   );
   assert.ok(
     !/invalid input syntax for type uuid/i.test(body),
@@ -298,33 +302,25 @@ export async function runDirectOrderOperationalQueryTests() {
   // The client-side search matched requester, pharmacy name, pharmacy code, product, area, region
   // and id. Moving it into SQL could quietly narrow it to the three columns this table happens to
   // hold — and nobody would file that as a bug. They would just stop trusting the box.
+  // The pharmacies are matched inside phx_search_direct_order_requests, and the matched people travel in the request
+  // body: as id lists in the address, one letter broke the page (28 Dec 2026). What the search answers is called, not
+  // read, in tests/direct-orders-search-address-length.test.ts; here, that nothing is folded back into the address.
   assert.ok(
-    body.includes("findPharmacyIdsMatchingSearch(q)") && body.includes("findRequesterHrIdsMatchingSearch(q)"),
-    "searching by pharmacy and by person must survive the move to the server — neither is a column " +
-      "on direct_order_requests, so both have to be resolved to ids first",
+    body.includes('supabase.rpc("phx_search_direct_order_requests", search'),
+    "searching by pharmacy and by person must reach the database function — neither is a column on direct_order_requests",
   );
   assert.ok(
-    body.includes("pharmacy_id.in.(") && body.includes("requester_hr_id.in.("),
-    "the resolved ids must reach the query as predicates on the columns this table does hold",
+    !body.includes("pharmacy_id.in.(") && !body.includes("requester_hr_id.in.("),
+    "a search's matches must never be written into the request address",
   );
+  const migration = readFileSync(
+    new URL("../supabase/migrations/20261228163220_search_direct_order_requests.sql", import.meta.url),
+    "utf8",
+  );
+  for (const column of ["r.product_name", "r.product_code", "p.pharmacy_name", "p.phoenix_pharmacy_code"]) {
+    assert.ok(migration.includes(`${column} ilike p_pattern`), `the search must still match ${column}`);
+  }
 
-  // Overflow is REFUSED, not truncated. A capped list looks exactly like "no such order".
-  assert.ok(
-    body.includes("overflowed") && body.includes("badRequest("),
-    "a search term matching more than the limit must say so, not silently return a partial set",
-  );
-  const overflowAt = body.indexOf("pharmacies.overflowed");
-  const usesAt = body.indexOf("pharmacy_id.in.(");
-  assert.ok(
-    overflowAt > -1 && overflowAt < usesAt,
-    "the overflow check must come BEFORE the values are used, or the truncated list is already in " +
-      "the query by the time anyone notices",
-  );
-
-  const helpers = service.slice(
-    service.indexOf("async function findRequesterHrIdsMatchingSearch"),
-    service.indexOf("export async function listDirectOrderOperationalPage("),
-  );
   assert.ok(
     helpers.includes("hrIdLookupKeys(employee.hrId)"),
     "matched people must be expanded through hrIdLookupKeys — the stored casing is not guaranteed, " +
