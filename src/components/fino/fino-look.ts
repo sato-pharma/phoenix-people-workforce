@@ -64,6 +64,7 @@ mark{background:none;color:var(--press);font-weight:700}
 table{width:100%;border-collapse:collapse;margin-top:18px;table-layout:fixed}
 th{font-size:12.5px;font-weight:600;color:var(--soft);text-align:start;padding:8px 12px;border-bottom:1px solid var(--ink)}
 td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14.5px}td a{color:inherit;text-decoration-color:var(--line2);text-underline-offset:3px}td a:hover{color:var(--press)}
+.in{display:inline;padding:0;text-align:start;font-weight:600;color:inherit;text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}.in:hover{color:var(--press)}
 td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:600}table.wd th:first-child{width:32%}
 .more{color:var(--press);font-weight:600;font-size:13.5px;padding:10px 10px 0}.others{display:block;padding:18px 20px 10px}
 .do{margin-top:18px;border-inline-start:3px solid var(--acc);padding:2px 0;padding-inline-start:16px}.do b{display:block;font-size:14px}.do p{margin:2px 0 0;color:var(--ink2);font-size:15px;max-width:62ch}
@@ -103,7 +104,7 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:6
  .row{padding-inline-end:16px;min-height:52px}.row .w{display:none}.row .t{font-size:15.5px}
  .ans{padding:18px 16px}.ans h2{font-size:22px}.q{gap:12px}.save span{display:none}.save{width:40px;height:40px;margin-top:-4px;justify-content:center}.save svg.i{width:20px;height:20px}
  table.big{display:none}.cards{display:block;margin-top:16px;border-top:1px solid var(--ink)}
- .card{border-bottom:1px solid var(--line);padding:12px 0}.card dl{margin:0;display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:6px 16px}.card dt{color:var(--soft);font-size:13.5px}.card dd{margin:0;font-weight:600;font-size:15px;text-align:end}.card a{color:inherit}
+ .card{border-bottom:1px solid var(--line);padding:12px 0}.card dl{margin:0;display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:6px 16px}.card dt{color:var(--soft);font-size:13.5px}.card dd{margin:0;font-weight:600;font-size:15px;text-align:end}.card a{color:inherit}.card .in{padding:10px 0;margin:-10px 0;text-align:end}
  .acts .btn{flex:1 1 100%;justify-content:center;height:48px;font-size:15px}.more{min-height:44px}
  .news .lg{height:44px}.news .row .go{display:none}
  .rate{padding:14px 16px}.stars button{width:48px;height:48px}.stars svg{width:31px;height:31px}

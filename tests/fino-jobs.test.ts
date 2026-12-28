@@ -11,6 +11,7 @@ import { isAnswer, rankQuestions } from "@/lib/fino/match.ts";
 import * as office from "@/lib/fino/office-answers.ts";
 import { FINO_QUESTIONS, type FinoLine } from "@/lib/fino/questions.ts";
 import * as sales from "@/lib/fino/sales-answers.ts";
+import * as team from "@/lib/fino/team-answers.ts";
 import { answerFinoQuestion, startFinoFor } from "@/lib/fino/service.ts";
 import type { FinoAnswer } from "@/lib/fino/types.ts";
 import { clockText } from "@/lib/fino/words.ts";
@@ -118,6 +119,10 @@ async function testNobodyReachesAnotherSeat() {
     ] as Array<[PhoenixRole, string]>) {
       await assert.rejects(answerFinoQuestion(as(role), id), status(403), `${role} asked "${id}"`);
     }
+    // A rep's list is the manager's own team's: no other seat asks it, and a rep of another team is not there.
+    for (const role of ["Medical Rep", "Product Manager", "HR Resourcing", "CEO"] as PhoenixRole[]) for (const list of team.REP_LISTS) {
+      await assert.rejects(answerFinoQuestion(as(role), `@${team.repKey(list, "ZZ-9")}`), status(403), `${role} asked for a rep's "${list}"`);
+    }
     // A customer is the rep's own, and typing an id by hand gives nobody else's.
     for (const role of ["Medical Rep", "District Manager", "Super Admin"] as PhoenixRole[]) {
       await assert.rejects(answerFinoQuestion(as(role), "@customer:1"), status(403), `${role} asked for a customer that is not on their list`);
@@ -190,6 +195,8 @@ async function testAClosedPhoneStaysClosed() {
 const CUSTOMER = { brick: "Maadi", grade: "A", lastVisit: null, list: "PM", name: "Dr Samy Fouad" };
 const ORDER = { by: text("Sherif Adel"), pharmacy: "El Nour", since: "2026-12-01", step: "CEO", value: 1000 };
 
+const TEAM_REP: team.FinoTeamRep = { area: "Maadi", hrId: "ZZ-9", name: text("Sherif Adel"), pct: 40, short: 7, tooNew: false };
+
 /** Every answer with something in it and with nothing in it. */
 const DRAWN: Record<string, FinoAnswer[]> = {
   allreq: [
@@ -197,7 +204,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
     office.everyRequestAnswer({ href: "/x", steps: [], today: TODAY }),
   ],
   clsa: [
-    field.classAAnswer({ href: "/x", reps: [{ am: 3, area: "Maadi", classA: 20, name: text("Sherif Adel"), pm: 4 }], today: TODAY, vacant: 1 }),
+    field.classAAnswer({ href: "/x", reps: [{ am: 3, area: "Maadi", classA: 20, hrId: "ZZ-9", name: text("Sherif Adel"), pm: 4 }], today: TODAY, vacant: 1 }),
     field.classAAnswer({ href: "/x", reps: [], today: TODAY, vacant: 0 }),
   ],
   doc: [field.clinicsTodayAnswer({ customers: [{ ...CUSTOMER, windows: [{ end: 1320, start: 1080 }] }], href: "/x", today: TODAY }), field.clinicsTodayAnswer({ customers: [], href: "/x", today: TODAY })],
@@ -213,11 +220,33 @@ const DRAWN: Record<string, FinoAnswer[]> = {
       href: "/x",
       lift: { doctors: 1, pct: 80 },
       month: "2026-12",
+      rep: null,
       summary: { judged: 5, notDue: 0, passing: 3, pct: 60, ungraded: 4 },
       today: TODAY,
       tooNew: false,
     }),
-    field.frequencyAnswer({ customers: [], href: "/x", lift: null, month: "2026-12", summary: { judged: 1, notDue: 2, passing: 1, pct: 100, ungraded: 0 }, today: TODAY, tooNew: true }),
+    field.frequencyAnswer({ customers: [], href: "/x", lift: null, month: "2026-12", rep: null, summary: { judged: 1, notDue: 2, passing: 1, pct: 100, ungraded: 0 }, today: TODAY, tooNew: true }),
+  ],
+  tfreq: [
+    team.teamCustomersAnswer({ figure: 41, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 1, reps: [TEAM_REP, { ...TEAM_REP, hrId: "ZZ-8", name: text("Rana Adel"), short: 20 }, { ...TEAM_REP, name: text("Hany Samir"), pct: 100, short: 0 }], today: TODAY }),
+    team.teamCustomersAnswer({ figure: null, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 3, reps: [], today: TODAY }),
+    field.frequencyAnswer({
+      customers: [{ asked: 3, grade: "A", lastVisit: null, made: 0, name: "Dr Samy Fouad", owed: 3 }],
+      href: "/x",
+      lift: { doctors: 2, pct: 70 },
+      month: "2026-12",
+      rep: { hrId: "ZZ-9", name: text("Sherif Adel") },
+      summary: { judged: 2, notDue: 0, passing: 1, pct: 50, ungraded: 0 },
+      today: TODAY,
+      tooNew: false,
+    }),
+  ],
+  tcov: [
+    team.teamCustomersAnswer({ figure: 82, floor: 95, href: "/x", list: "cov", month: "2026-12", noPlan: 0, reps: [{ ...TEAM_REP, tooNew: true }], today: TODAY }),
+    team.repCoverageAnswer({ customers: [{ brick: "Maadi", grade: "B", name: "Dr Mona Adel", planDates: ["2026-12-30"] }, { brick: null, grade: "C", name: "Dr Samy Fouad", planDates: ["2026-12-03", "2026-12-07"] }], hrId: "ZZ-9", href: "/x", month: "2026-12", pct: 80, planned: 10, rep: text("Sherif Adel"), today: TODAY }),
+    team.repCoverageAnswer({ customers: [], hrId: "ZZ-9", href: "/x", month: "2026-12", pct: 100, planned: 1, rep: text("Sherif Adel"), today: TODAY }),
+    team.repUnvisitedAnswer({ customers: [{ ...CUSTOMER, grade: "B" }, { ...CUSTOMER, list: "AM", name: "El Salam Hospital" }], hrId: "ZZ-9", href: "/x", rep: text("Sherif Adel"), today: TODAY, total: 30 }),
+    team.repUnvisitedAnswer({ customers: [], hrId: "ZZ-9", href: "/x", rep: text("Sherif Adel"), today: TODAY, total: 30 }),
   ],
   fstop: [office.financeWaitingAnswer({ coming: 2, href: "/x", requests: [{ by: text("Sherif Adel"), cost: 4000, customer: "Dr Samy", days: 9 }], today: TODAY }), office.financeWaitingAnswer({ coming: null, href: "/x", requests: [], today: TODAY })],
   iv: [office.interviewsAnswer({ href: "/x", interviews: [{ candidate: "Mona Adel", date: TODAY, declined: false, done: false, job: text("Medical Representative"), place: null, platform: "zoom", start: 660 }], others: 1, today: TODAY }), office.interviewsAnswer({ href: "/x", interviews: [], others: 0, today: TODAY })],
@@ -332,6 +361,24 @@ function testFrequencySaysWhoAndHowMany() {
   assert.equal(whole.en.rows.length, 0);
 }
 
+/** A manager's answer is the reps; pressing one opens that rep's customers by name, and only for a rep with some left. */
+function testAManagerGetsNames() {
+  const [reps, nobody, one] = DRAWN.tfreq;
+  assert.deepEqual(reps.en.rows.map((row) => row[0]), [["Rana Adel", "ask:@rep:freq:ZZ-8"], ["Sherif Adel", "ask:@rep:freq:ZZ-9"], "Hany Samir"]);
+  assert.match(reps.en.s, /^The team's frequency in December is 41%\. 1 rep has no plan to measure yet\./, "frequency has no target, so none is named");
+  assert.match(nobody.en.s, /no team figure/, "a team with nothing planned is not at 0%");
+  assert.equal(one.en.h, "Sherif Adel: 1 customer still needs a visit in December.");
+  assert.deepEqual(one.actions.map((action) => action.href), ["/x", "ask:@rep:cov:ZZ-9", "ask:@rep:vis:ZZ-9"]);
+  const [cover, uncovered, , unvisited] = DRAWN.tcov;
+  assert.match(cover.en.s, /82%, and the target is 95%/);
+  assert.match(String(cover.en.rows[0][2]), /just started/);
+  assert.deepEqual(uncovered.en.rows.map((row) => [row[0], row[3]]), [["Dr Samy Fouad", "Monday 7 December, passed"], ["Dr Mona Adel", "Wednesday 30 December"]], "whoever's day has passed is first");
+  assert.equal(unvisited.en.h, "Sherif Adel: 1 AM and 1 PM customers with no visit in December.");
+  assert.equal(unvisited.en.rows[0][0], "El Salam Hospital", "class A is first");
+  assert.ok(!Object.values(DRAWN).flat().some((answer) => /ZZ-/.test([answer.en.h, answer.en.s, answer.ar.h, answer.ar.s, ...answer.en.rows.flat().map((cell) => (Array.isArray(cell) ? cell[0] : cell))].join(" "))), "a person is named, never a code");
+  assert.deepEqual([team.readRepKey("rep:cov:ZZ-9"), team.readRepKey("rep:gps:ZZ-9"), team.readRepKey("rep:cov:")], [{ hrId: "ZZ-9", list: "cov" }, null, null]);
+}
+
 /** What a rep types and which answer opens. The first line is a rep's own, word for word, and it had no answer. */
 function testWhatARepTypes() {
   const mine = QUESTIONS.filter((question) => !question.seats || question.seats.includes("Medical Rep")).map((question) => [question.id, question] as const);
@@ -351,6 +398,10 @@ function testWhatARepTypes() {
     const [first] = rankQuestions(mine, typed);
     assert.ok(isAnswer(first), `"${typed}" has no answer (${first})`);
     assert.equal(first[0], id, `"${typed}" opens "${first[0]}"`);
+  }
+  const manager = QUESTIONS.filter((question) => !question.seats || question.seats.includes("District Manager")).map((question) => [question.id, question] as const);
+  for (const [typed, id] of [["مين الدكاتره اللى ماخدتش فركونسى", "tfreq"], ["frequency", "tfreq"], ["الكافريدج", "tcov"], ["مين مش متغطي", "tcov"], ["coverage", "tcov"]]) {
+    assert.equal(rankQuestions(manager, typed)[0][0], id, `a manager typed "${typed}"`);
   }
   // And every question, typed in its own words in either language, opens itself for every seat that has it.
   for (const seat of FINO_SEATS) {
@@ -382,6 +433,7 @@ export async function runFinoJobsTests() {
   testAmAndPmStayApart();
   testFrequencySaysWhoAndHowMany();
   testWhatARepTypes();
+  testAManagerGetsNames();
   testWhoseStepAnOrderIs();
   testAClinicPastMidnight();
   await testEachSeatHasItsOwnQuestions();
