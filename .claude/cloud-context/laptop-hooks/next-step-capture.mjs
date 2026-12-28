@@ -1108,7 +1108,7 @@ if (process.argv[2] === 'selftest') {
     // clause 2 — a placeholder
     ['a placeholder inside the quoted words', '**Next step:** ready — “merge <PR number> when green”', 'block', 'placeholder'],
     // clause 2b — money
-    ['a money move in the quoted words', '**Next step:** the trip is recorded — “pay Mona’s Tanta trip in September’s payroll”', 'block', 'money'],
+    ['a money move in the quoted words', '**Next step:** the trip is recorded — “pay Nahed’s Tanta trip in September’s payroll”', 'block', 'money'],
     ['a decision verb beside a money noun', '**Next step:** they are queued — “hold the 23 outstation requests”', 'block', 'money'],
     // clause 3 — closing words and re-checks
     ['a closing word', '**Next step:** all shipped — “done”', 'block', 'closing message'],
