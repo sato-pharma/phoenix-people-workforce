@@ -10,6 +10,7 @@ import {
   interviewFeedbackTemplateFor,
   interviewFeedbackTemplates,
   interviewFeedbackTemplateWords,
+  interviewsShowingFeedback,
   lastInterviewFeedback,
   type InterviewFeedbackLogEntry,
 } from "../src/lib/recruitment/interview-feedback.ts";
@@ -105,6 +106,13 @@ export async function runInterviewFeedbackTests() {
   const entry = (id: string, status: "sent" | "opened" | "failed", createdAt: string): InterviewFeedbackLogEntry => ({ channel: "email", createdAt, destination: null, detail: null, id, sentByName: null, status });
   assert.equal(lastInterviewFeedback([entry("a", "failed", "2026-12-23T10:00:00Z")]), null, "a failed e-mail did not reach them");
   assert.equal(lastInterviewFeedback([entry("a", "sent", "2026-12-21T10:00:00Z"), entry("b", "opened", "2026-12-22T10:00:00Z")])?.id, "b");
+
+  const shown = (id: string, candidateId: string | null, startsAt: string, feedback: { last: null } | null = { last: null }) => ({ candidateId, feedback, id, startsAt });
+  assert.deepEqual(
+    [...interviewsShowingFeedback([shown("sun", "c1", "2026-12-20T09:00:00Z"), shown("wed", "c1", "2026-12-23T09:00:00Z"), shown("x", null, "2026-12-20T09:00:00Z"), shown("y", null, "2026-12-20T09:00:00Z"), shown("z", "c2", "2026-12-20T09:00:00Z", null)])].sort(),
+    ["wed", "x", "y"],
+    "one button per candidate, on the latest interview",
+  );
 
   // 6 · The outbox reads the candidate again before a late send.
   assert.equal(interviewFeedbackRetryVerdict({ ats_candidates: { status: "rejected" }, candidate_id: "c1", outcome: "rejected" }).decision, "proceed");

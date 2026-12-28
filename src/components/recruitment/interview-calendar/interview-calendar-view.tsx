@@ -106,6 +106,7 @@ import {
   weekStartFor,
   weekdayName,
 } from "@/lib/recruitment/interview-calendar-week";
+import { interviewsShowingFeedback } from "@/lib/recruitment/interview-feedback";
 import { cn } from "@/lib/utils";
 
 import { calendarApi, reasonText, type CalendarApi } from "./calendar-api";
@@ -285,6 +286,7 @@ export function InterviewCalendarView({
   const loading = loadedWeek !== weekStart;
   // The feedback window opened from a candidate's own button on the calendar, without opening the CV.
   const [feedbackId, setFeedbackId] = useState<string | null>(null);
+  const feedbackOn = useMemo(() => interviewsShowingFeedback(bookings), [bookings]);
   const feedbackBooking = feedbackId ? (bookings.find((booking) => booking.id === feedbackId) ?? null) : null;
   const openBooking = openId
     ? (bookings.find((booking) => booking.id === openId) ?? (fetchedOpen && fetchedOpen.id === openId ? fetchedOpen : null))
@@ -810,7 +812,9 @@ export function InterviewCalendarView({
                           {here.bookings.map((booking) => (
                             <div className="flex flex-col" key={booking.id}>
                               <BookingChip booking={booking} onOpen={() => openInterview(booking.id)} />
-                              <FeedbackButton booking={booking} className="pointer-events-auto w-full" onOpen={() => setFeedbackId(booking.id)} />
+                              {feedbackOn.has(booking.id) ? (
+                                <FeedbackButton booking={booking} className="pointer-events-auto w-full" onOpen={() => setFeedbackId(booking.id)} />
+                              ) : null}
                             </div>
                           ))}
                           {here.continuing.map((booking) => (
@@ -951,7 +955,7 @@ export function InterviewCalendarView({
                             </span>
                           </span>
                         </button>
-                        {item.booking.feedback ? (
+                        {feedbackOn.has(item.booking.id) ? (
                           <div className="px-3 pb-2.5 pl-[6.25rem]">
                             <FeedbackButton booking={item.booking} className="min-h-[44px] items-center px-3 text-[12px]" onOpen={() => setFeedbackId(item.booking.id)} />
                           </div>

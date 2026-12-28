@@ -59,7 +59,7 @@ export const interviewFeedbackTemplateWords: Record<InterviewFeedbackTemplate, T
     role: "Human Resources",
   },
   medical_representative: {
-    advice: "For your next interviews, we suggest practising a short product call from opening to close, and preparing clear examples of the doctors, the area and the results you have worked with.",
+    advice: "For your next interviews, we suggest practising a short product call from opening to close, and preparing clear examples of the doctors, areas and results you have handled.",
     label: "Medical Representative",
     lookedAt: "For this position we look at medical and product knowledge, selling and communication skills, and knowledge of the area.",
     role: "Medical Representative",
@@ -197,6 +197,23 @@ export function interviewFeedbackProblem(input: {
 
 /** On every booking: whether THIS viewer may send the feedback, and the last one that went or was opened. */
 export type InterviewFeedbackState = { last: { at: string; channel: InvitationChannel } | null };
+
+/**
+ * Which interviews on screen carry the button: the latest one per candidate. Somebody shortlisted on
+ * Sunday and rejected on Wednesday has one button, on Wednesday. Outside people are never matched.
+ */
+export function interviewsShowingFeedback(
+  bookings: ReadonlyArray<{ id: string; candidateId: string | null; startsAt: string; feedback: InterviewFeedbackState | null }>,
+): Set<string> {
+  const latest = new Map<string, { id: string; startsAt: string }>();
+  for (const booking of bookings) {
+    if (!booking.feedback) continue;
+    const key = booking.candidateId ?? `outside:${booking.id}`;
+    const held = latest.get(key);
+    if (!held || Date.parse(booking.startsAt) > Date.parse(held.startsAt)) latest.set(key, booking);
+  }
+  return new Set(Array.from(latest.values(), (booking) => booking.id));
+}
 
 export type InterviewFeedbackLogEntry = {
   id: string;
