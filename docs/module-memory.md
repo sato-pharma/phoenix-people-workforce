@@ -371,7 +371,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `training-courses` — Training courses — the video, the assessment and the certificate of the first month | `src/lib/training-courses/**` and 8 more |
-| `fino` — Fino — the phoenix who answers from the person's own data | `src/lib/fino/**` and 8 more |
+| `fino` — Fino — the phoenix who answers from the person's own data | `src/lib/fino/**` and 10 more |
 <!-- module-memory:directory-table:end -->
 
 ## The notes file

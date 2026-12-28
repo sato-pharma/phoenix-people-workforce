@@ -42,7 +42,7 @@ import { readOtherQueues } from "./queues.ts";
 import { SALES_SOURCES } from "./sales-sources.ts";
 import { isRepKey, readRepKey, REP_LISTS, repActions, type RepList } from "./team-answers.ts";
 import { answerRep, TEAM_SOURCES } from "./team-sources.ts";
-import { cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
+import { CEO_HR_ID, cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
 import { keepFinoDay, readFinoState, type FinoPersonState } from "./store.ts";
 import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart } from "./types.ts";
 import { callText, isWoman, shiftDay } from "./words.ts";
@@ -147,15 +147,8 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
   },
   ded: {
     answer: async ({ access, page, today }) => {
-      const [{ getPortalDeductionLedger }, { deductionCategoryName }] = await Promise.all([import("@/lib/deductions/portal"), import("@/lib/deductions/types")]);
-      const month = today.slice(0, 7);
-      const { rows } = await getPortalDeductionLedger({ access });
-      return myDeductionsAnswer({
-        href: page("ded"),
-        month,
-        rows: rows.filter((row) => row.monthKey === month).map((row) => ({ category: deductionCategoryName(row.category), dates: row.dates, outcome: row.outcome })),
-        today,
-      });
+      const { getPublishedDeductions } = await import("@/lib/deductions/published");
+      return myDeductionsAnswer({ ...(await getPublishedDeductions(access, today)), href: page("ded"), today });
     },
     may: (access) => canAccess(access, "employee_profile"),
   },
@@ -253,7 +246,7 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
         holidays: employeeHolidayList(holidays)
           .filter((holiday) => (holiday.endDate ?? holiday.startDate) >= today)
           .sort((a, b) => a.startDate.localeCompare(b.startDate))
-          .map((holiday) => ({ end: holiday.endDate, name: holiday.name, start: holiday.startDate })),
+          .map((holiday) => ({ end: holiday.endDate, name: holiday.name, onGoogle: holiday.source === "google_calendar", start: holiday.startDate })),
         href: page("hol"),
         reachable: calendarReachable,
         today,
@@ -692,6 +685,8 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   ]);
   const me = hrId ? rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId)) : undefined;
   if (!me && hrId) throw forbiddenError("This account has no employee record.");
+  // A rep whose question has no answer is told to contact the CEO (owner, 28 Dec 2026). No other seat is.
+  const contact = access.role === "Medical Rep" ? rows.find((row) => canonicalHrIdKey(row.hrId) === CEO_HR_ID) : undefined;
 
   const day =
     state &&
@@ -710,6 +705,7 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   }))];
 
   return {
+    ...(contact ? { contact: callText(contact) } : {}),
     birthday: keeps && isBirthday(me?.birthDate, today) && state?.birthdaySeenOn !== today,
     keeps,
     news: newsCard({

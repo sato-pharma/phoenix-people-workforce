@@ -107,7 +107,7 @@ function testUnreadIsNeverZero() {
 function testMoneyStaysOnItsPage() {
   const pay = payslipAnswer("/workspace/payslips");
   assert.deepEqual([pay.en.rows, pay.ar.rows], [[], []]);
-  const ded = myDeductionsAnswer({ href: "/a", month: "2026-12", rows: [{ category: "Unpaid vacation", dates: ["2026-12-08"], outcome: "on_payslip" }], today: TODAY });
+  const ded = myDeductionsAnswer({ href: "/a", parts: [{ deductions: [{ category: "unpaid_vacation", dates: ["2026-12-08"] }], monthKey: "2026-12", part: "whole", published: true }], released: [], today: TODAY });
   for (const answer of [pay, ded]) assert.ok(!/EGP|جنيه/.test(said(answer)), "a salary figure is never written in his box");
 }
 
@@ -246,7 +246,8 @@ async function testTheDoors() {
         method: "POST",
       });
       assert.equal((await ratingRoute(foreign)).status, 403, "another site cannot press his stars");
-      assert.deepEqual(seen.filter((entry) => entry.table?.startsWith("fino_")), [], "a refused person's row is never touched");
+      const touched = seen.filter((entry) => entry.table?.startsWith("fino_")).map((entry) => [entry.kind, entry.params.get("select"), entry.params.get("hr_id")]);
+      assert.deepEqual(touched, [["read", "off_since", `eq.${REP.hrId}`]], "a refused person's row is never touched; a rep's own switch is only read");
 
       const kept = await ratingRoute(devAuthRequest("POST", "/api/fino/rating", SUPER_ADMIN, { hr_id: "MR-9", hrId: "MR-9", question: "off", stars: 5 }));
       assert.equal(kept.status, 200);
