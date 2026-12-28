@@ -15,6 +15,7 @@ import { getEmployeeDirectory, getEmployeeDirectoryRows, type EmployeeDirectoryR
 import { finoKeeps } from "./access.ts";
 import {
   contractsAnswer,
+  deductionCausesAnswer,
   deductionText,
   disputesAnswer,
   holidayAnswer,
@@ -40,17 +41,21 @@ import { lockedAnswer } from "./field-answers.ts";
 import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
 import { FINO_LINES, type FinoClosingQuestionId, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId, type FinoTeamQuestionId } from "./questions.ts";
+import type { BusinessQuestionId } from "./marketing/business-questions.ts";
 import { BUSINESS_DRILLS, BUSINESS_SOURCES } from "./marketing/business-sources.ts";
+import type { KpisQuestionId } from "./marketing/kpis-questions.ts";
 import { KPIS_DRILLS, KPIS_SOURCES } from "./marketing/kpis-sources.ts";
+import type { PeopleQuestionId } from "./marketing/people-questions.ts";
 import { PEOPLE_DRILLS, PEOPLE_SOURCES } from "./marketing/people-sources.ts";
 import { isMarketingKey, MARKETERS, readMarketingKey, type Drill } from "./marketing/press.ts";
 import { TOPIC_NAMES, topicOf } from "./marketing/topics.ts";
+import type { VisitsQuestionId } from "./marketing/visits-questions.ts";
 import { VISITS_DRILLS, VISITS_SOURCES } from "./marketing/visits-sources.ts";
 import { readOtherQueues } from "./queues.ts";
 import { SALES_SOURCES } from "./sales-sources.ts";
 import { isRepKey, readRepKey, REP_LISTS, repActions, type RepList } from "./team-answers.ts";
 import { answerRep, TEAM_SOURCES } from "./team-sources.ts";
-import { cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
+import { CEO_HR_ID, cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
 import { keepFinoDay, readFinoState, type FinoPersonState } from "./store.ts";
 import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart } from "./types.ts";
 import { callText, isWoman, shiftDay } from "./words.ts";
@@ -140,7 +145,17 @@ async function readMyDisputes({ access }: Ask) {
 // ── one question, one page ──────────────────────────────────────────────────────────────────────
 
 /** The questions of the HR Manager's seat, and everybody's about themselves. The other seats' are in the three files beside this one. */
-const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId | FinoClosingQuestionId>, Source> = {
+const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId | FinoClosingQuestionId | BusinessQuestionId | KpisQuestionId | PeopleQuestionId | VisitsQuestionId>, Source> = {
+  cause: {
+    answer: async ({ hrId, page }) => {
+      const [{ deductionCausesFor }, { readAttendancePolicy }] = await Promise.all([import("@/lib/deductions/causes"), import("@/lib/attendance/policy-explainer-loader")]);
+      const [rows, policy] = await Promise.all([getEmployeeDirectoryRows({ includeInactive: true }), readAttendancePolicy(hrId)]);
+      const me = rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId));
+      if (!me) throw new Error("This account has no employee record.");
+      return deductionCausesAnswer({ causes: deductionCausesFor({ hrId, jobTitle: me.jobTitle, punches: policy.punches }), hours: policy.explainer, href: page("cause") });
+    },
+    may: (access) => canAccess(access, "employee_profile"),
+  },
   contract: {
     answer: async (ask) => {
       const [people, rows] = await Promise.all([loadPeople(ask.access), readContracts(ask)]);
@@ -155,15 +170,8 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
   },
   ded: {
     answer: async ({ access, page, today }) => {
-      const [{ getPortalDeductionLedger }, { deductionCategoryName }] = await Promise.all([import("@/lib/deductions/portal"), import("@/lib/deductions/types")]);
-      const month = today.slice(0, 7);
-      const { rows } = await getPortalDeductionLedger({ access });
-      return myDeductionsAnswer({
-        href: page("ded"),
-        month,
-        rows: rows.filter((row) => row.monthKey === month).map((row) => ({ category: deductionCategoryName(row.category), dates: row.dates, outcome: row.outcome })),
-        today,
-      });
+      const { getPublishedDeductions } = await import("@/lib/deductions/published");
+      return myDeductionsAnswer({ ...(await getPublishedDeductions(access, today)), href: page("ded"), today });
     },
     may: (access) => canAccess(access, "employee_profile"),
   },
@@ -261,7 +269,7 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
         holidays: employeeHolidayList(holidays)
           .filter((holiday) => (holiday.endDate ?? holiday.startDate) >= today)
           .sort((a, b) => a.startDate.localeCompare(b.startDate))
-          .map((holiday) => ({ end: holiday.endDate, name: holiday.name, start: holiday.startDate })),
+          .map((holiday) => ({ end: holiday.endDate, name: holiday.name, onGoogle: holiday.source === "google_calendar", start: holiday.startDate })),
         href: page("hol"),
         reachable: calendarReachable,
         today,
@@ -738,6 +746,8 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   ]);
   const me = hrId ? rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId)) : undefined;
   if (!me && hrId) throw forbiddenError("This account has no employee record.");
+  // A rep whose question has no answer is told to contact the CEO (owner, 28 Dec 2026). No other seat is.
+  const contact = access.role === "Medical Rep" ? rows.find((row) => canonicalHrIdKey(row.hrId) === CEO_HR_ID) : undefined;
 
   const day =
     state &&
@@ -756,6 +766,7 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   }))];
 
   return {
+    ...(contact ? { contact: callText(contact) } : {}),
     birthday: keeps && isBirthday(me?.birthDate, today) && state?.birthdaySeenOn !== today,
     keeps,
     news: newsCard({

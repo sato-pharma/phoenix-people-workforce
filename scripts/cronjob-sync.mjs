@@ -616,6 +616,16 @@ const JOBS = {
     // cron-job.org logs a timeout while the server finishes and the dead-man's switch is the witness.
     requestTimeout: 300,
   },
+  "deductions-found-days": {
+    title: "Phoenix — deduction checks, every morning",
+    path: "/api/cron/deductions-found-days",
+    // 08:33 Cairo (owner, 28 Dec 2026). Works out the days the Daily Deductions checks list and HR has not decided, for
+    // Fino. After the night's Phoenix CRM and leave jobs, and on :33, a minute nothing else holds.
+    schedule: { hours: [8], minutes: [33], mdays: [-1], months: [-1], wdays: [-1] },
+    // Six company-wide checks, one after the other: past the 30 s platform cut, so cron-job.org logs a timeout while
+    // the server finishes and the dead-man's switch is the witness.
+    requestTimeout: 300,
+  },
   "reconciliation-check": {
     title: "Phoenix — nightly reconciliation harness",
     path: "/api/cron/reconciliation-check",

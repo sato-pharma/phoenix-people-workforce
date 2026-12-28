@@ -2350,6 +2350,8 @@ const HAND_MODULES = [
       "app/api/fino/**",
       "app/(admin)/admin/fino-questions/**",
       "src/components/admin/fino-questions-view.tsx",
+      "src/components/admin/fino-rep-switches.tsx",
+      "app/api/admin/fino-switch/**",
       "public/fino/**",
       "docs/fino.md",
       "tests/fino*",

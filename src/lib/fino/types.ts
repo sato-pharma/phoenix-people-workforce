@@ -74,6 +74,8 @@ export type FinoStart = {
   /** Cairo's day, YYYY-MM-DD. */
   today: string;
   person: { key: string; call: FinoText; female: boolean };
+  /** Who a medical rep is sent to when he has no answer. */
+  contact?: FinoText;
   questions: FinoQuestion[];
   saved: string[];
   people: FinoPerson[];

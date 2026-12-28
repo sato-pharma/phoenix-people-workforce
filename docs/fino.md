@@ -7,7 +7,7 @@ for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
 
-`src/lib/fino/questions.ts` is the whole list: 80 questions that belong to a seat, and eight about
+`src/lib/fino/questions.ts` is the whole list, with the marketing jobs' own beside it: questions that belong to a seat, and nine about
 the person asking. Every question names its page on each side of Phoenix (`admin`, `portal`; null = that side has no such
 page, and nobody on it is offered the question) and the seats it belongs to. The answer is that page's OWN function, asked
 as the signed-in person. Fino works out no figure and holds no rule of any module.
@@ -38,6 +38,12 @@ Three readings that are easy to get wrong, all checked against production on 28 
 the day the step opened, never the day the request was sent; an approved order with no sales month is one person's step
 (`ownsDirectOrderBookingQueue`), whoever asks; and an approved request the CEO sees as unpaid includes the earlier months
 (`carry=1`).
+
+On deductions he says three things apart: what HR has published or released, what HR approved for a salary that is not out,
+and the days the Daily Deductions checks list that HR has not decided on (`src/lib/deductions/published.ts`). The checks are
+too slow to run for each question (up to 41 s), so a morning job keeps their result in `daily_deductions_found`, with no
+amount, and the answer names the last day it covers. "What can cause a deduction?" lists the causes for the person's own job
+(`src/lib/deductions/causes.ts`) and, for somebody who punches a device, their own hours.
 
 A person's name typed in the box opens their card (`@<HR ID>`), for somebody the viewer's employee directory already shows.
 
@@ -80,6 +86,10 @@ a page whose name, typed in the box, opens another page's answer.
 rep's own language, the words the rep typed, and the stars. It starts on the day it went live: nothing was kept before
 it. `src/lib/fino/asked.ts` writes `fino_asked` and reads it back. A question typed with no ready answer is listed once
 the rep presses Enter to keep it, as the box says; one left without Enter is not kept.
+
+Above the questions stands his switch for each medical rep (`src/lib/fino/switch.ts`, `POST /api/admin/fino-switch`). He is on
+until the Super Admin turns him off. An off rep has no Fino from the next page they load, and an open page loses him at the
+next thing they ask. What he remembers of the rep stays, so turning him back on changes nothing else.
 
 ## Adding a question, or a seat
 

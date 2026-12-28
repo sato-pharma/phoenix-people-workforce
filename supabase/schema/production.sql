@@ -65546,6 +65546,22 @@ ALTER TABLE public.daily_deductions_disputes OWNER TO postgres;
 COMMENT ON TABLE public.daily_deductions_disputes IS 'A dispute an employee raised on a RELEASED daily deduction line (owner, 2026-11-13). Keeps its own copy of the line, because a withdrawn line is deleted. Accepted = the line is withdrawn and month-end collection never charges those days for that category again (src/lib/daily-deductions/accepted-dispute-days.ts). Service-role only; the audience rule is in src/lib/dispute-center/daily.ts.';
 
 --
+-- Name: daily_deductions_found; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.daily_deductions_found (
+    connector text NOT NULL,
+    range_from date NOT NULL,
+    range_to date NOT NULL,
+    days jsonb DEFAULT '[]'::jsonb NOT NULL,
+    computed_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT daily_deductions_found_days CHECK ((jsonb_typeof(days) = 'array'::text)),
+    CONSTRAINT daily_deductions_found_range CHECK ((range_from <= range_to))
+);
+
+ALTER TABLE public.daily_deductions_found OWNER TO postgres;
+
+--
 -- Name: database_restarts; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -68885,6 +68901,8 @@ CREATE TABLE public.fino_people (
     news_seen_on date,
     birthday_seen_on date,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    off_since timestamp with time zone,
+    off_by text,
     CONSTRAINT fino_people_saved CHECK ((cardinality(saved_questions) <= 40)),
     CONSTRAINT fino_people_since CHECK (((news_since IS NULL) OR (news_since < figures_on)))
 );
@@ -86816,6 +86834,13 @@ ALTER TABLE ONLY public.daily_deductions_dispute_messages
 
 ALTER TABLE ONLY public.daily_deductions_disputes
     ADD CONSTRAINT daily_deductions_disputes_pkey PRIMARY KEY (id);
+
+--
+-- Name: daily_deductions_found daily_deductions_found_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.daily_deductions_found
+    ADD CONSTRAINT daily_deductions_found_pkey PRIMARY KEY (connector);
 
 --
 -- Name: daily_deductions_lines daily_deductions_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -108407,6 +108432,12 @@ ALTER TABLE public.daily_deductions_disputes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY daily_deductions_disputes_service_role_all ON public.daily_deductions_disputes TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: daily_deductions_found; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.daily_deductions_found ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: daily_deductions_lines; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -121960,6 +121991,12 @@ GRANT ALL ON TABLE public.daily_deductions_dispute_messages TO service_role;
 --
 
 GRANT ALL ON TABLE public.daily_deductions_disputes TO service_role;
+
+--
+-- Name: TABLE daily_deductions_found; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.daily_deductions_found TO service_role;
 
 --
 -- Name: TABLE database_restarts; Type: ACL; Schema: public; Owner: postgres

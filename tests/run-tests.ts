@@ -3664,6 +3664,7 @@ import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
 import { runOpenBadgesTests } from "./open-badges.test.ts";
 import { runProjectBadgeTests, runTrainingBadgesTests } from "./training-badges.test.ts";
 import { runTrainingCoursesTests } from "./training-courses.test.ts";
+import { runDeductionsPublishedTests } from "./deductions-published.test.ts";
 import { runFinoJobsTests } from "./fino-jobs.test.ts";
 import { runFinoMarketingTests } from "./fino-marketing.test.ts";
 import { runFinoPlaceTests } from "./fino-place.test.ts";
@@ -14556,6 +14557,7 @@ await runTest("Fino, the phoenix who answers: only what the person may open, a f
 await runTest("Fino's questions for every job: a seat is offered its own and no other seat's, a page that names its readers stays theirs, no pay, AM and PM never added, and what could not be read is said", runFinoJobsTests);
 await runTest("Fino for the three marketing jobs: every page on their own menu has an answer, its name typed in the box opens it, and no pressed name opens nothing", runFinoMarketingTests);
 await runTest("Fino stands on the ground wherever he is carried: on every screen, all of him, his words, his news and his question box stay on the screen, and nothing of his covers him", runFinoPlaceTests);
+await runTest("What is published about a person's deductions: a salary part that is not out is never a \"no\", a released daily deduction is always said, a published month is the payslip, and a failed read throws", runDeductionsPublishedTests);
 await runTest("Fino Questions: a medical rep's question is kept once with the answer the rep was given, nothing else is, a lost row never costs the answer, and the page reads them back", runFinoQuestionsTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);

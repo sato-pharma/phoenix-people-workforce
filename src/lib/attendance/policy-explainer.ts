@@ -66,8 +66,12 @@ export type AttendancePolicyExplainer = {
   /** Minutes past the ceiling that cost nothing. 0 when every late minute counts. */
   freeMinutes: number;
   lateBrackets: PolicyExplainerBracket[];
+  /** The clock lateness is counted from, "9:30". */
+  lateFrom: string;
   model: AttendancePolicyModel;
   policyName: string;
+  /** The presence a day requires, "7h50m". */
+  presence: string;
   rows: PolicyExplainerRow[];
   /** Sentences describing the rules the table demonstrates. */
   rules: string[];
@@ -371,8 +375,10 @@ export function buildAttendancePolicyExplainer(input: {
       facts,
       freeMinutes,
       lateBrackets,
+      lateFrom: clockFromMinutes(ceilingMinutes),
       model: "flexible",
       policyName,
+      presence: durationFromMinutes(requiredMinutes),
       rows: flexibleRows({ ceilingMinutes, policy, requiredMinutes, rules: policyRules, startMinutes }),
       rules: rulesText,
       // The flexible engine prices a shortfall off `short_hours`.
@@ -394,8 +400,10 @@ export function buildAttendancePolicyExplainer(input: {
     facts,
     freeMinutes: graceMinutes,
     lateBrackets,
+    lateFrom: clockFromMinutes(startMinutes),
     model: "grace",
     policyName,
+    presence: durationFromMinutes(Math.max(0, endMinutes - startMinutes)),
     rows: graceRows({ endMinutes, graceMinutes, policy, referenceDate, rules: policyRules, startMinutes }),
     rules: [
       `Your day is ${clockFromMinutes(startMinutes)} to ${clockFromMinutes(endMinutes)}.`,

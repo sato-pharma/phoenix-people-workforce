@@ -600,6 +600,9 @@ export type AuditEntityType =
   // that they asked the bot for, approved, refused or undone by the Super Admin. Which detail and who decided, never
   // the detail itself; the employee's own change history keeps the record's before and after.
   | "support_bot_fix"
+  // Added 28 Dec 2026: the Super Admin turning Fino on or off for one medical rep (/admin/fino-questions). The entity id is
+  // that rep's HR id.
+  | "fino_switch"
   | "workflow_registry";
 
 export type AuditLogInput = {

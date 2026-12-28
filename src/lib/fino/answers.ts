@@ -5,6 +5,11 @@
  *
  * A figure that could not be read is said in words. It is never written as a zero.
  */
+import type { DeductionCause, DeductionCauseLine } from "@/lib/deductions/causes";
+import type { PublishedDeduction, PublishedDeductions } from "@/lib/deductions/published";
+import type { SalaryPart } from "@/lib/deductions/published";
+import { deductionCategoryName } from "@/lib/deductions/types";
+
 import type { FinoAnswer, FinoCell, FinoFeeling, FinoText } from "./types.ts";
 import { countAr, countEn, dayText, daysBetween, daysText, figure, leaveText, moneyText, monthText, spanText } from "./words.ts";
 
@@ -637,9 +642,12 @@ export function holidayText(name: string): FinoText {
   return open ? t(`${plain}, not confirmed yet`, `${ar}، لسه متأكدش`) : t(plain, ar);
 }
 
+/** Owner, 28 Dec 2026: on any national holiday, "you must wait for HR's announcement". */
+const WAIT_FOR_HR = t("We must wait for HR's official announcement before taking it.", "لازم نستنى إعلان الـ HR الرسمي قبل ما ناخد الإجازة.");
+
 export function holidayAnswer(input: {
   /** From today on, soonest first. */
-  holidays: Array<{ end: string | null; name: string; start: string }>;
+  holidays: Array<{ end: string | null; name: string; onGoogle: boolean; start: string }>;
   href: string;
   reachable: boolean;
   today: string;
@@ -653,25 +661,23 @@ export function holidayAnswer(input: {
       head: input.reachable
         ? t("There is no official holiday in the next four months.", "مفيش إجازة رسمية في الأربع شهور الجايين.")
         : t("The holiday calendar could not be read just now.", "مقدرتش أقرا تقويم الإجازات الرسمية دلوقتي."),
-      line: t("The dates are confirmed by HR.", "المواعيد بيأكدها الـ HR."),
+      line: t("Every holiday waits for HR's official announcement.", "أي إجازة رسمية بتستنى إعلان الـ HR الرسمي."),
       source: t("From the official holidays.", "من الإجازات الرسمية."),
     });
   }
   const away = daysBetween(input.today, first.start);
   const name = holidayText(first.name);
   const span = spanText(first.start, first.end, input.today);
+  // Whose date it is: the calendar's, until HR announces it.
+  const says = first.onGoogle ? t("On Google Calendar, ", "على Google Calendar، ") : t("", "");
+  const when = away <= 0 ? t("today", "النهارده") : span;
+  const soon = away <= 0 ? (span.en === dayText(first.start, input.today).en ? t("", "") : t(` ${span.en}.`, ` ${span.ar}.`)) : away === 1 ? t(" It is tomorrow.", " هي بكرة.") : t(` It is in ${daysText(away).en}.`, ` بعد ${daysText(away).ar}.`);
   return buildAnswer({
     ...base,
-    after: { ar: ["{جهّز|جهّزي} نفسك يا {n}!", ""], en: ["Get ready, {n}!", ""], feel: "yum" },
+    after: { ar: ["{استنى|استني} إعلان الـ HR يا {n}.", ""], en: ["Wait for HR's announcement, {n}.", ""], feel: "smile" },
     cols: [t("Holiday", "الإجازة"), t("Day", "اليوم"), t("Days from now", "بعد كام يوم")],
-    head:
-      away <= 0
-        ? t(`Today is an official holiday: ${name.en}.`, `النهارده إجازة رسمية: ${name.ar}.`)
-        : t(`The next official holiday is ${dayText(first.start, input.today).en}.`, `الإجازة الرسمية الجاية ${dayText(first.start, input.today).ar}.`),
-    line:
-      away <= 0
-        ? t(span.en + ".", span.ar + ".")
-        : t(`${name.en}, ${away === 1 ? "tomorrow" : `in ${daysText(away).en}`}.`, `${name.ar}، ${away === 1 ? "بكرة" : `بعد ${daysText(away).ar}`}.`),
+    head: t(`${says.en}${says.en ? when.en : when.en.replace("today", "Today")} is ${name.en}.`, `${says.ar}${when.ar} ${name.ar}.`),
+    line: t(`${WAIT_FOR_HR.en}${soon.en}`, `${WAIT_FOR_HR.ar}${soon.ar}`),
     num: [2],
     rows: input.holidays.slice(0, 4).map((holiday) => [
       holidayText(holiday.name),
@@ -686,19 +692,11 @@ export function holidayAnswer(input: {
   });
 }
 
-const OUTCOME: Record<string, FinoText> = {
-  cleared: t("Cleared, nothing deducted", "اتلغى، مفيش خصم"),
-  disputed: t("Disputed", "عليه اعتراض"),
-  needs_follow_up: t("HR needs more information", "الـ HR محتاج معلومات"),
-  on_payslip: t("Deducted from salary", "اتخصم من المرتب"),
-  under_review: t("Under review", "تحت المراجعة"),
-};
-
 const DEDUCTION: Array<[RegExp, FinoText]> = [
   [/half day/i, t("Phoenix CRM, half a day", "Phoenix CRM، نص يوم")],
   [/^phoenix crm/i, t("No field work recorded", "مفيش شغل فيلد متسجل")],
   [/^field day/i, t("Field day reviewed by HR", "يوم فيلد راجعه الـ HR")],
-  [/^fingerprint/i, t("No fingerprint recorded", "مفيش بصمة متسجلة")],
+  [/^fingerprint/i, t("Late, or hours short", "تأخير أو ساعات ناقصة")],
   [/insufficient/i, t("Leave with no balance left", "إجازة من غير رصيد")],
   [/^loan/i, t("Loan instalment", "قسط سلفة")],
   [/^no records/i, t("No records that day", "مفيش أي تسجيل اليوم ده")],
@@ -709,51 +707,172 @@ export function deductionText(name: string): FinoText {
   return DEDUCTION.find(([word]) => word.test(name))?.[1] ?? (/^other/i.test(name) ? t("Other deduction", "خصم آخر") : t(name, name));
 }
 
-export function myDeductionsAnswer(input: {
-  href: string;
-  month: string;
-  /** This month's rows, from the person's own Deductions page. An undecided row is under review, never "deducted". */
-  rows: Array<{ category: string; dates: string[]; outcome: string }>;
-  today: string;
-}): FinoAnswer {
-  const month = monthText(input.month, input.today);
-  const taken = input.rows.filter((row) => row.outcome === "on_payslip").length;
-  const open = input.rows.filter((row) => ["disputed", "needs_follow_up", "under_review"].includes(row.outcome)).length;
+/** "the first part of December", or the month itself for a whole one. */
+function partText({ monthKey, part }: Pick<SalaryPart, "monthKey" | "part">, today: string): FinoText {
+  const month = monthText(monthKey, today);
+  if (part === "whole") return month;
+  return part === "first" ? t(`the first part of ${month.en}`, `الجزء الأول من ${month.ar}`) : t(`the second part of ${month.en}`, `الجزء التاني من ${month.ar}`);
+}
+
+/**
+ * Only what HR has published (owner, 28 Dec 2026: "always answer what is already published"). A part that is not out yet is
+ * named as not out, never as "no deduction". A day the module lists and HR has not decided is named as exactly that (owner, the
+ * same day: "list them for her but tell her the hr hasn't decide yet").
+ */
+export function myDeductionsAnswer(input: PublishedDeductions & { href: string; today: string }): FinoAnswer {
+  const { approved, checkedThrough, parts, released, today, undecided } = input;
+  const out = parts.filter((part) => part.published);
+  const waiting = parts.filter((part) => !part.published);
+  const last = out[out.length - 1];
+  const days = ({ dates, half }: PublishedDeduction) => {
+    const each = dates.map((day) => (half?.includes(day) ? t(`${dayText(day, today).en} (half a day)`, `${dayText(day, today).ar} (نص يوم)`) : dayText(day, today)));
+    return each.length ? t(each.map((text) => text.en).join(", "), each.map((text) => text.ar).join("، ")) : DASH;
+  };
+  const reason = ({ category }: PublishedDeduction) => (category === "medical_insurance" ? t("Medical insurance", "التأمين الطبي") : deductionText(deductionCategoryName(category)));
+  const count = (many: number) => t(countEn(many, "deduction"), countAr(many, "خصم واحد", "خصمين", "خصومات", "خصم"));
+  const daysIn = (rows: PublishedDeduction[]) => rows.reduce((sum, { dates }) => sum + Math.max(1, dates.length), 0);
+  const releasedDays = daysIn(released);
+  const open = daysIn(undecided);
+
+  const lastText = last && partText(last, today);
+  const inLast = last?.deductions.length ?? 0;
+  const published = lastText && (inLast ? t(`${count(inLast).en} in ${lastText.en}`, `${count(inLast).ar} في ${lastText.ar}`) : t(`no deduction in ${lastText.en}`, `مفيش خصم في ${lastText.ar}`));
+  const said = releasedDays
+    ? t(`HR has released ${count(releasedDays).en} to you.`, `الـ HR نزّل لك ${count(releasedDays).ar}.`)
+    : published
+      ? t(`You have ${published.en}.`, inLast ? `عندك ${published.ar}.` : `${published.ar}.`)
+      : t("This month's deductions are not published yet.", "خصومات الشهر ده لسه ماتنشرتش.");
+  const head = open
+    ? t(
+        `${said.en.replace(/\.$/, "")}, and ${releasedDays ? `has not decided on ${countEn(open, "more day")}` : `HR has not decided on ${countEn(open, "day")}`}.`,
+        `${said.ar.replace(/\.$/, "")}، وفيه ${countAr(open, "يوم", "يومين", "أيام", "يوم")} الـ HR لسه ماقررش ${open === 1 ? "فيه" : "فيهم"}.`,
+      )
+    : said;
+  const wait = waiting.map((part) => partText(part, today));
+  const notOut = wait.length
+    ? t(
+        `${wait.map((text) => text.en).join(" and ").replace(/^t/, "T")} ${wait.length === 1 ? "is" : "are"} not published yet, so a deduction can still appear there.`,
+        `${wait.map((text) => text.ar).join(" و")} لسه ${wait.length === 1 ? "ماتنشرش" : "ماتنشروش"}، يعني ممكن يظهر فيه خصم.`,
+      )
+    : last?.until
+      ? t(`Days after ${dayText(last.until, today).en} are not published yet, so a deduction can still appear.`, `الأيام بعد ${dayText(last.until, today).ar} لسه ماتنشرتش، يعني ممكن يظهر خصم.`)
+      : t("I say only what HR has published.", "أنا بقول اللي الـ HR نشره بس.");
+  const also = releasedDays && published ? t(`On the salary: ${published.en}. `, `على المرتب: ${published.ar}. `) : t("", "");
+  const undecidedText = open
+    ? t(` An undecided day is not a deduction yet: HR may clear it. The list covers days up to ${dayText(checkedThrough, today).en}.`, ` اليوم اللي لسه ماتقررش مش خصم: ممكن الـ HR يشيله. القايمة لحد ${dayText(checkedThrough, today).ar}.`)
+    : t("", "");
+  const unread = checkedThrough ? t("", "") : t(" I could not read the days HR has not decided on.", " مقدرتش أقرا الأيام اللي الـ HR لسه ماقررش فيها.");
+  const any = releasedDays + approved.length + open + inLast > 0;
   return buildAnswer({
     actions: [openPage("Deductions", input.href)],
-    advice: input.rows.length
+    advice: any
       ? {
           body: t(
-            "Open the row on your Deductions page and dispute it there. HR's answer reaches you in the Dispute Center.",
-            "{افتح|افتحي} السطر في صفحة Deductions و{اعترض|اعترضي} عليه من هناك. رد الـ HR هيوصل لك في Dispute Center.",
+            open
+              ? "If you worked on a day with nothing recorded, open it in your Private Calendar and press Explain this day. A day already released: dispute it on your Deductions page."
+              : "Open the row on your Deductions page and dispute it there. HR's answer reaches you in the Dispute Center.",
+            open
+              ? "لو {كنت|كنتي} في الشغل في يوم مفيش فيه تسجيل، {افتحه|افتحيه} في Private Calendar و{اضغط|اضغطي} Explain this day. ولو اليوم نزل خلاص، {اعترض|اعترضي} عليه من صفحة Deductions."
+              : "{افتح|افتحي} السطر في صفحة Deductions و{اعترض|اعترضي} عليه من هناك. رد الـ HR هيوصل لك في Dispute Center.",
           ),
           title: t("If a day is wrong", "لو فيه يوم غلط"),
         }
       : undefined,
-    after: taken
+    after: any
       ? { ar: ["{راجع|راجعي} الأيام يا {n}، ولو فيه غلط {قول|قولي}.", ""], en: ["Check the days, {n}, and tell HR if one is wrong.", ""], feel: "care" }
-      : { ar: ["نضيف يا {n}. كده أحبك.", ""], en: ["Clean, {n}. I like that.", ""], feel: "grin" },
-    cols: [t("Reason", "السبب"), t("Days", "الأيام"), t("Status", "الحالة")],
-    head: taken
-      ? t(
-          `You have ${countEn(taken, "deduction")} in ${month.en}.`,
-          `عندك ${countAr(taken, "خصم واحد", "خصمين", "خصومات", "خصم")} في ${month.ar}.`,
-        )
-      : t(`You have no deduction in ${month.en}.`, `مفيش عليك أي خصم في ${month.ar}.`),
-    line: open
-      ? t(`${countEn(open, "row is", "rows are")} still open. Nothing is deducted while HR decides.`, `${countAr(open, "سطر واحد لسه مفتوح", "سطرين لسه مفتوحين", "سطور لسه مفتوحة", "سطر لسه مفتوح")}. مفيش خصم طول ما الـ HR بيقرر.`)
-      : taken
-        ? t("The amounts are on the page, never here.", "المبالغ في الصفحة نفسها، مش هنا.")
-        : t("Nothing is waiting for a decision either.", "ومفيش حاجة مستنية قرار."),
-    next: ["disp", "pay", "left"],
-    rows: input.rows.map((row) => [
-      deductionText(row.category),
-      row.dates.length
-        ? t(row.dates.map((day) => dayText(day, input.today).en).join(", "), row.dates.map((day) => dayText(day, input.today).ar).join("، "))
-        : DASH,
-      OUTCOME[row.outcome] ?? t(row.outcome, row.outcome),
-    ]),
+      : { ar: ["بقول لك اللي اتنشر بس يا {n}.", ""], en: ["I tell you only what is published, {n}.", ""], feel: "smile" },
+    cols: [t("Salary", "المرتب"), t("Deduction", "الخصم"), t("Days", "الأيام")],
+    head,
+    line: t(`${also.en}${notOut.en}${undecidedText.en}${unread.en}`, `${also.ar}${notOut.ar}${undecidedText.ar}${unread.ar}`),
+    next: ["cause", "disp", "pay"],
+    rows: [
+      ...released.map((item) => [t("Released by HR", "نزّله الـ HR"), reason(item), days(item)]),
+      ...approved.map((item) => [t("Approved by HR", "وافق عليه الـ HR"), reason(item), days(item)]),
+      ...undecided.map((item) => [t("HR has not decided", "الـ HR لسه ماقررش"), reason(item), days(item)]),
+      ...[...parts].reverse().flatMap((part) => {
+        const name = partText(part, today);
+        const label = t(name.en.replace(/^t/, "T"), name.ar);
+        if (!part.published) return [[label, t("Not published yet", "لسه ماتنشرش"), DASH]];
+        return part.deductions.length ? part.deductions.map((item) => [label, reason(item), days(item)]) : [[label, t("None", "مفيش"), DASH]];
+      }),
+    ],
     source: from("Deductions"),
+  });
+}
+
+/** A day's price as the attendance page writes it, "1/8 day". */
+const PART_OF_DAY: Record<string, FinoText> = {
+  "1/16 day": t("1/16 day", "1/16 يوم"),
+  "1/2 day": t("half a day", "نص يوم"),
+  "1/4 day": t("a quarter of a day", "ربع يوم"),
+  "1/8 day": t("an eighth of a day", "تُمن يوم"),
+  "Full day": t("a full day", "يوم كامل"),
+};
+type HoursRule = { model: "flexible" | "grace"; lateBrackets: Array<{ deduction: string; range: string }>; lateFrom: string; presence: string; shortBrackets: Array<{ deduction: string; range: string }> };
+
+const scaleText = (brackets: HoursRule["lateBrackets"]): FinoText => {
+  const each = brackets.map(({ deduction, range }) => {
+    const [from, to] = range.match(/\d+/g) ?? [];
+    const cost = PART_OF_DAY[deduction] ?? t(deduction, deduction.replace("day", "يوم"));
+    return t(`${range}: ${cost.en}`, `${to ? `من ${from} لـ ${to} دقيقة` : /more/.test(range) ? `${from} دقيقة أو أكتر` : `${from} دقيقة`}: ${cost.ar}`);
+  });
+  return t(each.map((text) => text.en).join(", "), each.map((text) => text.ar).join("، "));
+};
+
+const CAUSE: Record<Exclude<DeductionCause, "hours">, FinoText> = {
+  by_hand: t("A loan instalment, or a deduction HR writes itself", "قسط سلفة، أو خصم الـ HR بيكتبه بنفسه"),
+  field_half: t("Only the morning or only the evening recorded, Saturday to Wednesday", "الصبح بس أو المسا بس متسجل، من السبت للأربعاء"),
+  field_none: t("A working day with nothing recorded in Phoenix CRM", "يوم شغل مفيش حاجة متسجلة فيه في Phoenix CRM"),
+  field_review: t("A field day HR reviewed", "يوم فيلد الـ HR راجعه"),
+  holiday_bridge: t("The working day right before or after an official holiday: on leave, or with nothing recorded", "يوم الشغل اللي قبل أو بعد إجازة رسمية على طول: إجازة، أو مفيش حاجة متسجلة"),
+  no_balance: t("Leave taken with no balance left", "إجازة من غير رصيد"),
+  no_plan: t("The week's plan not sent by the end of Monday", "خطة الأسبوع ماتبعتتش لحد آخر يوم الاثنين"),
+  no_records: t("A working day with nothing recorded at all", "يوم شغل مفيش فيه أي تسجيل"),
+  unpaid_leave: t("Unpaid leave, like annual leave in the first six months", "إجازة من غير مرتب، زي السنوي في أول ست شهور"),
+};
+
+/** What can cost this person a deduction (src/lib/deductions/causes.ts), with their own hours when they punch a device. */
+export function deductionCausesAnswer(input: { causes: DeductionCauseLine[]; hours: HoursRule | null; href: string }): FinoAnswer {
+  const { causes, hours, href } = input;
+  const field = causes.some(({ cause }) => cause === "field_none");
+  const flexible = hours?.model === "flexible" && causes.some(({ cause }) => cause === "hours");
+  const cost = ({ days, thursday }: DeductionCauseLine): FinoText => {
+    if (days === null) return t("HR sets it", "الـ HR بيحدده");
+    const each = daysText(days);
+    return thursday === undefined ? each : t(`${each.en}; Thursday ${daysText(thursday).en}`, `${each.ar}، والخميس ${daysText(thursday).ar}`);
+  };
+  return buildAnswer({
+    actions: [openPage("Deductions", href)],
+    advice: {
+      body: field
+        ? t(
+            "Record each visit on its own day, from the place itself. A plan alone does not count. If you worked on a day with nothing recorded, open it in your Private Calendar and press Explain this day.",
+            "{سجّل|سجّلي} كل زيارة في يومها ومن المكان نفسه. الخطة لوحدها مش بتتحسب. ولو {كنت|كنتي} في الشغل في يوم مفيش فيه تسجيل، {افتحه|افتحيه} في Private Calendar و{اضغط|اضغطي} Explain this day.",
+          )
+        : t(
+            "Send your leave or excuse request for any day you cannot come. If you worked on a day with nothing recorded, open it in your Private Calendar and press Explain this day.",
+            "{ابعت|ابعتي} طلب إجازة أو إذن لأي يوم مش {هتقدر|هتقدري} {تيجي|تيجي} فيه. ولو {كنت|كنتي} في الشغل في يوم مفيش فيه تسجيل، {افتحه|افتحيه} في Private Calendar و{اضغط|اضغطي} Explain this day.",
+          ),
+      title: t("How to keep a day safe", "إزاي {تحافظ|تحافظي} على يومك"),
+    },
+    after: { ar: ["دي القواعد يا {n}، والقرار للـ HR.", ""], en: ["These are the rules, {n}. HR decides.", ""], feel: "smile" },
+    cols: [t("What happened", "اللي حصل"), t("What it can cost", "ممكن يتخصم كام")],
+    head: t("These are the things that can cause a deduction for you.", "دي الحاجات اللي ممكن يتخصم منك عليها."),
+    line: t(
+      `HR decides on every one before anything is deducted.${flexible ? " Late but the hours are complete: half of it. Late and short on the same day: only the larger one counts." : ""}`,
+      `الـ HR بيقرر في كل واحدة قبل ما أي حاجة تتخصم.${flexible ? " تأخير والساعات كاملة: نصه بس. تأخير وساعات ناقصة في نفس اليوم: الأكبر فيهم بس اللي بيتحسب." : ""}`,
+    ),
+    next: ["ded", "disp", "left"],
+    rows: causes.flatMap((line): FinoText[][] => {
+      if (line.cause !== "hours") return [[CAUSE[line.cause], cost(line)]];
+      if (!hours) return [[t("Late, or hours short", "تأخير أو ساعات ناقصة"), t("Could not be read just now", "متقراش دلوقتي")]];
+      const [, h, m] = /^(\d+)h(\d+)m$/.exec(hours.presence) ?? [];
+      return [
+        [t(`Late after ${hours.lateFrom}`, `تأخير بعد ${hours.lateFrom}`), scaleText(hours.lateBrackets)],
+        [t(`Less than ${Number(h)} hours${Number(m) ? ` ${m} minutes` : ""} between your first and last punch`, `أقل من ${Number(h)} ساعات${Number(m) ? ` و${m} دقيقة` : ""} بين أول وآخر بصمة`), scaleText(hours.shortBrackets)],
+      ].filter((_, index) => (index ? hours.shortBrackets : hours.lateBrackets).length);
+    }),
+    source: t("From the Deductions module's own rules.", "من قواعد موديول الخصومات نفسه."),
   });
 }
 

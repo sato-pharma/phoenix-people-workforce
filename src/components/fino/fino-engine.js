@@ -104,6 +104,8 @@ export function startFino(opts) {
   const NEWS = START.news.lines,
     DONE = {};
   const Q = Object.fromEntries(START.questions.map(q => [q.id, q]));
+  // Who a rep is sent to when there is no answer; nobody for the other seats.
+  const CONTACT = START.contact;
   for (const p of START.people) Q["@" + p.id] = {
     hide: 1,
     i: "user-round",
@@ -185,7 +187,7 @@ export function startFino(opts) {
       good = r.qs.filter(isAnswer).slice(0, 5);
     if (!good.length && !r.people.length && !r.pages.length) {
       const near = r.qs.slice(0, 3);
-      out.innerHTML = you(`<div class="none"><h2>${ar ? "لسه مفيش إجابة جاهزة للسؤال ده." : "There is no ready answer for this yet."}</h2><p id="kept">${ar ? "فينو مش بيخمّن. {اضغط|اضغطي} Enter لو {عايز|عايزة} السؤال يتحفظ ويتضاف." : "Fino does not guess. Press Enter to keep your question, so it can be added."}</p><p>${ar ? "دي أقرب أسئلة:" : "These are the closest:"}</p></div>`) + near.map(x => qrow(x[0], ar ? q : "")).join("") + '<div style="height:12px"></div>';
+      out.innerHTML = you(`<div class="none"><h2>${ar ? "لسه مفيش إجابة جاهزة للسؤال ده." : "There is no ready answer for this yet."}</h2>${CONTACT ? `<p class="who">${ar ? `{كلّم|كلّمي} ${esc(CONTACT.ar)}.` : `Please contact ${esc(CONTACT.en)}.`}</p>` : ""}<p id="kept">${ar ? "فينو مش بيخمّن. {اضغط|اضغطي} Enter لو {عايز|عايزة} السؤال يتحفظ ويتضاف." : "Fino does not guess. Press Enter to keep your question, so it can be added."}</p><p>${ar ? "دي أقرب أسئلة:" : "These are the closest:"}</p></div>`) + near.map(x => qrow(x[0], ar ? q : "")).join("") + '<div style="height:12px"></div>';
       sel = -1;
       return;
     }

@@ -20,6 +20,9 @@ export type FinoAskedRow = {
   typed: string | null;
 };
 
+/** One rep on the page's list of switches. */
+export type FinoRep = { area: string | null; hrId: string; name: string; on: boolean };
+
 export type FinoAskedFilter = { from: string | null; page: number; rep: string | null; show: "all" | "answered" | "none"; to: string | null };
 
 type Params = Record<string, string | string[] | undefined>;
