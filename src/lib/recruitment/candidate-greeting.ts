@@ -58,24 +58,19 @@ export function softenShoutedName(token: string): string {
     .replace(/(^|[-'’])([a-z])/gu, (_whole, sep: string, letter: string) => sep + letter.toUpperCase());
 }
 
-/** The titles a sender may choose from where a message offers the choice (owner, 2026-12-28: interview feedback). */
-export const candidateTitles = ["Mr", "Dr", "Ms"] as const;
-export type CandidateTitle = (typeof candidateTitles)[number];
-
-export function isCandidateTitle(value: unknown): value is CandidateTitle {
-  return typeof value === "string" && (candidateTitles as readonly string[]).includes(value);
-}
-
-/** The title every candidate is greeted with (owner, 2026-10-20) unless the sender chose another. */
-export const DEFAULT_CANDIDATE_TITLE: CandidateTitle = "Dr";
+/**
+ * The title every candidate is greeted with (owner, 2026-10-20). Interview feedback alone lets the
+ * sender choose another (interview-feedback.ts).
+ */
+const CANDIDATE_TITLE = "Dr";
 
 /**
  * "Nevin" -> "Dr Nevin". An empty name stays EMPTY, so a template still refuses to send without one
  * and a caller's own fallback ("Hello there") is never titled.
  */
-export function titledFirstName(firstName: string, title: CandidateTitle = DEFAULT_CANDIDATE_TITLE): string {
+export function titledFirstName(firstName: string): string {
   const name = firstName.trim();
-  return name ? `${title} ${name}` : "";
+  return name ? `${CANDIDATE_TITLE} ${name}` : "";
 }
 
 /** The name a message to a candidate opens with: "AYA Mohamed Hassan" -> "Dr Aya"; "" with no name. */

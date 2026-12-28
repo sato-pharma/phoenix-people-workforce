@@ -380,7 +380,9 @@ export const interviewOutcomeLabels: Record<InterviewOutcome, string> = {
   did_not_come: "Didn't come",
   no_answer: "No answer",
   prioritized: "Prioritized",
-  rejected: "Rejected",
+  // The owner, 2026-12-28: an interview's "Rejected" reads this way. The stored word is still
+  // `rejected`, and Recruitment's own status, which also covers CVs never interviewed, keeps its name.
+  rejected: "Not Selected – Retained in Talent Pool",
   shortlisted: "Shortlisted",
   will_reschedule: "Will reschedule",
   withdrew: "Withdrew",

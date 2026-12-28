@@ -1,20 +1,20 @@
-// Recruitment — the feedback a candidate is sent after an interview that ended in a rejection.
+// Recruitment — the feedback a candidate is sent after an interview they were not selected from.
 //
 // PURE AND CLIENT-SAFE: no database, no clock, no environment. The screen previews the message and the
 // server sends it, and both build it here, so the words a person reads before pressing Send are the
 // words that go out.
 //
-// The owner, 2026-12-28: a button per candidate on the Interview Calendar to send interview feedback to
-// a rejected one, by e-mail or WhatsApp, from a ready template for the role, with Mr / Dr / Ms chosen
-// from a list before it goes.
+// THE WORDING IS THE OWNER'S, given in chat on 2026-12-28: nine templates, one subject and one
+// signature. Change a sentence only on his word.
 //
-// WHAT THE TEMPLATES MAY SAY. They name what the role needs and give advice that is true for anyone who
-// applies for it. They never state why THIS person was turned down: nobody wrote that down for them,
-// and a sentence that sounded personal would be invented.
+// THE PRAISE IS CONDITIONAL, and that is his line too: "All role-specific compliments should be used
+// only when they genuinely reflect the interviewer's assessment." Each compliment is marked with
+// `praise()`, and the sender switches them off for a candidate they are not true of; what remains still
+// reads as a whole message.
 
 import { invitationLogSentence, type InvitationChannel } from "@/lib/recruitment/interview-invitation";
 import { interviewOutcomeGroup, type InterviewOutcome } from "@/lib/recruitment/interview-calendar-types";
-import { DEFAULT_CANDIDATE_TITLE, firstNameOf, titledFirstName, type CandidateTitle } from "@/lib/recruitment/candidate-greeting";
+import { firstNameOf } from "@/lib/recruitment/candidate-greeting";
 
 /** The value the history table (`ats_interview_invitations.kind`) holds for this message. */
 export const INTERVIEW_FEEDBACK_KIND = "rejection_feedback";
@@ -26,6 +26,8 @@ export const interviewFeedbackTemplates = [
   "training",
   "human_resources",
   "office_coordinator",
+  "finance",
+  "information_technology",
   "general",
 ] as const;
 export type InterviewFeedbackTemplate = (typeof interviewFeedbackTemplates)[number];
@@ -34,59 +36,153 @@ export function isInterviewFeedbackTemplate(value: unknown): value is InterviewF
   return typeof value === "string" && (interviewFeedbackTemplates as readonly string[]).includes(value);
 }
 
+/** What stands before the first name. "none" greets by the name alone, as five of his templates do. */
+export const interviewFeedbackTitles = ["Mr", "Dr", "Ms", "none"] as const;
+export type InterviewFeedbackTitle = (typeof interviewFeedbackTitles)[number];
+
+export const interviewFeedbackTitleLabels: Record<InterviewFeedbackTitle, string> = { Dr: "Dr", Mr: "Mr", Ms: "Ms", none: "No title" };
+
+export function isInterviewFeedbackTitle(value: unknown): value is InterviewFeedbackTitle {
+  return typeof value === "string" && (interviewFeedbackTitles as readonly string[]).includes(value);
+}
+
+/** A compliment, and the words that stand in its place when it is left out. */
+type Praise = { praise: string; otherwise: string };
+const praise = (words: string, otherwise = ""): Praise => ({ otherwise, praise: words });
+
 type TemplateWords = {
   /** The name on the list the sender picks from. */
   label: string;
-  /** The job as the message names it when the interview carries no title of its own; null names none. */
-  role: string | null;
-  /** What the role needs. */
-  lookedAt: string;
-  /** One piece of advice for the next interview. */
-  advice: string;
+  /** The title the list opens on. */
+  title: InterviewFeedbackTitle;
+  /** Each paragraph as its sentences, joined by one space. */
+  paragraphs: ReadonlyArray<ReadonlyArray<string | Praise>>;
 };
 
 export const interviewFeedbackTemplateWords: Record<InterviewFeedbackTemplate, TemplateWords> = {
+  finance: {
+    label: "Finance / Accounting",
+    paragraphs: [
+      ["Thank you for your valuable time and participation in our interview process.", praise("We truly appreciate your technical knowledge, attention to detail, and professional experience.")],
+      [
+        praise("Although your profile made a positive impression, we have", "We have"),
+        "decided to proceed with another candidate whose experience is more closely aligned with our current financial and operational requirements.",
+      ],
+      ["We would be pleased to consider your profile for future suitable opportunities at Sato Pharma."],
+    ],
+    title: "none",
+  },
   general: {
-    advice: "For your next interviews, we suggest preparing two or three clear examples from your own work, each with what you did and what came out of it.",
-    label: "Any other role",
-    lookedAt: "In these interviews we look at experience that fits the position, communication, and how a candidate handles real situations at work.",
-    role: null,
+    label: "Any other position",
+    paragraphs: [
+      ["Thank you for your valuable time and effort throughout our interview process."],
+      [praise("We truly appreciate your qualifications, professional capabilities, and the positive impression you left during our discussions.")],
+      [
+        praise("Although we believe you have valuable potential, we have", "We have"),
+        "decided to proceed with another candidate whose profile is more closely aligned with our current business requirements.",
+      ],
+      [
+        praise("This decision does not diminish our appreciation of your capabilities."),
+        "It would be our pleasure to keep your profile in our talent pool and consider you for the next suitable opportunity at Sato Pharma.",
+      ],
+      ["Thank you once again, and we wish you continued success in your professional journey."],
+    ],
+    title: "none",
   },
   human_resources: {
-    advice: "For your next interviews, we suggest preparing examples of cases you handled yourself, from the first step to the result, and refreshing the current labour law and social insurance rules.",
     label: "Human Resources",
-    lookedAt: "For this position we look at hands-on HR experience, knowledge of the labour law and social insurance rules, accuracy, and discretion with people's information.",
-    role: "Human Resources",
+    paragraphs: [
+      ["Thank you for your time and participation in our recruitment process.", praise("We truly appreciate your HR knowledge, professional approach, and understanding of people management.")],
+      [
+        praise("Although you left a very positive impression, we have", "We have"),
+        "decided to proceed with another candidate whose profile is more closely aligned with our current organizational needs and HR priorities.",
+      ],
+      ["It would be our pleasure to keep your profile in our talent pool for future opportunities within our Human Resources Department."],
+    ],
+    title: "none",
+  },
+  information_technology: {
+    label: "IT / Software Development",
+    paragraphs: [
+      ["Thank you for your time and effort throughout our recruitment process.", praise("We highly appreciate your technical capabilities, problem-solving approach, and professional experience.")],
+      [
+        praise("While your profile demonstrated strong potential, we have", "We have"),
+        "decided to proceed with another candidate whose skills are more closely aligned with our current technical requirements and project priorities.",
+      ],
+      ["We would be delighted to keep your profile in our talent pool for future opportunities."],
+    ],
+    title: "none",
   },
   medical_representative: {
-    advice: "For your next interviews, we suggest practising a short product call from opening to close, and preparing clear examples of the doctors, areas and results you have handled.",
     label: "Medical Representative",
-    lookedAt: "For this position we look at medical and product knowledge, selling and communication skills, and knowledge of the area.",
-    role: "Medical Representative",
+    paragraphs: [
+      ["We truly appreciate your time and effort throughout the interview process.", praise("We were impressed by your communication skills, potential, and enthusiasm for the Medical Representative position.")],
+      [
+        praise("Although you left a very positive impression, we have", "We have"),
+        "decided to proceed with another candidate whose profile is more closely aligned with our current business and territory requirements.",
+      ],
+      ["We would be delighted to keep your profile in our talent pool and consider you for the next suitable opportunity at Sato Pharma."],
+      ["Thank you once again, and we wish you continued success in your career."],
+    ],
+    title: "Dr",
   },
   office_coordinator: {
-    advice: "For your next interviews, we suggest preparing examples of how you organised a busy day, followed up a task to its end, and used Excel and Word in your work.",
     label: "Office Coordinator",
-    lookedAt: "For this position we look at organisation, follow-up, computer skills, and clear communication in writing and on the phone.",
-    role: "Office Coordinator",
+    paragraphs: [
+      ["Thank you for your time and effort throughout the interview process.", praise("We highly appreciate your professionalism, communication skills, and organizational capabilities.")],
+      [
+        praise("While you demonstrated valuable potential, we have", "We have"),
+        "decided to proceed with another candidate whose profile is more closely aligned with our current administrative and operational requirements.",
+      ],
+      ["We would be delighted to keep your profile in our talent pool for the next suitable opportunity."],
+    ],
+    title: "none",
   },
   product_manager: {
-    advice: "For your next interviews, we suggest bringing one product plan you worked on yourself: the market, the message you chose, the activities, and the results.",
     label: "Product Manager",
-    lookedAt: "For this position we look at marketing planning, market analysis, product and scientific knowledge, and work with the sales team.",
-    role: "Product Manager",
+    paragraphs: [
+      [
+        "Thank you for the time and effort you invested throughout our interview process.",
+        praise("We truly appreciate your marketing knowledge, strategic thinking, and professional experience."),
+      ],
+      [
+        praise("Although you made a very positive impression, we have", "We have"),
+        "decided to proceed with another candidate whose profile is more closely aligned with our current portfolio requirements and marketing strategy.",
+      ],
+      ["We would be delighted to consider your profile for the next suitable opportunity within our Marketing Department."],
+    ],
+    title: "Dr",
   },
   sales_manager: {
-    advice: "For your next interviews, we suggest preparing examples of how you developed a member of your team, planned your area, and brought a target back on track, with the figures.",
-    label: "District / Sales Manager",
-    lookedAt: "For this position we look at team leadership and coaching, area planning, sales results, and relations with key customers.",
-    role: "District Sales Manager",
+    label: "District Manager / Sales Manager",
+    paragraphs: [
+      [
+        "Thank you for your valuable time and participation in our interview process.",
+        praise("We highly appreciate your professional experience, leadership capabilities, and commercial mindset."),
+      ],
+      [
+        praise("While your profile is highly valued, we have", "We have"),
+        "decided to proceed with another candidate whose experience is more closely aligned with our current business priorities and sales objectives.",
+      ],
+      ["It would be our pleasure to keep your profile in our talent pool for future managerial opportunities at Sato Pharma."],
+      ["We wish you continued professional success."],
+    ],
+    title: "Dr",
   },
   training: {
-    advice: "For your next interviews, we suggest preparing a short training session you can deliver on the spot, and an example of how you measured what people learned.",
-    label: "Training",
-    lookedAt: "For this position we look at training delivery, scientific and selling knowledge, coaching in the field, and how the results of training are measured.",
-    role: "Training Manager",
+    label: "Training Department",
+    paragraphs: [
+      [
+        "Thank you for your valuable time and effort.",
+        praise("We were pleased to learn more about your training experience, presentation skills, and approach to employee development."),
+      ],
+      [
+        praise("While we highly appreciate your capabilities, we have", "We have"),
+        "decided to proceed with another candidate whose profile is more closely aligned with our current learning and development requirements.",
+      ],
+      ["We would be happy to keep your profile in our talent pool and reconnect when a suitable opportunity becomes available."],
+    ],
+    title: "Dr",
   },
 };
 
@@ -99,40 +195,21 @@ export function interviewFeedbackTemplateFor(jobTitle: string | null | undefined
   if (/train(er|ing)/u.test(title)) return "training";
   if (/product (group )?manager|brand manager|marketing/u.test(title)) return "product_manager";
   if (/\bhr\b|human resource|personnel|payroll|talent|recruit/u.test(title)) return "human_resources";
+  if (/financ|accountant|accounting|accounts (payable|receivable)|treasur|auditor/u.test(title)) return "finance";
+  if (/\bit\b|information technology|software|developer|programmer|system(s)? administrator/u.test(title)) return "information_technology";
   if (/(district|area|regional|national|field)( sales)? manager|sales (manager|supervisor)/u.test(title)) return "sales_manager";
   if (/(medical|med|sales) rep/u.test(title)) return "medical_representative";
   if (/coordinator|secretar|receptionist|administrat/u.test(title)) return "office_coordinator";
   return "general";
 }
 
-/**
- * The job as the message names it: the interview's own title while the template is the one that title
- * opens on, and the template's own once the sender picks another. "product manager", typed in small
- * letters, is written "Product Manager".
- */
-export function interviewFeedbackRole(template: InterviewFeedbackTemplate, jobTitle: string | null | undefined): string | null {
-  const title = String(jobTitle ?? "").trim().replace(/\s+/gu, " ");
-  if (!title || interviewFeedbackTemplateFor(title) !== template) return interviewFeedbackTemplateWords[template].role;
-  return /[A-Z]/u.test(title) ? title : title.replace(/(^|[\s/(-])([a-z])/gu, (_whole, before: string, letter: string) => before + letter.toUpperCase());
-}
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-/** "2026-12-21" -> "21 December 2026". */
-function longDate(dateKey: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(dateKey);
-  return match ? `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${match[1]}` : dateKey;
-}
-
-export type InterviewFeedbackFacts = {
-  candidateName: string;
-  dateKey: string;
-  jobTitle: string | null;
-};
+export const INTERVIEW_FEEDBACK_SUBJECT = "Interview Feedback | Sato Pharma";
+/** The unified signature, a line each. */
+export const INTERVIEW_FEEDBACK_SIGNATURE = ["Best regards,", "Human Resources Department", "Sato Pharma"] as const;
 
 export type InterviewFeedbackMessage = {
   subject: string;
-  /** "Dear Dr Nevin," */
+  /** "Dear Dr. Nevin," */
   salutation: string;
   paragraphs: string[];
   /** The whole message as plain text — WhatsApp's body and the preview. */
@@ -143,28 +220,28 @@ export type InterviewFeedbackMessage = {
 const NO_NAME = "unnamed candidate";
 
 export function buildInterviewFeedbackMessage(input: {
-  facts: InterviewFeedbackFacts;
+  candidateName: string;
   template: InterviewFeedbackTemplate;
-  title: CandidateTitle;
+  title: InterviewFeedbackTitle;
+  /** Whether the compliments are true of this candidate. */
+  withPraise: boolean;
 }): InterviewFeedbackMessage {
-  const { facts, template, title } = input;
-  const words = interviewFeedbackTemplateWords[template];
-  const role = interviewFeedbackRole(template, facts.jobTitle);
-  const fullName = facts.candidateName.trim().toLowerCase() === NO_NAME ? "" : facts.candidateName;
-  const greeting = titledFirstName(firstNameOf(fullName), title);
-  const salutation = `Dear ${greeting || "candidate"},`;
-  const paragraphs = [
-    `Thank you for your interview with Sato Pharma${role ? ` for the ${role} position` : ""} on ${longDate(facts.dateKey)}, and for the time you gave to it.`,
-    "After careful consideration, we will not be moving forward with your application for this position.",
-    words.lookedAt,
-    words.advice,
-    "This decision is about this position only, and you are welcome to apply again when a new opening suits you. We wish you every success.",
-  ];
+  const { candidateName, template, title, withPraise } = input;
+  const name = candidateName.trim().toLowerCase() === NO_NAME ? "" : firstNameOf(candidateName).trim();
+  const salutation = `Dear ${!name ? "candidate" : title === "none" ? name : `${title}. ${name}`},`;
+  const paragraphs = interviewFeedbackTemplateWords[template].paragraphs
+    .map((parts) =>
+      parts
+        .map((part) => (typeof part === "string" ? part : withPraise ? part.praise : part.otherwise))
+        .filter(Boolean)
+        .join(" "),
+    )
+    .filter(Boolean);
   return {
     paragraphs,
     salutation,
-    subject: `Your interview with Sato Pharma${role ? ` — ${role}` : ""}`,
-    text: [salutation, ...paragraphs, "Regards,\nHuman Resources\nSato Pharma"].join("\n\n"),
+    subject: INTERVIEW_FEEDBACK_SUBJECT,
+    text: [salutation, ...paragraphs, INTERVIEW_FEEDBACK_SIGNATURE.join("\n")].join("\n\n"),
   };
 }
 
@@ -227,9 +304,9 @@ export type InterviewFeedbackLogEntry = {
 
 export type InterviewFeedbackPlan = {
   bookingId: string;
-  facts: InterviewFeedbackFacts;
+  candidateName: string;
+  /** The template the interview's own role opens on. */
   template: InterviewFeedbackTemplate;
-  title: CandidateTitle;
   email: string | null;
   /** The number to open the chat on, digits only, or null when none can be dialled. */
   whatsappDial: string | null;
@@ -244,4 +321,3 @@ export function lastInterviewFeedback(log: readonly InterviewFeedbackLogEntry[])
 }
 
 export const interviewFeedbackLogSentence = invitationLogSentence;
-export { DEFAULT_CANDIDATE_TITLE };

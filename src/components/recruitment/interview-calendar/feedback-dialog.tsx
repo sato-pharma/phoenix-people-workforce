@@ -1,6 +1,6 @@
 "use client";
 
-// Interview feedback for ONE rejected candidate (owner, 2026-12-28): choose Mr, Dr or Ms, read the
+// Interview feedback for ONE candidate who was not selected (owner, 2026-12-28): choose the title, read the
 // ready message for the role, and send it by WhatsApp or by e-mail.
 //
 // The preview is built by the same function the server sends with, so what is read here is what goes.
@@ -16,23 +16,25 @@ import { phxWhatsAppSendButtonClassName } from "@/components/ui/brand-tokens";
 import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxFieldGridTwoClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
-import { candidateTitles, type CandidateTitle } from "@/lib/recruitment/candidate-greeting";
 import type { InterviewBooking } from "@/lib/recruitment/interview-calendar-types";
 import {
   buildInterviewFeedbackMessage,
   interviewFeedbackLogSentence,
   interviewFeedbackTemplates,
   interviewFeedbackTemplateWords,
+  interviewFeedbackTitleLabels,
+  interviewFeedbackTitles,
   lastInterviewFeedback,
   type InterviewFeedbackLogEntry,
   type InterviewFeedbackPlan,
   type InterviewFeedbackTemplate,
+  type InterviewFeedbackTitle,
 } from "@/lib/recruitment/interview-feedback";
 import { whatsAppSendUrl } from "@/lib/recruitment/whatsapp-templates/send-link";
 import { cn } from "@/lib/utils";
 
 import { reasonText, type CalendarApi } from "./calendar-api";
-import { CalendarDialog, ErrorLine, NoteLine, PanelHeading } from "./calendar-dialog";
+import { CalendarDialog, ErrorLine, NoteLine, PanelHeading, Switch } from "./calendar-dialog";
 
 /** The button on a rejected candidate: "Send feedback", or that it already went. */
 export function FeedbackButton({ booking, className, onOpen }: { booking: InterviewBooking; className?: string; onOpen: () => void }) {
@@ -69,7 +71,9 @@ export function FeedbackDialog({
 }) {
   const [plan, setPlan] = useState<InterviewFeedbackPlan | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [title, setTitle] = useState<CandidateTitle>("Dr");
+  // The template's own title until the sender picks one, which then stays whatever the template.
+  const [chosenTitle, setChosenTitle] = useState<InterviewFeedbackTitle | null>(null);
+  const [withPraise, setWithPraise] = useState(true);
   const [template, setTemplate] = useState<InterviewFeedbackTemplate>("general");
   const [log, setLog] = useState<InterviewFeedbackLogEntry[]>([]);
   const [busy, setBusy] = useState(false);
@@ -81,7 +85,6 @@ export function FeedbackDialog({
     try {
       const next = (await api.get(path)).plan as InterviewFeedbackPlan;
       setPlan(next);
-      setTitle(next.title);
       setTemplate(next.template);
       setLog(next.log);
       setLoadError(null);
@@ -96,7 +99,8 @@ export function FeedbackDialog({
   }, [load]);
 
   const last = lastInterviewFeedback(log);
-  const message = plan ? buildInterviewFeedbackMessage({ facts: plan.facts, template, title }) : null;
+  const title = chosenTitle ?? interviewFeedbackTemplateWords[template].title;
+  const message = plan ? buildInterviewFeedbackMessage({ candidateName: plan.candidateName, template, title, withPraise }) : null;
   const chatUrl = plan?.whatsappDial && message ? whatsAppSendUrl(plan.whatsappDial, message.text) : null;
 
   function took(next: InterviewFeedbackLogEntry[]) {
@@ -109,7 +113,7 @@ export function FeedbackDialog({
     setBusy(true);
     setNotice(null);
     try {
-      const data = await api.post(path, { again: last !== null, channel: "email", template, title });
+      const data = await api.post(path, { again: last !== null, channel: "email", template, title, withPraise });
       took(data.log as InterviewFeedbackLogEntry[]);
       setNotice({ text: String(data.message ?? ""), tone: data.status === "sent" ? "ok" : "bad" });
     } catch (reason) {
@@ -123,7 +127,7 @@ export function FeedbackDialog({
   async function noteChat() {
     setNotice({ text: "WhatsApp is open with the message written. Press Send there.", tone: "ok" });
     try {
-      const data = await api.post(path, { again: last !== null, channel: "whatsapp", template, title });
+      const data = await api.post(path, { again: last !== null, channel: "whatsapp", template, title, withPraise });
       took(data.log as InterviewFeedbackLogEntry[]);
     } catch (reason) {
       setNotice({ text: reasonText(reason, "The chat opened, but Phoenix could not note it in the history."), tone: "bad" });
@@ -182,10 +186,10 @@ export function FeedbackDialog({
           <div className={phxFieldGridTwoClassName}>
             <label className="min-w-0">
               <span className={phxLabelClassName}>Title</span>
-              <select className={phxSelectClassName} onChange={(event) => setTitle(event.target.value as CandidateTitle)} value={title}>
-                {candidateTitles.map((option) => (
+              <select className={phxSelectClassName} onChange={(event) => setChosenTitle(event.target.value as InterviewFeedbackTitle)} value={title}>
+                {interviewFeedbackTitles.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {interviewFeedbackTitleLabels[option]}
                   </option>
                 ))}
               </select>
@@ -201,6 +205,13 @@ export function FeedbackDialog({
               </select>
             </label>
           </div>
+
+          <Switch
+            checked={withPraise}
+            hint="Keep it only if it matches the interviewer's assessment."
+            label="Keep the praise"
+            onChange={setWithPraise}
+          />
 
           <dl className={`grid grid-cols-1 gap-y-1 border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-700 ${adminRecessedDepthClassName}`}>
             <div className="break-words">
