@@ -122,6 +122,8 @@ import {
   weekInstantRange,
   weekStartFor,
 } from "@/lib/recruitment/interview-calendar-week";
+import { interviewFeedbackProblem } from "@/lib/recruitment/interview-feedback";
+import { loadInterviewFeedbackRows, type FeedbackLogRow } from "@/lib/recruitment/interview-feedback-log";
 import { INTERVIEW_OUTCOME_WINDOW_DAYS } from "@/lib/recruitment/interview-outcome-window";
 import { isMrInterviewRound, MR_LOCATION_LIMIT, type MrInterviewRound } from "@/lib/recruitment/mr-hiring/vocabulary";
 import { canOpenWhatsAppApplications } from "@/lib/recruitment/whatsapp-application-access";
@@ -659,7 +661,7 @@ type SessionRow = {
 };
 
 type CommentRow = { id: string; booking_id: string; author_hr_id: string; body: string; created_at: string };
-type CandidateRow = { id: string; full_name: string | null; applied_for_job_title: string | null };
+type CandidateRow = { id: string; full_name: string | null; applied_for_job_title: string | null; status?: string | null };
 
 const BOOKING_COLUMNS =
   "id,candidate_id,session_id,starts_at,duration_minutes,platform,zoom_status,zoom_meeting_id,zoom_join_url,zoom_error,notes,external_name,external_phone,external_email,external_cv_file_id,external_cv_file_name,external_cv_mime_type,interviewer_hr_id,panelist_hr_ids,shared_with_hr_ids,interview_area,interview_line,interview_job_title,interview_round,location,interviewer_confirmation,interviewer_confirmation_at,interviewer_confirmation_by_hr_id,decline_reason,outcome,outcome_set_by_hr_id,outcome_set_at,request_id,requested_by_hr_id,created_by_hr_id,updated_by_hr_id,created_at,updated_at";
@@ -674,7 +676,7 @@ async function loadCandidates(ids: readonly string[]): Promise<Map<string, Candi
   for (let index = 0; index < unique.length; index += 50) {
     const { data, error } = await recruitmentDb()
       .from("ats_candidates")
-      .select("id,full_name,applied_for_job_title")
+      .select("id,full_name,applied_for_job_title,status")
       .in("id", unique.slice(index, index + 50));
     if (error) throw error;
     for (const row of (data ?? []) as CandidateRow[]) byId.set(String(row.id), row);
@@ -992,6 +994,19 @@ function mapSession(row: SessionRow, people: Map<string, InterviewCalendarPerson
   };
 }
 
+/**
+ * The feedback history of these interviews. A failed read never takes the week down: the button stays,
+ * without its "sent" mark, and the window it opens reads the history again before anything can go.
+ */
+async function readFeedbackHistory(rows: readonly BookingRow[]): Promise<Map<string, FeedbackLogRow[]>> {
+  try {
+    return await loadInterviewFeedbackRows(rows);
+  } catch (error) {
+    logError("Interview feedback history could not be read", { error, labels: { event: "interview_feedback_history_failed" } });
+    return new Map(rows.map((row) => [row.id, []]));
+  }
+}
+
 async function hydrate(rows: readonly BookingRow[], caller: InterviewCalendarCaller, now: Date = new Date()): Promise<InterviewBooking[]> {
   if (rows.length === 0) return [];
   const [candidates, comments, sessions, scorecards, changes] = await Promise.all([
@@ -1058,9 +1073,24 @@ async function hydrate(rows: readonly BookingRow[], caller: InterviewCalendarCal
     commentsByBooking.set(comment.booking_id, list);
   }
 
+  // Feedback for a rejected candidate: offered only to those who can book, and only where there is one
+  // to give. The history is read for those interviews alone, so a week with none costs nothing.
+  const feedbackRows = rows.filter(
+    (row) =>
+      roleMeets(effectiveCalendarRole(caller, weekOfInstant(row.starts_at)), "book") &&
+      interviewFeedbackProblem({
+        candidateStatus: normalizeCandidateStatus(row.candidate_id ? candidates.get(String(row.candidate_id))?.status ?? null : null),
+        ended: now.getTime() >= endsAt(row.starts_at, row.duration_minutes),
+        external: !row.candidate_id,
+        outcome: readInterviewOutcome(row.outcome),
+      }) === null,
+  );
+  const feedbackByBooking = feedbackRows.length > 0 ? await readFeedbackHistory(feedbackRows) : new Map<string, FeedbackLogRow[]>();
+
   return rows.map((row) => {
     const at = new Date(row.starts_at);
     const dateKey = cairoDateKey(at);
+    const lastFeedback = feedbackByBooking.get(row.id)?.find((entry) => entry.status !== "failed") ?? null;
     const candidate = row.candidate_id ? candidates.get(String(row.candidate_id)) : undefined;
     const session = row.session_id ? sessions.get(String(row.session_id)) : undefined;
     // A slot in a session is held on the session's one meeting, in the session's place.
@@ -1091,6 +1121,9 @@ async function hydrate(rows: readonly BookingRow[], caller: InterviewCalendarCal
       externalCvMimeType: external && row.external_cv_file_id ? row.external_cv_mime_type ?? null : null,
       externalHasCv: external && Boolean(row.external_cv_file_id),
       externalPhone: reveal ? row.external_phone : null,
+      feedback: feedbackByBooking.has(row.id)
+        ? { last: lastFeedback ? { at: lastFeedback.created_at, channel: lastFeedback.channel === "email" ? "email" : "whatsapp" } : null }
+        : null,
       hasMeeting: platform === "zoom" && Boolean(meeting.zoom_meeting_id),
       id: row.id,
       interviewerHrId: hrIdForStorage(row.interviewer_hr_id) ?? null,

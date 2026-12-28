@@ -19,6 +19,7 @@ out. They are on it now:
 | The offer letter resent | `src/lib/offers/send.ts` | writes the audit row (a resend changes nothing on the offer) |
 | The offer expiry notice | `src/lib/offers/send.ts` | withdraws the offer, still only if it is out with the candidate |
 | The Interview Calendar invitation | `src/lib/recruitment/interview-invitations.ts` | adds the "sent" line to the invitation log |
+| Interview feedback to a rejected candidate | `src/lib/recruitment/interview-feedback-send.ts` | adds the "sent" line, still only if they are rejected |
 | The marketing "Approved requests" email (Phoenix route) | `src/lib/marketing-requests/ceo-approvals-email-service.ts` | nothing — the email is the whole act |
 | The careers form's confirmation | `src/lib/recruitment/inbound/website-apply-confirmation-email.ts` | nothing |
 

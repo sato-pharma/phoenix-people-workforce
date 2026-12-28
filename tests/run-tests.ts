@@ -3066,6 +3066,7 @@ import { runInterviewTier3Tests } from "./interview-tier3.test.ts";
 import { runInterviewRequestTests } from "./interview-requests.test.ts";
 import { runInterviewRoleAndOutcomeTests } from "./interview-role-and-outcome.test.ts";
 import { runInterviewInvitationTests } from "./interview-invitation.test.ts";
+import { runInterviewFeedbackTests } from "./interview-feedback.test.ts";
 import { runInterviewCalendarIcsTests } from "./interview-calendar-ics.test.ts";
 import { runInterviewCalendarUnreachableTests } from "./interview-calendar-unreachable.test.ts";
 import { runRecruitmentMrHiringAccessTests } from "./recruitment-mr-hiring-access.test.ts";
@@ -12236,6 +12237,11 @@ await runTest(
 await runTest(
   "the interview calendar invites both people: the message is the owner's own wording (date 21-9-2026, time 04:00 PM, map pin, Arabic address, LinkedIn, website; a Zoom interview swaps the place for its link), the candidate's WhatsApp is the number they applied on unless it is a forwarder's, WhatsApp is only ever logged as opened while e-mail is sent or failed, the company details go by WhatsApp or e-mail on their own, an interviewer is checked against Employee Master, and only the interviewer (or the owner when none is chosen) has a Zoom opened for them",
   runInterviewInvitationTests,
+);
+
+await runTest(
+  "interview feedback to a rejected candidate: the sender chooses Mr, Dr or Ms, the template opens on the interview's role, only a candidate who came and is rejected today can be sent it, one send marks every round, a second needs the sender's word, and an outbox retry never tells somebody brought back since",
+  runInterviewFeedbackTests,
 );
 
 await runTest(
