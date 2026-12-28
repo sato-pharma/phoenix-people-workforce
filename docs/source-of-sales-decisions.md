@@ -303,6 +303,16 @@ El-Sheikh is not taken out of it, except كفر الشيخ حسن, which is a vi
 109,840 active rows: the importer's answer changed on none. Both bricks stay, his ruling of July 2026 on the same-named pairs: `B200-4` still
 takes a pharmacy put on it by hand.
 
+**فوه is filed in Kafr El-Sheikh 1 (owner, 28 Dec 2026: "fix the cause").** The town moved from Kafr El-Sheikh 2 to 1
+on 1 August 2026, and its old brick `B200-5` kept the name for the months before. Ibn Sina sells فوه and مطوبس as one
+district, "FOHA - MOTOBAS", and that label still meant `B200-5`; the address said فوه, which is that brick's own name,
+so the importer saw nothing to correct and each confirmed file moved more pharmacies back. 38 Ibn Sina pharmacies were
+there, and moved as his rulings with one in كفر الشيخ city and one in منوف (69 records; undo saved). For the next ones:
+an address that would have answered `B200-5` answers `B199-9` (`TOWN_FILED_ON`); فوه glued to the next word is read
+("فوةالسالمية"); فوه speaks when it closes a street address ("ش الفتح فوه"), never as a street's or a road's name; and the
+label now means مطوباس, `B200-6`, still in Kafr El-Sheikh 2. An address that names مطوبس too stays there. Old rule against
+new on every record naming either town or on either فوه brick (729): only فوه addresses changed, all to `B199-9`.
+
 ## One door for the import's money rules (14 Nov 2026, audit REC-008)
 
 Three screens load a distributor's sales: Monthly Import (`/sales/import`), the Sales Upload (`/sales/upload`) and the Source Normalizer (`/sales/normalizer`). They reach two writers:
