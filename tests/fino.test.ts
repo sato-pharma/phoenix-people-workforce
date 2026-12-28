@@ -98,7 +98,7 @@ function testUnreadIsNeverZero() {
   assert.notEqual(cut.en.h, myDisputeAnswer({ cases: [], href: "/a", today: TODAY, unread: 0 }).en.h);
   const request = { days: 2, end: "2027-01-05", sentOn: "2026-12-25", start: "2027-01-04", status: "pending_manager", type: "Annual Vacation" };
   assert.match(myRequestAnswer({ href: "/a", request, steps: null, today: TODAY }).en.s, /could not be read/);
-  const file = personAnswer({ annualLeaveLeft: null, joined: null, lastDay: null, line: null, manager: null, onLeaveUntil: null, today: TODAY, who: who("Mona Galal") });
+  const file = personAnswer({ annualLeaveLeft: null, joined: null, lastDay: null, line: null, lists: [], manager: null, onLeaveUntil: null, today: TODAY, who: who("Mona Galal") });
   assert.ok(JSON.stringify(file.en.rows).includes("Could not be read"));
   assert.ok(!JSON.stringify(file.en.rows).includes("0 days"));
   assert.ok(!/\b0\b/.test(leaveLeftAnswer({ balance: null, firstSixMonths: false, reportHref: "/a", requestHref: "/b", waiting: 0 }).en.h), "no balance on file is not a balance of zero");

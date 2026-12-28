@@ -7,7 +7,7 @@ for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
 
-`src/lib/fino/questions.ts` is the whole list: 70 questions that belong to a seat, and eight about
+`src/lib/fino/questions.ts` is the whole list: 72 questions that belong to a seat, and eight about
 the person asking. Every question names its page on each side of Phoenix (`admin`, `portal`; null = that side has no such
 page, and nobody on it is offered the question) and the seats it belongs to. The answer is that page's OWN function, asked
 as the signed-in person. Fino works out no figure and holds no rule of any module.
@@ -17,6 +17,7 @@ as the signed-in person. Fino works out no figure and holds no rule of any modul
 | `service.ts` | who may ask what, the HR Manager's questions and everybody's about themselves, the news |
 | `sales-sources.ts` · `sales-answers.ts` | the closing, targets, stock, vacancies, coaching |
 | `field-sources.ts` · `field-answers.ts` | Phoenix CRM, the KPIs, Phoenix Ranks, a team's leave |
+| `team-sources.ts` · `team-answers.ts` | a manager's reps: frequency, coverage and unvisited customers, by name |
 | `office-sources.ts` · `office-answers.ts` | marketing, finance, hiring, the CEO, the QPPV, the planner |
 | `queues.ts` | what waits for a person's decision, on their own side of Phoenix |
 
@@ -26,6 +27,10 @@ offered every other seat's question whose page he can open, behind one press.
 
 A rep who types a customer's name gets that customer's card (`@customer:<id>`): last visit, this month's visits and the
 clinic hours. Only their own list is searched, and the phone's Phoenix CRM lock closes it here as it does there.
+
+A field manager's answer is the reps, and pressing one opens that rep's customers by name inside the box
+(`@rep:<freq|cov|vis>:<HR ID>`, an `ask:` address in the cell). The press passes the team question's own gate again and
+the rep is looked up in the page's own team, so a rep of another team is refused (`answerRep`).
 
 Three readings that are easy to get wrong, all checked against production on 28 December 2026: "waiting for me since" is
 the day the step opened, never the day the request was sent; an approved order with no sales month is one person's step

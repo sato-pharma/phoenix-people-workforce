@@ -37,9 +37,11 @@ import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsC
 import { lockedAnswer } from "./field-answers.ts";
 import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
-import { FINO_LINES, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId } from "./questions.ts";
+import { FINO_LINES, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId, type FinoTeamQuestionId } from "./questions.ts";
 import { readOtherQueues } from "./queues.ts";
 import { SALES_SOURCES } from "./sales-sources.ts";
+import { isRepKey, readRepKey, REP_LISTS, repActions, type RepList } from "./team-answers.ts";
+import { answerRep, TEAM_SOURCES } from "./team-sources.ts";
 import { cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
 import { keepFinoDay, readFinoState, type FinoPersonState } from "./store.ts";
 import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart } from "./types.ts";
@@ -130,7 +132,7 @@ async function readMyDisputes({ access }: Ask) {
 // ── one question, one page ──────────────────────────────────────────────────────────────────────
 
 /** The questions of the HR Manager's seat, and everybody's about themselves. The other seats' are in the three files beside this one. */
-const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId>, Source> = {
+const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId>, Source> = {
   contract: {
     answer: async (ask) => {
       const [people, rows] = await Promise.all([loadPeople(ask.access), readContracts(ask)]);
@@ -451,7 +453,7 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
   },
 };
 
-const SOURCES: Record<FinoQuestionId, Source> = { ...OWN_SOURCES, ...FIELD_SOURCES, ...OFFICE_SOURCES, ...SALES_SOURCES };
+const SOURCES: Record<FinoQuestionId, Source> = { ...OWN_SOURCES, ...FIELD_SOURCES, ...OFFICE_SOURCES, ...SALES_SOURCES, ...TEAM_SOURCES };
 
 async function askFor(access: AccessContext): Promise<Ask> {
   const hrId = access.hrId?.trim() ?? "";
@@ -502,12 +504,28 @@ const CRM_PAGES = "/employee-portals/field-crm";
 /** One answer. A question outside the person's own access is refused, whatever the browser asks for. */
 export async function answerFinoQuestion(access: AccessContext, id: string): Promise<FinoAnswer> {
   const ask = await askFor(access);
+  if (id.startsWith("@") && isRepKey(id.slice(1))) return answerRepOfTeam(ask, id.slice(1));
   if (id.startsWith("@")) return isCustomerKey(id.slice(1)) ? answerOwnCustomer(ask, id.slice(1)) : answerPerson(ask, id.slice(1));
   const question = FINO_LINES.find((entry) => entry.id === id);
   if (!question || !(await mayAsk(access, question))) throw forbiddenError("This question is not on your list.");
   const page = pageOf(access, question) ?? "";
   if (page.startsWith(CRM_PAGES) && (await crmClosedOnThisPhone(access))) return lockedAnswer(page);
   return SOURCES[question.id].answer(ask);
+}
+
+/** Whose question a rep's list belongs to: its gate is asked before the list is read. */
+const LIST_OF: Record<RepList, FinoQuestionId> = { cov: "tcov", freq: "tfreq", vis: "clsa" };
+
+/** One rep of the asker's own team, by name: the team question's own gate, and the page's own team. */
+async function answerRepOfTeam(ask: Ask, key: string): Promise<FinoAnswer> {
+  const asked = readRepKey(key);
+  const question = asked && FINO_LINES.find((entry) => entry.id === LIST_OF[asked.list]);
+  if (!asked || !question || !(await mayAsk(ask.access, question))) throw forbiddenError("This question is not on your list.");
+  const page = pageOf(ask.access, question) ?? "";
+  if (page.startsWith(CRM_PAGES) && (await crmClosedOnThisPhone(ask.access))) return lockedAnswer(page);
+  const answer = await answerRep(ask, asked);
+  if (!answer) throw forbiddenError("This rep is not in your team.");
+  return answer;
 }
 
 /** The rep's own customer: the same gate as the question about customers, and never one of another territory. */
@@ -549,10 +567,13 @@ async function answerPerson({ access, today }: Ask, hrId: string): Promise<FinoA
         listOnVacationToday(today),
       ])
     : [undefined, []];
+  // A manager's rep: the lists of customers are one press away, each behind its own question's gate.
+  const lists = /medical rep/i.test(row.jobTitle ?? "") ? await Promise.all(REP_LISTS.map((list) => mayAsk(access, FINO_LINES.find((question) => question.id === LIST_OF[list])!))) : [];
   return personAnswer({
     annualLeaveLeft: left,
     joined: row.hireDate,
     lastDay: row.lastWorkingDate,
+    lists: repActions(row.hrId, REP_LISTS.filter((_, index) => lists[index])),
     line: row.lineName,
     manager: row.managerHrId ? people.who(row.managerHrId, { name: row.managerName }).name : null,
     onLeaveUntil: away.find((leave) => canonicalHrIdKey(leave.hrId) === key)?.endDate ?? null,

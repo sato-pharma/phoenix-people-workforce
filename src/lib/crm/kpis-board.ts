@@ -440,14 +440,15 @@ export function kpiCoverageRepKey(row: Pick<KpiRepRow, "agentCrmId" | "agentHrId
  * Which rep's doctor list the Coverage tab opens.
  *
  * Only ever one of `reps` — the rows the viewer's scope and filters already let through — so a `rep`
- * typed into the URL for anybody outside that set opens nothing. A board showing ONE rep (a Medical
+ * typed into the URL for anybody outside that set opens nothing. A rep opens by the key on the row, or by `hr:` and the
+ * HR ID for a caller that knows the person and not the CRM id. A board showing ONE rep (a Medical
  * Rep looking at himself, or a filter down to one person) opens his list unasked, because there is
  * nobody else to choose.
  */
 export function selectKpiCoverageRep(reps: readonly KpiRepRow[], requested: string | null | undefined): KpiRepRow | null {
   if (reps.length === 1) return reps[0] ?? null;
   if (!requested) return null;
-  return reps.find((row) => row.coverageRepKey != null && row.coverageRepKey === requested) ?? null;
+  return reps.find((row) => row.coverageRepKey != null && (row.coverageRepKey === requested || repDoctorListRepKey(null, row.agentHrId) === requested)) ?? null;
 }
 
 /**

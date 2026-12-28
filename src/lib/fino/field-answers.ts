@@ -6,6 +6,7 @@
  * work and nothing else: no distance, no check, no flag, and nobody to compare with (Phoenix CRM's first golden rule).
  */
 import { AREA, buildAnswer, DASH, from, LINE, MANAGER, openPage, person, t, type Cell, type FinoWho } from "./answers.ts";
+import { pressRep, repActions } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
 import { clockText, countAr, countEn, dayText, daysText, figure, monthText, weekdayText } from "./words.ts";
 
@@ -249,46 +250,51 @@ export function frequencyAnswer(input: {
   /** "One more visit each to the customers one visit short": the page's own line. */
   lift: { doctors: number; pct: number } | null;
   month: string;
+  /** Whose it is, when a manager asks about one of the team. Null = the rep's own. */
+  rep: { hrId: string; name: FinoText } | null;
   summary: { judged: number; notDue: number; passing: number; pct: number; ungraded: number };
   today: string;
   /** Too few days in the field to be judged. */
   tooNew: boolean;
 }): FinoAnswer {
   const month = monthText(input.month, input.today);
-  const { customers, lift, summary } = input;
+  const { customers, lift, rep, summary } = input;
   const short = customers.length;
+  const who = rep ? t(`${rep.name.en}: `, `${rep.name.ar}: `) : t("", "");
   const apart = [
     summary.ungraded > 0 && t(` Not counted: ${countEn(summary.ungraded, "customer")} with no class yet.`, ` ${customersAr(summary.ungraded)} من غير كلاس لسه، ومش في الحسبة.`),
     summary.notDue > 0 && t(` Not counted yet: ${countEn(summary.notDue, "customer")} planned for later.`, ` ${customersAr(summary.notDue)} في الخطة لقدام، ولسه مش في الحسبة.`),
   ].filter((text): text is FinoText => Boolean(text));
   return buildAnswer({
-    actions: [openPage("Frequency", input.href)],
+    actions: [openPage("Frequency", input.href), ...(rep ? repActions(rep.hrId, ["cov", "vis"]) : [])],
     ...(lift && !input.tooNew
       ? {
           advice: {
             body: t(
-              `${countEn(lift.doctors, "customer needs", "customers need")} only one more visit. Seeing ${lift.doctors === 1 ? "that one" : "them"} brings your frequency to ${figure(lift.pct)}%.`,
-              `${customersAr(lift.doctors)} ${lift.doctors === 1 ? "ناقصه" : "ناقصهم"} زيارة واحدة بس. لو {زرت|زرتي}${lift.doctors === 1 ? "ه" : "هم"} الفريكونسي هتبقى ${figure(lift.pct)}%.`,
+              `${countEn(lift.doctors, "customer needs", "customers need")} only one more visit. Seeing ${lift.doctors === 1 ? "that one" : "them"} brings ${rep ? "the" : "your"} frequency to ${figure(lift.pct)}%.`,
+              `${customersAr(lift.doctors)} ${lift.doctors === 1 ? "ناقصه" : "ناقصهم"} زيارة واحدة بس. لو ${rep ? (lift.doctors === 1 ? "اتزار" : "اتزاروا") : `{زرت|زرتي}${lift.doctors === 1 ? "ه" : "هم"}`} الفريكونسي هتبقى ${figure(lift.pct)}%.`,
             ),
-            title: t("Start with these", "{ابدأ|ابدئي} بدول"),
+            title: rep ? t("Start with these", "البداية بدول") : t("Start with these", "{ابدأ|ابدئي} بدول"),
           },
         }
       : {}),
     after: input.tooNew
-      ? { ar: ["لسه في أولك يا {n}.", "الأرقام دي للعلم بس."], en: ["You have only just started, {n}.", "These are only for you to see."], feel: "smile" }
+      ? rep
+        ? { ar: ["ده لسه بادئ في الفيلد يا {n}.", "الأرقام دي للعلم بس."], en: ["This rep has only just started, {n}.", "These are only for you to see."], feel: "smile" }
+        : { ar: ["لسه في أولك يا {n}.", "الأرقام دي للعلم بس."], en: ["You have only just started, {n}.", "These are only for you to see."], feel: "smile" }
       : short
         ? { ar: ["اللي ناقصه زيارة واحدة مكتوب الأول يا {n}.", ""], en: ["Those who need one visit are first, {n}.", ""], feel: "smile" }
-        : { ar: ["كل عملائك واخدين زياراتهم يا {n}!", ""], en: ["Every customer has their visits, {n}!", ""], feel: "cheer" },
+        : { ar: ["كل العملاء واخدين زياراتهم يا {n}!", ""], en: ["Every customer has their visits, {n}!", ""], feel: "cheer" },
     cols: short ? [CUSTOMER, t("Class", "الكلاس"), t("Visits this month", "زيارات الشهر"), t("Still needs", "لسه محتاج"), t("Last visit", "آخر زيارة")] : [],
     // The question is "who", so the customers come before the percentage (owner, 28 Dec 2026: "not only % but reply with names").
     head: short
-      ? t(`${countEn(short, "customer still needs", "customers still need")} a visit in ${month.en}.`, `${customersAr(short)} لسه ${short === 1 ? "محتاج" : "محتاجين"} زيارة في ${month.ar}.`)
-      : t(`No customer is short of a visit in ${month.en}.`, `مفيش عميل ناقصه زيارة في ${month.ar}.`),
+      ? t(`${who.en}${countEn(short, "customer still needs", "customers still need")} a visit in ${month.en}.`, `${who.ar}${customersAr(short)} لسه ${short === 1 ? "محتاج" : "محتاجين"} زيارة في ${month.ar}.`)
+      : t(`${who.en}${rep ? "no" : "No"} customer is short of a visit in ${month.en}.`, `${who.ar}مفيش عميل ناقصه زيارة في ${month.ar}.`),
     line: t(
-      `Your frequency is ${figure(summary.pct)}%: ${figure(summary.passing)} of ${countEn(summary.judged, "customer")} ${summary.passing === 1 ? "has" : "have"} all the visits their class asks for.${apart.map((text) => text.en).join("")}`,
-      `الفريكونسي بتاعتك ${figure(summary.pct)}%: ${figure(summary.passing)} من ${customersAr(summary.judged)} خدوا كل الزيارات اللي الكلاس بتاعهم محتاجها.${apart.map((text) => text.ar).join("")}`,
+      `${rep ? "Frequency" : "Your frequency"} is ${figure(summary.pct)}%: ${figure(summary.passing)} of ${countEn(summary.judged, "customer")} ${summary.passing === 1 ? "has" : "have"} all the visits their class asks for.${apart.map((text) => text.en).join("")}`,
+      `الفريكونسي ${rep ? "" : "بتاعتك "}${figure(summary.pct)}%: ${figure(summary.passing)} من ${customersAr(summary.judged)} خدوا كل الزيارات اللي الكلاس بتاعهم محتاجها.${apart.map((text) => text.ar).join("")}`,
     ),
-    next: ["vis", "plan", "kpi"],
+    next: rep ? ["tfreq", "tcov", "clsa"] : ["vis", "plan", "kpi"],
     rows: customers.map((row) => [orDash(row.name), orDash(row.grade), t(`${figure(row.made)} of ${figure(row.asked)}`, `${figure(row.made)} من ${figure(row.asked)}`), t(countEn(row.owed, "visit"), countAr(row.owed, "زيارة واحدة", "زيارتين", "زيارات", "زيارة")), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),
     show: "tgt",
     source: from("Frequency"),
@@ -396,7 +402,7 @@ export function teamLeaveAnswer(input: { href: string; people: Array<{ lastDay: 
   });
 }
 
-export function classAAnswer(input: { href: string; reps: Array<{ am: number; area: string | null; classA: number; name: FinoText; pm: number }>; today: string; vacant: number }): FinoAnswer {
+export function classAAnswer(input: { href: string; reps: Array<{ am: number; area: string | null; classA: number; hrId: string | null; name: FinoText; pm: number }>; today: string; vacant: number }): FinoAnswer {
   const month = monthText(input.today.slice(0, 7), input.today);
   const total = (row: { am: number; pm: number }) => row.am + row.pm;
   const reps = input.reps.filter((row) => total(row) > 0).sort((a, b) => total(b) - total(a) || a.name.en.localeCompare(b.name.en));
@@ -411,10 +417,10 @@ export function classAAnswer(input: { href: string; reps: Array<{ am: number; ar
     head: reps.length
       ? t(`Class A with no visit in ${month.en}: ${figure(am)} AM and ${figure(pm)} PM customers.`, `كلاس A محدش زارهم في ${month.ar}: ${figure(am)} AM و${figure(pm)} PM.`)
       : t(`Every class A customer was visited in ${month.en}.`, `كل عملاء كلاس A اتزاروا في ${month.ar}.`),
-    line: t(`Out of ${countEn(all, "validated class A customer")}. A visit of a rep or a manager counts.${vacant.en}`, `من أصل ${figure(all)} عميل كلاس A متفلديت. زيارة المندوب أو المدير بتتحسب.${vacant.ar}`),
-    next: ["tvis", "nvis", "tpot", "inb"],
+    line: t(`Out of ${countEn(all, "validated class A customer")}. A visit of a rep or a manager counts.${vacant.en}${reps.length ? " Press a rep for the customers by name." : ""}`, `من أصل ${figure(all)} عميل كلاس A متفلديت. زيارة المندوب أو المدير بتتحسب.${vacant.ar}${reps.length ? " {اضغط|اضغطي} على اسم المندوب، وأنا أقول لك العملاء بالاسم." : ""}`),
+    next: ["tfreq", "tcov", "tvis", "nvis"],
     num: [2, 3, 4],
-    rows: reps.map((row) => [row.name, orDash(row.area), figure(row.classA), figure(row.am), figure(row.pm)]),
+    rows: reps.map((row) => [pressRep(row.name, "vis", row.hrId), orDash(row.area), figure(row.classA), figure(row.am), figure(row.pm)]),
     show: "pin",
     source: from("Phoenix CRM"),
   });

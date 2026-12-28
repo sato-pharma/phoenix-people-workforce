@@ -52,7 +52,7 @@ async function mayReadCrm(access: AccessContext, page: (viewer: PhoenixCrmViewer
   return viewer ? page(viewer) : false;
 }
 
-const readViewer = async (access: AccessContext): Promise<PhoenixCrmViewer> => (await crmAccess()).resolvePhoenixCrmViewer(access);
+export const readViewer = async (access: AccessContext): Promise<PhoenixCrmViewer> => (await crmAccess()).resolvePhoenixCrmViewer(access);
 
 const holdsTerritory = (viewer: PhoenixCrmViewer) => viewer.ownTerritories.length > 0;
 
@@ -150,7 +150,7 @@ const ownCrm = (answer: (ask: Ask, viewer: PhoenixCrmViewer) => Promise<FinoAnsw
 // ── a manager's team ────────────────────────────────────────────────────────────────────────────
 
 /** The territories beneath this person with somebody on them, and how many stand vacant. */
-function workedSeats(viewer: PhoenixCrmViewer): { seats: OrgSeat[]; vacant: number } {
+export function workedSeats(viewer: PhoenixCrmViewer): { seats: OrgSeat[]; vacant: number } {
   const reps = viewer.scopeTerritories.filter((seat) => seat.tier === "REP" && !seat.isOtherPseudoDm);
   const seats = reps.filter((seat) => seat.occupantHrId);
   return { seats, vacant: reps.length - seats.length };
@@ -165,32 +165,46 @@ async function namesOnSeat(people: People) {
   };
 }
 
-async function readClassA(ask: Ask): Promise<FinoAnswer> {
-  const viewer = await readViewer(ask.access);
-  const { seats, vacant } = workedSeats(viewer);
-  const [{ loadTerritoryCustomers }, { loadManagerVisitDaysOn }, { mapWithConcurrency }, people] = await Promise.all([
+/**
+ * The validated AM and PM customers of these territories that nobody visited this month. A manager's own visit is a
+ * visit: "nobody" means neither the rep nor a manager. A customer who is not validated yet counts nowhere.
+ */
+export async function unvisitedOn(ask: Ask, viewer: PhoenixCrmViewer, seats: readonly OrgSeat[]) {
+  const [{ loadTerritoryCustomers }, { loadManagerVisitDaysOn }, { mapWithConcurrency }] = await Promise.all([
     import("@/lib/phoenix-crm/server/list"),
     import("@/lib/phoenix-crm/server/manager-visit-details"),
     import("@/lib/reconciliation/concurrency"),
-    loadPeople(ask.access),
   ]);
-  const nameOn = await namesOnSeat(people);
   const [lists, tallies, managersOwn] = await Promise.all([
-    mapWithConcurrency(seats, 8, (seat) => loadTerritoryCustomers(seat.seatId, viewer.isTestPersona, { onListOnly: true })),
+    mapWithConcurrency([...seats], 8, (seat) => loadTerritoryCustomers(seat.seatId, viewer.isTestPersona, { onListOnly: true })),
     readTallies(viewer, seats),
     loadManagerVisitDaysOn(seats.map((seat) => seat.seatId)),
   ]);
   const month = ask.today.slice(0, 7);
-  // A manager's own visit is a visit: "nobody" means neither the rep nor a manager.
   const byManager = new Set(managersOwn.filter((row) => String(row.visit_date ?? "").startsWith(month)).map((row) => String(row.customer_id)));
+  return lists.map(({ customers, placesByCustomer }) => {
+    const mine = customers.filter((row) => row.status === "active" && (row.list_type === "AM" || row.list_type === "PM"));
+    return {
+      classA: mine.filter((row) => word(row.grade) === "A").length,
+      missed: mine
+        .filter((row) => !tallies.get(String(row.id))?.thisMonth && !byManager.has(String(row.id)))
+        .map((row) => customerOf({ grade: word(row.grade), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", places: placesByCustomer.get(String(row.id)) ?? [] }, tallies.get(String(row.id))?.lastVisitOn ?? null)),
+      total: mine.length,
+    };
+  });
+}
+
+async function readClassA(ask: Ask): Promise<FinoAnswer> {
+  const viewer = await readViewer(ask.access);
+  const { seats, vacant } = workedSeats(viewer);
+  const [read, people, { seatOccupants }] = await Promise.all([unvisitedOn(ask, viewer, seats), loadPeople(ask.access), import("@/lib/phoenix-crm/scope")]);
+  const nameOn = await namesOnSeat(people);
   return classAAnswer({
     href: ask.page("clsa"),
     reps: seats.map((seat, index) => {
-      // Validated customers only: a visit to one who is not yet validated counts nowhere.
-      const classA = lists[index].customers.filter((row) => row.status === "active" && word(row.grade) === "A" && (row.list_type === "AM" || row.list_type === "PM"));
-      const missed = classA.filter((row) => !tallies.get(String(row.id))?.thisMonth && !byManager.has(String(row.id)));
-      const of = (list: string) => missed.filter((row) => row.list_type === list).length;
-      return { am: of("AM"), area: seat.areaName, classA: classA.length, name: nameOn(seat), pm: of("PM") };
+      const missed = read[index].missed.filter((row) => row.grade === "A");
+      const of = (list: string) => missed.filter((row) => row.list === list).length;
+      return { am: of("AM"), area: seat.areaName, classA: read[index].classA, hrId: seatOccupants(seat)[0] ?? null, name: nameOn(seat), pm: of("PM") };
     }),
     today: ask.today,
     vacant,
@@ -289,18 +303,47 @@ const zeroPotential = (id: "zline" | "zreg" | "zrep", by: "line" | "region" | "r
 
 // ── the KPIs ────────────────────────────────────────────────────────────────────────────────────
 
-async function mayReadKpis(access: AccessContext): Promise<boolean> {
+export async function mayReadKpis(access: AccessContext): Promise<boolean> {
   const { canSeeDoctorCoverage } = await import("@/lib/crm/doctor-coverage-roles");
   return canSeeDoctorCoverage(access.role) && (await canAccess(access, "crm_visits"));
 }
 
-/** `customers`: with the list of customers behind the one rep on the board, as the Frequency page reads it. */
-const readBoard = async (ask: Ask, customers = false) => {
+/** `rep`: with the customers behind one rep, as the Frequency page reads them. "" is the only rep on the asker's own board. */
+export const readBoard = async (ask: Ask, rep?: string) => {
   const { getKpisBoard } = await import("@/lib/crm/kpis-board");
-  const board = await getKpisBoard({ access: ask.access, coverageDoctors: customers ? { rep: null } : null, includeReports: false, month: ask.today.slice(0, 7), todayIso: ask.today });
+  const board = await getKpisBoard({ access: ask.access, coverageDoctors: rep === undefined ? null : { rep: rep || null }, includeReports: false, month: ask.today.slice(0, 7), todayIso: ask.today });
   if (board.scopeReason) throw new Error(board.scopeReason);
   return board;
 };
+
+/** One rep's frequency from the Frequency page's own list: to the rep, or to a manager when `rep` names whose it is. */
+export async function frequencyFrom(input: { ask: Ask; board: KpisBoard; href: string; hrId?: string; list: KpiCoverageDetail | null; rep?: FinoText; tooNew: boolean }): Promise<FinoAnswer> {
+  const { ask, board, href, list, rep } = input;
+  const detail = await import("@/lib/crm/kpi-frequency-rep-detail");
+  const summary = list && detail.kpiRepFrequencySummary(list);
+  if (!list || !summary || summary.pct === null) {
+    return rep
+      ? noFigureAnswer({ body: t("It comes once customers with a class are on the list and in the plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على اللستة وفي الخطة."), head: t(`${rep.en}: no frequency this month yet.`, `${rep.ar}: لسه مفيش فريكونسي الشهر ده.`), href, next: ["tfreq", "tcov"], page: "Frequency" })
+      : noFigureAnswer({ body: t("It comes once customers with a class are on your list and in your plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على لستتك وفي خطتك."), head: t("There is no frequency for you this month yet.", "لسه مفيش فريكونسي ليك الشهر ده."), href, next: ["plan", "vis"], page: "Frequency" });
+  }
+  return frequencyAnswer({
+    customers: detail.kpiFrequencyFirstSteps(list, ask.today, Number.POSITIVE_INFINITY).map(({ doctor, frequency, owed }) => ({
+      asked: frequency.dueSoFar ?? frequency.required ?? 0,
+      grade: doctor.grade,
+      lastVisit: doctor.lastVisitDate,
+      made: frequency.actual,
+      name: doctor.name,
+      owed,
+    })),
+    href,
+    lift: detail.kpiOneMoreVisitLift(summary, detail.kpiShortDepths(list)),
+    month: board.month,
+    rep: rep && input.hrId ? { hrId: input.hrId, name: rep } : null,
+    summary: { ...summary, pct: summary.pct },
+    today: ask.today,
+    tooNew: input.tooNew,
+  });
+}
 
 // ── what waits in Phoenix CRM for a manager's decision ──────────────────────────────────────────
 
@@ -394,29 +437,10 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
   },
   freq: {
     answer: async (ask) => {
-      const [board, detail] = await Promise.all([readBoard(ask, true), import("@/lib/crm/kpi-frequency-rep-detail")]);
+      const board = await readBoard(ask, "");
       const me = board.reps.find((row) => canonicalHrIdKey(row.agentHrId) === canonicalHrIdKey(ask.hrId));
       const list = me && board.coverageDetail?.repKey === me.coverageRepKey ? board.coverageDetail : null;
-      const summary = list && detail.kpiRepFrequencySummary(list);
-      if (!list || !summary || summary.pct === null) {
-        return noFigureAnswer({ body: t("It comes once customers with a class are on your list and in your plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على لستتك وفي خطتك."), head: t("There is no frequency for you this month yet.", "لسه مفيش فريكونسي ليك الشهر ده."), href: ask.page("freq"), next: ["plan", "vis"], page: "Frequency" });
-      }
-      return frequencyAnswer({
-        customers: detail.kpiFrequencyFirstSteps(list, ask.today, Number.POSITIVE_INFINITY).map(({ doctor, frequency, owed }) => ({
-          asked: frequency.dueSoFar ?? frequency.required ?? 0,
-          grade: doctor.grade,
-          lastVisit: doctor.lastVisitDate,
-          made: frequency.actual,
-          name: doctor.name,
-          owed,
-        })),
-        href: ask.page("freq"),
-        lift: detail.kpiOneMoreVisitLift(summary, detail.kpiShortDepths(list)),
-        month: board.month,
-        summary: { ...summary, pct: summary.pct },
-        today: ask.today,
-        tooNew: Boolean(me?.justStarted),
-      });
+      return frequencyFrom({ ask, board, href: ask.page("freq"), list: list ?? null, tooNew: Boolean(me?.justStarted) });
     },
     may: mayReadKpis,
   },

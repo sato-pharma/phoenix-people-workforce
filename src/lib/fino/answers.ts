@@ -885,6 +885,8 @@ export function personAnswer(input: {
   joined: string | null;
   lastDay: string | null;
   line: string | null;
+  /** What more he can say about this person, one press each. */
+  lists: NonNullable<Draft["actions"]>;
   manager: FinoText | null;
   today: string;
   /** Today's approved leave, when there is one. */
@@ -896,7 +898,7 @@ export function personAnswer(input: {
   const left = input.annualLeaveLeft;
   const gone = Boolean(input.lastDay && input.lastDay < input.today);
   return buildAnswer({
-    actions: input.who.href ? [openPage("Employee 360", input.who.href)] : [],
+    actions: [...(input.who.href ? [openPage("Employee 360", input.who.href)] : []), ...input.lists],
     cols: [t("Joined", "انضم يوم"), ...(left === undefined ? [] : [t("Annual leave left", "إجازات سنوية باقية")]), ...(left === undefined && !gone ? [] : [t("Today", "النهارده")])],
     head: t(`${name.en}: ${job.en}.`, `${name.ar}: ${job.ar}.`),
     line: t(

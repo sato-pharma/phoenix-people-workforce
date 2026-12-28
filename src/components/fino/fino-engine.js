@@ -213,10 +213,12 @@ export function startFino(opts) {
     });
   }
   const link = v => Array.isArray(v) ? v : [v, null];
+  // An address is a page, or («ask:») another answer inside the box, about whoever is named
+  const place2 = (h, text, name, css = "") => h.startsWith("ask:") ? `<button class="${css || "in"}" data-ask="${esc(h.slice(4))}" data-name="${esc(name)}">${esc(text)}</button>` : `<a ${css ? `class="${css}" ` : ""}href="${esc(h)}">${esc(text)}</a>`;
   function tbl(cols, rows, num = []) {
     const cell = v => {
       const [t, h] = link(v);
-      return h ? `<a href="${esc(h)}">${esc(t)}</a>` : esc(t);
+      return h ? place2(h, t, t) : esc(t);
     };
     return `<table class="big ${num.includes(0) ? "" : "wd"}"><thead><tr>${cols.map((c, i) => `<th class="${num.includes(i) ? "n" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${num.includes(i) ? "n" : ""} ${i === 0 && !num.includes(0) ? "lead" : ""}">${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table><div class="cards">${rows.map(r => `<div class="card"><dl>${r.map((c, i) => cols[i] ? `<dt>${esc(cols[i])}</dt><dd>${cell(c)}</dd>` : `<dt></dt><dd>${cell(c)}</dd>`).join("")}</dl></div>`).join("")}</div>`;
   }
@@ -232,7 +234,7 @@ export function startFino(opts) {
     cur = id;
     setDir(ar);
     const sv = saved.has(id);
-    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${A.rows.length > FEW ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => `<a class="btn ${i ? "" : "p"}" href="${esc(b.href)}">${esc(ar ? b.ar : b.en)}</a>`).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p></div>${o.hide ? "" : rateRow(ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
+    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${A.rows.length > FEW ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p></div>${o.hide ? "" : rateRow(ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
       go: k,
       i: Q[k].i,
       html: esc(ar ? Q[k].ar : Q[k].t)
@@ -309,7 +311,18 @@ export function startFino(opts) {
     if (!t) return;
     const d = t.dataset,
       ar = box.dir === "rtl";
-    if (d.href) leaveTo(d.href);else if (d.go) {
+    if (d.href) leaveTo(d.href);else if (d.ask) {
+      Q[d.ask] = {
+        hide: 1,
+        i: "user-round",
+        t: d.name,
+        ar: d.name
+      };
+      wide = false;
+      inp.value = d.name;
+      fit();
+      ask(d.ask, ar);
+    } else if (d.go) {
       const o = Q[d.go];
       if (!o) return;
       wide = false;
