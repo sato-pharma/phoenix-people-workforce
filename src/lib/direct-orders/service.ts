@@ -32,7 +32,7 @@ import {
   type RecordConversationComment,
 } from "@/lib/conversations/comments";
 import { assertPharmacyRegistryAccess, canManagePharmacyRegistry } from "@/lib/direct-orders/registry-access";
-import { mergeCodeAndNameMatches, typedCustomerCode } from "@/lib/direct-orders/customer-code-search";
+import { customerListsToSearch, mergeCodeAndNameMatches, oneRowPerCustomer, typedCustomerCode } from "@/lib/direct-orders/customer-code-search";
 import {
   assertVenueContactInScope,
   describeVenueContacts,
@@ -3866,6 +3866,8 @@ export async function replaceDirectOrderPharmacyCodes(
 const DIRECT_ORDER_EXCLUDED_DISTRIBUTOR_CODES = new Set(["direct", "directreq"]);
 
 export type DirectOrderCustomerOption = {
+  /** The list this customer is in — for Ibn Sina it may be another of its files than the one chosen. */
+  distributorCode: string;
   customerCode: string;
   /** Empty when the distributor lists no name; offered only to a search by code. */
   customerName: string;
@@ -3925,12 +3927,15 @@ export async function searchDistributorCustomers(
 
   const supabase = getSupabaseAdmin();
   const limit = Math.min(input.limit ?? 50, 200);
+  const lists = customerListsToSearch(distributorCode);
+  // A customer may be in every list, so each question asks for enough rows to fill the page once they are one.
+  const rowLimit = limit * lists.length;
   const customersInScope = () => {
     let query = supabase
       .from("source_of_sales_customer_map")
-      .select("customer_code, customer_name, address, brick_id, area_code, region_code")
+      .select("distributor_code, customer_code, customer_name, address, brick_id, area_code, region_code")
       .eq("active", true)
-      .eq("distributor_code", distributorCode);
+      .in("distributor_code", lists);
     if (wantedArea) query = query.eq("area_code", wantedArea);
     else if (wantedRegion) query = query.eq("region_code", wantedRegion);
     // The caller's areas are asked for HERE, before the limit: 50 company-wide matches of a common name or
@@ -3954,19 +3959,18 @@ export async function searchDistributorCustomers(
   const typedCode = typedCustomerCode(search);
   const codePattern = typedCode ? ilikeContainsPattern(typedCode) : null;
   const [nameMatches, exactCode, codeMatches] = await Promise.all([
-    byName.order("customer_name", { ascending: true }).limit(limit),
-    typedCode ? customersInScope().eq("customer_code", typedCode).limit(1) : null,
-    codePattern ? customersInScope().ilike("customer_code", codePattern).order("customer_code", { ascending: true }).limit(limit) : null,
+    byName.order("customer_name", { ascending: true }).limit(rowLimit),
+    typedCode ? customersInScope().eq("customer_code", typedCode).limit(lists.length) : null,
+    codePattern ? customersInScope().ilike("customer_code", codePattern).order("customer_code", { ascending: true }).limit(rowLimit) : null,
   ]);
   for (const answer of [nameMatches, exactCode, codeMatches]) if (answer?.error) throw answer.error;
-  const nameRows = (nameMatches.data ?? []) as Array<Record<string, unknown>>;
-  const data = typedCode
-    ? mergeCodeAndNameMatches(
-        typedCode,
-        [...(exactCode?.data ?? []), ...(codeMatches?.data ?? [])] as Array<Record<string, unknown>>,
-        nameRows,
-      ).slice(0, limit)
-    : nameRows;
+  const oneEach = (rows: unknown) => oneRowPerCustomer((rows ?? []) as Array<Record<string, unknown>>, lists);
+  const nameRows = oneEach(nameMatches.data);
+  const data = (
+    typedCode
+      ? mergeCodeAndNameMatches(typedCode, oneEach([...(exactCode?.data ?? []), ...(codeMatches?.data ?? [])]), nameRows)
+      : nameRows
+  ).slice(0, limit);
 
   const geoMaps = await loadDirectOrderGeoNames();
   return data
@@ -3975,6 +3979,7 @@ export async function searchDistributorCustomers(
       const regionCode = row.region_code ? String(row.region_code) : null;
       const brickId = row.brick_id ? String(row.brick_id) : null;
       return {
+        distributorCode: String(row.distributor_code ?? distributorCode),
         customerCode: String(row.customer_code ?? ""),
         customerName: String(row.customer_name ?? "").trim(),
         address: row.address ? String(row.address) : null,
@@ -3995,7 +4000,7 @@ export async function searchDistributorCustomers(
     .filter((option) => unrestricted || !option.areaCode || allowedAreaCodes.has(option.areaCode.toUpperCase()))
     // Owner rule 2026-09-22 ("never never never"): a wholesaler / makhzan is a distributor's own
     // warehouse, not an end customer — it is never offered as a matchable venue in this picker.
-    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, distributorCode));
+    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, option.distributorCode));
 }
 
 /** One hit from the pharmacy combo box (spec B1/B2 — docs/specs/direct-orders-v2.md). */

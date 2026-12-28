@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { mergeCodeAndNameMatches, typedCustomerCode } from "../src/lib/direct-orders/customer-code-search.ts";
+import { customerListsToSearch, mergeCodeAndNameMatches, oneRowPerCustomer, typedCustomerCode } from "../src/lib/direct-orders/customer-code-search.ts";
 
 // The "My venue is not in the database" form searched names only, so an Ibn Sina code typed off an
 // invoice answered "No pharmacy matches" for a customer who was on the list (owner, 28 Dec 2026).
@@ -25,6 +25,22 @@ export function runDirectOrderSearchByCodeTests() {
     "zeros nobody types do not hide the very code, and a name match is never listed twice",
   );
 
+  // Ibn Sina's files share one numbering, so any of them searches them all, the chosen one first. EPDA's and EGD's
+  // do not: the same code there is another shop, so no other company is ever widened.
+  assert.deepEqual(customerListsToSearch("IS-S"), ["IS-S", "IS", "IS-L", "IS-T"]);
+  assert.deepEqual(customerListsToSearch("IS"), ["IS", "IS-S", "IS-L", "IS-T"]);
+  for (const code of ["EP", "EP-PHS", "EG-BR", "PS", "RM", "MC"]) assert.deepEqual(customerListsToSearch(code), [code]);
+
+  // One customer in several lists is one row — a copy with a name first, then the chosen list's copy.
+  const copy = (distributor_code: string, customer_code: string, customer_name: string | null) => ({ customer_code, customer_name, distributor_code });
+  assert.deepEqual(
+    oneRowPerCustomer(
+      [copy("IS", "1", "A"), copy("IS-S", "1", "A"), copy("IS-S", "2", null), copy("IS-L", "2", "B"), copy("IS", "3", "C")],
+      customerListsToSearch("IS-S"),
+    ),
+    [copy("IS-S", "1", "A"), copy("IS-L", "2", "B"), copy("IS", "3", "C")],
+  );
+
   const service = readFileSync(new URL("../src/lib/direct-orders/service.ts", import.meta.url), "utf8");
   const start = service.indexOf("export async function searchDistributorCustomers(");
   const body = service.slice(start, service.indexOf("export async function searchDirectOrderPharmacyDirectory(", start));
@@ -36,5 +52,6 @@ export function runDirectOrderSearchByCodeTests() {
 
   const picker = readFileSync(new URL("../src/components/direct-orders/distributor-customer-picker.tsx", import.meta.url), "utf8");
   assert.match(picker, /placeholder="Search by name or code"/, "the hint fits a phone whole");
+  assert.match(picker, /distributorCode: option\.distributorCode/, "the pick carries the list the customer is in");
   assert.match(picker, /customerName: option\.customerName \|\| NO_NAME_ON_FILE/, "an unnamed customer found by code can be picked");
 }

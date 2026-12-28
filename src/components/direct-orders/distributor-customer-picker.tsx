@@ -221,7 +221,13 @@ export function DistributorCustomerPicker({
                         type="button"
                         className="block w-full px-2 py-1.5 text-left text-phx-sm hover:bg-orange-50"
                         onClick={() => {
-                          onChange({ customerCode: option.customerCode, customerName: option.customerName || NO_NAME_ON_FILE });
+                          // The list he is in goes with his code: a sale is matched on that pair, and Ibn
+                          // Sina's lists are searched together whichever one was chosen.
+                          onChange({
+                            distributorCode: option.distributorCode,
+                            customerCode: option.customerCode,
+                            customerName: option.customerName || NO_NAME_ON_FILE,
+                          });
                           setOpen(false);
                         }}
                       >
