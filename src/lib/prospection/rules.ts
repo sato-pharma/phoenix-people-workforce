@@ -31,14 +31,19 @@ export const LINE_SPECIALITIES: Readonly<Record<string, readonly ProspectSpecial
   pedia: ["Pediatrics", "Internal Medicine", "ENT", "Chest", "General Practitioner", "NICU"],
 };
 
-/** Whether a line is shown this place: what it visits, a general hospital, or a door the map says nothing about. */
+/** Whether a line is shown this place: what it visits, or a general hospital or clinic, which holds every speciality. */
 export function lineVisits(lineCode: string | null, speciality: ProspectSpeciality | null): boolean {
   return speciality === null || (LINE_SPECIALITIES[lineCode ?? ""] ?? []).includes(speciality);
 }
 
-/** A doctor or a clinic whose speciality the map does not say: never mixed into what the line visits. */
-export function isUnstated(place: { kind: ProspectKind; speciality: ProspectSpeciality | null }): boolean {
-  return place.kind !== "hospital" && place.speciality === null;
+/** 🔒 A doctor whose speciality nobody has proven: he never leaves the server (owner, 28 Dec 2026). */
+export function isUnproven(place: { kind: ProspectKind; speciality: ProspectSpeciality | null }): boolean {
+  return place.kind === "doctor" && place.speciality === null;
+}
+
+/** Its speciality in words. */
+export function specialityText(place: { kind: ProspectKind; speciality: ProspectSpeciality | null }): string {
+  return place.speciality ?? (place.kind === "hospital" ? "General hospital" : "General clinic");
 }
 
 export type ProspectRow = {

@@ -416,14 +416,14 @@ export const KPIS_SOURCES: Record<KpisQuestionId, Source> = {
   },
   kpros: {
     answer: async (ask) => {
-      const [viewer, people, { mapWithConcurrency }, { isUnstated }] = await Promise.all([readViewer(ask.access), loadPeople(ask.access), import("@/lib/reconciliation/concurrency"), import("@/lib/prospection/rules")]);
+      const [viewer, people, { mapWithConcurrency }] = await Promise.all([readViewer(ask.access), loadPeople(ask.access), import("@/lib/reconciliation/concurrency")]);
       const { choices } = await readRegion(viewer, null);
       const regions = choices.filter((choice) => choice.kind === "region");
       const views = await mapWithConcurrency(regions, 5, (region) => readRegion(viewer, region.id));
       return prospectsAnswer({
         href: ask.page("kpros"),
         regions: regions.map((region, index) => {
-          const of = (kind: string) => views[index].places.filter((place) => place.kind === kind && !isUnstated(place)).length;
+          const of = (kind: string) => views[index].places.filter((place) => place.kind === kind).length;
           return { clinics: of("clinic"), code: region.id, doctors: of("doctor"), hospitals: of("hospital"), manager: region.people === "Vacant" ? null : named(people, region.people), name: region.name };
         }),
       });
@@ -559,12 +559,11 @@ export const KPIS_DRILLS: Partial<Record<KpisQuestionId, Drill>> = {
   kpot: potentialRepDrill,
   kpros: async (ask, code) => {
     const viewer = await readViewer(ask.access);
-    const [view, { isUnstated }] = await Promise.all([readRegion(viewer, code), import("@/lib/prospection/rules")]);
+    const view = await readRegion(viewer, code);
     const region = view.choices.find((choice) => choice.id === code);
     // A choice outside this person's reach opens another one on the page: never answered as the one pressed.
     if (!region || view.shownId !== code) return null;
-    const stated = view.places.filter((place) => !isUnstated(place));
-    return prospectRegionAnswer({ href: ask.page("kpros"), places: stated, region: region.name, unstated: view.places.length - stated.length });
+    return prospectRegionAnswer({ href: ask.page("kpros"), places: view.places, region: region.name });
   },
   kpsal: customerSalesDrill,
   kpsum: async (ask, code) => {

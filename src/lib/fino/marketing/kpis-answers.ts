@@ -734,7 +734,7 @@ export type ProspectPlace = { area: string | null; brick: string | null; kind: "
 export const PROSPECTS_SHOWN = 300;
 const KIND: Record<ProspectPlace["kind"], FinoText> = { clinic: t("Clinic", "عيادة"), doctor: t("Doctor", "دكتور"), hospital: t("Hospital", "مستشفى") };
 
-export function prospectRegionAnswer(input: { href: string; places: ProspectPlace[]; region: string; unstated: number }): FinoAnswer {
+export function prospectRegionAnswer(input: { href: string; places: ProspectPlace[]; region: string }): FinoAnswer {
   const order = ["doctor", "clinic", "hospital"];
   const rows = [...input.places].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || (a.speciality ?? "~").localeCompare(b.speciality ?? "~") || a.name.localeCompare(b.name));
   const of = (kind: ProspectPlace["kind"]) => rows.filter((row) => row.kind === kind).length;
@@ -745,7 +745,6 @@ export function prospectRegionAnswer(input: { href: string; places: ProspectPlac
       ? t(`${input.region}: ${countEn(of("doctor"), "doctor")}, ${countEn(of("clinic"), "clinic")} and ${countEn(of("hospital"), "hospital")} on nobody's list.`, `${input.region}: ${countAr(of("doctor"), "دكتور واحد", "دكتورين", "دكاترة", "دكتور")} و${countAr(of("clinic"), "عيادة واحدة", "عيادتين", "عيادات", "عيادة")} و${countAr(of("hospital"), "مستشفى واحد", "مستشفيين", "مستشفيات", "مستشفى")} مش على لستة حد.`)
       : t(`${input.region}: nobody new is on the map.`, `${input.region}: مفيش حد جديد على الخريطة.`),
     line: join(
-      input.unstated > 0 && t(`${countEn(input.unstated, "more place has", "more places have")} no speciality on the map, and ${input.unstated === 1 ? "is" : "are"} left out.`, `و${countAr(input.unstated, "مكان واحد كمان مالوش", "مكانين كمان مالهمش", "أماكن كمان مالهاش", "مكان كمان مالهمش")} تخصص على الخريطة، ومش هنا.`),
       rows.length > PROSPECTS_SHOWN && t(`The first ${PROSPECTS_SHOWN} are here, and the map has them all.`, `أول ${PROSPECTS_SHOWN} هنا، والخريطة فيها الكل.`),
       MAP_NOTE,
     ),
