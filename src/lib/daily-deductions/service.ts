@@ -56,7 +56,7 @@ export async function runConnectorForRange(input: {
   connector: DailyDeductionConnector;
   range: DailyDeductionRange;
   todayIso: string;
-}): Promise<DailyConnectorTally & { effectiveTo: string; from: string; truncated: boolean }> {
+}): Promise<DailyConnectorTally & { effectiveTo: string; failed: string[]; from: string; truncated: boolean }> {
   const label = dailyDeductionConnectorLabels[input.connector];
   const resolved = resolveDailyRange(input.range, input.todayIso);
 
@@ -72,6 +72,7 @@ export async function runConnectorForRange(input: {
         `${label}: the range has no fully-elapsed day yet — a day is only counted once it has ended (Cairo). Nothing to compute through ${resolved.effectiveTo}.`,
       ],
       effectiveTo: resolved.effectiveTo,
+      failed: [],
       from: resolved.from,
       truncated: resolved.truncated,
     };
@@ -80,6 +81,8 @@ export async function runConnectorForRange(input: {
   const runner = CONNECTOR_RUNNERS[input.connector];
   const clipped: ClippedDraftLine[] = [];
   const warnings: string[] = [];
+  // The months this check could not judge, apart from the notes: a caller that keeps the result must not keep a partial one.
+  const failed: string[] = [];
   // A day the employee won a dispute on is never raised again (owner, 2026-11-13). Read once, before any
   // connector runs, and fails closed: an unreadable list stops the tally rather than re-raising won days.
   const spared = await loadSparedDailyDays();
@@ -94,9 +97,9 @@ export async function runConnectorForRange(input: {
         if (line) clipped.push(line);
       }
     } catch (error) {
-      warnings.push(
-        `${label} — ${String(period.month).padStart(2, "0")}/${period.year}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      const failure = `${label} — ${String(period.month).padStart(2, "0")}/${period.year}: ${error instanceof Error ? error.message : String(error)}`;
+      failed.push(failure);
+      warnings.push(failure);
     }
   }
 
@@ -130,6 +133,7 @@ export async function runConnectorForRange(input: {
     totalAmount,
     warnings,
     effectiveTo: resolved.effectiveTo,
+    failed,
     from: resolved.from,
     truncated: resolved.truncated,
   };

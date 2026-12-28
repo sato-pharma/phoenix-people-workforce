@@ -41,62 +41,67 @@ type EmployeeRow = {
 export async function loadAttendancePolicyExplainer(
   hrId: string | null | undefined,
 ): Promise<AttendancePolicyExplainer | null> {
+  return (await readAttendancePolicy(hrId).catch(() => null))?.explainer ?? null;
+}
+
+/** The same card, for a caller that must know a failed read from "no policy": it throws. `punches` is an active device. */
+export async function readAttendancePolicy(
+  hrId: string | null | undefined,
+): Promise<{ explainer: AttendancePolicyExplainer | null; punches: boolean }> {
+  const nothing = { explainer: null, punches: false };
   const normalized = normalizeAttendanceHrId(hrId);
-  if (!normalized) return null;
+  if (!normalized) return nothing;
 
-  try {
-    const supabase = getSupabaseAdmin();
+  const supabase = getSupabaseAdmin();
 
-    // `ilike` with no wildcards is an exact, case-insensitive match. HR ids are stored
-    // mixed-case in places, and a plain `.eq` against an uppercased value silently
-    // returns nothing — which would read as "this person has no policy".
-    const { data: employeeData, error: employeeError } = await supabase
-      .from("employees")
-      .select("hr_id,full_name,nickname,job_title")
-      .ilike("hr_id", normalized)
-      .maybeSingle();
-    if (employeeError) throw employeeError;
+  // `ilike` with no wildcards is an exact, case-insensitive match. HR ids are stored
+  // mixed-case in places, and a plain `.eq` against an uppercased value silently
+  // returns nothing — which would read as "this person has no policy".
+  const { data: employeeData, error: employeeError } = await supabase
+    .from("employees")
+    .select("hr_id,full_name,nickname,job_title")
+    .ilike("hr_id", normalized)
+    .maybeSingle();
+  if (employeeError) throw employeeError;
 
-    const employee = employeeData as EmployeeRow | null;
-    if (!employee) return null;
+  const employee = employeeData as EmployeeRow | null;
+  if (!employee) return nothing;
 
-    const [policies, ruleResult, deviceMappedHrIds] = await Promise.all([
-      loadAttendanceFlexPolicyGroups({ activeOnly: true }),
-      supabase
-        .from("attendance_policy_rules")
-        .select(
-          "policy_id,event_type,from_minutes,to_minutes,deduction_days,is_active,sort_order,recommended_action",
-        )
-        .eq("is_active", true)
-        .order("sort_order"),
-      loadActiveDeviceMappedHrIds(),
-    ]);
-    if (ruleResult.error) throw ruleResult.error;
+  const [policies, ruleResult, deviceMappedHrIds] = await Promise.all([
+    loadAttendanceFlexPolicyGroups({ activeOnly: true }),
+    supabase
+      .from("attendance_policy_rules")
+      .select(
+        "policy_id,event_type,from_minutes,to_minutes,deduction_days,is_active,sort_order,recommended_action",
+      )
+      .eq("is_active", true)
+      .order("sort_order"),
+    loadActiveDeviceMappedHrIds(),
+  ]);
+  if (ruleResult.error) throw ruleResult.error;
 
-    const hasDeviceMapping = deviceMappedHrIds.has(normalized);
-    if (!isAttendanceTracked({ hasDeviceMapping, jobTitle: employee.job_title })) return null;
+  const hasDeviceMapping = deviceMappedHrIds.has(normalized);
+  if (!isAttendanceTracked({ hasDeviceMapping, jobTitle: employee.job_title })) return nothing;
 
-    // Resolve against today, so the card describes the policy in force right now
-    // rather than one that has since lapsed.
-    const today = cairoTodayIso();
-    const policy = resolveActiveAttendancePolicy(
-      { hr_id: employee.hr_id, job_title: employee.job_title },
-      policies,
-      today,
-      today,
-    );
+  // Resolve against today, so the card describes the policy in force right now
+  // rather than one that has since lapsed.
+  const today = cairoTodayIso();
+  const policy = resolveActiveAttendancePolicy(
+    { hr_id: employee.hr_id, job_title: employee.job_title },
+    policies,
+    today,
+    today,
+  );
 
-    const fullName = employee.full_name?.trim();
-    return buildAttendancePolicyExplainer({
-      // The portal's own display name (nickname, then full name), never the policy's stored label.
-      employeeDisplayName: fullName
-        ? tidyAllCapitalsName(resolveEmployeeDisplayName(fullName, employee.nickname, employee.hr_id))
-        : null,
-      policy,
-      referenceDate: today,
-      rules: (ruleResult.data ?? []) as PolicyExplainerRuleRow[],
-    });
-  } catch {
-    return null;
-  }
+  const fullName = employee.full_name?.trim();
+  const explainer = buildAttendancePolicyExplainer({
+    // The portal's own display name (nickname, then full name), never the policy's stored label.
+    employeeDisplayName: fullName
+      ? tidyAllCapitalsName(resolveEmployeeDisplayName(fullName, employee.nickname, employee.hr_id))
+      : null,
+    policy,
+    referenceDate: today,
+    rules: (ruleResult.data ?? []) as PolicyExplainerRuleRow[],
+  });
+  return { explainer, punches: hasDeviceMapping };
 }
