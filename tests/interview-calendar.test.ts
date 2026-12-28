@@ -777,6 +777,7 @@ function booking(overrides: Partial<InterviewBooking> & Pick<InterviewBooking, "
     externalEmail: null,
     externalHasCv: false,
     externalPhone: null,
+    feedback: null,
     hasMeeting: false,
     interviewerHrId: null,
     interviewerName: null,
@@ -1140,6 +1141,10 @@ function runWiringTests() {
     "listInterviewsAwaitingOutcome(caller",
     // Tier 3: the lead confirms/declines the assignment; an outside candidate's CV is replaced after
     // booking. Each resolves the caller and checks a right before it touches the row.
+    // Feedback to a rejected candidate: every call goes through prepare(), which holds the "book" gate
+    // (interview-feedback-send.ts, pinned in tests/interview-feedback.test.ts).
+    "getInterviewFeedbackPlan(caller",
+    "emailInterviewFeedback(caller",
     "setInterviewerConfirmation(caller",
     "replaceInterviewExternalCv(caller",
     // The two-step request flow (interview-requests.ts). Each entry point resolves the caller and

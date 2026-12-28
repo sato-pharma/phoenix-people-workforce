@@ -12,6 +12,7 @@
 //   viewer     sees the calendar and opens the CVs on it.
 // Everyone who can see it can export it. Nobody but an owner can share it.
 
+import type { InterviewFeedbackState } from "@/lib/recruitment/interview-feedback";
 import type { MrInterviewRound } from "@/lib/recruitment/mr-hiring/vocabulary";
 
 export type InterviewCalendarAccessLevel = "viewer" | "commenter" | "editor";
@@ -587,6 +588,11 @@ export type InterviewBooking = {
   outcomeSetAt: string | null;
   /** Whether THIS viewer may set the outcome: the interviewer, or the calendar's owner. */
   canSetOutcome: boolean;
+  /**
+   * The feedback for a rejected candidate (owner, 2026-12-28): null when there is none to send or this
+   * viewer may not send it; otherwise the last one that went, so the button can say so.
+   */
+  feedback: InterviewFeedbackState | null;
   /**
    * Whether THIS viewer may change the interview's day, time and place.
    *

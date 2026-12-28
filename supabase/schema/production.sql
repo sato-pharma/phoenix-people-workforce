@@ -59243,7 +59243,7 @@ CREATE TABLE public.ats_interview_invitations (
     sent_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ats_interview_invitations_channel_valid CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text]))),
-    CONSTRAINT ats_interview_invitations_kind_valid CHECK ((kind = ANY (ARRAY['invitation'::text, 'company_details'::text]))),
+    CONSTRAINT ats_interview_invitations_kind_valid CHECK ((kind = ANY (ARRAY['invitation'::text, 'company_details'::text, 'rejection_feedback'::text]))),
     CONSTRAINT ats_interview_invitations_recipient_valid CHECK ((recipient = ANY (ARRAY['candidate'::text, 'interviewer'::text]))),
     CONSTRAINT ats_interview_invitations_status_valid CHECK ((status = ANY (ARRAY['sent'::text, 'opened'::text, 'failed'::text])))
 );

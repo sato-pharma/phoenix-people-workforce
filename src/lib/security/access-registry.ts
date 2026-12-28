@@ -2288,6 +2288,7 @@ export const accessRegistry = [
   // Confirm/decline: the chosen interviewer answers the assignment (setInterviewerConfirmation checks they are the lead and it is still to happen).
   sessionApi({ methods: ["POST"], pattern: "/api/recruitment/interview-calendar/bookings/*/confirmation", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: ["GET", "POST"], pattern: "/api/recruitment/interview-calendar/bookings/*/invitations", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ methods: ["GET", "POST"], pattern: "/api/recruitment/interview-calendar/bookings/*/feedback", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: readOnly, pattern: "/api/recruitment/interview-calendar/zoom-due", permission: null, guard: "domain-helper" }),
   sessionApi({ methods: readOnly, pattern: "/api/recruitment/interview-calendar/candidates/*/files", permission: null, guard: "domain-helper" }),
   sessionApi({ methods: readOnly, pattern: "/api/recruitment/interview-calendar/candidates/*/files/*", permission: null, guard: "domain-helper" }),
