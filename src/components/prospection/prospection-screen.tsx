@@ -45,7 +45,9 @@ function speaksTo(place: Prospect, speciality: string): boolean {
 
 /** The select's groups, each region with its territories under it, in the order they came. */
 function groupChoices(choices: readonly ProspectChoice[]): Array<[string, ProspectChoice[]]> {
-  return [...Map.groupBy(choices, (choice) => choice.group)];
+  const groups = new Map<string, ProspectChoice[]>();
+  for (const choice of choices) groups.set(choice.group, [...(groups.get(choice.group) ?? []), choice]);
+  return [...groups];
 }
 
 function choiceText(choice: ProspectChoice): string {
