@@ -6,6 +6,7 @@
  * The list is the bell's own (src/lib/notifications/in-app.ts): nothing here widens it. The bell writes its titles in
  * English; these are the same facts in both languages, and a type that is not here keeps its own title.
  */
+import { cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
 import type { InAppNotificationView } from "@/lib/notifications/in-app";
 
 import type { FinoText } from "./types.ts";
@@ -126,7 +127,7 @@ const SAID: Readonly<Record<string, Say>> = {
 /** Not news to anybody: a sign-in code, a test, and the birthday he already celebrates. */
 const SILENT = /^(password_reset|password_setup|birthday):|:(telegram_test|push_test|telegram_connection_linked)$/;
 
-const cairoDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "");
+const cairoDay = (iso: string | null) => cairoDateTimeSortable(iso).slice(0, 10);
 
 /**
  * What the person has not opened, and what still waits for them although it was opened: that first, then the newest.
