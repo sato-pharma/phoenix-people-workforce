@@ -846,10 +846,14 @@ export function runPostgrestSearchFilterTests() {
     pageBody.indexOf("assertPermission") < pageBody.indexOf("filters.q"),
     "and it must be asserted before the search term is read, not after",
   );
-  assert.match(
-    pageBody,
-    /pharmacies\.overflowed \|\| requesters\.overflowed/,
-    "the match-limit refusal must survive: a silently capped list reads as the order not existing",
+  // Until 28 Dec 2026 the matches were capped at 400 and a longer list was refused. The database now follows
+  // the order to its pharmacy, so there is no list to cap — and a cap coming back would again hide orders.
+  const peopleSearch = directOrders.slice(directOrders.indexOf("async function findRequesterHrIdsMatchingSearch"), pageStart);
+  assert.ok(peopleSearch.length > 200, "findRequesterHrIdsMatchingSearch must still stand just above the page");
+  assert.doesNotMatch(
+    `${peopleSearch}${pageBody}`,
+    /\.limit\(|\.slice\(/,
+    "no match may be capped in silence: a shortened list reads as the order not existing",
   );
   assert.match(
     pageBody,
