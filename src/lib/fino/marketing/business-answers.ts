@@ -637,19 +637,24 @@ export function paceRepAnswer(input: { half: { names: string; reach: number | nu
 // ── the Business Review ─────────────────────────────────────────────────────────────────────────
 
 const REVIEW = "Business Review";
-export type FinoReviewRow = { code: string; name: FinoText; place: string; reach: number; sales: number; spent: number };
+/** `reach` is in percent, and null when there is no target to measure against. */
+export type FinoReviewRow = { code: string; name: FinoText; place: string; reach: number | null; sales: number; spent: number };
 
-export function reviewAnswer(input: { from: string; href: string; lines: Array<{ name: string; reach: number; sales: number }>; managers: FinoReviewRow[]; to: string; today: string }): FinoAnswer {
-  const rows = [...input.managers].sort((a, b) => b.reach - a.reach);
+const ofTarget = (reach: number | null): FinoText => (reach === null ? t("No target", "مفيش تارجت") : same(`${figure(reach)}%`));
+
+export function reviewAnswer(input: { from: string; href: string; lines: Array<{ name: string; reach: number | null; sales: number }>; managers: FinoReviewRow[]; to: string; today: string }): FinoAnswer {
+  const rows = [...input.managers].sort((a, b) => (b.reach ?? -1) - (a.reach ?? -1));
   const span = t(`${monthText(input.from, input.today).en} to ${monthText(input.to, input.today).en}`, `${monthText(input.from, input.today).ar} لـ ${monthText(input.to, input.today).ar}`);
-  const lines = listText(input.lines.map((line) => t(`${line.name} ${figure(line.reach)}%`, `${line.name} ${figure(line.reach)}%`)));
-  const first = rows[0];
-  const last = rows.at(-1);
+  const lines = listText(input.lines.map((line) => t(`${line.name} ${ofTarget(line.reach).en}`, `${line.name} ${ofTarget(line.reach).ar}`)));
+  // Nobody without a target is the closest to it, nor the furthest.
+  const measured = rows.flatMap((row) => (row.reach === null ? [] : [{ name: row.name, reach: row.reach }]));
+  const first = measured[0];
+  const last = measured.at(-1);
   return buildAnswer({
     actions: [openPage(REVIEW, input.href)],
     after: rows.length ? smile("Press a manager, {n}. I will show the areas and their reps.", "{اضغط|اضغطي} على أي مدير يا {n}، وأوريك مناطقه ومندوبينه.") : undefined,
     cols: rows.length ? [t("District manager", "مدير المنطقة"), input.lines.length > 1 ? t("Line and region", "اللاين والريجون") : t("Region", "الريجون"), t("Sales, EGP", "المبيعات، جنيه"), t("Of target", "من التارجت"), t("Marketing money, EGP", "فلوس التسويق، جنيه")] : [],
-    head: first && last && rows.length > 1
+    head: first && last && measured.length > 1
       ? t(`From ${span.en}, ${first.name.en} is the closest to target at ${figure(first.reach)}%, and ${last.name.en} the furthest at ${figure(last.reach)}%.`, `من ${span.ar}، الأقرب للتارجت ${first.name.ar} بـ ${figure(first.reach)}%، والأبعد ${last.name.ar} بـ ${figure(last.reach)}%.`)
       : first
         ? t(`From ${span.en}, ${first.name.en} is at ${figure(first.reach)}% of target.`, `من ${span.ar}، ${first.name.ar} على ${figure(first.reach)}% من التارجت.`)
@@ -657,7 +662,7 @@ export function reviewAnswer(input: { from: string; href: string; lines: Array<{
     line: t(`Whole line: ${lines.en}. Published months only.`, `اللاين كله: ${lines.ar}. الشهور المنشورة بس.`),
     next: ["sarea", "brep", "bprod"],
     num: [2, 3, 4],
-    rows: rows.map((row) => [pressMore(row.name, "bdist", row.code), same(row.place), wholeText(row.sales), `${figure(row.reach)}%`, wholeText(row.spent)]),
+    rows: rows.map((row) => [pressMore(row.name, "bdist", row.code), same(row.place), wholeText(row.sales), ofTarget(row.reach), wholeText(row.spent)]),
     show: "rp",
     source: from(REVIEW),
   });
@@ -669,11 +674,11 @@ export function reviewManagerAnswer(input: { areas: Array<{ name: string; reach:
   return buildAnswer({
     actions: [openPage(REVIEW, input.href)],
     cols: rows.length ? [AREA, REP, t("Sales, EGP", "المبيعات، جنيه"), t("Of target", "من التارجت"), t("Marketing money, EGP", "فلوس التسويق، جنيه")] : [],
-    head: t(`${manager.name.en}: ${moneyText(Math.round(manager.sales)).en} of sales, ${figure(manager.reach)}% of target.`, `${manager.name.ar}: مبيعات بـ ${moneyText(Math.round(manager.sales)).ar}، ${figure(manager.reach)}% من التارجت.`),
+    head: t(`${manager.name.en}: ${moneyText(Math.round(manager.sales)).en} of sales, ${manager.reach === null ? "with no target" : `${figure(manager.reach)}% of target`}.`, `${manager.name.ar}: مبيعات بـ ${moneyText(Math.round(manager.sales)).ar}، ${manager.reach === null ? "من غير تارجت" : `${figure(manager.reach)}% من التارجت`}.`),
     line: t(`${countEn(rows.length, "area")}, the best first. Marketing money on the team: ${moneyText(Math.round(manager.spent)).en}.`, `${countAr(rows.length, "منطقة واحدة", "منطقتين", "مناطق", "منطقة")}، الأحسن الأول. فلوس التسويق على الفريق: ${moneyText(Math.round(manager.spent)).ar}.`),
     next: ["bdist", "sarea"],
     num: [2, 3, 4],
-    rows: rows.map((row) => [same(row.name), row.reps.length ? listText(row.reps) : t("No rep", "مفيش مندوب"), wholeText(row.sales), row.reach === null ? t("No target", "مفيش تارجت") : `${figure(row.reach)}%`, wholeText(row.spent)]),
+    rows: rows.map((row) => [same(row.name), row.reps.length ? listText(row.reps) : t("No rep", "مفيش مندوب"), wholeText(row.sales), ofTarget(row.reach), wholeText(row.spent)]),
     show: "rp",
     source: from(REVIEW),
   });

@@ -230,7 +230,7 @@ export function earlyBirdsAnswer(input: { districts: BirdDistrict[]; from: strin
   });
 }
 
-export type BirdRep = { area: string | null; code: string; days: number; name: FinoText; points: number; ranked: boolean; start: number | null; wins: number };
+export type BirdRep = { area: string | null; code: string; name: FinoText; points: number; ranked: boolean; start: number | null; wins: number };
 
 export function birdDistrictAnswer(input: { from: string; href: string; manager: FinoText; reps: BirdRep[]; to: string; today: string }): FinoAnswer {
   const span = spanText(input.from, input.to, input.today);

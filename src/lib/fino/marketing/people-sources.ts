@@ -265,7 +265,7 @@ const teamPress: Drill = async (ask, code) => {
   const month = await getEmployee360Summary(row.hrId, resolvePeriod({ preset: "thisMonth" }).current, ask.access);
   return repMonthAnswer({
     area: row.areaName,
-    figures: month.isMapped ? { activeDays: month.activeDays, am: month.amVisits, customers: month.distinctCustomers, doubles: month.doublesReceived, perDay: Math.round(month.visitsPerActiveDay * 10) / 10, pharmacies: month.pharmacyVisits, pm: month.pmVisits } : null,
+    figures: month.isMapped ? { activeDays: month.activeDays, am: month.amVisits, customers: month.distinctCustomers, doubles: month.doublesReceived, pharmacies: month.pharmacyVisits, pm: month.pmVisits } : null,
     href: ask.page("hteam"),
     line: row.lineName,
     manager: nameIn(people, row.managerHrId, row.managerName),

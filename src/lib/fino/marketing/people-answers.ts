@@ -254,7 +254,7 @@ export function managerPeopleAnswer(input: { href: string; manager: FinoText; pe
 /** One rep's month in the field. AM, PM and pharmacies are three counts and are never added. */
 export function repMonthAnswer(input: {
   area: string | null;
-  figures: { activeDays: number; am: number; customers: number; doubles: number; perDay: number; pharmacies: number; pm: number } | null;
+  figures: { activeDays: number; am: number; customers: number; doubles: number; pharmacies: number; pm: number } | null;
   href: string;
   line: string | null;
   manager: FinoText | null;
@@ -290,7 +290,6 @@ export function repMonthAnswer(input: {
           [t("PM visits", "زيارات PM"), figure(own.pm)],
           [t("Pharmacy visits", "زيارات الصيدليات"), figure(own.pharmacies)],
           [t("Different customers", "عملاء مختلفين"), figure(own.customers)],
-          [t("Visits in a working day", "زيارات في يوم الشغل"), figure(own.perDay)],
           [t("Visits with a manager or a colleague", "زيارات مع مدير أو زميل"), figure(own.doubles)],
         ],
     source: from("Employee 360"),

@@ -137,10 +137,18 @@ function testEveryAnswerIsWhole() {
   }
 }
 
+/** Somebody with no target is neither the closest to it nor the furthest, and it is never written as 0%. */
+function testNoTargetIsSaid() {
+  const [review] = BUSINESS.bdist;
+  assert.match(review.en.h, /Mona Adel the furthest at 32\.1%/);
+  assert.equal(review.en.rows.at(-1)?.[3], "No target");
+}
+
 export async function runFinoMarketingTests() {
   testEveryPageOfTheirMenuAnswers();
   testEveryQuestionOpensItselfInItsOwnWords();
   testTypingAPageNameOpensItsAnswer();
   testWhatAMarketerTypes();
   testEveryAnswerIsWhole();
+  testNoTargetIsSaid();
 }

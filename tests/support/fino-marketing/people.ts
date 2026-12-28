@@ -183,7 +183,7 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
     teamAnswer({ direct: [], href, managers: [], total: 0 }),
     managerPeopleAnswer({ href, manager: sherif.name, people: [{ area: "Alex 1", code: "zz-2", line: "Pedia", who: rana }, { area: null, code: null, line: null, who: mona }] }),
     managerPeopleAnswer({ href, manager: sherif.name, people: [{ area: null, code: null, line: null, who: mona }] }),
-    repMonthAnswer({ area: "Alex 1", figures: { activeDays: 16, am: 40, customers: 70, doubles: 12, perDay: 9.4, pharmacies: 8, pm: 110 }, href, line: "Pedia", manager: sherif.name, month, today, who: rana }),
+    repMonthAnswer({ area: "Alex 1", figures: { activeDays: 16, am: 40, customers: 70, doubles: 12, pharmacies: 8, pm: 110 }, href, line: "Pedia", manager: sherif.name, month, today, who: rana }),
     repMonthAnswer({ area: null, figures: null, href, line: null, manager: null, month, today, who: mona }),
   ],
   hxc: [

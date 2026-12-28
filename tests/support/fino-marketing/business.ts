@@ -70,7 +70,7 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
     steps("active"),
   ],
   bdist: [
-    business.reviewAnswer({ from: "2026-07", href, lines: [{ name: "Pedia", reach: 50.17, sales: 13101153 }], managers: [manager, { ...manager, code: "pedia|SEAT-2", name: MONA, reach: 32.1 }], to: "2026-11", today }),
+    business.reviewAnswer({ from: "2026-07", href, lines: [{ name: "Pedia", reach: 50.17, sales: 13101153 }], managers: [manager, { ...manager, code: "pedia|SEAT-2", name: MONA, reach: 32.1 }, { ...manager, code: "pedia|SEAT-3", name: HANY, reach: null }], to: "2026-11", today }),
     business.reviewAnswer({ from: "2026-07", href, lines: [{ name: "Pedia", reach: 0, sales: 0 }, { name: "CNS", reach: 0, sales: 0 }], managers: [], to: "2026-11", today }),
     business.reviewClosedAnswer({ href, reason: "none" }),
     business.reviewClosedAnswer({ href, reason: "unpublished" }),

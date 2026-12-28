@@ -315,12 +315,15 @@ function activityDesk(people: People, row: { approvers: Array<{ assignedHrId: st
   return names.length ? t(names.map((name) => name.en).join(", "), names.map((name) => name.ar).join("، ")) : null;
 }
 
+/** What an activity is called: its own title, or its products when nobody gave it one. */
+const activityName = (row: { products: ReadonlyArray<{ productName: string | null }>; title: string | null }): string => row.title?.trim() || row.products.map((product) => product.productName).filter(Boolean).join(", ") || "—";
+
 export const BUSINESS_SOURCES: Record<BusinessQuestionId, Source> = {
   baware: {
     answer: async (ask) => {
       const { service } = await awareness(ask);
       const rows = await service.listActivities(ask.access);
-      return awarenessAnswer({ activities: rows.map((row) => ({ area: row.areaName ?? row.regionName ?? "—", cost: activityCost(row), day: row.startDate, id: row.id, products: row.products.map((product) => product.productName ?? "—"), status: row.status, title: row.title })), href: ask.page("baware"), today: ask.today });
+      return awarenessAnswer({ activities: rows.map((row) => ({ area: row.areaName ?? row.regionName ?? "—", cost: activityCost(row), day: row.startDate, id: row.id, products: row.products.map((product) => product.productName ?? "—"), status: row.status, title: activityName(row) })), href: ask.page("baware"), today: ask.today });
     },
     may: mayRead("market_awareness"),
   },
@@ -333,8 +336,8 @@ export const BUSINESS_SOURCES: Record<BusinessQuestionId, Source> = {
       return awarenessInboxAnswer({
         answered: history.length,
         href: ask.page("bawait"),
-        open: open.map(({ activity, canDecide }) => ({ by: by(activity), cost: activityCost(activity), id: activity.id, mine: canDecide, since: dayOf(activity.submittedAt), title: activity.title, where: activityDesk(people, activity) ?? activityText(activity.status) })),
-        recent: history.map(({ activity }) => ({ by: by(activity), cost: activityCost(activity), id: activity.id, since: answeredOn(activity), status: activity.status, title: activity.title })),
+        open: open.map(({ activity, canDecide }) => ({ by: by(activity), cost: activityCost(activity), id: activity.id, mine: canDecide, since: dayOf(activity.submittedAt), title: activityName(activity), where: activityDesk(people, activity) ?? activityText(activity.status) })),
+        recent: history.map(({ activity }) => ({ by: by(activity), cost: activityCost(activity), id: activity.id, since: answeredOn(activity), status: activity.status, title: activityName(activity) })),
         today: ask.today,
       });
     },
@@ -629,7 +632,7 @@ export const BUSINESS_DRILLS: Partial<Record<BusinessQuestionId, Drill>> = {
       months: tracking.series.flatMap((series) => series.area.filter((point) => published(point.period)).map((point) => ({ after: tracking.windowPeriods.includes(point.period), area: point.totalValue, brick: series.brick.find((entry) => entry.period === point.period)?.totalValue ?? 0, line: series.line.name, month: point.period }))).sort((a, b) => a.month.localeCompare(b.month)),
       products: row.products.map((product) => product.productName ?? "—"),
       status: row.status,
-      title: row.title,
+      title: activityName(row),
       today: ask.today,
       waiting: activityDesk(people, row),
     });

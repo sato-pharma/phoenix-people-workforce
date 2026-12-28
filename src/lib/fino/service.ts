@@ -508,7 +508,7 @@ async function mayAsk(access: AccessContext, question: (typeof FINO_LINES)[numbe
 async function allowedQuestions(access: AccessContext): Promise<Array<FinoQuestion & { id: FinoQuestionId }>> {
   const allowed = await Promise.all(FINO_LINES.map(async (question) => ((await mayAsk(access, question)) ? question : null)));
   const topics = (MARKETERS as readonly string[]).includes(access.role);
-  const list = allowed.flatMap((question) => {
+  const list = allowed.flatMap((question): Array<FinoQuestion & { id: FinoQuestionId }> => {
     if (!question) return [];
     const { ar, i, id, k, seats, t } = question;
     const section = question.section === "job" && seats && !seats.includes(access.role) ? "more" : question.section;
