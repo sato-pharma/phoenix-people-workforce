@@ -32,6 +32,7 @@ import {
   type RecordConversationComment,
 } from "@/lib/conversations/comments";
 import { assertPharmacyRegistryAccess, canManagePharmacyRegistry } from "@/lib/direct-orders/registry-access";
+import { customerListsToSearch, mergeCodeAndNameMatches, oneRowPerCustomer, typedCustomerCode } from "@/lib/direct-orders/customer-code-search";
 import {
   assertVenueContactInScope,
   describeVenueContacts,
@@ -3865,7 +3866,10 @@ export async function replaceDirectOrderPharmacyCodes(
 const DIRECT_ORDER_EXCLUDED_DISTRIBUTOR_CODES = new Set(["direct", "directreq"]);
 
 export type DirectOrderCustomerOption = {
+  /** The list this customer is in — for Ibn Sina it may be another of its files than the one chosen. */
+  distributorCode: string;
   customerCode: string;
+  /** Empty when the distributor lists no name; offered only to a search by code. */
   customerName: string;
   address: string | null;
   /** Geography as NAMES — the owner's rule applies to the picker too, not just the read views. */
@@ -3878,7 +3882,7 @@ export type DirectOrderCustomerOption = {
 };
 
 /**
- * The distributor's OWN customers, searched by name, bounded to the submitter's territory.
+ * The distributor's OWN customers, searched by name or by code, bounded to the submitter's territory.
  *
  * This exists because a submitter had to type the distributor's customer code from memory.
  * Nobody knows those codes, and a wrong one is not a harmless typo: retail sales match on
@@ -3914,44 +3918,68 @@ export async function searchDistributorCustomers(
   const unrestricted = reportScope === "all" || reportScope === "line";
   if (!unrestricted && allowedAreaCodes.size === 0) return [];
 
-  const supabase = getSupabaseAdmin();
-  let query = supabase
-    .from("source_of_sales_customer_map")
-    .select("customer_code, customer_name, address, brick_id, area_code, region_code")
-    .eq("active", true)
-    .eq("distributor_code", distributorCode);
-
   const wantedArea = String(input.areaCode ?? "").trim();
   const wantedRegion = String(input.regionCode ?? "").trim();
+  // Narrowing only: an area the caller may not see yields nothing rather than being honoured.
   if (wantedArea) {
-    // Narrowing only: an area the caller may not see yields nothing rather than being honoured.
     if (!unrestricted && !allowedAreaCodes.has(wantedArea.toUpperCase())) return [];
-    query = query.eq("area_code", wantedArea);
-  } else if (wantedRegion) {
-    query = query.eq("region_code", wantedRegion);
   }
+
+  const supabase = getSupabaseAdmin();
+  const limit = Math.min(input.limit ?? 50, 200);
+  const lists = customerListsToSearch(distributorCode);
+  // A customer may be in every list, so each question asks for enough rows to fill the page once they are one.
+  const rowLimit = limit * lists.length;
+  const customersInScope = () => {
+    let query = supabase
+      .from("source_of_sales_customer_map")
+      .select("distributor_code, customer_code, customer_name, address, brick_id, area_code, region_code")
+      .eq("active", true)
+      .in("distributor_code", lists);
+    if (wantedArea) query = query.eq("area_code", wantedArea);
+    else if (wantedRegion) query = query.eq("region_code", wantedRegion);
+    // The caller's areas are asked for HERE, before the limit: 50 company-wide matches of a common name or
+    // a short code, cut to the caller's areas afterwards, left his own pharmacy off a list that looked whole.
+    if (!unrestricted) query = query.in("area_code", areas.map((area) => area.areaCode));
+    return query;
+  };
 
   const search = String(input.query ?? "").trim();
-  if (search) {
-    // A stray `%` must not widen the match — but `,` `(` `)` were never dangerous here. This is
-    // `.ilike()`, the client's own method: the pattern is one URL-encoded query parameter, not an
-    // expression PostgREST parses. Blanking a parenthesis made this customer picker unable to find
-    // the 787 mapped customers whose name holds one (`ابن القيم(حسام حسن)` returned 0 rows on
-    // production), which is the same unfindable-row half of B04-01 seen from the other side.
-    const pattern = ilikeContainsPattern(search);
-    if (pattern) query = query.ilike("customer_name", pattern);
-  }
+  // A stray `%` must not widen the match — but `,` `(` `)` were never dangerous here. This is
+  // `.ilike()`, the client's own method: the pattern is one URL-encoded query parameter, not an
+  // expression PostgREST parses. Blanking a parenthesis made this customer picker unable to find
+  // the 787 mapped customers whose name holds one (`ابن القيم(حسام حسن)` returned 0 rows on
+  // production), which is the same unfindable-row half of B04-01 seen from the other side.
+  const pattern = search ? ilikeContainsPattern(search) : null;
+  let byName = customersInScope();
+  if (pattern) byName = byName.ilike("customer_name", pattern);
 
-  const { data, error } = await query.order("customer_name", { ascending: true }).limit(Math.min(input.limit ?? 50, 200));
-  if (error) throw error;
+  // A code typed off an invoice is searched as a code too. The exact one is asked for by itself, so a
+  // short code is never lost among the hundreds that merely contain it.
+  const typedCode = typedCustomerCode(search);
+  const codePattern = typedCode ? ilikeContainsPattern(typedCode) : null;
+  const [nameMatches, exactCode, codeMatches] = await Promise.all([
+    byName.order("customer_name", { ascending: true }).limit(rowLimit),
+    typedCode ? customersInScope().eq("customer_code", typedCode).limit(lists.length) : null,
+    codePattern ? customersInScope().ilike("customer_code", codePattern).order("customer_code", { ascending: true }).limit(rowLimit) : null,
+  ]);
+  for (const answer of [nameMatches, exactCode, codeMatches]) if (answer?.error) throw answer.error;
+  const oneEach = (rows: unknown) => oneRowPerCustomer((rows ?? []) as Array<Record<string, unknown>>, lists);
+  const nameRows = oneEach(nameMatches.data);
+  const data = (
+    typedCode
+      ? mergeCodeAndNameMatches(typedCode, oneEach([...(exactCode?.data ?? []), ...(codeMatches?.data ?? [])]), nameRows)
+      : nameRows
+  ).slice(0, limit);
 
   const geoMaps = await loadDirectOrderGeoNames();
-  return ((data ?? []) as Array<Record<string, unknown>>)
+  return data
     .map((row) => {
       const areaCode = row.area_code ? String(row.area_code) : null;
       const regionCode = row.region_code ? String(row.region_code) : null;
       const brickId = row.brick_id ? String(row.brick_id) : null;
       return {
+        distributorCode: String(row.distributor_code ?? distributorCode),
         customerCode: String(row.customer_code ?? ""),
         customerName: String(row.customer_name ?? "").trim(),
         address: row.address ? String(row.address) : null,
@@ -3964,14 +3992,15 @@ export async function searchDistributorCustomers(
       };
     })
     // A customer with no name cannot be picked by name — ~12% of the catalogue is unnamed, and
-    // offering a blank row would just be a code the submitter still cannot identify.
-    .filter((option) => option.customerName.length > 0)
+    // offering a blank row would just be a code the submitter still cannot identify. A typed CODE
+    // is what identifies him, so there he is offered, labelled "(no name on file)".
+    .filter((option) => option.customerName.length > 0 || typedCode !== null)
     // Belt and braces: the query is already scoped, but never return a row outside the caller's
     // areas even if the catalogue holds an area the scope resolver does not know about.
     .filter((option) => unrestricted || !option.areaCode || allowedAreaCodes.has(option.areaCode.toUpperCase()))
     // Owner rule 2026-09-22 ("never never never"): a wholesaler / makhzan is a distributor's own
     // warehouse, not an end customer — it is never offered as a matchable venue in this picker.
-    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, distributorCode));
+    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, option.distributorCode));
 }
 
 /** One hit from the pharmacy combo box (spec B1/B2 — docs/specs/direct-orders-v2.md). */
