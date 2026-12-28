@@ -1632,7 +1632,7 @@ function InterviewPanel({
               <p className="mt-1.5 text-[11px] text-slate-500">
                 {booking.external
                   ? "Marks this interview only."
-                  : "Shortlisted, Back-up, Rejected and Prioritized also move the candidate in Recruitment. Nothing is sent to them."}
+                  : "Shortlisted, Back-up, Not Selected and Prioritized also move the candidate in Recruitment, where Not Selected reads Rejected. Nothing is sent to them."}
                 {" "}Press a chosen one again to step back.
               </p>
             </>

@@ -6,15 +6,18 @@ import { candidateGreetingName } from "../src/lib/recruitment/candidate-greeting
 import {
   buildInterviewFeedbackMessage,
   interviewFeedbackProblem,
-  interviewFeedbackRole,
   interviewFeedbackTemplateFor,
   interviewFeedbackTemplates,
   interviewFeedbackTemplateWords,
   interviewsShowingFeedback,
   lastInterviewFeedback,
   type InterviewFeedbackLogEntry,
+  type InterviewFeedbackTemplate,
+  type InterviewFeedbackTitle,
 } from "../src/lib/recruitment/interview-feedback.ts";
 import { renderInterviewFeedbackEmail } from "../src/lib/recruitment/interview-feedback-email.ts";
+import { maySendInterviewFeedback } from "../src/lib/recruitment/interview-calendar.ts";
+import { interviewOutcomeLabels } from "../src/lib/recruitment/interview-calendar-types.ts";
 import { feedbackRowsFor, type FeedbackLogRow } from "../src/lib/recruitment/interview-feedback-log.ts";
 import { interviewFeedbackRetryVerdict } from "../src/lib/recruitment/interview-feedback-retry.ts";
 import { whatsAppSendUrl } from "../src/lib/recruitment/whatsapp-templates/send-link.ts";
@@ -23,56 +26,86 @@ import { stripComments } from "./support/comment-strip.ts";
 const read = (relative: string) => stripComments(readFileSync(join(process.cwd(), relative), "utf8"));
 
 /**
- * Interview feedback for a rejected candidate — the owner's request of 2026-12-28: a button per
- * candidate on the Interview Calendar, by e-mail or WhatsApp, a ready template per role, and Mr / Dr /
- * Ms chosen before it goes.
+ * Interview feedback for a candidate who was not selected — the owner's request of 2026-12-28: a button
+ * per candidate on the Interview Calendar, by e-mail or WhatsApp, his own nine templates, the title
+ * chosen before it goes, pressed by HR or Talent Acquisition and never automatic.
  */
 export async function runInterviewFeedbackTests() {
-  const facts = { candidateName: "NEVIN Adel Hassan", dateKey: "2026-12-21", jobTitle: "Medical Representative" };
+  const build = (template: InterviewFeedbackTemplate, title: InterviewFeedbackTitle, withPraise = true, candidateName = "NEVIN Adel Hassan") =>
+    buildInterviewFeedbackMessage({ candidateName, template, title, withPraise });
 
-  // 1 · The title the sender chose, on the first name; everywhere else a candidate is still "Dr".
-  for (const title of ["Mr", "Dr", "Ms"] as const) {
-    const message = buildInterviewFeedbackMessage({ facts, template: "medical_representative", title });
-    assert.equal(message.salutation, `Dear ${title} Nevin,`);
-    assert.ok(message.text.startsWith(`Dear ${title} Nevin,\n\n`));
-  }
-  assert.equal(candidateGreetingName("Nevin Adel"), "Dr Nevin", "the other messages keep the owner's Dr");
+  // 1 · The owner's words, to the letter: a field template with "Dr.", and the general one with none.
   assert.equal(
-    buildInterviewFeedbackMessage({ facts: { ...facts, candidateName: "Unnamed candidate" }, template: "general", title: "Ms" }).salutation,
-    "Dear candidate,",
-    "a missing name is never greeted as one",
+    build("medical_representative", "Dr").text,
+    `Dear Dr. Nevin,
+
+We truly appreciate your time and effort throughout the interview process. We were impressed by your communication skills, potential, and enthusiasm for the Medical Representative position.
+
+Although you left a very positive impression, we have decided to proceed with another candidate whose profile is more closely aligned with our current business and territory requirements.
+
+We would be delighted to keep your profile in our talent pool and consider you for the next suitable opportunity at Sato Pharma.
+
+Thank you once again, and we wish you continued success in your career.
+
+Best regards,
+Human Resources Department
+Sato Pharma`,
   );
+  assert.equal(
+    build("general", "none").text,
+    `Dear Nevin,
 
-  // 2 · The template opens on the interview's own role. The titles are the ones on the calendar today.
-  const expected: Array<[string | null, string]> = [
-    ["Medical Representative", "medical_representative"],
-    ["Medical Rep", "medical_representative"],
-    ["District Sales Manager", "sales_manager"],
-    ["district manager", "sales_manager"],
-    ["product manager", "product_manager"],
-    ["Field Force Trainer / Training Manager", "training"],
-    ["HR Personnel", "human_resources"],
-    ["HR Section Head", "human_resources"],
-    ["Talent Acquisition Specialist", "human_resources"],
-    ["Office Coordinator", "office_coordinator"],
-    ["Warehouse Keeper", "general"],
-    [null, "general"],
-  ];
-  for (const [title, template] of expected) assert.equal(interviewFeedbackTemplateFor(title), template, String(title));
+Thank you for your valuable time and effort throughout our interview process.
 
-  // 3 · The job is named as the interview names it, and as the template does once another is chosen.
-  assert.equal(interviewFeedbackRole("sales_manager", "District Manager"), "District Manager");
-  assert.equal(interviewFeedbackRole("product_manager", "product manager"), "Product Manager");
-  assert.equal(interviewFeedbackRole("sales_manager", "Medical Representative"), "District Sales Manager");
-  assert.equal(interviewFeedbackRole("general", null), null);
+We truly appreciate your qualifications, professional capabilities, and the positive impression you left during our discussions.
+
+Although we believe you have valuable potential, we have decided to proceed with another candidate whose profile is more closely aligned with our current business requirements.
+
+This decision does not diminish our appreciation of your capabilities. It would be our pleasure to keep your profile in our talent pool and consider you for the next suitable opportunity at Sato Pharma.
+
+Thank you once again, and we wish you continued success in your professional journey.
+
+Best regards,
+Human Resources Department
+Sato Pharma`,
+  );
+  assert.equal(build("training", "Ms").subject, "Interview Feedback | Sato Pharma");
+  assert.equal(build("training", "Ms").salutation, "Dear Ms. Nevin,");
+  assert.equal(build("general", "Mr", true, "Unnamed candidate").salutation, "Dear candidate,", "a missing name is never greeted as one");
+  assert.equal(candidateGreetingName("Nevin Adel"), "Dr Nevin", "every other message keeps the owner's Dr");
+
+  // 2 · The praise is only for a candidate it is true of; without it every template still reads whole.
+  assert.equal(interviewFeedbackTemplates.length, 9);
   for (const template of interviewFeedbackTemplates) {
-    const message = buildInterviewFeedbackMessage({ facts: { ...facts, jobTitle: null }, template, title: "Mr" });
-    assert.match(message.text, /on 21 December 2026/);
-    assert.match(message.text, /we will not be moving forward with your application/, `${template} says the decision plainly`);
-    assert.ok(message.text.includes(interviewFeedbackTemplateWords[template].advice), `${template} carries its own advice`);
-    assert.doesNotMatch(message.text, /undefined|null|\{\{|Phoenix/, `${template} has no gap and no system name`);
+    const plain = build(template, "none", false).text;
+    assert.match(plain, /\n\nWe have decided to proceed with another candidate whose /, `${template} keeps the decision`);
+    assert.match(plain, /talent pool|consider your profile/, `${template} keeps the door open`);
+    assert.doesNotMatch(plain, /impress|although|while |potential|highly|knowledge|capabilit|diminish/iu, `${template} leaves every compliment out`);
+    for (const text of [plain, build(template, "Dr").text]) assert.doesNotMatch(text, /undefined|\[Name\]|Phoenix|  |\n\n\n/u, `${template} has no gap`);
   }
-  assert.equal(new Set(interviewFeedbackTemplates.map((key) => interviewFeedbackTemplateWords[key].advice)).size, interviewFeedbackTemplates.length, "every role has its own words");
+
+  // 3 · The template and its title open on the interview's own role.
+  const expected: Array<[string | null, InterviewFeedbackTemplate, InterviewFeedbackTitle]> = [
+    ["Medical Representative", "medical_representative", "Dr"],
+    ["District Sales Manager", "sales_manager", "Dr"],
+    ["district manager", "sales_manager", "Dr"],
+    ["product manager", "product_manager", "Dr"],
+    ["Field Force Trainer / Training Manager", "training", "Dr"],
+    ["HR Personnel", "human_resources", "none"],
+    ["Talent Acquisition Specialist", "human_resources", "none"],
+    ["Office Coordinator", "office_coordinator", "none"],
+    ["Senior Accountant", "finance", "none"],
+    ["Finance Manager", "finance", "none"],
+    ["Key Account Manager", "general", "none"],
+    ["IT Specialist", "information_technology", "none"],
+    ["Software Developer", "information_technology", "none"],
+    ["Warehouse Keeper", "general", "none"],
+    [null, "general", "none"],
+  ];
+  for (const [job, template, title] of expected) {
+    assert.equal(interviewFeedbackTemplateFor(job), template, String(job));
+    assert.equal(interviewFeedbackTemplateWords[template].title, title, String(job));
+  }
 
   // 4 · Who it is for: came, and rejected TODAY.
   const base = { candidateStatus: "rejected", ended: true, external: false, outcome: "rejected" as const };
@@ -120,19 +153,28 @@ export async function runInterviewFeedbackTests() {
   assert.equal(interviewFeedbackRetryVerdict(null).decision, "skip");
 
   // 7 · The e-mail is the SATO letter with the same words, and a name is text, never markup.
-  const message = buildInterviewFeedbackMessage({ facts, template: "medical_representative", title: "Ms" });
+  const message = build("medical_representative", "Ms");
   const mail = renderInterviewFeedbackEmail(message);
   assert.match(mail.html, /SATO-DIS-2026-01 v1\.0/);
-  assert.match(mail.html, />Interview feedback</);
-  assert.ok(mail.html.includes("Dear Ms Nevin,") && mail.text.includes("Dear Ms Nevin,"));
+  assert.match(mail.html, /Best regards,<br\s*\/?>/);
+  assert.equal(mail.text.match(/regards/giu)?.length, 1, "signed once, with the owner's signature");
+  assert.ok(mail.html.includes("Dear Ms. Nevin,") && mail.text.includes("Dear Ms. Nevin,"));
   assert.ok(!/phoenix/i.test(mail.html.replace(/<[^>]+>/gu, " ")), "nothing a reader sees says Phoenix");
-  const hostile = buildInterviewFeedbackMessage({ facts: { ...facts, candidateName: "<b>x</b>" }, template: "general", title: "Mr" });
+  const hostile = build("general", "Mr", true, "<b>x</b>");
   assert.doesNotMatch(renderInterviewFeedbackEmail(hostile).html, /<b>x/);
   assert.equal(new URL(whatsAppSendUrl("01012345678", message.text)).searchParams.get("text"), message.text, "WhatsApp opens with the whole message");
 
-  // 8 · Wiring: the book gate, the Talent Acquisition fence, WhatsApp never "sent", and no job sends it.
+  // 8 · Who presses: HR and Talent Acquisition, signed in — never an Editor the calendar was shared with.
+  const caller = (own: "owner" | "editor" | "viewer" | null, role: string) =>
+    ({ access: { hrId: "HR-1", loginId: "x", role, scope: "company", source: "session" }, own }) as unknown as Parameters<typeof maySendInterviewFeedback>[0];
+  assert.equal(maySendInterviewFeedback(caller("owner", "HR Resourcing")), true);
+  assert.equal(maySendInterviewFeedback(caller("editor", "District Manager")), false);
+  assert.equal(maySendInterviewFeedback(caller("viewer", "HR Administration")), false);
+  assert.equal(interviewOutcomeLabels.rejected, "Not Selected – Retained in Talent Pool");
+
+  // 9 · Wiring: the gate, the Talent Acquisition fence, WhatsApp never "sent", and no job sends it.
   const send = read("src/lib/recruitment/interview-feedback-send.ts");
-  assert.match(send, /requireCalendarAccess\(caller, "book", weekStartFor\(booking\.dateKey\)\);\s*if \(!booking\.feedback\) throw/);
+  assert.match(send, /if \(!maySendInterviewFeedback\(caller\)\) throw new Error\([^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if \(!booking\.feedback\) throw/);
   assert.match(send, /channel: "whatsapp", destination: plan\.whatsappDisplay, detail: null, status: "opened"/);
   assert.match(send, /input\.again !== true && lastInterviewFeedback\(plan\.log\)/, "a second one needs the sender's own word");
   const route = read("app/api/recruitment/interview-calendar/bookings/[id]/feedback/route.ts");

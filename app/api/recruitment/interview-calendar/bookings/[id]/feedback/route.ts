@@ -17,9 +17,9 @@ type Context = { params: Promise<{ id: string }> };
 
 // Interview feedback for ONE rejected candidate, sent by the person who opened it — never a batch.
 //   GET   the ready message's facts, who can be reached, and what went before
-//   POST  { channel: "email" | "whatsapp", title, template, again }
+//   POST  { channel: "email" | "whatsapp", title, template, withPraise, again }
 //         email is sent from Phoenix; whatsapp only notes that the chat was opened
-// Both need the calendar's "book" level; the domain module enforces it.
+// Both are for the calendar's owners alone — HR and Talent Acquisition; the domain module enforces it.
 export async function GET(request: Request, { params }: Context) {
   try {
     const access = await resolveAccessContext(request);
@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: Context) {
     const { id } = await params;
     await assertInterviewBookingVisible(access, id);
     const body = await readJsonObject(request);
-    const input = { again: body.again, template: body.template, title: body.title };
+    const input = { again: body.again, template: body.template, title: body.title, withPraise: body.withPraise };
     if (body.channel === "email") {
       const result = await emailInterviewFeedback(caller, id, input);
       return NextResponse.json({ success: result.status === "sent", ...result });

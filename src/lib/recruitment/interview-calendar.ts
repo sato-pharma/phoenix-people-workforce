@@ -995,6 +995,14 @@ function mapSession(row: SessionRow, people: Map<string, InterviewCalendarPerson
 }
 
 /**
+ * Who sends interview feedback: a signed-in owner of the calendar, which is the Super Admin, HR
+ * Operations and Talent Acquisition. Never an Editor it was shared with, never a link.
+ */
+export function maySendInterviewFeedback(caller: Pick<InterviewCalendarCaller, "access" | "own">): boolean {
+  return caller.own === "owner" && isSignedInCaller(caller.access);
+}
+
+/**
  * The feedback history of these interviews. A failed read never takes the week down: the button stays,
  * without its "sent" mark, and the window it opens reads the history again before anything can go.
  */
@@ -1073,11 +1081,11 @@ async function hydrate(rows: readonly BookingRow[], caller: InterviewCalendarCal
     commentsByBooking.set(comment.booking_id, list);
   }
 
-  // Feedback for a rejected candidate: offered only to those who can book, and only where there is one
+  // Feedback for a rejected candidate: offered only to those who may send it, and only where there is one
   // to give. The history is read for those interviews alone, so a week with none costs nothing.
   const feedbackRows = rows.filter(
     (row) =>
-      roleMeets(effectiveCalendarRole(caller, weekOfInstant(row.starts_at)), "book") &&
+      maySendInterviewFeedback(caller) &&
       interviewFeedbackProblem({
         candidateStatus: normalizeCandidateStatus(row.candidate_id ? candidates.get(String(row.candidate_id))?.status ?? null : null),
         ended: now.getTime() >= endsAt(row.starts_at, row.duration_minutes),
