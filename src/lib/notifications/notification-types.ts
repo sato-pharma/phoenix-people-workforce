@@ -537,6 +537,7 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "email", file: "src/lib/ceo-email/service.ts", label: "A letter written in the CEO Email Composer" },
   { channel: "email", file: "src/lib/sato-email/service.ts", label: "An email written in the Sato Email Composer" },
   { channel: "email", file: "src/lib/email-templates/service.ts", label: "A test send of an email template" },
+  { channel: "email", file: "src/lib/recruitment/interview-feedback-send.ts", label: "Interview feedback to a rejected candidate" },
   { channel: "email", file: "src/lib/recruitment/interview-invitations.ts", label: "An interview invitation to a candidate" },
   { channel: "email", file: "src/lib/recruitment/interview-notifications.ts", label: "An interview email to the candidate, built from its email template" },
   { channel: "telegram", file: "app/api/integrations/telegram/webhook/route.ts", label: "The Telegram bot's reply to a person who messages it" },
