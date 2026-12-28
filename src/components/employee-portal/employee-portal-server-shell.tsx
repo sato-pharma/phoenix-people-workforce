@@ -28,7 +28,7 @@ import { PATH_HEADER } from "@/lib/navigation/shell-headers";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
-import { takesCourse } from "@/lib/training-courses/course";
+import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 type EmployeePortalServerShellProps = {
   access: AccessContext;
@@ -70,6 +70,8 @@ export async function EmployeePortalServerShell({
   // of normal access, so a lock read that goes wrong must never be able to take the whole portal
   // away from an employee. It already fails open internally; the `.catch` is the second belt.
   const locksPromise = resolveModuleLocksForAccess(access).catch(() => []);
+  // Beside it, and it never rejects: whether the owner put this person on My Training by name.
+  const namedForTraining = isNamedForCourse(access.hrId);
 
   let data = null;
   let hasDeviceMapping = false;
@@ -144,7 +146,7 @@ export async function EmployeePortalServerShell({
     phoenixCrm.suspicious,
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
-    takesCourse(data.hrContract.hireDate),
+    showsMyTraining(data.hrContract.hireDate, await namedForTraining),
   );
 
   // The tab stays in the sidebar wearing a padlock — taking it away would say "this was removed",
