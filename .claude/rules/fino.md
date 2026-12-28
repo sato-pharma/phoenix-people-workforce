@@ -38,4 +38,4 @@ Account: `docs/fino.md`. His words, 27 Dec 2026: *"I don't want to pay, but I wa
 - 🔴 **A CHANGED DRAWING GOES IN UNDER A NEW FILE NAME** — `public/fino/art` is kept by browsers for a year.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (3):** `.claude/module-notes/fino.md` — open it before acting on anything this module's notes may cover.

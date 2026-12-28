@@ -15,4 +15,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 _No module rules yet. Add one here, in the PR that teaches it._
 <!-- module-memory:rules:end -->
 
-**Memory notes (20):** `.claude/module-notes/sessions-claude-app.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (21):** `.claude/module-notes/sessions-claude-app.md` — open it before acting on anything this module's notes may cover.

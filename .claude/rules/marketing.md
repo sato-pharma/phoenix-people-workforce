@@ -76,4 +76,4 @@ The ROI verdict and its three copies, the hourly fact rebuild and its schedule a
 - 🔴 **A MARKETING REQUEST WHOSE REQUESTER ALSO USED THE SAME PHARMACY IN A DIRECT ORDER SHOWS A ROSE FLAG ON THE APPROVER DETAIL AND THE DECISION PAGE — EVERY RUNG, THE CEO INCLUDED; IT NEVER BLOCKS** (owner, 2026-10-28). The decision summary carries `samePharmacyDirectOrders` from `loadSamePharmacyFlagForMarketingRequest` (`src/lib/direct-orders/same-pharmacy-cross-use-loader.ts`); the direct-order side is the mirror (`direct-orders` module). Only direct orders with a line above its normal deal count (`EXTRA_DEAL_LIMITS`, the `direct-orders` module). Draft, rejected and cancelled requests are left out (`INERT_MARKETING_REQUEST_STATUSES`). Pinned by `tests/same-pharmacy-cross-use-flag.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (76):** `.claude/module-notes/marketing.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (78):** `.claude/module-notes/marketing.md` — open it before acting on anything this module's notes may cover.
