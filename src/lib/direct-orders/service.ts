@@ -7321,7 +7321,7 @@ async function findRequesterHrIdsMatchingSearch(term: string): Promise<string[]>
     const haystack = `${employee.displayName ?? ""} ${employee.fullName ?? ""}`.toLowerCase();
     if (haystack.includes(needle)) for (const key of hrIdLookupKeys(employee.hrId)) matched.add(key);
   }
-  const requesters = new Set(((raised.data ?? []) as Array<{ requester_hr_id: string }>).map((row) => row.requester_hr_id));
+  const requesters = new Set(((raised.data ?? []) as Array<Record<string, unknown>>).map((row) => String(row.requester_hr_id ?? "")));
   return [...requesters].filter((hrId) => matched.has(hrId) || hrIdLookupKeys(hrId).some((key) => matched.has(key)));
 }
 

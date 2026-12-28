@@ -515,7 +515,7 @@ export function runPostgrestSearchFilterTests() {
   // trivially on a file that stopped filtering at all.
   assert.match(
     directOrders,
-    /ilikeAnyFilter\(\["pharmacy_name", "phoenix_pharmacy_code"\], term\)/,
+    /ilikeAnyFilter\(\["pharmacy_name", "phoenix_pharmacy_code"\], q\)/,
     "the pharmacy search must resolve its filter through ilikeAnyFilter",
   );
   assert.match(
