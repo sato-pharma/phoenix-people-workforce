@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * My Training: the video, the assessment and the certificate of the first month (owner, 27 Dec 2026). The door is the day the
- * person joined (takesCourse); the QPPV and Human Resources open it as a new joiner sees it, and nothing they do is saved.
+ * person joined (takesCourse), or being put on it by name; the QPPV and Human Resources open it as a new joiner sees it, and
+ * nothing they do is saved.
  */
 export default async function MyTrainingPage() {
   const access = await resolveAccessContextFromPage();

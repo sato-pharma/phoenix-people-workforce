@@ -2189,3 +2189,20 @@ Not a job of the runner above: a one-off `.ts` run with `node scripts/run-ts.mjs
   `overagePct: null` keeps the module's own 3% loss; both EGPI Royafloxacins take `"0"` until a batch is produced. Never send an `active` key.
 - The same medicine at two factories is two products (`ROYAFLOXACIN`, `ROYAFLOXACIN_EGPI`): take the factory he names.
 - **Proof:** `computePlan` on fresh `loadProductionPlanningData` for one batch: the material's `rawNeeded` and `needed`.
+
+## Training
+
+### Put a named person on the pharmacovigilance training ("make X go through the PV video")
+
+For somebody who joined before 1 January 2027; whoever joins later is put on it by Phoenix itself.
+
+- **Who:** find the HR ID on production and read the full Arabic name. A surname that does not match is asked, never guessed.
+- **The row:** insert `course_key 'pv-introduction'`, `hr_id`, `starts_on` today, `due_on` one month on less a day, into
+  `training_enrolments`, `on conflict (course_key, hr_id) do nothing`. It sends nothing by itself. The course opens at once
+  and the menu row follows within five minutes.
+- **The first notice is his word**, because it copies the managers: ask, then `sendTrainingNotice` with `hr`, `managers` and
+  `qppv: true` copies him, Talent Acquisition, the QPPV and the managers. The laptop's `~/.claude/scripts/pv-training-tell`
+  holds the script (`--dry` first). 🔴 `run-ts.mjs` alone sends an email without its design: load `guard.mjs` with `--import`,
+  under `railway run`; it uses the real email layout and stops a bare one.
+- **Proof:** `loadMyCourse` as the person (`preview` false, the three videos answer), then `email_delivery_events`.
+- The weekly reminders follow by themselves from 1 January 2027; a person named earlier gets the first a week after the row.

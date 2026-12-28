@@ -28,7 +28,7 @@ import { PATH_HEADER } from "@/lib/navigation/shell-headers";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
-import { takesCourse } from "@/lib/training-courses/course";
+import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 type EmployeePortalServerShellProps = {
   access: AccessContext;
@@ -83,16 +83,19 @@ export async function EmployeePortalServerShell({
   let phoenixCrm = NO_PHOENIX_CRM_ENTRIES;
   // The pages that went live lately (the New sign and the bell). From memory on all but a process's first page.
   let launches: ModuleLaunch[] = [];
+  // Whether the owner put this person on My Training by name. It never rejects, and is from memory for five minutes at a time.
+  let namedForTraining = false;
   // The saved nav-row arrangement used to be read here, in this same Promise.all. The portal has
   // no horizontal rows any more (owner rule, 2026-09-03 — see EmployeePortalChrome), so the read
   // went with them: it crossed the Atlantic to Frankfurt on every portal page render.
   try {
-    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm, launches] = await Promise.all([
+    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm, launches, namedForTraining] = await Promise.all([
       getEmployeePortalShellData(access),
       access.hrId ? employeeHasActiveDeviceMapping(access.hrId).catch(() => false) : Promise.resolve(false),
       access.hrId ? hasInterviewCalendarAccess(access).catch(() => false) : Promise.resolve(false),
       access.hrId ? phoenixCrmSidebarEntries(access).catch(() => NO_PHOENIX_CRM_ENTRIES) : Promise.resolve(NO_PHOENIX_CRM_ENTRIES),
       recentModuleLaunches(),
+      isNamedForCourse(access.hrId),
     ]);
   } catch (error) {
     logPortalFailure(
@@ -144,7 +147,7 @@ export async function EmployeePortalServerShell({
     phoenixCrm.suspicious,
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
-    takesCourse(data.hrContract.hireDate),
+    showsMyTraining(data.hrContract.hireDate, namedForTraining),
   );
 
   // The tab stays in the sidebar wearing a padlock — taking it away would say "this was removed",

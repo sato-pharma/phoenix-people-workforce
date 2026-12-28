@@ -99,6 +99,9 @@ export function quizResultNotice(record: CourseRecord, attempt: MyAttempt, cours
   };
 }
 
+/** Put on the course by name, long after they joined: "your first month" is not true of them. */
+const isNamed = (record: Pick<CourseRecord, "joinedOn">, course: Course): boolean => record.joinedOn < course.joinedFrom;
+
 const left = (days: number): string => (days === 0 ? "Today is the last day" : `${days} ${plural(days, "day")} left`);
 
 export function reminderNotice(record: CourseRecord, reminder: Reminder, today: string, run: number, course: Course = PV_COURSE): TrainingNotice {
@@ -116,8 +119,8 @@ export function reminderNotice(record: CourseRecord, reminder: Reminder, today: 
     key: `training:${course.key}:reminder:${record.hrId}:${today}:${run}`,
     mine: {
       message: late
-        ? `Your first month ended on ${day(record.dueOn)} and the ${training} is not finished. Still to do: ${waiting}. Human Resources has been told, and a written warning may follow. Please finish it today.`
-        : `Every new joiner finishes the ${training} within the first month. Yours ends on ${day(record.dueOn)}. Still to do: ${waiting}.`,
+        ? `${isNamed(record, course) ? "Your last day was" : "Your first month ended on"} ${day(record.dueOn)} and the ${training} is not finished. Still to do: ${waiting}. Human Resources has been told, and a written warning may follow. Please finish it today.`
+        : `${isNamed(record, course) ? `Please finish the ${training} by ${day(record.dueOn)}.` : `Every new joiner finishes the ${training} within the first month. Yours ends on ${day(record.dueOn)}.`} Still to do: ${waiting}.`,
       title: title.charAt(0).toUpperCase() + title.slice(1),
     },
     table: facts([
@@ -134,7 +137,7 @@ export function monthOverNotice(record: CourseRecord, managers: readonly string[
   const training = course.title.toLowerCase();
   return {
     about: {
-      message: `${record.name}'s first month ended on ${day(record.dueOn)} and the ${training} is not finished. Please start a written warning. The person is reminded every day until it is done, and the salary is paid on time.`,
+      message: `${record.name}'s ${isNamed(record, course) ? "last day was" : "first month ended on"} ${day(record.dueOn)} and the ${training} is not finished. Please start a written warning. The person is reminded every day until it is done, and the salary is paid on time.`,
       title: `Written warning to start: ${record.name} did not finish the ${training}`,
     },
     cta: { href: HR_RECORDS_PATH, label: "Open the training record" },
