@@ -7,7 +7,8 @@ skills) come only on his word, each as one more entry in `src/lib/training-cours
 
 ## What the person does
 
-Page **My Training** (`/employee-portals/my-training`), in the menu only of people the course is for (`takesCourse`).
+Page **My Training** (`/employee-portals/my-training`), in the menu only of people the course is for: by the
+day they joined (`takesCourse`), or because the owner put them on it by name (`named.ts`, remembered for five minutes).
 
 1. Three parts, in order: 8:46, 7:21 and 9:15. Each stops and goes on where it was left, on any device.
 2. After the third, the assessment opens: true or false, marked on the server, pass mark 80% (the AEGIS mark), taken again as

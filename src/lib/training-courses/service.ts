@@ -417,7 +417,7 @@ export async function loadCourseRecords(now: Date = new Date(), course: Course =
       hrId: row.hr_id,
       isActive: person?.isActive ?? false,
       jobTitle: person?.jobTitle ?? null,
-      joinedOn: row.starts_on,
+      joinedOn: person?.hireDate?.slice(0, 10) ?? row.starts_on,
       name: person?.name ?? "Not an employee",
       parts,
       passedAt: row.passed_at,

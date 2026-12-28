@@ -39,7 +39,7 @@ export function MyTrainingWorkspace({ course }: { course: MyCourse }) {
   const isOpen = (one: MyPart) => preview || one.no === 1 || Boolean(parts.find((before) => before.no === one.no - 1)?.completedAt);
   const percent = videoDone ? 100 : Math.min(99, Math.floor(parts.reduce((sum, one) => sum + one.percent * one.seconds, 0) / courseSeconds(COURSE)));
   const by = course.dueOn ? ` by ${wholeDay(course.dueOn)}` : "";
-  const late = course.isLate && course.dueOn ? `Your first month ended on ${wholeDay(course.dueOn)}, so please finish it today. ` : "";
+  const late = course.isLate && course.dueOn ? `Your last day was ${wholeDay(course.dueOn)}, so please finish it today. ` : "";
   const whatToDo = videoDone
     ? "You watched the whole video. You can watch it again before you answer."
     : `${late}Watch all ${courseMinutes(COURSE)} minutes at normal speed, then pass the assessment${late ? "" : by}. You can stop and come back: it goes on where you stopped.`;
