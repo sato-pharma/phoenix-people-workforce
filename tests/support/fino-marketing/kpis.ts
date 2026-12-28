@@ -59,8 +59,8 @@ export const DRAWN: Record<string, FinoAnswer[]> = {
   kpros: [
     kpis.prospectsAnswer({ href, regions: [{ clinics: 7, code: "SEAT-1", doctors: 12, hospitals: 3, manager: HANY, name: "Giza · Pedia" }, { clinics: 0, code: "SEAT-2", doctors: 0, hospitals: 0, manager: null, name: "Cairo · Pedia" }] }),
     kpis.prospectsAnswer({ href, regions: [] }),
-    kpis.prospectRegionAnswer({ href, places: [{ area: "Giza 1", brick: "الدقي", kind: "doctor", name: "د سامي فؤاد", phone: "0100 000 0000", speciality: "ENT" }, { area: null, brick: null, kind: "hospital", name: "مستشفى السلام", phone: null, speciality: null }], region: "Giza · Pedia", unstated: 1 }),
-    kpis.prospectRegionAnswer({ href, places: [], region: "Cairo · Pedia", unstated: 0 }),
+    kpis.prospectRegionAnswer({ href, places: [{ area: "Giza 1", brick: "الدقي", kind: "doctor", name: "د سامي فؤاد", phone: "0100 000 0000", speciality: "ENT" }, { area: null, brick: null, kind: "hospital", name: "مستشفى السلام", phone: null, speciality: null }], region: "Giza · Pedia" }),
+    kpis.prospectRegionAnswer({ href, places: [], region: "Cairo · Pedia" }),
   ],
   kpsal: [
     kpis.lowSalesAnswer({ href, noCode: 1, notClosed: 0, product: null, rows: [low, { ...low, boxes: 2.54, code: "c2", name: "منى عادل" }, { ...low, boxes: 30, code: "c3", name: "هاني سمير" }], today: TODAY }),

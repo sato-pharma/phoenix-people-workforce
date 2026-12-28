@@ -10,7 +10,7 @@ import { nameFinder, samePersonNameWord, withoutSpecialityWords } from "@/lib/ph
 import { personNameWords } from "@/lib/phoenix-crm/signboard-rules";
 import { normalizeSpeciality } from "@/lib/phoenix-crm/speciality-list";
 import { placeWords } from "@/lib/prospection/open-places";
-import { lineVisits, type Prospect, type ProspectRow } from "@/lib/prospection/rules";
+import { isUnproven, lineVisits, type Prospect, type ProspectRow } from "@/lib/prospection/rules";
 
 type Point = { lat: number; lon: number };
 
@@ -195,7 +195,7 @@ export function buildProspects(input: {
   const places: Prospect[] = [];
   let onOurLists = 0;
   for (const { release: _release, ...place } of input.places) {
-    if (!lineVisits(input.lineCode, place.speciality)) continue;
+    if (isUnproven(place) || !lineVisits(input.lineCode, place.speciality)) continue;
     const brick = ownBrick(place, bricks, input.areas);
     if (!brick) continue;
     if (isListed(place)) {

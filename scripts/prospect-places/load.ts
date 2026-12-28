@@ -10,7 +10,8 @@
  */
 import { readFileSync } from "node:fs";
 
-import { sortOpenPlaces, type OpenPlaceRow } from "@/lib/prospection/open-places";
+import { sortOpenPlaces, type OpenPlaceRow, type ProvenAnswers } from "@/lib/prospection/open-places";
+import { isUnproven } from "@/lib/prospection/rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
@@ -24,9 +25,12 @@ const PAGE = 500;
 const [file, release] = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
 if (!file || !/^\d{4}-\d{2}-\d{2}(\.\d+)?$/.test(release ?? "")) throw new Error("usage: load.ts <places.json> <release, such as 2026-12-16.0> [--apply]");
 
-const places = sortOpenPlaces(JSON.parse(readFileSync(file, "utf8")) as OpenPlaceRow[]);
+const proven = JSON.parse(readFileSync(new URL("./proven-specialities.json", import.meta.url), "utf8")) as ProvenAnswers;
+const places = sortOpenPlaces(JSON.parse(readFileSync(file, "utf8")) as OpenPlaceRow[], proven);
 const count = (kind: string) => places.filter((place) => place.kind === kind).length;
 console.log(`${places.length} places: ${count("hospital")} hospitals, ${count("clinic")} clinics, ${count("doctor")} doctors; ${places.filter((place) => place.phone).length} with a phone`);
+const unproven = places.filter(isUnproven);
+console.log(`${unproven.length} doctors have no proven speciality and never reach the page: look them up and add them to proven-specialities.json`);
 
 const database = getSupabaseAdmin();
 const before = await database.from("prospect_places").select("id", { count: "exact", head: true });
