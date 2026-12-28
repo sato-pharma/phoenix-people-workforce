@@ -105,8 +105,13 @@ async function theDoorAsksOnce() {
   await withPostgrestStandIn(database(rows, () => ({ body: { nothing: true }, status: 200 })), async () => assert.rejects(read(), /not a list/, "RED"));
 }
 
-/** One visit a week for forty weeks. */
-const YEAR = Array.from({ length: 40 }, (_, at) => visit(at + 1, dayBefore(at * 7 + 1))).filter((row) => String(row.visit_date) >= "2026-01-01");
+/**
+ * One visit in every week since the panel's window opened, whatever today is. Forty weeks back from today stopped
+ * reaching the first quarter on 29 Dec 2026: a quarter with no visit at all is never kept, so it was asked for again.
+ */
+const WINDOW_OPENS = "2026-01-01";
+const WEEKS_OPEN = Math.ceil((Date.parse(`${cairoTodayIso()}T00:00:00Z`) - Date.parse(`${WINDOW_OPENS}T00:00:00Z`)) / (7 * 86_400_000));
+const YEAR = Array.from({ length: WEEKS_OPEN }, (_, at) => visit(at + 1, dayBefore(at * 7 + 1))).filter((row) => String(row.visit_date) >= WINDOW_OPENS);
 const viewer = createAccessContext({ hrId: VIEWER, loginId: VIEWER, role: parseRoleStrict("Training Manager"), source: "dev-header", testPersona: null });
 
 async function thePanelReadsItsWeeksTogether() {
@@ -124,7 +129,7 @@ async function thePanelReadsItsWeeksTogether() {
   };
   const together = await open();
   const mondays = [...new Set(YEAR.map((row) => String(row.visit_date)).filter((day) => day < dayBefore(14)))];
-  assert.ok(together.first > 0 && together.first <= settledWeekStretches(mondays).length + 1, `RED forty weeks are ${together.first} requests, a quarter each`);
+  assert.ok(together.first > 0 && together.first <= settledWeekStretches(mondays).length + 1, `RED ${YEAR.length} weeks are ${together.first} requests, a quarter each`);
   assert.equal(together.again, 0, "RED and the next open inside the hour asks for none of them");
   assert.equal(together.focus?.trend.reduce((sum, month) => sum + month.count, 0), YEAR.length, "RED every week's visit is counted once");
   const byPages = await open(() => ({ body: { code: "PGRST202", message: `Could not find the function public.${ROWS}` }, status: 404 }));
