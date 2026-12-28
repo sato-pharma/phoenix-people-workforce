@@ -141,12 +141,39 @@ export function lockStep<K extends LockKey>(input: {
   return bound.length > 0 ? { step: "open", keys: bound } : { step: "approval" };
 }
 
+const PASSCODE_ON = "Open Settings, then Face ID & Passcode or Touch ID & Passcode, and make sure the passcode is on.";
+const ASKED_AGAIN = "Phoenix CRM asks for it every 3 hours. The first time, your phone asks to save it for Phoenix CRM.";
+
+/**
+ * What the lock's screen says on this phone: the button, the line over it, and the line after a press that opened nothing.
+ *
+ * 🔴 AN ANDROID PHONE IS NEVER TOLD TO USE THE FACE. The screen said "the fingerprint or the face" to every phone; on
+ * 28 Dec 2026 a rep's OPPO refused the face about ten times and opened minutes after they were told to use a finger or the
+ * PIN. Some Android faces do open it, and nothing here stops one. A phone in "Desktop site" calls itself Linux.
+ */
+export function lockScreenWords(userAgent: string): { button: string; notRead: string; text: string } {
+  if (/Android|Linux/.test(userAgent)) {
+    return {
+      button: "Open with fingerprint or PIN",
+      notRead: "It did not open. Press the button once more and use your fingerprint, or this phone's PIN, pattern or password. On some Android phones the face does not open it.",
+      text: `Use the fingerprint this phone already knows, or its PIN, pattern or password. ${ASKED_AGAIN}`,
+    };
+  }
+  return {
+    button: "Open with fingerprint or face",
+    notRead: "It did not open. Press the button and try once more.",
+    text: `Use the fingerprint or the face this phone already knows. ${ASKED_AGAIN}`,
+  };
+}
+
 /**
  * What an iPhone needs before it can save the key, step by step in its own menu names, or null for any other phone.
  *
  * An iPhone keeps the key in an app that keeps passkeys. With none switched on it opens its own Settings instead of asking for
  * the finger, and the page is left to say why. The first iPhone that tried (26 Dec 2026) had Google alone in its list:
- * Apple's Passwords was not on it at all, and seventeen presses said nothing about it.
+ * Apple's Passwords was not on it at all, and seventeen presses said nothing about it. The two-factor
+ * sign-in joined the list on 28 Dec 2026, because Apple's own guide asks for it beside iCloud Keychain and an iPhone had refused
+ * after every other step. The passcode joined with it: iCloud Keychain is locked by it.
  */
 export function iphoneSavingSteps(userAgent: string): string[] | null {
   if (!/iPhone|iPad/.test(userAgent)) return null;
@@ -154,14 +181,18 @@ export function iphoneSavingSteps(userAgent: string): string[] | null {
   // The Passwords app arrived with iOS 18. Before it the same switch sat under another name.
   if (Number(/ OS (\d+)_/.exec(userAgent)?.[1] ?? 18) < 18) {
     return [
+      PASSCODE_ON,
       "Open Settings, then Passwords, then Password Options, and turn on iCloud Passwords & Keychain.",
+      "In Settings press your name, then Sign-In & Security (Password & Security on an older iPhone), and turn on Two-Factor Authentication.",
       "In Settings press your name, then iCloud, then Passwords and Keychain, and turn on Sync this iPhone.",
       `${again} iCloud Passwords & Keychain.`,
     ];
   }
   return [
+    PASSCODE_ON,
     "Open Settings, then General, then AutoFill & Passwords, and turn on Passwords.",
     "If Passwords is not in that list, install Apple's Passwords app from the App Store, open it once, and look again.",
+    "In Settings press your name, then Sign-In & Security, and turn on Two-Factor Authentication.",
     "In Settings press your name, then iCloud, then Passwords, and turn on Sync this iPhone.",
     `${again} Passwords.`,
   ];
