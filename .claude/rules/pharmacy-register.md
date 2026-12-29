@@ -31,4 +31,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE CHECKER'S FEATURES AND ITS TREES GO TOGETHER**: a feature added, dropped or moved in `pairFeatures` needs the trees taught again (`tests/pharmacy-register-witnesses.test.ts` compares the counts). The read pairs name real pharmacies and stay out of this repository, which is public.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (2):** `.claude/module-notes/pharmacy-register.md` — open it before acting on anything this module's notes may cover.
