@@ -95,9 +95,10 @@ permission is written correctly; these sign in as made-up people and count the r
    anonymous role can read no table or view and run no function, the signed-in role can write nothing,
    every table it can read has row security on, every view it can read runs as the caller, and it may run
    exactly the 11 owner-rights functions listed in the file. The one kind left out is an extension's own
-   event-trigger function: pgaudit has two in `public` since 15 Dec 2026, and Postgres refuses a direct call
-   to one whatever the grant says. They turned the run of 15 Dec 2026 red (49451675830) with nobody's access
-   changed.
+   event-trigger function: pgaudit had two in `public` from 15 to 29 Dec 2026, and Postgres refuses a direct
+   call to one whatever the grant says. They turned the run of 15 Dec 2026 red (49451675830) with nobody's
+   access changed. `20261229124206_move_pgaudit_to_extensions.sql` moved pgaudit and its two functions to
+   `extensions`; the exclusion stays so a future extension event trigger in `public` cannot turn the test red.
 
 **It changes nothing.** The made-up people are written inside one transaction with triggers and foreign
 keys switched off for that transaction only, and the file ends in `rollback`. The script refuses any
