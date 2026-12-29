@@ -291,10 +291,11 @@ select is_empty($$
     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) cfg where cfg like 'search_path=%')
 $$, 'every function that runs with its owner''s rights pins its search_path');
 
--- pgaudit (migration 20261215023127) puts two event-trigger functions in public. Postgres runs those itself
--- when the schema changes and refuses every direct call ("not fired by event trigger manager"), whatever the
--- grant says. Only a function that is BOTH an event trigger and an extension's own is left out: one of ours,
--- event trigger or not, still turns this test red.
+-- An extension's own event-trigger functions are left out: Postgres runs those itself when the schema
+-- changes and refuses every direct call ("not fired by event trigger manager"), whatever the grant says.
+-- pgaudit's two lived in public from 15 to 29 Dec 2026 and then moved to extensions (20261229124206); the
+-- exclusion remains for any future extension event trigger in public. One of ours, event trigger or not,
+-- still turns this test red.
 select set_eq($$
   select p.oid::regprocedure::text
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
