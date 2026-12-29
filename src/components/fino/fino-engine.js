@@ -3,6 +3,7 @@ import { isAnswer, isHalfUnderstood, meansThePage, normal as norm, rankQuestions
 import { noticesToKnow, tellNotices } from "@/lib/fino/notices";
 import { NOT_OFFICIAL } from "@/lib/fino/not-official";
 import { finoPlace, finoReach, finoSpotAt } from "@/lib/fino/place";
+import { finoPointer } from "@/lib/fino/pointer";
 
 /**
  * Fino, the phoenix who answers from a person's own pages (owner, 27 Dec 2026). His look, his moves and every
@@ -1829,7 +1830,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   }
   const LIM = () => {
     const r = B.offsetLeft + B.offsetWidth / 2,
-      w = B.offsetParent.clientWidth;
+      w = APP.clientWidth;
     return {
       l: -Math.max(0, Math.min(200, r - 80)),
       r: w - r,
@@ -1939,9 +1940,12 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
     G.px = null;
   });
   function point(cx, cy) {
-    const a = B.offsetParent.getBoundingClientRect(),
-      x = cx - a.left - B.offsetLeft - B.offsetWidth / 2,
-      y = cy - a.top - B.offsetTop - B.offsetHeight / 2;
+    const position = finoPointer(B, cx, cy);
+    if (!position) {
+      G.px = null;
+      return;
+    }
+    const { x, y } = position;
     if (G.px !== null) {
       const d = Math.hypot(x - G.px, y - G.py);
       if (d > 3) G.still = 0;
@@ -3768,7 +3772,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     const far = () => {
       const r = B.offsetLeft + B.offsetWidth / 2,
         o = B.offsetWidth * .66;
-      return LEFT ? -(r + o) : B.offsetParent.clientWidth - r + o;
+      return LEFT ? -(r + o) : APP.clientWidth - r + o;
     };
     if (first) {
       G.x = far();
@@ -3963,7 +3967,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     const far = () => {
       const r = B.offsetLeft + B.offsetWidth / 2,
         o = B.offsetWidth * .66;
-      return LEFT ? -(r + o) : B.offsetParent.clientWidth - r + o;
+      return LEFT ? -(r + o) : APP.clientWidth - r + o;
     };
     if (first && !calm) {
       G.x = far();

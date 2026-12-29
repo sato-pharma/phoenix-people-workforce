@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { finoPlace, finoReach, finoSpotAt, type FinoScreen } from "../src/lib/fino/place.ts";
+import { finoPointer } from "../src/lib/fino/pointer.ts";
 
 /**
  * Fino can be carried to any spot along the ground (owner, 27 Dec 2026). Wherever he stands, all of him, his words,
@@ -22,6 +23,14 @@ function inside(name: string, place: { left?: number; right?: number }, wide: nu
 }
 
 export function runFinoPlaceTests() {
+  // The window still receives pointer moves while the bird is out of the layout.
+  const bird: Parameters<typeof finoPointer>[0] = {
+    offsetLeft: 100, offsetTop: 60, offsetWidth: 190, offsetHeight: 190, offsetParent: null,
+  };
+  assert.equal(finoPointer(bird, 250, 140), null, "ignore a move with no layout parent");
+  bird.offsetParent = { getBoundingClientRect: () => ({ left: 20, top: 10 }) };
+  assert.deepEqual(finoPointer(bird, 250, 140), { x: 35, y: -25 }, "resume at the first measurable move");
+
   for (const base of SCREENS) {
     for (const foot of [0, 56]) {
       const screen: FinoScreen = { ...base, foot, rest: false, size: base.phone ? 146 : 190 };
