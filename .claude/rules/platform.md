@@ -89,4 +89,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **CODE THAT RUNS IN THE BROWSER NEVER CALLS A FUNCTION NEWER THAN THE PHONES IN USE** — `Map.groupBy`, `toSorted`, `Promise.withResolvers`, `AbortSignal.any` or a list method straight on `.values()`. Next.js fills in none of them, and one call in a first render means the page does not open: Prospection failed that way for a manager on Chrome 106 from 26 to 28 Dec 2026, while every newer browser was fine. The list with its Chrome versions is `TOO_NEW_FOR_THE_PHONES` in `tests/client-bundle-server-leak.test.ts`, which walks out of every client component; server-only code may use them freely.
 <!-- module-memory:rules:end -->
 
-**Memory notes (78):** `.claude/module-notes/platform.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (83):** `.claude/module-notes/platform.md` — open it before acting on anything this module's notes may cover.
