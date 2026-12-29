@@ -35,4 +35,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - **REFRESH THE MAP BY HAND, ONE WHOLE RELEASE AT A TIME** — `python scripts/prospect-places/read-overture.py <release> <out.json>` (about two minutes; `pip install duckdb`), then `node scripts/run-ts.mjs --env scripts/prospect-places/load.ts <out.json> <release>` for the counts and again with `--apply`. It writes the file, then removes every row that run did not write, so it is also how a change to `open-places.ts` reaches the page, and refuses a file under 70% of what is loaded. Overture publishes monthly; release 2026-12-16.0 gave 9,530 places. The file holds clinics' phones, so it is never committed. The credit under the map is the licence's own condition.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (1):** `.claude/module-notes/prospection.md` — open it before acting on anything this module's notes may cover.
