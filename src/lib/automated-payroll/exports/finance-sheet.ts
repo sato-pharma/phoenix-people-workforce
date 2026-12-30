@@ -32,6 +32,15 @@ export async function buildFinanceSheetWorkbook(input: {
   // "Employees: N", so the one document finance executes a whole month from never mentioned that
   // some of those N are not paid by this run at all (audit finding 38).
   const heldCount = input.rows.filter((row) => row.onHold).length;
+  // Held when Part 1 was confirmed: nothing was paid, so "the second part is owed" is false for them.
+  const heldSincePart1 = input.rows.filter((row) => row.onHold && row.part1Withheld === true).length;
+  const secondPartOwed = "Held means the SECOND part is owed, not the whole month — paying full net would pay part one twice.";
+  const heldOwed =
+    heldSincePart1 === 0
+      ? secondPartOwed
+      : heldSincePart1 === heldCount
+        ? "They were held at Part 1 too, so nothing has been paid and the WHOLE month is owed."
+        : `${heldSincePart1} of them were held at Part 1 too: nothing has been paid and the WHOLE month is owed. For the others: ${secondPartOwed}`;
 
   buildCoverSheet(workbook, {
     title: "Automated Payroll — Finance Sheet (locked)",
@@ -46,8 +55,7 @@ export async function buildFinanceSheetWorkbook(input: {
           ? "None — every employee row below is paid by this run"
           : `${heldCount} of ${input.rows.length}, shown in red below. A held row is NOT paid by ` +
             "this run: no salary record is written, and nothing here records a payment made " +
-            "outside the system. Held means the SECOND part is owed, not the whole month — " +
-            "paying full net would pay part one twice.",
+            `outside the system. ${heldOwed}`,
       ],
       ["Protection", "All cells locked except Finance Edit / Finance Edit Reason"],
     ],
