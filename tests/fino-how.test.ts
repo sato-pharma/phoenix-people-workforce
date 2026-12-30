@@ -7,6 +7,7 @@ import { guideAnswer, stepsOf } from "@/lib/fino/guide-text.ts";
 import { answerGuide, guidesFor } from "@/lib/fino/guides.ts";
 import { asksHow, HOW, howKey, NOT_HERE } from "@/lib/fino/how.ts";
 import { OWN_GUIDES } from "@/lib/fino/own-guides.ts";
+import { forgetPhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
 import { SUPPORT_GUIDES, supportGuideFingerprint, type SupportGuide } from "@/lib/support-bot/guides";
 import { invalidateSupportGuideApprovalsCache } from "@/lib/support-bot/owner-store";
 import { supportForbiddenTextProblems } from "@/lib/support-bot/wording";
@@ -106,6 +107,28 @@ async function testOnlyTheirOwnAndOnlyApproved() {
   invalidateSupportGuideApprovalsCache();
 }
 
+/** The fingerprint is on for the reps the owner chose, or for all: the others never see that button, so nobody tells them of it. */
+async function testTheFingerprintGuideFollowsTheSwitch() {
+  const id = `@${howKey("fino_open_crm")}`;
+  const offered = async (settings: Record<string, unknown>) => {
+    invalidateSupportGuideApprovalsCache();
+    forgetPhoenixCrmConfig();
+    let has = false;
+    await withPostgrestStandIn({ tables: { phoenix_crm_settings: [{ grade_targets: {}, id: 1, lock_exempt_hr_ids: [], lock_mode: "off", lock_named_hr_ids: [], lock_two_phones_hr_ids: [], ...settings }], support_bot_guide_approvals: [] } }, async () => {
+      has = (await guidesFor(access("Medical Rep"), null)).some((guide) => guide.id === id);
+      assert.equal((await answerGuide(ask(access("Medical Rep")), howKey("fino_open_crm"), null)) !== null, has, "asked for by its key, the same");
+    });
+    return has;
+  };
+  assert.equal(await offered({}), false, "off");
+  assert.equal(await offered({ lock_mode: "named", lock_named_hr_ids: ["ZZ-2"] }), false, "somebody else was chosen");
+  assert.equal(await offered({ lock_mode: "named", lock_named_hr_ids: ["ZZ-1"] }), true);
+  assert.equal(await offered({ lock_mode: "everyone" }), true);
+  assert.equal(await offered({ lock_exempt_hr_ids: ["ZZ-1"], lock_mode: "everyone" }), false, "he let them in without it");
+  forgetPhoenixCrmConfig();
+  invalidateSupportGuideApprovalsCache();
+}
+
 /** The owner's page of kept questions names a guide by its title, never by its key; and the box draws the steps. */
 function testWhereAGuideIsShown() {
   assert.deepEqual(guideTitle(howKey("fino_no_sign")), OWN_GUIDES.find((guide) => guide.key === "fino_no_sign")!.title);
@@ -122,5 +145,6 @@ export async function runFinoHowTests() {
   testHisOwnGuidesAreSaidRight();
   testWhoAsksHow();
   await testOnlyTheirOwnAndOnlyApproved();
+  await testTheFingerprintGuideFollowsTheSwitch();
   testWhereAGuideIsShown();
 }

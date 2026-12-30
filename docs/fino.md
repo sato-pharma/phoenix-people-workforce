@@ -78,7 +78,7 @@ gives the last published one; a quarter adds up its published months by value an
 
 The guides are Phoenix Support's own pages, shown only while the owner's approval of that exact text stands, and five short
 ones of Fino's (`own-guides.ts`) for what Support has no page for: validating a customer, a customer with no signboard, opening
-Phoenix CRM by fingerprint, changing one's own sent plan, and correcting or cancelling a direct order. The names of the
+Phoenix CRM by fingerprint (only for the reps the lock is on for), changing one's own sent plan, and correcting or cancelling a direct order. The names of the
 buttons they quote are checked against the screens in `tests/support-bot-guides.test.ts`. A new Support page needs an entry in
 `HOW`, or `tests/fino-how.test.ts` goes red.
 

@@ -128,7 +128,7 @@ export const OWN_GUIDES: readonly SupportGuide[] = [
         "3. {اكتب|اكتبي} السبب و{اضغط|اضغطي} «Send the ask».",
         "4. بعد الموافقة الأسبوع بيفتح تاني. {عدّل|عدّلي} فيه و{ابعته|ابعتيه} من جديد.",
         "",
-        "لو {عايز|عايزة} مندوب يعدّل خطته: {افتح|افتحي} «Team»، وعلى أسبوعه {اضغط|اضغطي} «Return the week».",
+        "لو {إنت|إنتي} المدير المباشر للمندوب و{عايز|عايزة} خطته تتعدّل: {افتح|افتحي} «Team»، وعلى أسبوعه {اضغط|اضغطي} «Return the week».",
       ),
       en: text(
         "Once your week is sent, a change to it waits for an approval.",
@@ -138,7 +138,7 @@ export const OWN_GUIDES: readonly SupportGuide[] = [
         "3. Write why and press “Send the ask”.",
         "4. Once it is approved the week opens again. Change it and send it once more.",
         "",
-        "If you want a rep to change their plan: open “Team”, and on their week press “Return the week”.",
+        "If you are the rep's direct manager and want their plan changed: open “Team”, and on their week press “Return the week”.",
       ),
     },
     key: "fino_own_plan",

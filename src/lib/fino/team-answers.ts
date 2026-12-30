@@ -178,7 +178,7 @@ export function repUnvisitedAnswer(input: { customers: FinoUnvisited[]; hrId: st
   });
 }
 
-export type FinoRepStop = { brick: string | null; grade: string | null; list: string; name: string; standing: "ahead" | "not_visited" | "not_yet" | "on_leave" | "visited"; visitedAt: number | null };
+export type FinoRepStop = { brick: string | null; grade: string | null; list: string; name: string; /** The visit was saved off the plan, and what became of it. */ offPlan: "approved" | "recorded" | "refused" | "waiting" | null; standing: "ahead" | "not_visited" | "not_yet" | "on_leave" | "visited"; visitedAt: number | null };
 
 const STANDING: Record<FinoRepStop["standing"], FinoText> = {
   ahead: t("Planned", "في الخطة"),
@@ -187,6 +187,15 @@ const STANDING: Record<FinoRepStop["standing"], FinoText> = {
   on_leave: t("On leave", "إجازة"),
   visited: t("Visited", "اتزار"),
 };
+
+/** An off-plan visit counts in nothing until it is approved, so it is never called visited before that. */
+const OFF_PLAN: Record<NonNullable<FinoRepStop["offPlan"]>, FinoText> = {
+  approved: t("Visited off the plan, approved", "اتزار بره الخطة، واتوافق عليها"),
+  recorded: t("Saved off the plan", "اتسجلت بره الخطة"),
+  refused: t("Saved off the plan, refused", "اتسجلت بره الخطة، واترفضت"),
+  waiting: t("Saved off the plan, waiting for approval", "اتسجلت بره الخطة، ومستنية موافقة"),
+};
+const isVisited = (stop: FinoRepStop): boolean => stop.standing === "visited" && (stop.offPlan === null || stop.offPlan === "approved");
 
 /** One rep's plan for one day, as the Daily Plan report shows it to this manager. */
 export function repPlanAnswer(input: {
@@ -205,8 +214,10 @@ export function repPlanAnswer(input: {
   const sent = input.state === "approved" || input.state === "submitted" || input.state === "returned";
   const of = (list: string) => input.stops.filter((stop) => stop.list === list).length;
   const order = [...input.stops].sort((a, b) => a.list.localeCompare(b.list) || (a.visitedAt ?? 1e6) - (b.visitedAt ?? 1e6) || a.name.localeCompare(b.name));
-  const seen = (list: string) => input.stops.filter((stop) => stop.list === list && stop.standing === "visited").length;
-  const already = input.day <= input.today && input.stops.length ? t(` Visited so far: ${figure(seen("AM"))} AM and ${figure(seen("PM"))} PM.`, ` اتزار لحد دلوقتي: ${figure(seen("AM"))} AM و${figure(seen("PM"))} PM.`) : t("", "");
+  const seen = (list: string) => input.stops.filter((stop) => stop.list === list && isVisited(stop)).length;
+  // Of the planned customers alone, and only of a plan he shows: a visit to somebody else is in no plan.
+  const [byNow, now] = input.day === input.today ? [" so far", " لحد دلوقتي"] : ["", ""];
+  const already = sent && input.day <= input.today && input.stops.length ? t(` Visited of them${byNow}: ${figure(seen("AM"))} AM and ${figure(seen("PM"))} PM.`, ` اتزار منهم${now}: ${figure(seen("AM"))} AM و${figure(seen("PM"))} PM.`) : t("", "");
   const also = input.activities.length ? t(` Also in the plan: ${input.activities.join(", ")}.`, ` وكمان في الخطة: ${input.activities.join("، ")}.`) : t("", "");
   const STATE: Record<typeof input.state, FinoText> = {
     approved: t("The week is approved.", "الأسبوع معتمد."),
@@ -240,7 +251,7 @@ export function repPlanAnswer(input: {
     rows: sent
       ? order.map((stop) => {
           const clock = stop.standing === "visited" && stop.visitedAt !== null ? clockText(stop.visitedAt) : null;
-          const word = STANDING[stop.standing];
+          const word = stop.standing === "visited" && stop.offPlan ? OFF_PLAN[stop.offPlan] : STANDING[stop.standing];
           return [same(stop.name), stop.grade ? t(`${stop.list}, class ${stop.grade}`, `${stop.list}، كلاس ${stop.grade}`) : same(stop.list), orDash(stop.brick), clock ? t(`${word.en}, ${clock.en}`, `${word.ar}، ${clock.ar}`) : word];
         })
       : [],

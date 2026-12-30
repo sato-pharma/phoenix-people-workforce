@@ -20,6 +20,13 @@ async function liveGuides(): Promise<Live> {
   return { approvals, guides: [...OWN_GUIDES, ...liveSupportGuides(approvals)] };
 }
 
+/** The fingerprint is asked of the reps the owner chose, or of all: nobody else is told of a button they have never seen. */
+async function isAskedForAFingerprint(access: AccessContext): Promise<boolean> {
+  const [{ loadPhoenixCrmConfig }, { crmLockCovers }] = await Promise.all([import("@/lib/phoenix-crm/server/settings"), import("@/lib/phoenix-crm/lock-rules")]);
+  const lock = (await loadPhoenixCrmConfig().catch(() => null))?.lock;
+  return lock !== undefined && crmLockCovers(lock, { asThemselves: true, holdsTerritory: true, hrId: access.hrId ?? "" });
+}
+
 /** The guide is about a page of this person's own seat. The owner reads them all, to see what each job is told. */
 async function mayRead(access: AccessContext, guide: SupportGuide, line: string | null): Promise<boolean> {
   const entry = HOW[guide.key];
@@ -28,6 +35,7 @@ async function mayRead(access: AccessContext, guide: SupportGuide, line: string 
   if (!inPortal(access)) return false;
   if (entry.for !== "portal" && !(entry.for as readonly string[]).includes(access.role)) return false;
   if (entry.line === "cns" && !/cns/i.test(line ?? "")) return false;
+  if (entry.lock && !(await isAskedForAFingerprint(access))) return false;
   if (!guide.path) return true;
   if (isPageFencedForRole(access.role, guide.path)) return false;
   const [{ resolveModuleLocksForAccess }, { resolveLockedModuleForPath }] = await Promise.all([import("@/lib/auth/module-locks"), import("@/lib/navigation/module-catalog")]);

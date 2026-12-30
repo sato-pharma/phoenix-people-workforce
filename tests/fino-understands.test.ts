@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { PhoenixRole } from "@/lib/auth/permissions";
+import { repPlanAnswer, type FinoRepStop } from "@/lib/fino/team-answers.ts";
 import { foundCustomersAnswer, findCustomers, looksForCustomers, type DirectoryEntry } from "@/lib/fino/whose-list.ts";
 
 import { finoHears, finoKnows, finoSays } from "./support/fino-known.ts";
@@ -168,10 +169,33 @@ function testTheSearch() {
   assert.deepEqual(none.en.rows, []);
 }
 
+const stop = (name: string, list: string, more: Partial<FinoRepStop> = {}): FinoRepStop => ({ brick: "Tanta", grade: "A", list, name, offPlan: null, standing: "not_yet", visitedAt: null, ...more });
+const planOf = (state: Parameters<typeof repPlanAnswer>[0]["state"], stops: FinoRepStop[], day = "2026-12-30") => repPlanAnswer({ activities: [], day, href: "/x", hrId: "ZZ-0001", onLeave: false, rep: { ar: "شريف عادل", en: "Sherif Adel" }, state, stops, today: "2026-12-30" });
+
+/** A visit saved off the plan counts in nothing until it is approved, and a week nobody sent shows no figure of its visits. */
+function testARepsPlan() {
+  const seen = { standing: "visited", visitedAt: 600 } as const;
+  const stops = [stop("One", "AM", seen), stop("Two", "PM", { ...seen, offPlan: "waiting" }), stop("Three", "PM", { ...seen, offPlan: "refused" }), stop("Four", "PM", { ...seen, offPlan: "approved" }), stop("Five", "PM")];
+  const today = planOf("approved", stops);
+  assert.match(today.en.h, /1 AM and 4 PM customers planned/);
+  assert.match(today.en.s, /Visited of them so far: 1 AM and 1 PM\./);
+  const said = (name: string) => String(today.en.rows.find((row) => row[0] === name)?.[3]);
+  assert.match(said("One"), /^Visited, /);
+  assert.match(said("Two"), /^Saved off the plan, waiting for approval/);
+  assert.match(said("Three"), /^Saved off the plan, refused/);
+  assert.match(planOf("approved", stops, "2026-12-29").en.s, /Visited of them: 1 AM/, "a day that is over is not \"so far\"");
+  for (const state of ["draft", "not_sent", "none"] as const) {
+    const hidden = planOf(state, stops);
+    assert.deepEqual(hidden.en.rows, [], state);
+    assert.doesNotMatch(hidden.en.s, /Visited/, `${state} counts visits of customers it does not show`);
+  }
+}
+
 export async function runFinoUnderstandsTests() {
   testWhatPeopleTyped();
   testTheFirstOfferIsTheLikeliest();
   testEveryReadyQuestionFindsItself();
   testWhoMaySearchTheLists();
   testTheSearch();
+  testARepsPlan();
 }

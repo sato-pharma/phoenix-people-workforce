@@ -16,8 +16,11 @@ const OFFICE = ["Manager", "Employee"] as const;
 const SALES = [...REP, ...TEAMS, ...MARKETERS] as const;
 const MANAGERS = [...TEAMS, ...MARKETERS, "Training Manager", "Manager"] as const;
 
-/** `for`: whose page it is, in the words of the guide's own audience. `k`: what people type for it, Arabic and English. */
-export type HowEntry = { for: "everybody" | "portal" | readonly PhoenixRole[]; k: string; line?: "cns" };
+/**
+ * `for`: whose page it is, in the words of the guide's own audience. `k`: what people type for it, Arabic and English.
+ * `lock`: only for whoever Phoenix CRM asks for a fingerprint.
+ */
+export type HowEntry = { for: "everybody" | "portal" | readonly PhoenixRole[]; k: string; line?: "cns"; lock?: true };
 
 export const HOW: Readonly<Record<string, HowEntry>> = {
   // the rep's own work
@@ -26,7 +29,7 @@ export const HOW: Readonly<Record<string, HowEntry>> = {
   crm_list: { for: REP, k: "add drop remove find search change customer customers doctor list hours pharmacy اضيف ضيف ادخل اشيل احذف امسح ادور ابحث الاقي عميل عملاء دكتور دكاتره لسته الليسته اللسته مواعيد صيدليه جديد" },
   fino_validate: { for: REP, k: "validate validation validating valid customer doctor clinic اعمل فاليديت فاليديشن فالديشن فلديشن افلديت اوثق توثيق وثق عميل دكتور عياده يافطه" },
   fino_no_sign: { for: REP, k: "validate validation no sign signboard signage board plate name not have without clinic توثيق فاليديشن يفطه يافطه اليفطه اليافطه لافته لوحه معندوش مفيش ملوش مالوش من غير اسم عياده دكتور عميل مركز مجمع" },
-  fino_open_crm: { for: REP, k: "open fingerprint finger pin face lock locked phoenix crm visits screen refused افتح يفتح تفتح بيفتح بتفتح فتح بصمه البصمه بالبصمه بصمتي قفل مقفول وش الوش رقم سري الزيارات الزياره راضيه راضي" },
+  fino_open_crm: { for: REP, k: "open fingerprint finger pin face lock locked phoenix crm visits screen refused افتح يفتح تفتح بيفتح بتفتح فتح بصمه البصمه بالبصمه بصمتي قفل مقفول وش الوش رقم سري الزيارات الزياره راضيه راضي", lock: true },
   daily_forecast: { for: REP, k: "forecast daily send boxes whatsapp فوركاست الفوركاست توقعات التوقعات ابعت اليوم علب", line: "cns" },
   expense_submit: { for: REP, k: "expense expenses claim ticket tickets travel outstation money submit مصاريف مصروف المصروف تذكره تذاكر سفر مأموريه مامورية اقدم ابعت ارفع فاتوره" },
   milestones: { for: REP, k: "milestone milestones anniversary birthday card share photo كارت الكارت مناسبه ذكري صوره اشارك" },

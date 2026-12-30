@@ -87,7 +87,7 @@ async function answerRepPlan(ask: Ask, key: string, people: People): Promise<Fin
   const date = ask.when ?? ask.today;
   const report = await loadDailyPlanReport(viewer, { from: date, seatId: seat.seatId, to: date });
   const day = report.days.find((entry) => entry.date === date && !entry.isTest);
-  const stops = (list: "AM" | "PM"): FinoRepStop[] => (day?.[list === "AM" ? "am" : "pm"] ?? []).map((row) => ({ brick: row.brick, grade: row.grade, list, name: row.name, standing: row.status, visitedAt: row.visitedMinute }));
+  const stops = (list: "AM" | "PM"): FinoRepStop[] => (day?.[list === "AM" ? "am" : "pm"] ?? []).map((row) => ({ brick: row.brick, grade: row.grade, list, name: row.name, offPlan: row.offPlan, standing: row.status, visitedAt: row.visitedMinute }));
   return repPlanAnswer({
     activities: (day?.activities ?? []).map((activity) => (activity.halfDay ? `${activity.label} (half a day)` : activity.label)),
     day: date,
