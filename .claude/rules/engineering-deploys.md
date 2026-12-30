@@ -69,4 +69,4 @@ _No module rules yet. Add one here, in the PR that teaches it._
 - 🔴 **THE DEPLOY TOOLS READ GITHUB OVER REST, NEVER GRAPHQL — `gh pr view`, `gh pr list` AND `gh pr checks` ARE GRAPHQL, WHICH A CLAUDE CODE CLOUD SESSION IS REFUSED (HTTP 403)** (2026-11-03, PR #11: `remote-check` read "no open PR" for one that existed and `verify-shipped` crashed three readings in a row). `remote-check.mjs` finds the PR with `gh api repos/{owner}/{repo}/pulls?head=…`; `verify-shipped.mjs` and `post-deploy-errors.mjs` read `repos/…/pulls/<n>` (a merged PR is `closed` with `merged_at`), and verify-shipped notes, never crashes on, the deployments read a cloud token is also refused. `rollup-prs.mjs` reads and writes through `scripts/lib/rollup-github.mjs` (6 Dec 2026). Pinned by `tests/remote-check.test.ts`, whose fake `gh` answers `pr list` with the 403.
 <!-- module-memory:rules:end -->
 
-**Memory notes (49):** `.claude/module-notes/engineering-deploys.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (50):** `.claude/module-notes/engineering-deploys.md` — open it before acting on anything this module's notes may cover.
