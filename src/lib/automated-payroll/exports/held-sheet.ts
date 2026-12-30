@@ -1,6 +1,6 @@
 import type ExcelJS from "exceljs";
 
-import { HELD_ROW_NOTE } from "@/lib/payroll/payroll-sheet-style";
+import { heldRowNote } from "@/lib/payroll/payroll-sheet-style";
 import { BLACK, SLATE, VALUE_FMT, WHITE, ZEBRA } from "@/lib/sales/sales-workbook-kit";
 
 import type { AssembledRow } from "../assemble.ts";
@@ -69,6 +69,8 @@ type HeldTabRow = {
   jobTitle: string;
   line: string;
   reason: string;
+  /** Held at Part 1 as well, so nothing was paid that month (the row's note says so). */
+  part1Withheld: boolean;
   firstPartAlreadyPaid: number;
   secondPartOwed: number;
   settled: HeldSettlement | null;
@@ -94,6 +96,7 @@ function fromAssembled(entry: AssembledRow, settled: HeldSettlement | null): Hel
     // The same reason the cover and the payroll row show, through the same helper, so a reason that
     // says nothing announces itself here too instead of rendering as an empty cell.
     reason: normalizeHoldReason(entry.row.payrollComment) ?? HELD_NO_REASON_COMMENT,
+    part1Withheld,
     firstPartAlreadyPaid: alreadyPaid,
     secondPartOwed: owed,
     settled,
@@ -108,6 +111,7 @@ function fromBalance(balance: HeldBalance): HeldTabRow {
     jobTitle: "",
     line: "",
     reason: balance.reason ?? HELD_NO_REASON_COMMENT,
+    part1Withheld: balance.firstPartWithheld > 0,
     firstPartAlreadyPaid: balance.firstPartAlreadyPaid,
     // Everything this month withheld: Part 2, Part 1 when it was never paid, and pay deferred to later.
     secondPartOwed: round(balance.secondPartWithheld + balance.firstPartWithheld + balance.deferred),
@@ -249,7 +253,7 @@ export function addHeldSheet(
       });
       // The note travels with the row, so the meaning of "held" cannot be lost by copying a range
       // out of this tab — the one held signal that survives greyscale and a paste.
-      sheet.getCell(row, 1).note = HELD_ROW_NOTE;
+      sheet.getCell(row, 1).note = heldRowNote(entry.part1Withheld);
       row += 1;
     });
 

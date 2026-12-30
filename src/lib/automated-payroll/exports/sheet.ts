@@ -21,7 +21,7 @@ import {
 } from "@/lib/sales/sales-workbook-kit";
 
 import { HELD_RELEASE_ONLY_COMMENT } from "@/lib/payroll/held-release";
-import { HELD_ROW_NOTE } from "@/lib/payroll/payroll-sheet-style";
+import { heldOwedSentence, heldRowNote } from "@/lib/payroll/payroll-sheet-style";
 
 import type { AssembledRow } from "../assemble.ts";
 import { HELD_NO_REASON_COMMENT, normalizeHoldReason } from "../hold-reason.ts";
@@ -360,7 +360,7 @@ export async function writePayrollWorksheet(
     // words, costs the sheet nothing visually, and is what the cover repeats.
     if (entry.onHold) {
       const noteColumn = headers.indexOf("HR_ID") >= 0 ? headers.indexOf("HR_ID") + 1 : 1;
-      excelRow.getCell(noteColumn).note = HELD_ROW_NOTE;
+      excelRow.getCell(noteColumn).note = heldRowNote(entry.part1Withheld);
     }
 
     extraColumns.forEach((column, ei) => {
@@ -516,7 +516,7 @@ function coverRows(run: MonthlySalaryRun, rows: AssembledRow[], scopeLabel: stri
   for (const entry of rows.filter((candidate) => candidate.onHold)) {
     cover.push([
       `Held · ${entry.row.hrId}`,
-      `${entry.row.fullName} — NOT paid by this run. The SECOND part is what is owed; part one was already paid. ` +
+      `${entry.row.fullName} — NOT paid by this run. ${heldOwedSentence(entry.part1Withheld)} ` +
         `Reason: ${normalizeHoldReason(entry.row.payrollComment) ?? HELD_NO_REASON_COMMENT}`,
     ]);
   }
