@@ -14,13 +14,16 @@
 //      ref, an HTTP error and an empty ledger;
 //   3. the REAL hook as a subprocess, with a `gh` shim on PATH and a staging URL in its environment, so the
 //      ledger read is refused before any network: an acknowledged file passes on the head's list alone, an
-//      unacknowledged one is refused as unreadable (fails CLOSED), and the stand-down works.
+//      unacknowledged one is refused as unreadable (fails CLOSED), and the stand-down works;
+//   4. the same hook with production's ledger stood in for, which is what proves the ledger and the head's
+//      list are read AT THE SAME TIME (18 Dec 2026), and that the list still counts only where it is needed.
 
 import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import {
   PRODUCTION_REF,
@@ -43,18 +46,20 @@ const PRODUCTION_URL = `https://${PRODUCTION_REF}.supabase.co`;
 
 type Decision = { decision: "allow" | "deny"; reason: string };
 
-/** A `gh` on PATH answering by the first key its arguments contain; `null` or no match exits 1. */
+/** A `gh` on PATH answering by the first key its arguments contain; `null` or no match exits 1. Each call is a line of `asked.log`. */
 function ghShim(dir: string, answers: Array<[string, string | null]>): string {
   const binDir = mkdtempSync(join(dir, "bin-"));
   writeFileSync(join(binDir, "answers.json"), JSON.stringify(answers), "utf8");
   writeFileSync(
     join(binDir, "gh.mjs"),
     [
-      'import { readFileSync } from "node:fs";',
+      'import { appendFileSync, readFileSync } from "node:fs";',
       'import { dirname, join } from "node:path";',
       'import { fileURLToPath } from "node:url";',
-      'const table = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "answers.json"), "utf8"));',
+      "const here = dirname(fileURLToPath(import.meta.url));",
+      'const table = JSON.parse(readFileSync(join(here, "answers.json"), "utf8"));',
       'const args = process.argv.slice(2).join(" ");',
+      'appendFileSync(join(here, "asked.log"), args + "\\n");',
       "const hit = table.find(([key]) => args.includes(key));",
       "if (!hit || hit[1] === null) process.exit(1);",
       "process.stdout.write(hit[1]);",
@@ -379,8 +384,79 @@ function hookCases(): void {
   }
 }
 
+const LIST_ASKED = "contents/scripts/lib/migration-inventory.ts";
+
+/**
+ * The environment that gives the REAL hook a production ledger with no network: a module loaded before it
+ * answers the ledger's address and refuses every other one. With `waitFor`, the ledger answers only once
+ * the `gh` shim has been asked for the head's exception list, and fails if that never happens.
+ */
+function ledgerStandIn(dir: string, rows: Array<{ version: string; name: string }>, waitFor?: string): Record<string, string> {
+  const preload = join(mkdtempSync(join(dir, "ledger-")), "ledger.mjs");
+  writeFileSync(
+    preload,
+    [
+      'import { existsSync, readFileSync } from "node:fs";',
+      `const rows = ${JSON.stringify(rows)};`,
+      `const log = ${JSON.stringify(waitFor ?? "")};`,
+      `const asked = () => existsSync(log) && readFileSync(log, "utf8").includes(${JSON.stringify(LIST_ASKED)});`,
+      "globalThis.fetch = async (url) => {",
+      '  if (!String(url).includes("/rpc/phx_ci_migration_versions?")) throw new Error("NETWORK TOUCHED");',
+      "  for (let waited = 0; log && !asked(); waited += 25) {",
+      '    if (waited >= 8000) throw new Error("THE LIST WAS NOT ASKED WHILE THE LEDGER WAS BEING READ");',
+      "    await new Promise((done) => setTimeout(done, 25));",
+      "  }",
+      '  return { ok: true, status: 200, json: async () => (String(url).includes("offset=0&") ? rows : []) };',
+      "};",
+    ].join("\n"),
+    "utf8",
+  );
+  return { NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`, NEXT_PUBLIC_SUPABASE_URL: PRODUCTION_URL };
+}
+
+function ledgerAndListCases(): void {
+  const dir = mkdtempSync(join(tmpdir(), "phx-ledger-and-list-"));
+  try {
+    const merge = `gh pr merge 603 --squash --repo ${REPO}`;
+    const migration = [{ filename: `supabase/migrations/${MIG}`, status: "added" }];
+    const recorded = [{ version: "20261119132423", name: "outstation_accept_claim_for_payroll_atomically" }];
+    const unrelated = [{ version: "20261101000000", name: "another_change" }];
+    const withList = (list: string | null): Array<[string, string | null]> =>
+      answers(migration, []).map(([key, value]) => (key.startsWith(LIST_ASKED) ? [key, list] : [key, value]));
+
+    // 🔒 THE TWO ARE READ AT THE SAME TIME (owner, 18 Dec 2026). This ledger answers only once the list has
+    // been asked for: read one after the other, it gives up and the merge is refused.
+    const together = ghShim(dir, answers(migration, []));
+    const sideBySide = runGuard(dir, merge, together, ledgerStandIn(dir, recorded, join(together, "asked.log")));
+    assert.equal(sideBySide.decision, "allow", `the head's list is asked while the ledger is being read: ${sideBySide.reason}`);
+
+    // The list counts only where the ledger does not record a file: an unreadable one refuses nothing else.
+    const vouched = runGuard(dir, merge, ghShim(dir, withList(null)), ledgerStandIn(dir, recorded));
+    assert.equal(vouched.decision, "allow", `a ledger that records every file needs no list: ${vouched.reason}`);
+
+    // Where it IS needed, a list that cannot be read still refuses, and one that names the file still passes.
+    const needed = runGuard(dir, merge, ghShim(dir, withList(null)), ledgerStandIn(dir, unrelated));
+    assert.equal(needed.decision, "deny", "🔒 a file the ledger does not record is never waved through on an unread list");
+    assert.match(needed.reason, /^C22 — could not tell/);
+    const named = runGuard(dir, merge, ghShim(dir, answers(migration, [MIG])), ledgerStandIn(dir, unrelated));
+    assert.equal(named.decision, "allow", `a file only the head's list names merges: ${named.reason}`);
+    const neither = runGuard(dir, merge, ghShim(dir, answers(migration, [])), ledgerStandIn(dir, unrelated));
+    assert.equal(neither.decision, "deny", "🔒 a file neither the ledger nor the list names is refused");
+    assert.match(neither.reason, /not on production: 20261119132423_/);
+
+    // A PR with no migration asks for neither.
+    const quiet = ghShim(dir, answers([{ filename: "src/app/page.tsx", status: "modified" }], []));
+    assert.equal(runGuard(dir, merge, quiet, ledgerStandIn(dir, recorded)).decision, "allow");
+    const quietLog = join(quiet, "asked.log");
+    assert.ok(existsSync(quietLog) && !readFileSync(quietLog, "utf8").includes(LIST_ASKED), "no migration, no list read");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 export async function runMigrationMergeGateTests(): Promise<void> {
   await pureCases();
   await ledgerCases();
   hookCases();
+  ledgerAndListCases();
 }

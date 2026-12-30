@@ -751,6 +751,11 @@ const nextConfig: NextConfig = {
             // replaced file shows from the second load after the hour is up. Not `immutable`: the
             // names are not content-hashed.
             { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }] },
+            // The map's Arabic shaper (src/lib/maps/rtl-text-plugin.ts) carries its version in its name, so a
+            // new version is a new file and the browser may keep this one for a year. With public/'s default
+            // (max-age=0) every map load asked again, and a rep on a weak line could lose that request and
+            // get a map with no place names (19 Dec 2026, 3G at 0.05 Mbps).
+            { source: "/maplibre/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
           ]
         : []),
     ];

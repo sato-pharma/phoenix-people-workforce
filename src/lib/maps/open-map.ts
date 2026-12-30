@@ -24,7 +24,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { MAP_RTL_TEXT_PLUGIN_URL } from "@/lib/maps/rtl-text-plugin";
+import { MAP_RTL_TEXT_PLUGIN_URL, warmArabicShaper } from "@/lib/maps/rtl-text-plugin";
 
 import type {
   GoogleInfoWindowHandle,
@@ -151,13 +151,31 @@ function middleOf(polygons: MapAreaShape["polygons"]): [number, number] {
 
 let modulePromise: Promise<MapLibreModule> | null = null;
 
-/** Loads the Arabic shaper once, lazily: it is fetched only when a tile actually holds right-to-left text. */
+/** Downloads the shaper to the end, so the browser keeps it for the map worker's own import. */
+async function readWholeFile(url: string): Promise<boolean> {
+  const response = await fetch(url, { credentials: "same-origin" });
+  if (!response.ok) return false;
+  await response.arrayBuffer();
+  return true;
+}
+
+function pauseFor(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Loads the Arabic shaper once. The page downloads it first, with one retry on a failed attempt
+ * (warmArabicShaper), because MapLibre's worker gives up for good after its own single try; then MapLibre
+ * is handed the address, lazily, and finds the file in the browser's cache.
+ */
 function loadArabicShaping(maplibre: MapLibreModule): void {
   try {
     if (maplibre.getRTLTextPluginStatus() !== "unavailable") return;
-    void maplibre.setRTLTextPlugin(MAP_RTL_TEXT_PLUGIN_URL, true).catch(() => undefined);
+    void warmArabicShaper(readWholeFile, pauseFor)
+      .then(() => maplibre.setRTLTextPlugin(MAP_RTL_TEXT_PLUGIN_URL, true))
+      .catch(() => undefined);
   } catch {
-    // A map with reversed Arabic labels is still a working map; never let the shaper stop it drawing.
+    // A map without its place names is still a working map; never let the shaper stop it drawing.
   }
 }
 
