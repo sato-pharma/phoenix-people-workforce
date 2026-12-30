@@ -19,8 +19,8 @@ export const SHAPER_RETRY_DELAY_MS = 3_000;
  * MapLibre imports the shaper inside its map worker, and when that one download fails it stays in "error"
  * for the life of the page: a second setRTLTextPlugin call throws "cannot be called multiple times", and
  * nothing public resets it (maplibre-gl 5.24.2). It happened on 19 Dec 2026 at 19:03 Cairo, to a Medical
- * Representative's Android phone on 3G at 0.05 Mbps, 42 s after a reload of Phoenix CRM; his Arabic map
- * labels stayed reversed for that page.
+ * Representative's Android phone on 3G at 0.05 Mbps, 42 s after a reload of Phoenix CRM. In that
+ * state the map draws no place names until the page is reloaded (tried in a browser, 30 Dec 2026).
  *
  * So the page downloads the file itself first, reading it to the end so the browser keeps it, and tries a
  * second time after a short pause if the first attempt fails. Only then is MapLibre given the address; its

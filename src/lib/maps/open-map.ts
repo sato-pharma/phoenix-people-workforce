@@ -175,7 +175,7 @@ function loadArabicShaping(maplibre: MapLibreModule): void {
       .then(() => maplibre.setRTLTextPlugin(MAP_RTL_TEXT_PLUGIN_URL, true))
       .catch(() => undefined);
   } catch {
-    // A map with reversed Arabic labels is still a working map; never let the shaper stop it drawing.
+    // A map without its place names is still a working map; never let the shaper stop it drawing.
   }
 }
 
