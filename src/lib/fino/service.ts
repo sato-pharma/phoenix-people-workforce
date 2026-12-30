@@ -39,8 +39,9 @@ import { isClosingKey, isPharmacyKey, readClosingKey, readPharmacyKey } from "./
 import { answerClosing, answerPharmacies, CLOSING_SOURCES } from "./closing-sources.ts";
 import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigureKey, type FinoFigures } from "./news.ts";
 import { lockedAnswer } from "./field-answers.ts";
-import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, isCustomerKey } from "./field-sources.ts";
+import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES } from "./field-sources.ts";
 import { mayBeAskedAbout, splitAsked } from "./clarify.ts";
+import { isCustomerKey } from "./customers.ts";
 import { noticesToKnow } from "./notices.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
 import { FINO_LINES, pageNameFor, type FinoClosingQuestionId, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId, type FinoTeamQuestionId } from "./questions.ts";

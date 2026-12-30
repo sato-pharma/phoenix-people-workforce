@@ -28,8 +28,12 @@ A `*-sources.ts` file asks the page; a `*-answers.ts` file only words it. `may` 
 twice: once to build the list, and again before every answer, so a question asked by hand gives nothing more. The owner is
 offered every other seat's question whose page he can open, behind one press.
 
-A rep who types a customer's name gets that customer's card (`@customer:<id>`): last visit, this month's visits and the
-clinic hours. Only their own list is searched, and the phone's Phoenix CRM lock closes it here as it does there.
+A rep who names a customer, alone or inside a whole sentence, gets that customer's card (`@customer:<id>`): the last three
+visits and their products, this month's count, the next planned day, the class and the clinic hours. `customers.ts` finds
+the name in the sentence and reads what is asked (`last`, `before`, `said`, `hours`, `next`, `count`, `where`,
+`class`), which travels as `@customer:<id>.before` and decides the headline and the first rows. Only their own list is
+searched, and the phone's Phoenix CRM lock closes it here as it does there. Every name in "still to visit", the plan,
+today's clinics and "all my customers" (`mycu`) opens the same card.
 
 A field manager's answer is the reps, and pressing one opens that rep's customers by name inside the box
 (`@rep:<freq|cov|vis>:<HR ID>`, an `ask:` address in the cell). The press passes the team question's own gate again and

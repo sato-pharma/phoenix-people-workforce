@@ -76,6 +76,7 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:6
 .none{padding:28px 24px 8px}.none h2{margin:0;font-size:22px;font-weight:650}.none p{margin:6px 0 0;color:var(--ink2);font-size:15px;max-width:60ch}.none p.who{color:var(--ink);font-size:17px;font-weight:650}
 [dir=rtl]{font-family:"Segoe UI","Tahoma",Arial,sans-serif}[dir=rtl] .row{padding:11px 17px 11px 20px}[dir=rtl] .ans h2{letter-spacing:0;line-height:1.45}
 .cards{display:none}
+.facts{margin-top:16px;border-top:1px solid var(--ink)}.facts dl{margin:0;display:grid;grid-template-columns:minmax(104px,30%) 1fr}.facts dt,.facts dd{margin:0;padding:11px 0;border-bottom:1px solid var(--line);line-height:1.5}.facts dt{color:var(--soft);font-size:14px;padding-inline-end:16px}.facts dd{font-weight:600}
 /* the stars */
 .rate{border-top:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap}
 .rate>b{font-size:15px;font-weight:600}.stars{display:flex;margin-inline-start:-6px}
