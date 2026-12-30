@@ -103,7 +103,7 @@ function testUnreadIsNeverZero() {
   const file = personAnswer({ annualLeaveLeft: null, joined: null, lastDay: null, line: null, lists: [], manager: null, onLeaveUntil: null, today: TODAY, who: who("Mona Galal") });
   assert.ok(JSON.stringify(file.en.rows).includes("Could not be read"));
   assert.ok(!JSON.stringify(file.en.rows).includes("0 days"));
-  assert.ok(!/\b0\b/.test(leaveLeftAnswer({ balance: null, firstSixMonths: false, reportHref: "/a", requestHref: "/b", waiting: 0 }).en.h), "no balance on file is not a balance of zero");
+  assert.ok(!/\b0\b/.test(leaveLeftAnswer({ balance: null, firstSixMonths: false, how: null, reportHref: "/a", requestHref: "/b", waiting: 0 }).en.h), "no balance on file is not a balance of zero");
 }
 
 function testMoneyStaysOnItsPage() {

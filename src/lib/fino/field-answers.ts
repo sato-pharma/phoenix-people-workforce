@@ -6,7 +6,7 @@
  * work and nothing else: no distance, no check, no flag, and nobody to compare with (Phoenix CRM's first golden rule).
  */
 import { AREA, buildAnswer, DASH, from, LINE, MANAGER, openPage, person, t, type Cell, type FinoWho } from "./answers.ts";
-import { pressRep, repActions } from "./team-answers.ts";
+import { classAText, pressRep, repActions } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
 import { whenText } from "./clarify.ts";
 import { customerKey, type CustomerAspect } from "./customers.ts";
@@ -55,7 +55,7 @@ export function stillToVisitAnswer(input: { customers: FinoCustomer[]; href: str
   const month = monthText(input.today.slice(0, 7), input.today);
   const left = [...input.customers].sort((a, b) => (a.lastVisit ?? "").localeCompare(b.lastVisit ?? "") || a.name.localeCompare(b.name));
   const of = (list: string) => left.filter((row) => row.list === list).length;
-  const classA = left.filter((row) => row.grade === "A").length;
+  const classA = classAText(left);
   return buildAnswer({
     actions: [openPage("Phoenix CRM", input.href)],
     after: left.length
@@ -68,7 +68,7 @@ export function stillToVisitAnswer(input: { customers: FinoCustomer[]; href: str
         ? t(`Still to visit in ${month.en}: ${figure(of("AM"))} AM and ${figure(of("PM"))} PM customers.`, `لسه مزرتهمش في ${month.ar}: ${figure(of("AM"))} AM و${figure(of("PM"))} PM.`)
         : t(`You visited every AM and PM customer in ${month.en}.`, `زرت كل عملاء الـ AM والـ PM في ${month.ar}.`),
     line: left.length
-      ? t(`${classA ? `${figure(classA)} of them ${classA === 1 ? "is" : "are"} class A. ` : ""}Pharmacies are not in this list.`, `${classA ? `${figure(classA)} منهم كلاس A. ` : ""}الصيدليات مش في القايمة دي.`)
+      ? t(`${classA.en}Pharmacies are not in this list.`, `${classA.ar}الصيدليات مش في القايمة دي.`)
       : t("Pharmacies are not in this list.", "الصيدليات مش في القايمة دي."),
     next: ["plan", "doc", "kpi"],
     rows: left.map((row) => [pressCustomer(row), listText(row), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),
@@ -566,13 +566,13 @@ export function teamLeaveAnswer(input: { href: string; people: Array<{ lastDay: 
   });
 }
 
-export function classAAnswer(input: { href: string; reps: Array<{ am: number; area: string | null; classA: number; hrId: string | null; name: FinoText; pm: number }>; today: string; vacant: number }): FinoAnswer {
+export function classAAnswer(input: { href: string; reps: Array<{ am: number; area: string | null; classA: { am: number; pm: number }; hrId: string | null; name: FinoText; pm: number }>; today: string; vacant: number }): FinoAnswer {
   const month = monthText(input.today.slice(0, 7), input.today);
   const total = (row: { am: number; pm: number }) => row.am + row.pm;
   const reps = input.reps.filter((row) => total(row) > 0).sort((a, b) => total(b) - total(a) || a.name.en.localeCompare(b.name.en));
   const am = reps.reduce((sum, row) => sum + row.am, 0);
   const pm = reps.reduce((sum, row) => sum + row.pm, 0);
-  const all = input.reps.reduce((sum, row) => sum + row.classA, 0);
+  const all = (list: "am" | "pm") => figure(input.reps.reduce((sum, row) => sum + row.classA[list], 0));
   const vacant = input.vacant ? t(` ${countEn(input.vacant, "vacant area is", "vacant areas are")} not here.`, ` ${countAr(input.vacant, "منطقة فاضية مش هنا", "منطقتين فاضيين مش هنا", "مناطق فاضية مش هنا", "منطقة فاضية مش هنا")}.`) : t("", "");
   return buildAnswer({
     actions: [openPage("Phoenix CRM", input.href)],
@@ -581,10 +581,10 @@ export function classAAnswer(input: { href: string; reps: Array<{ am: number; ar
     head: reps.length
       ? t(`Class A with no visit in ${month.en}: ${figure(am)} AM and ${figure(pm)} PM customers.`, `كلاس A محدش زارهم في ${month.ar}: ${figure(am)} AM و${figure(pm)} PM.`)
       : t(`Every class A customer was visited in ${month.en}.`, `كل عملاء كلاس A اتزاروا في ${month.ar}.`),
-    line: t(`Out of ${countEn(all, "validated class A customer")}. A visit of a rep or a manager counts.${vacant.en}${reps.length ? " Press a rep for the customers by name." : ""}`, `من أصل ${figure(all)} عميل كلاس A متفلديت. زيارة المندوب أو المدير بتتحسب.${vacant.ar}${reps.length ? " {اضغط|اضغطي} على اسم المندوب، وأنا أقول لك العملاء بالاسم." : ""}`),
+    line: t(`Out of ${all("am")} AM and ${all("pm")} PM validated class A customers. A visit of a rep or a manager counts.${vacant.en}${reps.length ? " Press a rep for the customers by name." : ""}`, `من أصل ${all("am")} AM و${all("pm")} PM كلاس A متفلديتين. زيارة المندوب أو المدير بتتحسب.${vacant.ar}${reps.length ? " {اضغط|اضغطي} على اسم المندوب، وأنا أقول لك العملاء بالاسم." : ""}`),
     next: ["tfreq", "tcov", "tvis", "nvis"],
     num: [2, 3, 4],
-    rows: reps.map((row) => [pressRep(row.name, "vis", row.hrId), orDash(row.area), figure(row.classA), figure(row.am), figure(row.pm)]),
+    rows: reps.map((row) => [pressRep(row.name, "vis", row.hrId), orDash(row.area), t(`${figure(row.classA.am)} AM, ${figure(row.classA.pm)} PM`, `${figure(row.classA.am)} AM، ${figure(row.classA.pm)} PM`), figure(row.am), figure(row.pm)]),
     show: "pin",
     source: from("Phoenix CRM"),
   });

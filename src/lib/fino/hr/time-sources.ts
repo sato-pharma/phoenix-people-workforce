@@ -42,6 +42,7 @@ import {
   type LeaveBalance,
   monthSummaryAnswer,
   myOwnAnswer,
+  newHiresAnswer,
   oldCompanyPlanAnswer,
   oldCompanyPlansAnswer,
   type OldPlanRow,
@@ -399,6 +400,22 @@ const hrCalendar: Source = {
       today: ask.today,
       unread: quality.state === "unavailable",
       until,
+    });
+  },
+  may: gate("hr_calendar"),
+};
+
+const newHires: Source = {
+  answer: async (ask) => {
+    const [{ getHrCalendarData }, { buildHrCalendarEvents }, people] = await Promise.all([import("@/lib/hr-calendar/service"), import("@/lib/hr-calendar/calendar-logic"), loadPeople(ask.access)]);
+    const month = ask.when ?? ask.today.slice(0, 7);
+    const events = buildHrCalendarEvents(await getHrCalendarData(), Number(month.slice(5, 7)), Number(month.slice(0, 4))).filter((event) => event.eventType === "new_hire" && event.date.slice(0, 10) <= ask.today);
+    return newHiresAnswer({
+      href: ask.page("newh"),
+      month,
+      page: isTalent(ask) ? "Company Calendar" : "HR Calendar",
+      people: events.map((event) => ({ day: event.date.slice(0, 10), line: event.employee.lineName ?? null, who: people.who(event.employee.hrId, { name: event.employee.fullName }) })),
+      today: ask.today,
     });
   },
   may: gate("hr_calendar"),
@@ -914,6 +931,7 @@ const myPunches: Source = {
 };
 
 export const TIME_SOURCES: Record<TimeQuestionId, Source> = {
+  newh: newHires,
   yact: activity,
   yana: analytics,
   yask: askLeave,

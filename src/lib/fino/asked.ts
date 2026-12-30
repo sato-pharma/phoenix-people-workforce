@@ -21,13 +21,16 @@ import type { FinoAskedFilter, FinoAskedRow, KeptAnswer } from "./asked-shape.ts
 import { periodQuestion, splitAsked } from "./clarify.ts";
 import { isClosingKey, isPharmacyKey } from "./closing-answers.ts";
 import { isCustomerKey } from "./customers.ts";
+import { guideTitle } from "./guide-title.ts";
+import { isHowKey } from "./how.ts";
 import { isMarketingKey } from "./marketing/press.ts";
 import { cairoDay, nameOf } from "./people.ts";
 import { FINO_LINES } from "./questions.ts";
 import { answerFinoQuestion } from "./service.ts";
 import { keepMissedQuestion } from "./store.ts";
-import { isRepKey, readRepKey } from "./team-answers.ts";
-import type { FinoAnswer, FinoCell, FinoText } from "./types.ts";
+import { isRepKey, readRepKey, WEAKEST } from "./team-answers.ts";
+import type { FinoAnswer, FinoCell, FinoStep, FinoText } from "./types.ts";
+import { isFindKey } from "./whose-list.ts";
 import { callText, isWoman, shiftDay } from "./words.ts";
 
 const keepsQuestionsOf = (access: AccessContext) => finoKeeps(access) && Boolean(access.hrId?.trim());
@@ -39,6 +42,10 @@ const words = (value: unknown): string | null =>
 /** What a press on a name or on a line of an answer was about. The key itself is never shown. */
 function cardAsked(question: string, nameIt?: (hrId: string) => FinoText | null): FinoText {
   const key = question.replace(/^@/, "");
+  if (isFindKey(key)) return { ar: "بحث عن عملاء الفريق", en: "A search for the team's customers" };
+  if (key === WEAKEST.key) return { ar: WEAKEST.ar, en: WEAKEST.en };
+  const guide = isHowKey(key) ? guideTitle(key) : null;
+  if (guide) return guide;
   if (isCustomerKey(key)) return { ar: "عن عميل واحد", en: "About one customer" };
   if (isPharmacyKey(key)) return { ar: "عن مجموعة صيدليات", en: "About a list of pharmacies" };
   if (isClosingKey(key)) return { ar: "عن سطر من المبيعات", en: "About one line of the sales" };
@@ -64,7 +71,8 @@ async function keepAsked(access: AccessContext, { answer, ar, question, typed }:
         asked,
         hr_id: hrIdForStorage(access.hrId),
         language,
-        question: about,
+        // The words searched for are in `typed`; the key alone says that it was a search.
+        question: about && isFindKey(about.slice(1)) ? "@find:" : about,
         typed: question === null ? null : typed,
       });
     if (error) throw error;
@@ -75,7 +83,7 @@ async function keepAsked(access: AccessContext, { answer, ar, question, typed }:
 
 /** The person pressed a question: the answer, and the row of it. A refused question is not kept. */
 export async function askFino(access: AccessContext, input: { ar?: unknown; question?: unknown; typed?: unknown }): Promise<FinoAnswer> {
-  const question = typeof input.question === "string" ? input.question.slice(0, 80) : "";
+  const question = typeof input.question === "string" ? input.question.slice(0, 200) : "";
   const kept = { ar: input.ar === true, question, typed: words(input.typed) };
   try {
     const answer = await answerFinoQuestion(access, question);
@@ -148,6 +156,7 @@ export async function loadFinoAsked(filter: FinoAskedFilter): Promise<FinoAskedB
         h: say(row.answer.h),
         rows: row.answer.rows.map((cells) => cells.map((cell) => say(Array.isArray(cell) ? cell[0] : cell))),
         s: say(row.answer.s),
+        ...(row.answer.steps ? { steps: row.answer.steps.map(([mark, line]): FinoStep => [mark, say(line)]) } : {}),
       },
       ar,
       area: who?.areaName ?? null,

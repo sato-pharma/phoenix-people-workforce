@@ -40,6 +40,7 @@ export const JOB = t("Job", "الوظيفة");
 export const LINE = t("Line", "اللاين");
 export const AREA = t("Area", "المنطقة");
 export const MANAGER = t("Manager", "المدير");
+export const REP_NAME = t("Rep", "المندوب");
 export const DASH = t("—", "—");
 
 /** "Open Leave Approvals", «افتح Leave Approvals» or «افتحي». */
@@ -503,14 +504,16 @@ export function leaversHoldingAnswer(input: {
 export function leaveLeftAnswer(input: {
   balance: { left: number; taken: number; yearly: number } | null;
   firstSixMonths: boolean;
+  /** The key of the guide that says how leave is asked for, where this person is offered it. */
+  how: string | null;
   reportHref: string;
   requestHref: string;
   /** Days in the person's own requests that nobody has answered yet; already taken off `left`. */
   waiting: number;
 }): FinoAnswer {
   const base = {
-    actions: [openPage("Vacation Request", input.requestHref), openPage("Vacation Report", input.reportHref)],
-    next: ["reqw", "hol"],
+    actions: [openPage("Vacation Request", input.requestHref), openPage("Vacation Report", input.reportHref), ...(input.how ? [{ ar: "أطلب إجازة إزاي؟", en: "How do I ask for leave?", href: `ask:@${input.how}` }] : [])],
+    next: ["reqw", "carry", "hol"],
     source: from("Vacation Request"),
   };
   if (!input.balance) {
@@ -544,6 +547,36 @@ export function leaveLeftAnswer(input: {
     num: [0, 1, 2, 3],
     rows: [[figure(yearly), figure(taken), figure(input.waiting), figure(left)]],
     show: left > 0 ? "hol" : undefined,
+  });
+}
+
+/**
+ * "Do my leave days carry over?" The leave year of Phoenix runs from the hire date, and a new one opens with its own
+ * days: what was not taken is not added to it. What becomes of those days is HR's to say, so nothing here says "lost".
+ */
+export function leaveYearAnswer(input: { firstSixMonths: boolean; left: number; next: string; requestHref: string; today: string }): FinoAnswer {
+  const day = dayText(input.next, input.today);
+  const away = daysBetween(input.today, input.next);
+  const days = daysText(input.left);
+  return buildAnswer({
+    actions: [openPage("Vacation Request", input.requestHref)],
+    after: { ar: ["{اسأل|اسألي} الـ HR قبل ما {تعتمد|تعتمدي} عليهم يا {n}.", ""], en: ["Ask HR before you count on them, {n}.", ""], feel: "care" },
+    cols: [t("", ""), t("", "")],
+    head: input.next.endsWith("-01-01")
+      ? t(`Your new leave year starts on ${day.en}.`, `سنة إجازاتك الجديدة بتبدأ ${day.ar}.`)
+      : t(`Your new leave year starts on ${day.en}, not on 1 January.`, `سنة إجازاتك الجديدة بتبدأ ${day.ar}، مش 1 يناير.`),
+    line: t(
+      "It opens with its own days, and Phoenix does not add days left from the year before. For what happens to days you did not take, ask HR.",
+      "بتفتح بأيامها، وفينيكس مش بيضيف عليها الباقي من السنة اللي قبلها. واللي متاخدش بيحصل فيه إيه، {اسأل|اسألي} الـ HR.",
+    ),
+    next: ["left", "hol", "reqw"],
+    rows: [
+      [t("Annual leave left now", "الباقي من السنوي دلوقتي"), input.firstSixMonths ? t("Opens after your first six months", "بتفتح بعد أول 6 شهور") : days],
+      // Nothing can be taken in the first six months, so there is no time left to take it in.
+      ...(input.firstSixMonths ? [] : [[t("Time left to take it", "فاضل عليها"), daysText(Math.max(0, away))]]),
+    ],
+    show: "hol",
+    source: from("Vacation Request"),
   });
 }
 
