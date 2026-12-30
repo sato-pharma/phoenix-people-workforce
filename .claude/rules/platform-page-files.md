@@ -23,4 +23,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **PAGE FILES TRAVEL AS BROTLI COPIES MADE IN THE IMAGE BUILD, AND ANY DOUBT GOES TO NEXT WITH GZIP — `infra/release-files/serve-compressed-page-files.mjs`, IN FRONT OF THE SERVER** (owner, 26 Dec 2026: "Build smaller pages"). 18% less than gzip on the sign-in page. A Brotli answer must carry exactly the headers Next sends for the same file; the site-wide ones come from `routes-manifest.json`, never a second list. The copies live in `.next/static-br`, never inside `.next/static`, or each release would carry them twice. Read `event` `page_files_ready` in `railway logs`; compare the live site with `check-served-page-files.mjs <origin>`. Account: `docs/deployment.md`, "Smaller page files". Pinned by `tests/compressed-page-files.test.ts` and `.github/workflows/fallback-image.yml`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (1):** `.claude/module-notes/platform-page-files.md` — open it before acting on anything this module's notes may cover.
