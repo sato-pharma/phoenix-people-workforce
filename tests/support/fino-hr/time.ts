@@ -20,6 +20,10 @@ const odd = { early: 0, excused: false, firstPunch: "9:51 AM", lastPunch: "5:10 
 const monthOf = { days: [{ ...odd, day: "2026-12-23", kind: "late" as const }], recorded: 14 };
 
 export const DRAWN: Record<string, FinoAnswer[]> = {
+  newh: [
+    say.newHiresAnswer({ href, month: "2026-11", page: "Company Calendar", people: [{ day: "2026-11-15", line: "CNS", who: SHERIF }, { day: "2026-11-02", line: null, who: RANA }], today }),
+    say.newHiresAnswer({ href, month, page: "Company Calendar", people: [], today }),
+  ],
   yact: [
     say.activityAnswer({ end: "2026-12-27", holidaysRead: false, href, interviewsRead: false, people: [{ code: "zz1", empty: ["2026-12-23", "2026-12-24"], line: "CNS", who: SHERIF, working: 5 }, { code: "zz2", empty: ["2026-12-23"], line: null, who: RANA, working: 5 }], start: "2026-12-21", today, total: 131, unmapped: 2, unseen: [HANY.name] }),
     say.activityAnswer({ end: "2026-12-27", holidaysRead: true, href, interviewsRead: true, people: [], start: "2026-12-21", today, total: 131, unmapped: 0, unseen: [] }),

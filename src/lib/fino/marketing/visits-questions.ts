@@ -1,6 +1,6 @@
 /** The marketing seats' questions about visits, double visits, plans and the lists of customers. Data only, like ../questions.ts. */
 import type { FinoLine } from "../questions.ts";
-import { MARKETERS } from "./press.ts";
+import { MARKETERS, TEAMS } from "./press.ts";
 
 /** The Marketing Manager has none of the pages about a line's reps: they read a line, and he has no line. */
 const PRODUCT_MANAGERS = ["Product Manager", "Group Product Manager"] as const;
@@ -9,7 +9,7 @@ const LEADERS = ["Group Product Manager", "Marketing Manager"] as const;
 
 export const VISITS_QUESTIONS = [
   { admin: null, ar: "زرت مين الشهر ده، ومع مين؟", i: "map-pin", id: "vmine", k: "my own visits visit month whom who customers doctors double زياراتي زياره زرت الشهر مين مع مندوب عملاء دكاتره سجلت", p: "My Visits", portal: "/employee-portals/visits", seats: MARKETERS, section: "job", t: "Who did I visit this month, and with whom?" },
-  { admin: null, ar: "نزلت مع أنهي مندوبين، والدكاترة قالوا إيه؟", i: "stethoscope", id: "vride", k: "double visits visit dv reps rep went out said agreed comment دبل فيزيت دابل زيارات مزدوجه نزلت مع مندوب مندوبين اتفقنا قالوا فيزت الدبل", p: "Phoenix CRM, Reports", portal: "/employee-portals/field-crm/reports", seats: MARKETERS, section: "job", t: "Which reps did I go out with, and what was said?" },
+  { admin: null, ar: "نزلت مع أنهي مندوبين، والدكاترة قالوا إيه؟", i: "stethoscope", id: "vride", k: "how many did i do made with me كام زياره عملتها معايا double visits visit dv reps rep went out said agreed comment دبل فيزيت دابل زيارات مزدوجه نزلت مع مندوب مندوبين اتفقنا قالوا فيزت الدبل", p: "Phoenix CRM, Reports", portal: "/employee-portals/field-crm/reports", seats: [...MARKETERS, ...TEAMS], section: "job", t: "Which reps did I go out with, and what was said?" },
   { admin: null, ar: "إيه المفتوح ليا في Phoenix CRM، وإيه الجديد فيه؟", i: "inbox", id: "vcrm", k: "phoenix crm open modules new what notices field سي ار ام مفتوح ليا جديد وحدات اعمل ايه", p: "Phoenix CRM", portal: "/employee-portals/field-crm", seats: MARKETERS, section: "job", t: "What is open for me in Phoenix CRM, and what is new?" },
   { admin: null, ar: "خطتي الأسبوع ده إيه؟", i: "calendar-days", id: "vplan", k: "my plan week weekly next coming day today tomorrow خطتي خطه الاسبوع الجاي بكره النهارده بلان", p: "Phoenix CRM, Plan", portal: "/employee-portals/field-crm/plan", seats: PRODUCT_MANAGERS, section: "job", t: "What is my plan this week?" },
   { admin: null, ar: "مين من فريقي لسه مبعتش خطته؟", i: "circle-help", id: "vteam", k: "team people sent plan not yet week who product manager managers فريقي مبعتش مابعتش بعت خطه خطته خططهم الاسبوع بلان مبعتوش الخطه", p: "Phoenix CRM, Team", portal: "/employee-portals/field-crm/team", seats: LEADERS, section: "job", t: "Who in my team has not sent a plan?" },

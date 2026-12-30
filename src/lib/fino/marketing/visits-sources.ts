@@ -12,7 +12,7 @@ import { readViewer } from "../field-sources.ts";
 import { cairoDay, inPortal, loadPeople, type Ask, type People, type Source } from "../people.ts";
 import type { FinoText } from "../types.ts";
 import { shiftDay } from "../words.ts";
-import type { Drill } from "./press.ts";
+import { TEAMS, type Drill } from "./press.ts";
 import {
   activityText,
   calendarAnswer,
@@ -66,6 +66,8 @@ const text = (value: unknown): string | null => (typeof value === "string" && va
 const sameKey = (hrId: string | null | undefined) => canonicalHrIdKey(hrId) ?? "";
 
 /** Phoenix CRM's own gate, then the page's. Somebody the module does not know is refused, never shown an empty page. */
+const isTeamRole = (access: AccessContext) => (TEAMS as readonly string[]).includes(access.role);
+
 async function mayCrm(access: AccessContext, page: (viewer: PhoenixCrmViewer) => boolean | Promise<boolean>): Promise<boolean> {
   if (!(await canAccess(access, "phoenix_crm"))) return false;
   const viewer = await readViewer(access).catch(() => null);
@@ -117,9 +119,10 @@ async function readRides(ask: Ask) {
   const from = shiftDay(ask.today, -REPORT_BACK_DAYS);
   const [viewer, { loadManagerReport }, people] = await Promise.all([readViewer(ask.access), import("@/lib/phoenix-crm/server/reports"), loadPeople(ask.access)]);
   const report = await loadManagerReport(viewer, { from, to: ask.today });
-  if (!report.own) throw new Error("The report is not this person's own.");
+  // A sales manager's report holds the managers beneath them too: these are the visits of whoever asks.
+  const mine = report.own ? report.rows : report.rows.filter((row) => hrIdsMatch(row.hrId, ask.hrId));
   const reps = new Map<string, RideRep>();
-  for (const entry of report.rows.flatMap((row) => row.entries)) {
+  for (const entry of mine.flatMap((row) => row.entries)) {
     const key = sameKey(entry.repHrId) || entry.seatId;
     const rep = reps.get(key) ?? { am: 0, area: entry.territoryName, days: [], hrId: entry.repHrId, name: people.who(entry.repHrId, { name: entry.repName }).name, pm: 0 };
     rep.am += entry.amVisits;
@@ -135,7 +138,7 @@ const rides: Source = {
     const { from, reps, to } = await readRides(ask);
     return rideAlongAnswer({ from, href: ask.page("vride"), reps, to, today: ask.today });
   },
-  may: (access) => mayCrm(access, async (viewer) => (await import("@/lib/phoenix-crm/server/access")).readsOwnRideAlongs(viewer)),
+  may: (access) => mayCrm(access, async (viewer) => isTeamRole(access) || (await import("@/lib/phoenix-crm/server/access")).readsOwnRideAlongs(viewer)),
 };
 
 const rideOf: Drill = async (ask, code) => {

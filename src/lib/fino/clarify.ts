@@ -18,6 +18,8 @@ type Period = {
   kind: "day" | "month";
   /** Nothing before it is on the page. */
   first?: string;
+  /** "Q4" is a period of this question too: `smon~2026-Q4`. */
+  quarters?: true;
   /** The question already answers for the days people mean, so he does not ask first; another day is one press away. */
   quiet?: true;
   /** The question about one period. */
@@ -25,6 +27,8 @@ type Period = {
 };
 
 const MONTHS = { from: -3, kind: "month", offer: [0, -1, -2], to: 0 } as const;
+/** Sales begin on the page with the July 2026 closing, and a month not published yet is said to be so. */
+const CLOSINGS = { first: "2026-07", from: -11, kind: "month", quarters: true, quiet: true, to: 0 } as const;
 const about = (en: string, ar: string) => (when: FinoText): FinoText => ({ ar: `${ar} ${when.ar}`, en: `${en} ${when.en}` });
 
 export const FINO_PERIODS: Readonly<Record<string, Period>> = {
@@ -33,8 +37,14 @@ export const FINO_PERIODS: Readonly<Record<string, Period>> = {
   freq: { ...MONTHS, about: about("My frequency in", "الفريكونسي بتاعتي في"), offer: [...MONTHS.offer] },
   kpi: { ...MONTHS, about: about("My call rate, coverage and frequency in", "الكول ريت والكافريدج والفريكونسي في"), offer: [...MONTHS.offer] },
   plan: { about: about("My plan for", "خطتي"), from: 0, kind: "day", offer: [0, 1, 2], to: 7 },
+  join: { ...MONTHS, about: about("Who joined and who left in", "مين انضم ومين ساب في"), offer: [...MONTHS.offer], quiet: true },
+  newh: { ...MONTHS, about: about("Who started work in", "مين بدأ الشغل في"), from: -11, offer: [...MONTHS.offer], quiet: true },
+  rplan: { about: about("The plan for", "الخطة"), from: -7, kind: "day", offer: [0, 1, -1], quiet: true, to: 7 },
   rank: { ...MONTHS, about: about("My place in Phoenix Ranks in", "ترتيبي في Phoenix Ranks في"), offer: [...MONTHS.offer] },
   rec: { about: about("What I recorded on", "سجلت إيه"), from: -14, kind: "day", offer: [0, -1, -2], quiet: true, to: 0 },
+  smon: { ...CLOSINGS, about: about("Sales in", "المبيعات في"), offer: [-1, -2, -3] },
+  sprod: { ...CLOSINGS, about: about("Each product against target in", "كل منتج قصاد التارجت في"), offer: [-1, -2, -3] },
+  tar: { ...CLOSINGS, about: about("My achievement in", "تحقيق التارجت بتاعي في"), offer: [-1, -2, -3] },
   tcov: { ...MONTHS, about: about("Each rep's customers not covered in", "اللي مش متغطيين عند كل مندوب في"), offer: [...MONTHS.offer] },
   tfreq: { ...MONTHS, about: about("Each rep's customers short of visits in", "اللي ناقصهم فريكونسي عند كل مندوب في"), offer: [...MONTHS.offer] },
 };
@@ -51,16 +61,27 @@ const shiftMonth = (month: string, by: number): string => {
 };
 const periodAt = ({ kind }: Period, today: string, by: number) => (kind === "day" ? shiftDay(today, by) : shiftMonth(today.slice(0, 7), by));
 
+const QUARTER = /^(\d{4})-Q([1-4])$/;
+/** The three months of "2026-Q4", or nothing when it is no quarter. */
+export function monthsOfQuarter(when: string): string[] {
+  const found = QUARTER.exec(when);
+  return found ? [1, 2, 3].map((at) => `${found[1]}-${String((Number(found[2]) - 1) * 3 + at).padStart(2, "0")}`) : [];
+}
+
 /** Whether he can answer this question about this period. The server asks it again of every period it is sent. */
 export function mayBeAskedAbout(base: string, when: string, today: string): boolean {
   const period = FINO_PERIODS[base];
-  if (!period || (period.first && when < period.first)) return false;
+  if (!period) return false;
+  if (QUARTER.test(when)) return Boolean(period.quarters) && monthsOfQuarter(when).some((month) => mayBeAskedAbout(base, month, today));
+  if (period.first && when < period.first) return false;
   for (let by = period.from; by <= period.to; by += 1) if (periodAt(period, today, by) === when) return true;
   return false;
 }
 
 /** "today", "tomorrow", or the day itself: how a period is said inside a sentence. */
 export function whenText(when: string, today: string): FinoText {
+  const quarter = QUARTER.exec(when);
+  if (quarter) return { ar: `الربع ${["الأول", "التاني", "التالت", "الرابع"][Number(quarter[2]) - 1]}`, en: `Q${quarter[2]}` };
   if (when.length === 7) return monthText(when, today);
   const near = { [shiftDay(today, -1)]: { ar: "امبارح", en: "yesterday" }, [shiftDay(today, 1)]: { ar: "بكرة", en: "tomorrow" }, [today]: { ar: "النهارده", en: "today" } }[when];
   const day = dayText(when, today);
@@ -158,6 +179,17 @@ export function periodsNamed(typed: string, kind: Period["kind"], today: string)
   return [...found];
 }
 
+/** "Q4", «الربع الرابع», «كوارتر 4»: the last quarter of that number there was. */
+function quarterNamed(typed: string, today: string): string | null {
+  const text = plain(typed);
+  const digit = /(?:^| )(?:q|quarter|كوارتر|الكوارتر|ربع|الربع) ?([1-4])(?: |$)/.exec(text)?.[1];
+  const word = /(?:^| )(?:ال)?(?:ربع|كوارتر) (?:ال)?(اول|تاني|ثاني|تالت|ثالث|رابع|اخير)(?: |$)/.exec(text)?.[1];
+  const number = digit ? Number(digit) : word ? { اخير: 4, اول: 1, تالت: 3, تاني: 2, ثالث: 3, ثاني: 2, رابع: 4 }[word] : undefined;
+  if (!number) return null;
+  const year = Number(today.slice(0, 4));
+  return `${(number - 1) * 3 + 1 > Number(today.slice(5, 7)) ? year - 1 : year}-Q${number}`;
+}
+
 /** A weekday is the nearest one on the side the question looks to. */
 function weekdaysNamed(typed: string, period: Period, today: string): string[] {
   const words = plain(typed).split(" ");
@@ -181,6 +213,8 @@ export type FinoAsksBack = { choices: FinoChoice[]; head: FinoText; line: FinoTe
 export function clarify(base: string, typed: string, today: string): { ask: FinoAsksBack } | { id: string } {
   const period = FINO_PERIODS[base];
   if (!period || !typed.trim()) return { id: base };
+  const quarter = period.quarters ? quarterNamed(typed, today) : null;
+  if (quarter && mayBeAskedAbout(base, quarter, today)) return { id: `${base}~${quarter}` };
   const named = new Set(periodsNamed(typed, period.kind, today));
   if (period.kind === "day" && !named.size) for (const day of weekdaysNamed(typed, period, today)) named.add(day);
   const [only] = named;

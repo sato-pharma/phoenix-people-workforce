@@ -10,7 +10,7 @@ const SHARED: Record<"field" | "marketing" | "sales" | "team" | "visits", FinoQu
   field: ["tfreq", "tcov", "zrep", "zreg", "vacp"],
   marketing: ["wait", "mreq", "allreq", "roi", "slim", "trial", "recall"],
   sales: ["smon", "sprod", "sarea", "pclose", "close", "buy", "stopped", "less", "dry", "count", "stock", "inc"],
-  team: ["inb"],
+  team: ["inb", "mint"],
   visits: ["said"],
 };
 

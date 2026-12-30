@@ -7,7 +7,7 @@
  */
 import { AREA, buildAnswer, DASH, from, LINE, MANAGER, openPage, person, t, type FinoWho } from "./answers.ts";
 import { ACHIEVEMENT, pressClosing, PRODUCT, PUBLISHED, REP, SALES, shareCell, TARGET, type FinoScore } from "./closing-answers.ts";
-import { pressRep } from "./team-answers.ts";
+import { pressRep, WEAKEST } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
 import { countAr, countEn, dayText, figure, monthText, percentText, wholeText } from "./words.ts";
 
@@ -182,7 +182,7 @@ export function rankingAnswer(input: {
   const missing = none ? t(` ${countEn(none, "person has", "people have")} no target and are not ranked.`, ` ${countAr(none, "واحد ملوش", "اتنين ملهمش", "ملهمش", "ملهمش")} تارجت فمش في الترتيب.`) : t("", "");
   const rows = best ? [...graded].reverse() : graded;
   return buildAnswer({
-    actions: [openPage(input.page, input.href)],
+    actions: [openPage(input.page, input.href), ...(best && graded.length > 1 ? [{ ar: "الأبعد الأول", en: "The furthest first", href: `ask:@${WEAKEST.key}` }] : [])],
     after: best
       ? { ar: ["الأول يستاهل مكالمة منك يا {n}.", ""], en: ["The first one deserves a call from you, {n}.", ""], feel: "cheer" }
       : { ar: ["الأبعد مكتوب الأول يا {n}.", ""], en: ["The furthest is first, {n}.", ""], feel: "curious" },

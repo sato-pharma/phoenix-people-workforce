@@ -22,6 +22,7 @@ import {
   holidayAnswer,
   joinedLeftAnswer,
   leaveLeftAnswer,
+  leaveYearAnswer,
   leaversHoldingAnswer,
   myDeductionsAnswer,
   myDisputeAnswer,
@@ -36,12 +37,14 @@ import {
   waitingAnswer,
 } from "./answers.ts";
 import { isClosingKey, isPharmacyKey, readClosingKey, readPharmacyKey } from "./closing-answers.ts";
-import { answerClosing, answerPharmacies, CLOSING_SOURCES } from "./closing-sources.ts";
+import { answerClosing, answerPharmacies, CLOSING_SOURCES, notInYourSales, productsToAsk } from "./closing-sources.ts";
 import { FINO_FIGURE_KEYS, FINO_FIGURE_QUESTION, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigureKey, type FinoFigures } from "./news.ts";
 import { lockedAnswer } from "./field-answers.ts";
-import { answerCustomer, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES } from "./field-sources.ts";
+import { answerCustomer, answerFind, crmClosedOnThisPhone, customersToAsk, FIELD_SOURCES, mayFindCustomers } from "./field-sources.ts";
 import { mayBeAskedAbout, splitAsked } from "./clarify.ts";
 import { isCustomerKey } from "./customers.ts";
+import { answerGuide, guidesFor } from "./guides.ts";
+import { howKey, isHowKey } from "./how.ts";
 import { noticesToKnow } from "./notices.ts";
 import { OFFICE_SOURCES } from "./office-sources.ts";
 import { FINO_LINES, pageNameFor, type FinoClosingQuestionId, type FinoFieldQuestionId, type FinoLine, type FinoOfficeQuestionId, type FinoQuestionId, type FinoSalesQuestionId, type FinoTeamQuestionId } from "./questions.ts";
@@ -66,12 +69,13 @@ import { TOPIC_NAMES, topicOf } from "./marketing/topics.ts";
 import type { VisitsQuestionId } from "./marketing/visits-questions.ts";
 import { VISITS_DRILLS, VISITS_SOURCES } from "./marketing/visits-sources.ts";
 import { readOtherQueues } from "./queues.ts";
-import { SALES_SOURCES } from "./sales-sources.ts";
-import { isRepKey, readRepKey, REP_LISTS, repActions, type RepList } from "./team-answers.ts";
+import { SALES_SOURCES, weakestReps } from "./sales-sources.ts";
+import { isRepKey, readRepKey, REP_LISTS, repActions, WEAKEST, type RepList } from "./team-answers.ts";
 import { answerRep, TEAM_SOURCES } from "./team-sources.ts";
 import { CEO_HR_ID, cairoDay, inPortal, loadPeople, nameOf, profileHref, unreadable, type Ask, type Source } from "./people.ts";
 import { keepFinoDay, readFinoState, type FinoPersonState } from "./store.ts";
 import type { FinoAnswer, FinoNewsLine, FinoPerson, FinoQuestion, FinoStart } from "./types.ts";
+import { isFindKey, readFindKey } from "./whose-list.ts";
 import { callText, isWoman, shiftDay } from "./words.ts";
 
 const DAYS_AHEAD = 30;
@@ -171,6 +175,15 @@ async function answerBell({ access, today }: Ask): Promise<FinoAnswer> {
 const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId | FinoClosingQuestionId | BusinessQuestionId | KpisQuestionId | PeopleQuestionId | VisitsQuestionId | HiringQuestionId | PayQuestionId | RecordsQuestionId | TimeQuestionId>, Source> = {
   // The bell is the person's own and asks for no page's permission.
   bell: { answer: answerBell, may: async (access) => Boolean(access.hrId?.trim()) },
+  carry: {
+    answer: async ({ access, page: at, today }) => {
+      const [{ getVacationRequestPageData }, { availableBalanceAfterPending }] = await Promise.all([import("@/lib/vacation/service"), import("@/lib/vacation/calculations")]);
+      const page = await getVacationRequestPageData(access);
+      if (!page.balance?.periodEnd || page.pendingPaidDaysUnread.includes("annual")) throw new Error("The leave year could not be read.");
+      return leaveYearAnswer({ firstSixMonths: page.balance.unpaidReason === "first_six_months", left: availableBalanceAfterPending(page.balance.balanceBeforeDays, page.pendingPaidDaysByType.annual ?? 0), next: page.balance.periodEnd, requestHref: at("carry"), today });
+    },
+    may: (access) => canAccess(access, "leave", "create"),
+  },
   cause: {
     answer: async ({ hrId, page }) => {
       const [{ deductionCausesFor }, { readAttendancePolicy }] = await Promise.all([import("@/lib/deductions/causes"), import("@/lib/attendance/policy-explainer-loader")]);
@@ -344,10 +357,10 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
     may: (access) => canAccess(access, "leave"),
   },
   join: {
-    answer: async ({ access, page, today }) => {
+    answer: async ({ access, page, today, when }) => {
       const { peopleWhoWorked } = await import("@/lib/retention/leaving");
       const [people, rows] = await Promise.all([loadPeople(access), getEmployeeDirectoryRows({ includeInactive: true })]);
-      const month = today.slice(0, 7);
+      const month = when ?? today.slice(0, 7);
       const worked = peopleWhoWorked(rows, today);
       const during = (day: string | null): day is string => Boolean(day?.startsWith(month));
       const pick = (field: "joinedOn" | "leftOn") =>
@@ -384,6 +397,7 @@ const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOffi
             }
           : null,
         firstSixMonths: page.balance?.unpaidReason === "first_six_months",
+        how: inPortal(access) ? howKey("leave_request") : null,
         reportHref: at("reqw"),
         requestHref: at("left"),
         waiting,
@@ -556,8 +570,14 @@ export async function answerFinoQuestion(access: AccessContext, asked: string): 
   const { base: id, when } = splitAsked(asked);
   const today = await askFor(access);
   // The browser names a month or a day out of the few he offers; anything else is refused like a question off the list.
-  if (when && !mayBeAskedAbout(isRepKey(id.slice(1)) ? periodOfRepKey(id.slice(1)) : id, when, today.today)) throw forbiddenError("This question is not on your list.");
+  if (when && !mayBeAskedAbout(isRepKey(id.slice(1)) ? periodOfRepKey(id.slice(1)) : isClosingKey(id.slice(1)) ? "smon" : id, when, today.today)) throw forbiddenError("This question is not on your list.");
   const ask: Ask = when ? { ...today, when } : today;
+  if (id.startsWith("@") && isHowKey(id.slice(1))) return answerHow(ask, id.slice(1));
+  if (id.startsWith("@") && isFindKey(id.slice(1))) return answerSearch(ask, readFindKey(id.slice(1)));
+  if (id === `@${WEAKEST.key}`) {
+    if (!(await mayAsk(access, questionOf("best")))) throw forbiddenError("This question is not on your list.");
+    return weakestReps(ask);
+  }
   if (id.startsWith("@") && isRepKey(id.slice(1))) return answerRepOfTeam(ask, id.slice(1));
   if (id.startsWith("@") && (isClosingKey(id.slice(1)) || isPharmacyKey(id.slice(1)))) return answerOfClosing(ask, id.slice(1));
   if (id.startsWith("@") && isMarketingKey(id.slice(1))) return answerOfMarketing(ask, id.slice(1));
@@ -570,10 +590,13 @@ export async function answerFinoQuestion(access: AccessContext, asked: string): 
 }
 
 /** A rep's list goes back as far as the team question it was pressed on. */
-const periodOfRepKey = (key: string): string => LIST_OF[readRepKey(key)?.list ?? "vis"];
+const periodOfRepKey = (key: string): string => {
+  const list = readRepKey(key)?.list ?? "vis";
+  return list === "plan" ? "rplan" : LIST_OF[list];
+};
 
 /** Whose question a rep's list belongs to: its gate is asked before the list is read. */
-const LIST_OF: Record<RepList, FinoQuestionId> = { cov: "tcov", freq: "tfreq", sale: "smon", vis: "clsa" };
+const LIST_OF: Record<RepList, FinoQuestionId> = { cov: "tcov", freq: "tfreq", plan: "clsa", sale: "smon", vis: "clsa" };
 const questionOf = (id: FinoQuestionId) => FINO_LINES.find((question) => question.id === id)!;
 /** The lists behind a rep's name that this viewer may open. */
 async function repListsFor(access: AccessContext): Promise<RepList[]> {
@@ -592,7 +615,8 @@ async function answerRepOfTeam(ask: Ask, key: string): Promise<FinoAnswer> {
     asked.list === "sale"
       ? await answerClosing(ask, { code: asked.hrId, level: "rep", line: "", view: "now" }, repActions(asked.hrId, (await repListsFor(ask.access)).filter((list) => list !== "sale")))
       : await answerRep(ask, { hrId: asked.hrId, list: asked.list });
-  if (!answer) throw forbiddenError("This rep is not in your team.");
+  // Somebody of another team: this viewer may still open the person's card, by the card's own gate.
+  if (!answer) return answerPerson(ask, asked.hrId);
   // Another list of the same rep is offered only where this viewer may open it.
   const lists = await repListsFor(ask.access);
   return { ...answer, actions: answer.actions.filter(({ href }) => !isRepKey(href.replace(/^ask:@/, "")) || lists.includes(readRepKey(href.replace(/^ask:@/, ""))?.list as RepList)) };
@@ -603,8 +627,30 @@ async function answerOfClosing(ask: Ask, key: string): Promise<FinoAnswer> {
   const [closing, pharmacy] = [readClosingKey(key), readPharmacyKey(key)];
   if (!(await mayAsk(ask.access, questionOf(pharmacy ? pharmacy.list : "smon")))) throw forbiddenError("This question is not on your list.");
   const answer = pharmacy ? await answerPharmacies(ask, pharmacy.list, pharmacy.line) : closing ? await answerClosing(ask, closing) : null;
+  // A product is asked for by name, so one that this person does not sell is said so.
+  if (!answer && closing?.level === "prod") return notInYourSales(ask);
   if (!answer) throw forbiddenError("This is not in your own sales.");
   return answer;
+}
+
+/** The line of the person asking, for a guide that one line alone has. */
+async function lineOf(hrId: string): Promise<string | null> {
+  const key = canonicalHrIdKey(hrId);
+  return key ? (await getEmployeeDirectoryRows({ includeInactive: true })).find((row) => canonicalHrIdKey(row.hrId) === key)?.lineName ?? null : null;
+}
+
+/** How a thing is done: a guide of this person's own seat. */
+async function answerHow(ask: Ask, key: string): Promise<FinoAnswer> {
+  const answer = await answerGuide(ask, key, await lineOf(ask.hrId));
+  if (!answer) throw forbiddenError("This guide is not on your list.");
+  return answer;
+}
+
+/** The customers of the team by a name, a place or a speciality: the Directory's own gate and reach, and the phone's lock. */
+async function answerSearch(ask: Ask, typed: string): Promise<FinoAnswer> {
+  if (!typed || !(await mayFindCustomers(ask.access))) throw forbiddenError("This question is not on your list.");
+  if (inPortal(ask.access) && (await crmClosedOnThisPhone(ask.access))) return lockedAnswer(CRM_PAGES);
+  return answerFind(ask, typed, inPortal(ask.access) ? `${CRM_PAGES}/directory` : "/admin/phoenix-crm/directory");
 }
 
 /** What stands behind a pressed name in a marketing answer: its question's own gate, the phone's lock, then the drill. */
@@ -768,8 +814,16 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
   const ask = await askFor(access);
   const { hrId, today } = ask;
   const keeps = finoKeeps(access);
-  const [rows, state, questions, found, customers, pages] = await Promise.all([
-    getEmployeeDirectoryRows({ includeInactive: true }),
+  // Names and guides are a help and not a condition: without them he still answers.
+  const without = <T>(what: string, none: T) => (error: unknown): T => {
+    unreadable(what, error);
+    return none;
+  };
+  const everybody = getEmployeeDirectoryRows({ includeInactive: true });
+  const allowed = allowedQuestions(access);
+  const mine = (row: EmployeeDirectoryRow) => Boolean(hrId) && canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId);
+  const [rows, state, questions, found, customers, pages, finds, guides, products] = await Promise.all([
+    everybody,
     keeps
       ? readFinoState(hrId).catch((error) => {
           // What he remembers is a comfort, not a condition: without it he still answers.
@@ -777,12 +831,15 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
           return null;
         })
       : null,
-    allowedQuestions(access),
+    allowed,
     visiblePeople(access),
     customersByName(ask),
     pagesOf(access),
+    mayFindCustomers(access),
+    everybody.then((all) => guidesFor(access, all.find(mine)?.lineName ?? null)).catch(without("the how-to pages", [])),
+    allowed.then((list) => (list.some((question) => question.id === "smon") ? productsToAsk() : [])).catch(without("the products by name", [])),
   ]);
-  const me = hrId ? rows.find((row) => canonicalHrIdKey(row.hrId) === canonicalHrIdKey(hrId)) : undefined;
+  const me = rows.find(mine);
   if (!me && hrId) throw forbiddenError("This account has no employee record.");
   // A rep whose question has no answer is told to contact the CEO (owner, 28 Dec 2026). No other seat is.
   const contact = access.role === "Medical Rep" ? rows.find((row) => canonicalHrIdKey(row.hrId) === CEO_HR_ID) : undefined;
@@ -801,11 +858,16 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
     nameAr: row.nameAr?.trim() ?? "",
     note: [row.jobTitle, row.lineName, row.areaName].filter(Boolean).join(" · "),
     page: "Employee 360",
+    ...(/medical rep/i.test(row.jobTitle ?? "") ? { rep: true as const } : {}),
   }))];
 
   return {
+    // A rep's list is asked for by name only where the team question behind it is on this person's own list.
+    about: access.role === "Medical Rep" ? [] : REP_LISTS.filter((list) => questions.some((question) => question.id === LIST_OF[list])),
     ...(contact ? { contact: callText(contact) } : {}),
     birthday: keeps && isBirthday(me?.birthDate, today) && state?.birthdaySeenOn !== today,
+    finds,
+    guides,
     keeps,
     news: newsCard({
       compared: day?.compared ?? [],
@@ -818,6 +880,7 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
     pages,
     people,
     person: me ? { call: callText(me), female: isWoman(me.gender), key: me.hrId } : { call: { ar: "دكتور", en: "Doctor" }, female: false, key: access.role },
+    products,
     questions,
     saved: state?.saved.filter((id) => questions.some((question) => question.id === id)) ?? [],
     today,

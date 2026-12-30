@@ -11,6 +11,7 @@ import {
   everyRequestAnswer,
   financeWaitingAnswer,
   interviewsAnswer,
+  myInterviewsAnswer,
   leaversAnswer,
   leftAnswer,
   lotsAnswer,
@@ -205,6 +206,29 @@ export const OFFICE_SOURCES: Record<FinoOfficeQuestionId, Source> = {
           start: row.startMinutes,
         })),
         others: bookings.filter((row) => !hers.includes(row) && !row.ended && row.outcome === null).length,
+        today: ask.today,
+      });
+    },
+    may: async (access) => Boolean(await (await import("@/lib/recruitment/interview-calendar")).resolveInterviewCalendarRole(access).catch(() => null)),
+  },
+  mint: {
+    answer: async (ask) => {
+      const [{ listMyUpcomingInterviewsFor }, people] = await Promise.all([import("@/lib/recruitment/interview-calendar"), loadPeople(ask.access)]);
+      const bookings = await listMyUpcomingInterviewsFor(ask.access);
+      return myInterviewsAnswer({
+        // The list's own reach (myUpcomingBookingRows).
+        days: 21,
+        href: ask.page("mint"),
+        interviews: bookings.map((row) => ({
+          candidate: people.named(row.candidateName)?.en ?? row.candidateName,
+          date: row.dateKey,
+          declined: row.interviewerConfirmation === "declined",
+          done: row.ended || row.outcome !== null,
+          job: jobText(row.jobTitle ?? row.candidateJobTitle),
+          place: row.location,
+          platform: row.platform,
+          start: row.startMinutes,
+        })),
         today: ask.today,
       });
     },

@@ -42,6 +42,7 @@ import { cairoDay, loadPeople, unreadable, type Ask, type People, type Source } 
 import type { FinoFieldQuestionId } from "./questions.ts";
 import { noFigureAnswer } from "./sales-answers.ts";
 import type { FinoAnswer, FinoPerson, FinoText } from "./types.ts";
+import { findCustomers, foundCustomersAnswer } from "./whose-list.ts";
 import { monthText, shiftDay } from "./words.ts";
 
 const isRole = (access: AccessContext, roles: readonly PhoenixRole[]) => (roles as readonly string[]).includes(access.role);
@@ -51,12 +52,20 @@ const crmAccess = () => import("@/lib/phoenix-crm/server/access");
 /** Phoenix CRM's own gate, then the page's. Somebody the module does not know is refused, never shown an empty page. */
 async function mayReadCrm(access: AccessContext, page: (viewer: PhoenixCrmViewer) => boolean | Promise<boolean>): Promise<boolean> {
   if (!(await canAccess(access, "phoenix_crm"))) return false;
-  const { resolvePhoenixCrmViewer } = await crmAccess();
-  const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
+  const viewer = await readViewer(access).catch(() => null);
   return viewer ? page(viewer) : false;
 }
 
-export const readViewer = async (access: AccessContext): Promise<PhoenixCrmViewer> => (await crmAccess()).resolvePhoenixCrmViewer(access);
+/**
+ * Who this is to Phoenix CRM, read once for one request: React's own copy is not kept in a route, and every CRM question
+ * on the list asks. `access` is made anew for each request, so nobody is ever judged by an earlier one.
+ */
+const viewers = new WeakMap<AccessContext, Promise<PhoenixCrmViewer>>();
+export function readViewer(access: AccessContext): Promise<PhoenixCrmViewer> {
+  const known = viewers.get(access) ?? crmAccess().then(({ resolvePhoenixCrmViewer }) => resolvePhoenixCrmViewer(access));
+  viewers.set(access, known);
+  return known;
+}
 
 const holdsTerritory = (viewer: PhoenixCrmViewer) => viewer.ownTerritories.length > 0;
 
@@ -67,6 +76,17 @@ const holdsTerritory = (viewer: PhoenixCrmViewer) => viewer.ownTerritories.lengt
 export async function crmClosedOnThisPhone(access: AccessContext): Promise<boolean> {
   const { crmLockForPage } = await import("@/lib/phoenix-crm/server/crm-lock");
   return (await crmLockForPage(access))?.openUntil === null;
+}
+
+/** The Directory, for whoever reads more than one list of their own: never a medical rep. */
+export const mayFindCustomers = async (access: AccessContext): Promise<boolean> => access.role !== "Medical Rep" && mayReadCrm(access, async (viewer) => (await import("@/lib/phoenix-crm/server/doctors")).isDirectoryCompanyRole(viewer.role) || viewer.scopeTerritories.length > 0);
+
+/** The customers of the viewer's own territories whom the words fit, each with the rep whose list holds them. */
+export async function answerFind(ask: Ask, typed: string, href: string): Promise<FinoAnswer> {
+  const [viewer, { loadDoctorDirectory }, people] = await Promise.all([readViewer(ask.access), import("@/lib/phoenix-crm/server/doctors"), loadPeople(ask.access)]);
+  const { rows } = await loadDoctorDirectory(viewer, viewer.isTestPersona);
+  const directory = rows.map((row) => ({ area: row.areaName, grade: row.grade, list: row.listType, name: row.name, region: row.regionName, rep: people.named(row.repName), speciality: row.speciality, territory: row.territoryName }));
+  return foundCustomersAnswer({ found: findCustomers(typed, directory), href });
 }
 
 // ── the rep's own customers ─────────────────────────────────────────────────────────────────────
@@ -221,8 +241,9 @@ export async function unvisitedOn(ask: Ask, viewer: PhoenixCrmViewer, seats: rea
   const byManager = new Set(managersOwn.filter((row) => String(row.visit_date ?? "").startsWith(month)).map((row) => String(row.customer_id)));
   return lists.map(({ customers, placesByCustomer }) => {
     const mine = customers.filter((row) => row.status === "active" && (row.list_type === "AM" || row.list_type === "PM"));
+    const classA = (list: string) => mine.filter((row) => row.list_type === list && word(row.grade) === "A").length;
     return {
-      classA: mine.filter((row) => word(row.grade) === "A").length,
+      classA: { am: classA("AM"), pm: classA("PM") },
       missed: mine
         .filter((row) => !tallies.get(String(row.id))?.thisMonth && !byManager.has(String(row.id)))
         .map((row) => ({ ...customerOf({ grade: word(row.grade), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", places: placesByCustomer.get(String(row.id)) ?? [] }, tallies.get(String(row.id))?.lastVisitOn ?? null), id: undefined })),
