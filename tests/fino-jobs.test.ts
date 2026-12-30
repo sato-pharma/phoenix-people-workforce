@@ -222,7 +222,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
     office.everyRequestAnswer({ href: "/x", steps: [], today: TODAY }),
   ],
   clsa: [
-    field.classAAnswer({ href: "/x", reps: [{ am: 3, area: "Maadi", classA: 20, hrId: "ZZ-9", name: text("Sherif Adel"), pm: 4 }], today: TODAY, vacant: 1 }),
+    field.classAAnswer({ href: "/x", reps: [{ am: 3, area: "Maadi", classA: { am: 8, pm: 12 }, hrId: "ZZ-9", name: text("Sherif Adel"), pm: 4 }], today: TODAY, vacant: 1 }),
     field.classAAnswer({ href: "/x", reps: [], today: TODAY, vacant: 0 }),
   ],
   doc: [field.clinicsTodayAnswer({ customers: [{ ...CUSTOMER, windows: [{ end: 1320, start: 1080 }] }], href: "/x", today: TODAY }), field.clinicsTodayAnswer({ customers: [], href: "/x", today: TODAY })],
@@ -385,7 +385,7 @@ function testAmAndPmStayApart() {
   for (const [answer, sums] of [
     [visits, ["18", "23", "12", "16"]],
     [DRAWN.said[0], ["30", "5 "]],
-    [DRAWN.clsa[0], ["7 "]],
+    [DRAWN.clsa[0], ["7 ", "20"]],
   ] as Array<[FinoAnswer, string[]]>) {
     for (const sum of sums) assert.ok(!new RegExp(`\\b${sum.trim()}\\b`).test(`${answer.en.h} ${answer.en.s}`), `AM, PM and pharmacies were added to ${sum}: ${answer.en.h} ${answer.en.s}`);
   }
@@ -417,6 +417,7 @@ function testAManagerGetsNames() {
   assert.deepEqual(uncovered.en.rows.map((row) => [row[0], row[3]]), [["Dr Samy Fouad", "Monday 7 December, passed"], ["Dr Mona Adel", "Wednesday 30 December"]], "whoever's day has passed is first");
   assert.equal(unvisited.en.h, "Sherif Adel: 1 AM and 1 PM customers with no visit in December.");
   assert.equal(unvisited.en.rows[0][0], "El Salam Hospital", "class A is first");
+  assert.match(unvisited.en.s, /^Class A of them: \d+ AM and \d+ PM\. /, "class A too is AM and PM apart");
   assert.ok(!Object.values(DRAWN).flat().some((answer) => /ZZ-/.test([answer.en.h, answer.en.s, answer.ar.h, answer.ar.s, ...answer.en.rows.flat().map((cell) => (Array.isArray(cell) ? cell[0] : cell))].join(" "))), "a person is named, never a code");
   assert.deepEqual([team.readRepKey("rep:cov:ZZ-9"), team.readRepKey("rep:gps:ZZ-9"), team.readRepKey("rep:cov:")], [{ hrId: "ZZ-9", list: "cov" }, null, null]);
 }

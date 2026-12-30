@@ -150,12 +150,19 @@ export function repCoverageAnswer(input: { customers: FinoUncovered[]; hrId: str
 
 export type FinoUnvisited = { brick: string | null; grade: string | null; lastVisit: string | null; list: string; name: string };
 
+/** How many of these are class A, AM and PM apart as everywhere. Nothing when none is. */
+export function classAText(rows: ReadonlyArray<{ grade: string | null; list: string }>): FinoText {
+  const of = (list: string) => rows.filter((row) => row.grade === "A" && row.list === list).length;
+  const [am, pm] = [of("AM"), of("PM")];
+  return am + pm ? t(`Class A of them: ${figure(am)} AM and ${figure(pm)} PM. `, `كلاس A منهم: ${figure(am)} AM و${figure(pm)} PM. `) : t("", "");
+}
+
 /** One rep's validated customers nobody has visited this month, class A first and the longest wait next. */
 export function repUnvisitedAnswer(input: { customers: FinoUnvisited[]; hrId: string; href: string; rep: FinoText; today: string; total: number }): FinoAnswer {
   const month = monthText(input.today.slice(0, 7), input.today);
   const rows = [...input.customers].sort((a, b) => (a.grade ?? "~").localeCompare(b.grade ?? "~") || (a.lastVisit ?? "").localeCompare(b.lastVisit ?? "") || a.name.localeCompare(b.name));
   const of = (list: string) => rows.filter((row) => row.list === list).length;
-  const classA = rows.filter((row) => row.grade === "A").length;
+  const classA = classAText(rows);
   return buildAnswer({
     actions: [openPage("Phoenix CRM", input.href), ...repActions(input.hrId, ["freq", "cov", "sale"])],
     after: rows.length
@@ -168,8 +175,8 @@ export function repUnvisitedAnswer(input: { customers: FinoUnvisited[]; hrId: st
         ? t(`${input.rep.en}: ${figure(of("AM"))} AM and ${figure(of("PM"))} PM customers with no visit in ${month.en}.`, `${input.rep.ar}: ${figure(of("AM"))} AM و${figure(of("PM"))} PM محدش زارهم في ${month.ar}.`)
         : t(`${input.rep.en}: every AM and PM customer was visited in ${month.en}.`, `${input.rep.ar}: كل عملاء الـ AM والـ PM اتزاروا في ${month.ar}.`),
     line: t(
-      `${classA ? `${figure(classA)} of them ${classA === 1 ? "is" : "are"} class A. ` : ""}Validated customers only. A visit of the rep or a manager counts.`,
-      `${classA ? `${figure(classA)} منهم كلاس A. ` : ""}العملاء المتفلديتين بس. زيارة المندوب أو المدير بتتحسب.`,
+      `${classA.en}Validated customers only. A visit of the rep or a manager counts.`,
+      `${classA.ar}العملاء المتفلديتين بس. زيارة المندوب أو المدير بتتحسب.`,
     ),
     next: ["clsa", "tfreq", "tcov"],
     rows: rows.map((row) => [same(row.name), row.grade ? t(`${row.list}, class ${row.grade}`, `${row.list}، كلاس ${row.grade}`) : same(row.list), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : t("Not yet", "لسه")]),

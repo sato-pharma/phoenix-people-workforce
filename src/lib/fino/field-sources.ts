@@ -241,8 +241,9 @@ export async function unvisitedOn(ask: Ask, viewer: PhoenixCrmViewer, seats: rea
   const byManager = new Set(managersOwn.filter((row) => String(row.visit_date ?? "").startsWith(month)).map((row) => String(row.customer_id)));
   return lists.map(({ customers, placesByCustomer }) => {
     const mine = customers.filter((row) => row.status === "active" && (row.list_type === "AM" || row.list_type === "PM"));
+    const classA = (list: string) => mine.filter((row) => row.list_type === list && word(row.grade) === "A").length;
     return {
-      classA: mine.filter((row) => word(row.grade) === "A").length,
+      classA: { am: classA("AM"), pm: classA("PM") },
       missed: mine
         .filter((row) => !tallies.get(String(row.id))?.thisMonth && !byManager.has(String(row.id)))
         .map((row) => ({ ...customerOf({ grade: word(row.grade), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", places: placesByCustomer.get(String(row.id)) ?? [] }, tallies.get(String(row.id))?.lastVisitOn ?? null), id: undefined })),
