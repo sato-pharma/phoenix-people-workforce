@@ -39,4 +39,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE BELL ONLY, FOR THE THREE MARKETING ROLES; OUR OWN PRODUCT ALSO REACHES THE SUPER ADMIN** (owner, 2026-12-24: "a notice the day a recall names our product or a competitor's"; the roles are his of 2026-12-23 for Clinical Trials). A Product and a Group Product Manager hear of their own products. Fake-pack warnings ring like recalls. Prices and new competitors ring too (above). The week rings once, from Sunday, product by product, only when Saturday was read to its end; a week with nothing on somebody's products does not ring them. Never email.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (1):** `.claude/module-notes/market-watch.md` — open it before acting on anything this module's notes may cover.
