@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   SUPPORT_ASSISTANT_HISTORY_MAX,
@@ -21,8 +22,10 @@ import {
   supportCustomerPath,
   supportCustomerStatus,
   supportMatchCustomers,
+  supportOwnListCustomers,
   type SupportListCustomer,
 } from "../src/lib/support-bot/assistant-customers.ts";
+import { territoryForView, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { SUPPORT_REP_GUIDE_KEYS, supportRepGuideFacts } from "../src/lib/support-bot/assistant-guide.ts";
 import { supportAssistantRequest } from "../src/lib/support-bot/assistant-reader.ts";
 import { SUPPORT_GUIDES, findSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
@@ -119,6 +122,39 @@ function testTheCustomerIsFoundOnHisOwnList() {
 
   const list = [customer({ customerId: "a", name: "Dr. Mohamed Borsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Borsy" }), customer({ customerId: "c", name: "Dr. Abdelnaser Farag" })];
   assert.deepEqual(supportMatchCustomers("help with mohamed borsi", list).map((entry) => entry.customerId), ["b", "a"], "on a tie the customer still to validate comes first");
+}
+
+// A read that names no territory is refused by the CRM for EVERY rep, so the bot never once found a customer.
+async function testTheRepsOwnTerritoryIsTheOneRead() {
+  const seat = (seatId: string) => ({ lineCode: "TST", seatId, tier: "REP" });
+  const mine = seat("seat-mine");
+  const alsoMine = seat("seat-also-mine");
+  const teammates = seat("seat-teammate");
+  const seats = new Map([mine, alsoMine, teammates].map((entry) => [entry.seatId, entry]));
+  const viewerOf = (own: Array<typeof mine>, scope: Array<typeof mine>) =>
+    ({ isTestPersona: false, org: { seats }, ownTerritories: own, scopeTerritories: scope, waitingTerritories: [] }) as unknown as PhoenixCrmViewer;
+  const read: string[] = [];
+  // The CRM's own gate stands in front of the rows, exactly as `loadTerritoryList` puts it there.
+  const listOf = (viewer: PhoenixCrmViewer) => async (seatId: string) => {
+    const { seat: allowed } = territoryForView(viewer, seatId, false);
+    read.push(allowed.seatId);
+    return { customers: [customer({ name: `Dr. Test ${allowed.seatId}` })] };
+  };
+
+  assert.throws(() => territoryForView(viewerOf([mine], [mine]), null, false), /not in the organogram/, "the CRM has no default territory");
+
+  const rep = viewerOf([mine, alsoMine], [mine, alsoMine, teammates]);
+  const found = await supportOwnListCustomers(rep, listOf(rep));
+  assert.deepEqual(read, ["seat-mine", "seat-also-mine"], "🔴 every territory the rep holds is read by its own id, and nobody else's");
+  assert.deepEqual(found?.map((entry) => entry.name), ["Dr. Test seat-mine", "Dr. Test seat-also-mine"]);
+
+  read.length = 0;
+  const manager = viewerOf([], [mine, teammates]);
+  assert.equal(await supportOwnListCustomers(manager, listOf(manager)), null, "a manager holds no List of their own: it could not be read, never empty");
+  assert.deepEqual(read, [], "🔴 a rep's List is never read for the manager above them");
+
+  const live = readFileSync(new URL("../src/lib/support-bot/assistant-live.ts", import.meta.url), "utf8");
+  assert.match(live, /supportOwnListCustomers\(viewer, \(seatId\) => loadTerritoryList\(viewer, seatId, false\)\)/, "the live port reads the List through it");
 }
 
 function testTheStatusIsTheListsOwnWords() {
@@ -235,6 +271,7 @@ export async function runSupportBotAssistantTests(): Promise<void> {
   testTheConversationKeepsItsThread();
   testThePromptCarriesOnlyWhatPhoenixRead();
   testTheCustomerIsFoundOnHisOwnList();
+  await testTheRepsOwnTerritoryIsTheOneRead();
   testTheStatusIsTheListsOwnWords();
   testTheClosingLines();
   testAClosingQuestionIsFoundByItsWords();
