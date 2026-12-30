@@ -41,7 +41,7 @@ import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canSeeDoctorCoverage } from "@/lib/crm/doctor-coverage-roles";
 import { canAccessDoctorList, canAccessMyList, getDoctorListScope } from "@/lib/crm/doctor-list-access";
 import { kpisCallRateHref, PORTAL_KPIS_PATH } from "@/lib/crm/kpis-call-rate-route";
-import { canAccessPlanVerification, getPlanVerificationScope } from "@/lib/crm/plan-verification-access";
+import { canReadRepsWeeklyPlans, getRepsWeeklyPlansScope } from "@/lib/crm/plan-verification-access";
 import { getRepsListBoard } from "@/lib/crm/reps-list-board";
 import { countVacantAreas, getVacantAreasBoard } from "@/lib/crm/reps-list-vacant-areas";
 import { getRepsWeeklyPlansBoard } from "@/lib/crm/reps-weekly-plans-board";
@@ -93,9 +93,10 @@ export default async function PortalRepsListPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const cascade = { area: params?.area, line: params?.line, region: params?.region, rep: params?.rep };
 
-  // The plans tab's own gate, strictly narrower than the one above. Passed INTO the tab resolver,
+  // The plans tab's own gate, strictly narrower than the one above: the plans' verifiers, plus the Training
+  // Manager, who reads every rep's week and approves none (owner, 2026-12-30). Passed INTO the tab resolver,
   // so a hand-typed `?tab=plans` from a seat without it lands on the contact list.
-  const canSeePlans = canAccessPlanVerification(access) && (await canAccess(access, "crm_plans", "read"));
+  const canSeePlans = canReadRepsWeeklyPlans(access) && (await canAccess(access, "crm_plans", "read"));
   // The call rate moved to KPIs (owner, 2026-09-21). An old link forwards there for a viewer who can
   // open KPIs, and falls to the contact list for one who cannot — never a refusal.
   if (params?.tab === "call-rate" && canSeeDoctorCoverage(access.role)) {
@@ -161,7 +162,7 @@ export default async function PortalRepsListPage({ searchParams }: PageProps) {
       // The PLAN scope, never the Reps List one — a district manager reaches the same reps either
       // way, but a National Sales Manager reads lists he may not sign, and that difference is the
       // whole reason there are two access modules.
-      const scope = await getPlanVerificationScope(access);
+      const scope = await getRepsWeeklyPlansScope(access);
       plansBoard = await getRepsWeeklyPlansBoard({
         params: { ...cascade, plan: params?.plan, status: params?.status, week: params?.week },
         scope,
@@ -194,7 +195,11 @@ export default async function PortalRepsListPage({ searchParams }: PageProps) {
     return (
       <EmployeePortalPageShell
         badge="CRM"
-        description="Pick one of your reps and a week to read the plan they filed, and approve a week sent in Phoenix CRM."
+        description={
+          canApprove
+            ? "Pick one of your reps and a week to read the plan they filed, and approve a week sent in Phoenix CRM."
+            : "Filter by line, region, area or medical rep, pick a week, and read the plan the rep filed."
+        }
         title="Reps List"
       >
         <RepsListTabs
