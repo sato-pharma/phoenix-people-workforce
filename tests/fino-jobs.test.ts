@@ -277,6 +277,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   mcv: [office.managerCvsAnswer({ href: "/x", managers: [{ answered: 1, area: "Giza", left: false, name: text("Hany Samir"), received: 4, unopened: 2 }] }), office.managerCvsAnswer({ href: "/x", managers: [] })],
   mgrleave: [office.managersAwayAnswer({ href: "/x", people: [{ lastDay: "2026-12-30", who: who("Hany Samir") }], today: TODAY }), office.managersAwayAnswer({ href: "/x", people: [], today: TODAY })],
   mreq: [office.myStoppedRequestsAnswer({ href: "/x", requests: [{ cost: 5, customer: "Dr Samy", returned: true, sent: "2026-12-01", step: text("CEO"), who: null }], today: TODAY }), office.myStoppedRequestsAnswer({ href: "/x", requests: [], today: TODAY })],
+  mycu: [field.myCustomersAnswer({ customers: [{ ...CUSTOMER, id: "c", thisMonth: 1 }], href: "/x", today: TODAY }), field.myCustomersAnswer({ customers: [], href: "/x", today: TODAY })],
   needs: [
     sales.trainingNeedsAnswer({ href: "/x", surveyed: 2, teams: [{ below: 3, manager: text("Hany Samir"), owner: "SFE", rated: 4, skill: "Closing" }], unrated: 5 }),
     sales.trainingNeedsAnswer({ href: "/x", surveyed: 1, teams: [], unrated: 20 }),
@@ -515,6 +516,9 @@ function testWhatARepTypes() {
     ["weekly sales", "smon"],
     ["مين الصيدليات اللي وقفت شراء", "stopped"],
     ["bricks with no sales", "dry"],
+    ["قولي مين العملاء المهمين في الاريا", "mycu"],
+    ["عملائي", "mycu"],
+    ["my customers", "mycu"],
     ["ليه اتخصم مني", "ded"],
     ["انا عليا خصم", "ded"],
     ["do i have deductions", "ded"],
