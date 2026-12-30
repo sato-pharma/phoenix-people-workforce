@@ -58,4 +58,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (26):** `.claude/module-notes/database-migrations.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (28):** `.claude/module-notes/database-migrations.md` — open it before acting on anything this module's notes may cover.
