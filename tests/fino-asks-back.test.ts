@@ -61,7 +61,8 @@ function testHeAsksOnlyWhenTheWordsLeaveItOpen() {
 }
 
 function testEveryPeriodHeOffersIsOneTheServerTakes() {
-  const known = new Set<string>(FINO_QUESTIONS.map((question) => question.id));
+  // `rplan` is one rep's plan by name: a day of it is asked for, and it is on no list.
+  const known = new Set<string>([...FINO_QUESTIONS.map((question) => question.id), "rplan"]);
   for (const base of Object.keys(FINO_PERIODS)) {
     assert.ok(known.has(base), `${base} is not a question`);
     for (const today of [TODAY, "2027-01-01", "2027-03-31"]) {

@@ -80,7 +80,7 @@ const OFFERED: Array<[PhoenixRole, string, string, true?]> = [
   ["CEO", "ZZ-1", "inb dist best close smon sprod sarea buy stopped less count vacc unpaid mgrleave left1 zline"],
   ["Finance Manager", "ZZ-1", "inb fstop dow dosum leaving"],
   ["Finance Manager", "B-185", "inb fstop dow dosum owe leaving"],
-  ["HR Resourcing", "ZZ-1", "ycal yrem yeve ypri yplc yme ymyx ymyf iv scr offers papers mcv", true],
+  ["HR Resourcing", "ZZ-1", "ycal newh yrem yeve ypri yplc yme ymyx ymyf iv scr offers papers mcv", true],
   ["Training Manager", "ZZ-1", "nocoach needs survey tprob rach"],
   ["Product Manager", "ZZ-1", "inc stock pclose smon sprod sarea buy stopped less dry count wait mreq roi trial recall", true],
   ["Medical Rep", "ZZ-1", "bell freq kpi tar inc stock rank rec smon buy stopped less dry"],

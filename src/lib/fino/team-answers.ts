@@ -6,37 +6,42 @@
  * counts side by side. Nothing here says where a visit was made from, or that anybody was checked.
  */
 import { AREA, buildAnswer, DASH, from, openPage, t, type Cell, type Draft } from "./answers.ts";
+import { whenText } from "./clarify.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
-import { countAr, countEn, dayText, figure, monthText } from "./words.ts";
+import { clockText, countAr, countEn, dayText, figure, monthText, shiftDay } from "./words.ts";
 
-/** What stands behind a rep's name: three lists of customers, and the products sold in the last published month. */
-export const REP_LISTS = ["freq", "cov", "vis", "sale"] as const;
+/** What stands behind a rep's name: three lists of customers, one day's plan, and the products sold in the last published month. */
+export const REP_LISTS = ["freq", "cov", "vis", "plan", "sale"] as const;
 export type RepList = (typeof REP_LISTS)[number];
 
 const REP_KEY = "rep:";
 /** What the browser asks when a rep's name is pressed. The server looks the rep up in the viewer's own team again. */
 export const repKey = (list: RepList, hrId: string) => `${REP_KEY}${list}:${hrId}`;
+/** The ranking read from its other end: "the lowest ten reps". It is on no list, and stands behind the question «best». */
+export const WEAKEST = { ar: "مين أبعد المندوبين عن التارجت؟", en: "Which reps are furthest from target?", key: "weak:reps" } as const;
+
 export const isRepKey = (key: string) => key.startsWith(REP_KEY);
 export function readRepKey(key: string): { hrId: string; list: RepList } | null {
-  const found = /^rep:(freq|cov|sale|vis):(.+)$/.exec(key);
+  const found = /^rep:(freq|cov|plan|sale|vis):(.+)$/.exec(key);
   return found ? { hrId: found[2], list: found[1] as RepList } : null;
 }
 
 /** `ask:` is answered inside his box; every other address is a page. */
 // Sales are the last published closing, whatever month the visits were asked about.
-const askHref = (list: RepList, hrId: string, month?: string) => `ask:@${repKey(list, hrId)}${month && list !== "vis" && list !== "sale" ? `~${month}` : ""}`;
+const askHref = (list: RepList, hrId: string, month?: string) => `ask:@${repKey(list, hrId)}${month && (list === "freq" || list === "cov") ? `~${month}` : ""}`;
 export const pressRep = (name: FinoText, list: RepList, hrId: string | null, month?: string): Cell => (hrId ? { href: askHref(list, hrId, month), text: name } : name);
 
 const LIST_NAME: Record<RepList, FinoText> = {
   cov: t("Not covered yet", "اللي لسه مش متغطيين"),
   freq: t("Short of visits", "اللي ناقصهم زيارات"),
+  plan: t("Today's plan", "خطة النهارده"),
   sale: t("Sales by product", "المبيعات بالمنتج"),
   vis: t("No visit this month", "اللي محدش زارهم الشهر ده"),
 };
 /** The rep's other lists, one press away. */
 export const repActions = (hrId: string, lists: readonly RepList[], month?: string): NonNullable<Draft["actions"]> =>
-  // "Nobody saw them this month" is about now, and is not offered from a month that is over.
-  lists.filter((list) => !month || list !== "vis").map((list) => ({ ...LIST_NAME[list], href: askHref(list, hrId, month) }));
+  // "Nobody saw them this month" and today's plan are about now, and are not offered from a month that is over.
+  lists.filter((list) => !month || (list !== "vis" && list !== "plan")).map((list) => ({ ...LIST_NAME[list], href: askHref(list, hrId, month) }));
 
 const CUSTOMER = t("Customer", "العميل");
 const CLASS = t("Class", "الكلاس");
@@ -115,7 +120,7 @@ export function repCoverageAnswer(input: { customers: FinoUncovered[]; hrId: str
     .map((row) => {
       const days = [...row.planDates].sort();
       const ahead = days.find((day) => day >= input.today) ?? null;
-      return { ...row, ahead, day: ahead ?? days.at(-1) ?? null };
+      return { ...row, ahead, day: ahead ?? days[days.length - 1] ?? null };
     })
     .sort((a, b) => Number(a.ahead !== null) - Number(b.ahead !== null) || (a.grade ?? "~").localeCompare(b.grade ?? "~") || (a.day ?? "").localeCompare(b.day ?? "") || (a.name ?? "~").localeCompare(b.name ?? "~"));
   const passed = rows.filter((row) => row.ahead === null).length;
@@ -169,6 +174,77 @@ export function repUnvisitedAnswer(input: { customers: FinoUnvisited[]; hrId: st
     next: ["clsa", "tfreq", "tcov"],
     rows: rows.map((row) => [same(row.name), row.grade ? t(`${row.list}, class ${row.grade}`, `${row.list}، كلاس ${row.grade}`) : same(row.list), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : t("Not yet", "لسه")]),
     show: "pin",
+    source: from("Phoenix CRM"),
+  });
+}
+
+export type FinoRepStop = { brick: string | null; grade: string | null; list: string; name: string; standing: "ahead" | "not_visited" | "not_yet" | "on_leave" | "visited"; visitedAt: number | null };
+
+const STANDING: Record<FinoRepStop["standing"], FinoText> = {
+  ahead: t("Planned", "في الخطة"),
+  not_visited: t("Not visited", "متزارش"),
+  not_yet: t("Not yet", "لسه"),
+  on_leave: t("On leave", "إجازة"),
+  visited: t("Visited", "اتزار"),
+};
+
+/** One rep's plan for one day, as the Daily Plan report shows it to this manager. */
+export function repPlanAnswer(input: {
+  activities: string[];
+  day: string;
+  hrId: string;
+  href: string;
+  onLeave: boolean;
+  rep: FinoText;
+  state: "approved" | "draft" | "none" | "not_sent" | "returned" | "submitted";
+  stops: FinoRepStop[];
+  today: string;
+}): FinoAnswer {
+  const day = dayText(input.day, input.today);
+  const on = whenText(input.day, input.today);
+  const sent = input.state === "approved" || input.state === "submitted" || input.state === "returned";
+  const of = (list: string) => input.stops.filter((stop) => stop.list === list).length;
+  const order = [...input.stops].sort((a, b) => a.list.localeCompare(b.list) || (a.visitedAt ?? 1e6) - (b.visitedAt ?? 1e6) || a.name.localeCompare(b.name));
+  const seen = (list: string) => input.stops.filter((stop) => stop.list === list && stop.standing === "visited").length;
+  const already = input.day <= input.today && input.stops.length ? t(` Visited so far: ${figure(seen("AM"))} AM and ${figure(seen("PM"))} PM.`, ` اتزار لحد دلوقتي: ${figure(seen("AM"))} AM و${figure(seen("PM"))} PM.`) : t("", "");
+  const also = input.activities.length ? t(` Also in the plan: ${input.activities.join(", ")}.`, ` وكمان في الخطة: ${input.activities.join("، ")}.`) : t("", "");
+  const STATE: Record<typeof input.state, FinoText> = {
+    approved: t("The week is approved.", "الأسبوع معتمد."),
+    draft: t("The week is not sent yet.", "الأسبوع لسه متبعتش."),
+    none: t("There is no plan for that week.", "مفيش خطة للأسبوع ده."),
+    not_sent: t("The week was not sent before that day.", "الأسبوع متبعتش قبل اليوم ده."),
+    returned: t("The week was returned for changes.", "الأسبوع رجع للتعديل."),
+    submitted: t("The week is sent and waits for a decision.", "الأسبوع اتبعت ومستني قرار."),
+  };
+  const others = [shiftDay(input.today, -1), input.today, shiftDay(input.today, 1)].filter((other) => other !== input.day);
+  return buildAnswer({
+    actions: [
+      openPage("Phoenix CRM", input.href),
+      ...others.map((other) => {
+        const said = whenText(other, input.today);
+        return { ar: `خطة ${said.ar}`, en: `The plan for ${said.en}`, href: `ask:@${repKey("plan", input.hrId)}~${other}` };
+      }),
+      ...repActions(input.hrId, ["freq", "vis"]),
+    ],
+    after: sent && input.stops.length ? { ar: ["دي خطة اليوم يا {n}.", ""], en: ["That is the day, {n}.", ""], feel: "smile" } : { ar: ["مفيش خطة أوريهالك يا {n}.", ""], en: ["There is no plan to show, {n}.", ""], feel: "care" },
+    cols: sent && input.stops.length ? [CUSTOMER, t("List", "اللستة"), BRICK, t("Visit", "الزيارة")] : [],
+    head: input.onLeave
+      ? t(`${input.rep.en} is on leave ${on.en}.`, `${input.rep.ar} إجازة ${on.ar}.`)
+      : sent && input.stops.length
+        ? t(`${input.rep.en}: ${figure(of("AM"))} AM and ${figure(of("PM"))} PM customers planned for ${on.en}.`, `${input.rep.ar}: ${figure(of("AM"))} AM و${figure(of("PM"))} PM في خطة ${on.ar}.`)
+        : sent
+          ? t(`${input.rep.en}: no customer is planned for ${on.en}.`, `${input.rep.ar}: مفيش عملاء في خطة ${on.ar}.`)
+          : t(`${input.rep.en} has no sent plan for ${on.en}.`, `${input.rep.ar}: مفيش خطة متبعتة لـ${on.ar}.`),
+    line: t(`${day.en}. ${STATE[input.state].en}${already.en}${also.en}`, `${day.ar}. ${STATE[input.state].ar}${already.ar}${also.ar}`),
+    next: ["tcov", "tfreq", "tvis"],
+    rows: sent
+      ? order.map((stop) => {
+          const clock = stop.standing === "visited" && stop.visitedAt !== null ? clockText(stop.visitedAt) : null;
+          const word = STANDING[stop.standing];
+          return [same(stop.name), stop.grade ? t(`${stop.list}, class ${stop.grade}`, `${stop.list}، كلاس ${stop.grade}`) : same(stop.list), orDash(stop.brick), clock ? t(`${word.en}, ${clock.en}`, `${word.ar}، ${clock.ar}`) : word];
+        })
+      : [],
+    show: "cal",
     source: from("Phoenix CRM"),
   });
 }

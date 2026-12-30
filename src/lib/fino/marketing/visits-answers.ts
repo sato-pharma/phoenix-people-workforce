@@ -118,7 +118,7 @@ export function rideAlongAnswer(input: { from: string; href: string; reps: RideR
     line: reps.length
       ? t(`${span.en}: ${figure(am)} AM and ${figure(pm)} PM visits. Press a rep for the customers and what was written.`, `${span.ar}: ${figure(am)} زيارة AM و${figure(pm)} PM. {اضغط|اضغطي} على اسم المندوب وأنا أقول لك العملاء واللي اتكتب.`)
       : t(`From ${span.en}. A visit counts for you when the rep saves it with your name on it.`, `من ${span.ar}. الزيارة بتتحسب لك لما المندوب يسجلها واسمك عليها.`),
-    next: ["vmine", "vgap", "said"],
+    next: ["vmine", "vgap", "said", "tvis", "tcov"],
     num: [2, 4, 5],
     rows: reps.map((rep) => [pressMore(rep.name, "vride", rep.hrId), orDash(rep.area), figure(new Set(rep.days).size), dayText(lastOf(rep), input.today), figure(rep.am), figure(rep.pm)]),
     show: "med",

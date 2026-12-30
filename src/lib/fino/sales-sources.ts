@@ -64,7 +64,7 @@ async function readBoard(ask: Ask, kind: "districts" | "reps"): Promise<{ board:
 }
 
 /** The company's own board, for the seats that read every line: the Rankings page, one published month. */
-async function companyRanking(ask: Ask, asked: "best" | "district") {
+async function companyRanking(ask: Ask, asked: "best" | "district" | "far") {
   const [people, { buildRankingsPage }, { loadPublishedClosingRows }, { totalRows }] = await Promise.all([
     loadPeople(ask.access),
     import("@/lib/sales/rankings-page"),
@@ -95,7 +95,7 @@ async function companyRanking(ask: Ask, asked: "best" | "district") {
 }
 
 const ranking = (kind: "districts" | "reps", asked: "best" | "district" | "far") => async (ask: Ask) => {
-  if (!inPortal(ask.access)) return companyRanking(ask, kind === "districts" ? "district" : "best");
+  if (!inPortal(ask.access)) return companyRanking(ask, kind === "districts" ? "district" : asked);
   const id = kind === "districts" ? "dist" : asked === "best" ? "best" : "trep";
   const page = kind === "districts" ? "DSMs Performance" : ask.access.role === "District Manager" ? "Team Performance" : "MRs Performance";
   const [people, read] = await Promise.all([loadPeople(ask.access), readBoard(ask, kind)]);
@@ -164,6 +164,9 @@ const mayOpenRepDevelopment = async (access: AccessContext) => {
   const { canOpenRepDevelopmentTeam } = await import("@/lib/coaching/rep-development/access");
   return both(canOpenRepDevelopmentTeam(access), () => canAccess(access, "rep_development"));
 };
+
+/** The lowest first, for whoever may ask «best»: `answerFinoQuestion` asks that question's gate. */
+export const weakestReps = ranking("reps", "far");
 
 const readReps = async (access: AccessContext) => (await import("@/lib/coaching/rep-development/service")).getRepDevelopmentWorkspace(access);
 
@@ -310,6 +313,7 @@ export const SALES_SOURCES: Record<FinoSalesQuestionId, Source> = {
   },
   tar: {
     answer: async (ask) => {
+      if (ask.when) return (await import("./closing-sources.ts")).answerOwnTarget(ask);
       const { buildVsTargetDashboard } = await import("@/lib/sales/vs-target-page");
       const data = await buildVsTargetDashboard(ask.access, null);
       if (data.isEmptyScope || !data.salesLoaded) {

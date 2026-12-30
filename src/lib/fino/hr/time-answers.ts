@@ -1136,6 +1136,24 @@ export function myOwnAnswer(input: {
   });
 }
 
+/** Everybody whose first working day fell in one month. */
+export function newHiresAnswer(input: { href: string; month: string; page: string; people: Array<{ day: string; line: string | null; who: FinoWho }>; today: string }): FinoAnswer {
+  const month = monthText(input.month, input.today);
+  const people = [...input.people].sort((a, b) => b.day.localeCompare(a.day) || a.who.name.en.localeCompare(b.who.name.en));
+  const count = people.length;
+  return buildAnswer({
+    actions: [openPage(input.page, input.href)],
+    after: count ? { ar: ["أهلاً بيهم يا {n}!", ""], en: ["A welcome to them, {n}!", ""], feel: "cheer" } : { ar: ["محدش الشهر ده يا {n}.", ""], en: ["Nobody that month, {n}.", ""], feel: "smile" },
+    cols: count ? [EMPLOYEE, JOB, t("Line", "اللاين"), t("First day", "أول يوم")] : [],
+    head: count ? t(`${countEn(count, "person", "people")} started work in ${month.en}.`, `${countAr(count, "واحد بدأ", "اتنين بدأوا", "بدأوا", "بدأوا")} الشغل في ${month.ar}.`) : t(`Nobody started work in ${month.en}.`, `محدش بدأ الشغل في ${month.ar}.`),
+    line: t("By the first working day on the record, whoever is still with us.", "بأول يوم شغل في الملف، لكل اللي لسه معانا."),
+    next: ["ycal", "papers", "offers"],
+    rows: people.map((row) => [person(row.who), row.who.job, row.line?.trim() ? t(row.line, row.line) : DASH, dayText(row.day, input.today)]),
+    show: "wr",
+    source: from(input.page),
+  });
+}
+
 /** An answer another seat already has, standing on this seat's own page with this seat's own questions under it. */
 export const onPage = (answer: FinoAnswer, page: string, href: string, next: string[]): FinoAnswer => ({ ...answer, actions: [openPage(page, href)], next, source: from(page) });
 

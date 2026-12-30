@@ -8,7 +8,7 @@ import type { KpiRepRow, KpisBoard } from "@/lib/crm/kpis-board";
 import { frequencyFrom, mayReadKpis, readBoard, readViewer, unvisitedOn, workedSeats } from "./field-sources.ts";
 import { loadPeople, type Ask, type People, type Source } from "./people.ts";
 import type { FinoTeamQuestionId } from "./questions.ts";
-import { repCoverageAnswer, repUnvisitedAnswer, teamCustomersAnswer, type RepList } from "./team-answers.ts";
+import { repCoverageAnswer, repPlanAnswer, repUnvisitedAnswer, teamCustomersAnswer, type FinoRepStop, type RepList } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
 
 const nameOn = (people: People, row: Pick<KpiRepRow, "agentHrId" | "repName">): FinoText => people.who(row.agentHrId, { name: row.repName }).name;
@@ -51,6 +51,7 @@ export async function answerRep(ask: Ask, { hrId, list }: { hrId: string; list: 
   const key = canonicalHrIdKey(hrId);
   if (!key) return null;
   const people = await loadPeople(ask.access);
+  if (list === "plan") return answerRepPlan(ask, key, people);
   if (list === "vis") {
     const viewer = await readViewer(ask.access);
     const { seatOccupants } = await import("@/lib/phoenix-crm/scope");
@@ -74,6 +75,28 @@ export async function answerRep(ask: Ask, { hrId, list }: { hrId: string; list: 
     pct: row.coveragePct,
     planned: row.plannedDoctors,
     rep,
+    today: ask.today,
+  });
+}
+
+/** One day of one rep's plan, from the Daily Plan report of the viewer's own territories. No phone and no address. */
+async function answerRepPlan(ask: Ask, key: string, people: People): Promise<FinoAnswer | null> {
+  const [viewer, { seatOccupants }, { loadDailyPlanReport }] = await Promise.all([readViewer(ask.access), import("@/lib/phoenix-crm/scope"), import("@/lib/phoenix-crm/server/daily-plan-report")]);
+  const [seat] = workedSeats(viewer).seats.filter((entry) => seatOccupants(entry).some((holder) => canonicalHrIdKey(holder) === key));
+  if (!seat) return null;
+  const date = ask.when ?? ask.today;
+  const report = await loadDailyPlanReport(viewer, { from: date, seatId: seat.seatId, to: date });
+  const day = report.days.find((entry) => entry.date === date && !entry.isTest);
+  const stops = (list: "AM" | "PM"): FinoRepStop[] => (day?.[list === "AM" ? "am" : "pm"] ?? []).map((row) => ({ brick: row.brick, grade: row.grade, list, name: row.name, standing: row.status, visitedAt: row.visitedMinute }));
+  return repPlanAnswer({
+    activities: (day?.activities ?? []).map((activity) => (activity.halfDay ? `${activity.label} (half a day)` : activity.label)),
+    day: date,
+    hrId: key,
+    href: ask.page("clsa").replace(/\/list$/, "/reports"),
+    onLeave: Boolean(day?.onLeave),
+    rep: people.who(key).name,
+    state: day?.state ?? "none",
+    stops: [...stops("AM"), ...stops("PM")],
     today: ask.today,
   });
 }

@@ -1,6 +1,6 @@
 /** The marketing seats' questions about the reps' KPIs, ranks and customer potential. Data only, like ../questions.ts. */
 import type { FinoLine } from "../questions.ts";
-import { MARKETERS } from "./press.ts";
+import { MARKETERS, TEAMS } from "./press.ts";
 
 export const KPIS_QUESTIONS = [
   { admin: null, ar: "أنهي فريق أضعف واحد في الـ KPIs الشهر ده؟", i: "target", id: "ksum", k: "kpi kpis summary team teams manager weak weakest measures all together كي بي اي كيه بي اي فريق فرق اضعف ضعيف مدير الشهر مؤشرات الاداء", p: "KPIs", portal: "/employee-portals/kpis", seats: MARKETERS, section: "job", t: "Which team is weakest on the KPIs this month?" },
@@ -15,6 +15,6 @@ export const KPIS_QUESTIONS = [
   { admin: null, ar: "مين العملاء البوتنشال بتاعهم عالي ومحدش زارهم من شهر؟", i: "circle-help", id: "khigh", k: "high potential customers nobody visited visit days thirty month not seen forgotten عالي بوتنشال محدش زارهم زياره شهر يوم متزاروش منسيين", p: "Potential summary", portal: "/employee-portals/potential-summary", seats: MARKETERS, section: "job", t: "Which high-potential customers has nobody visited for 30 days?" },
   { admin: null, ar: "مين العملاء البوتنشال بتاعهم عالي ومبيعاتهم قليلة؟", i: "scale", id: "kpsal", k: "high potential low sales customers bought pharmacies boxes nothing prescriptions عالي بوتنشال مبيعات قليله ضعيفه عملاء صيدليات علب مشترتش", p: "Potential vs sales", portal: "/employee-portals/potential-sales", seats: MARKETERS, section: "job", t: "Which customers have high potential but low sales?" },
   { admin: null, ar: "كل منتج وصل كام في المية من البوتنشال بتاعه؟", i: "target", id: "kpsum", k: "potential vs sales versus product products reached share percent boxes prescriptions compare بوتنشال مبيعات منتج وصل نسبه في الميه علب مقارنه قصاد", p: "Potential vs sales", portal: "/employee-portals/potential-sales", seats: MARKETERS, section: "job", t: "How much of its potential did each product reach?" },
-  { admin: null, ar: "فين الدكاترة اللي مش على لستة أي مندوب؟", i: "stethoscope", id: "kpros", k: "prospection prospect prospects new doctors hospitals clinics map nobody list not ours missing بروسبكشن بروسبيكشن جداد جديده دكاتره مستشفيات عيادات خريطه مش علي لسته حد", p: "Prospection", portal: "/employee-portals/prospection", seats: MARKETERS, section: "job", t: "Which doctors are on no rep's list yet, and where?" },
+  { admin: null, ar: "فين الدكاترة اللي مش على لستة أي مندوب؟", i: "stethoscope", id: "kpros", k: "included outside sato القاهره منطقه prospection prospect prospects new doctors hospitals clinics map nobody list not ours missing بروسبكشن بروسبيكشن جداد جديده دكاتره مستشفيات عيادات خريطه مش علي لسته حد", p: "Prospection", portal: "/employee-portals/prospection", seats: [...MARKETERS, ...TEAMS], section: "job", t: "Which doctors are on no rep's list yet, and where?" },
 ] as const satisfies readonly FinoLine[];
 export type KpisQuestionId = (typeof KPIS_QUESTIONS)[number]["id"];

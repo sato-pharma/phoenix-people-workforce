@@ -82,6 +82,8 @@ export function partsAnswer(input: {
   /** The heads of the columns before Target, Sales and Achievement. */
   lead: FinoText[];
   months: ClosingMonths;
+  /** Said first: the month asked about is not published, or a line is missing in it. */
+  note?: FinoText;
   next: string[];
   page: string;
   parts: ClosingPart[];
@@ -113,8 +115,8 @@ export function partsAnswer(input: {
         ? t(`${input.subject.en}: EGP ${wholeText(sales)} sold in ${month.en}, with no target.`, `${input.subject.ar}: مبيعات ${wholeText(sales)} جنيه في ${month.ar}، من غير تارجت.`)
         : t(`${input.subject.en}: ${percentText(achievement)} of target in ${month.en}.`, `${input.subject.ar}: ${percentText(achievement)} من التارجت في ${month.ar}.`),
     line: t(
-      `${target > 0 ? `Sales EGP ${wholeText(sales)}, ${missing ? `EGP ${wholeText(gap)} short` : `EGP ${wholeText(-gap)} above target`}.` : "The last published closing."}${counted.en}${furthest.en}${note.en}`,
-      `${target > 0 ? `المبيعات ${wholeText(sales)} جنيه، ${missing ? `ناقص ${wholeText(gap)} جنيه` : `فوق التارجت بـ ${wholeText(-gap)} جنيه`}.` : "آخر إقفال منشور."}${counted.ar}${furthest.ar}${note.ar}`,
+      `${input.note?.en ?? ""}${target > 0 ? `Sales EGP ${wholeText(sales)}, ${missing ? `EGP ${wholeText(gap)} short` : `EGP ${wholeText(-gap)} above target`}.` : "The last published closing."}${counted.en}${furthest.en}${note.en}`,
+      `${input.note?.ar ?? ""}${target > 0 ? `المبيعات ${wholeText(sales)} جنيه، ${missing ? `ناقص ${wholeText(gap)} جنيه` : `فوق التارجت بـ ${wholeText(-gap)} جنيه`}.` : "آخر إقفال منشور."}${counted.ar}${furthest.ar}${note.ar}`,
     ),
     next: input.next,
     num: [0, 1, 2].map((at) => input.lead.length + at),
@@ -155,6 +157,40 @@ export function monthsAnswer(input: { actions?: NonNullable<Draft["actions"]>; h
     line: t(
       `${best && months.length > 1 ? `The best month against target is ${monthText(best.period, input.today).en}, at ${percentText(best.achievement ?? 0)}. ` : ""}Published closings only: a month is added the day it is published, and weekly figures are not counted.`,
       `${best && months.length > 1 ? `أحسن شهر قصاد التارجت ${monthText(best.period, input.today).ar}، على ${percentText(best.achievement ?? 0)}. ` : ""}الإقفالات المنشورة بس: الشهر بيتضاف يوم ما يتنشر، والأسبوعي مش محسوب.`,
+    ),
+    next: input.next,
+    num: [1, 2, 3],
+    rows: months.map((row) => {
+      const name = monthText(row.period, input.today);
+      return [t(`${name.en}${without(row).en}`, `${name.ar}${without(row).ar}`), targetCell(row.target), wholeText(row.sales), shareCell(row.target > 0 ? row.achievement : null)];
+    }),
+    show: "tgt",
+    source: PUBLISHED,
+  });
+}
+
+/** A quarter: its published months added up by value, and which of the three are not in it. */
+export function quarterAnswer(input: { actions?: NonNullable<Draft["actions"]>; href: string; missing: string[]; months: ClosingMonth[]; next: string[]; page: string; quarter: FinoText; subject: FinoText; today: string; total: FinoScore }): FinoAnswer {
+  const months = [...input.months].sort((a, b) => a.period.localeCompare(b.period));
+  const list = (periods: string[]) => {
+    const names = periods.map((period) => monthText(period, input.today));
+    return t(names.map((name) => name.en).join(" and "), names.map((name) => name.ar).join(" و"));
+  };
+  const [counted, left] = [list(months.map((row) => row.period)), list(input.missing)];
+  const { achievement, sales, target } = input.total;
+  const gap = target - sales;
+  const without = (row: ClosingMonth) => (row.without.length ? t(`, without ${row.without.join(" and ")}`, `، من غير ${row.without.join(" و")}`) : t("", ""));
+  return buildAnswer({
+    actions: [openPage(input.page, input.href), ...(input.actions ?? [])],
+    after: gap <= 0 ? { ar: ["شغل جامد يا {n}!", ""], en: ["Good work, {n}!", ""], feel: "cheer" } : { ar: ["ده اللي اتنشر لحد دلوقتي يا {n}.", ""], en: ["That is what is published so far, {n}.", ""], feel: "smile" },
+    cols: [t("Month", "الشهر"), TARGET, SALES, ACHIEVEMENT],
+    head:
+      achievement === null
+        ? t(`${input.subject.en}: EGP ${wholeText(sales)} sold in ${input.quarter.en}, with no target.`, `${input.subject.ar}: مبيعات ${wholeText(sales)} جنيه في ${input.quarter.ar}، من غير تارجت.`)
+        : t(`${input.subject.en}: ${percentText(achievement)} of target in ${input.quarter.en}.`, `${input.subject.ar}: ${percentText(achievement)} من التارجت في ${input.quarter.ar}.`),
+    line: t(
+      `Counted: ${counted.en}.${input.missing.length ? ` ${left.en} ${input.missing.length === 1 ? "is" : "are"} not published yet.` : ""}${target > 0 ? ` Sales EGP ${wholeText(sales)}, ${gap > 0 ? `EGP ${wholeText(gap)} short` : `EGP ${wholeText(-gap)} above target`}.` : ""}`,
+      `المحسوب: ${counted.ar}.${input.missing.length ? ` ${left.ar} لسه ${input.missing.length === 1 ? "متنشرش" : "متنشروش"}.` : ""}${target > 0 ? ` المبيعات ${wholeText(sales)} جنيه، ${gap > 0 ? `ناقص ${wholeText(gap)} جنيه` : `فوق التارجت بـ ${wholeText(-gap)} جنيه`}.` : ""}`,
     ),
     next: input.next,
     num: [1, 2, 3],

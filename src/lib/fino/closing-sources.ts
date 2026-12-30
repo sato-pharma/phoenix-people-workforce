@@ -21,6 +21,7 @@ import {
   pharmacyCountAnswer,
   pressClosing,
   PRODUCT,
+  quarterAnswer,
   REP,
   type ClosingKey,
   type ClosingPart,
@@ -28,11 +29,13 @@ import {
   type FinoScore,
   type PharmacyList,
 } from "./closing-answers.ts";
+import { monthsOfQuarter, whenText } from "./clarify.ts";
 import { inPortal, loadPeople, type Ask, type People, type Source } from "./people.ts";
 import type { FinoClosingQuestionId } from "./questions.ts";
 import { noFigureAnswer } from "./sales-answers.ts";
 import { pressRep } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
+import { monthText } from "./words.ts";
 
 export const isRole = (access: AccessContext, roles: readonly PhoenixRole[]) => (roles as readonly string[]).includes(access.role);
 const COMPANY: readonly PhoenixRole[] = ["CEO", "SFE Manager", "Super Admin"];
@@ -125,22 +128,41 @@ const whole = (ask: Ask, tool: Tools): FinoText =>
 
 const nothing = (ask: Ask, head: FinoText = NOT_PUBLISHED) => noFigureAnswer({ body: WHEN_PUBLISHED, head, href: ask.page("smon"), next: ["stopped", "buy"], page: PAGE });
 
+const notPublished = (when: string, today: string): FinoText => {
+  const said = whenText(when, today);
+  return t(`${said.en} is not published yet, so this is the last published month. `, `${said.ar} لسه متنشرش، فده آخر شهر منشور. `);
+};
+/** The lines of this reach that did not publish the chosen month, by name. */
+const missingLines = (tool: Tools, rows: readonly AchievementRow[], month: string, today: string): FinoText | undefined => {
+  const out = linesOf(rows) > 1 ? tool.data.unpublished(month) : [];
+  const said = monthText(month, today);
+  return out.length ? t(`${out.join(" and ")} did not publish ${said.en} yet. `, `${out.join(" و")} لسه منشروش ${said.ar}. `) : undefined;
+};
+
 type Wanted = { actions?: NonNullable<Draft["actions"]>; by: "areas" | "months" | "products" | "reps"; next: string[]; subject: FinoText };
 
 /** Rows of one subject, cut one way. `rows` holds every published month; all but "months" take the last one. */
 function cut(ask: Ask, tool: Tools, rows: readonly AchievementRow[], { actions, by, next, subject }: Wanted): FinoAnswer {
   const base = { actions, href: ask.page("smon"), next, page: PAGE, subject, today: ask.today };
-  if (by === "months") {
-    return monthsAnswer({ ...base, months: groups(rows, (row) => row.period).map((own) => ({ ...tool.score(own), period: own[0].period, without: linesOf(rows) > 1 ? tool.data.unpublished(own[0].period) : [] })) });
+  const months = (own: readonly AchievementRow[]) => groups(own, (row) => row.period).map((of) => ({ ...tool.score(of), period: of[0].period, without: linesOf(rows) > 1 ? tool.data.unpublished(of[0].period) : [] }));
+  const quarter = monthsOfQuarter(ask.when ?? "");
+  const inQuarter = rows.filter((row) => quarter.includes(row.period));
+  if (inQuarter.length) {
+    const has = new Set(inQuarter.map((row) => row.period));
+    return quarterAnswer({ ...base, missing: quarter.filter((month) => !has.has(month)), months: months(inQuarter), quarter: whenText(ask.when!, ask.today), total: tool.score(inQuarter) });
   }
-  const now = lastMonths(rows);
+  const chosen = ask.when && !quarter.length ? rows.filter((row) => row.period === ask.when) : [];
+  // A period with nothing published in it is said to be so, and the last published month stands in for it.
+  const note = !ask.when ? undefined : chosen.length ? missingLines(tool, rows, ask.when, ask.today) : notPublished(ask.when, ask.today);
+  if (by === "months" && !ask.when) return monthsAnswer({ ...base, months: months(rows) });
+  const now = chosen.length ? chosen : lastMonths(rows);
   const self = tool.data.reach === "self";
   const drawn = {
     areas: { lead: areaLead(now), parts: () => areaParts(tool, now), words: PART.areas },
     products: { lead: productLead(now), parts: () => productParts(tool, now, self ? "months" : "now"), words: PART.products },
     reps: { lead: [REP, AREA], parts: () => repParts(tool, now), words: PART.reps },
-  }[by];
-  return partsAnswer({ ...base, lead: drawn.lead, months: monthsOf(tool, now), parts: drawn.parts(), total: tool.score([...now]), words: drawn.words });
+  }[by === "months" ? "products" : by];
+  return partsAnswer({ ...base, lead: drawn.lead, months: monthsOf(tool, now), note, parts: drawn.parts(), total: tool.score([...now]), words: drawn.words });
 }
 
 /** What each level opens on, and the other ways to see it. */
@@ -175,9 +197,9 @@ export async function answerClosing(ask: Ask, key: ClosingKey, more: NonNullable
   // Somebody who sold before and not in the last published month: that is said, not shown as an older month.
   const last = new Set(lastMonths(tool.data.rows));
   const current = rows.filter((row) => last.has(row));
-  if (key.view !== "months" && !current.length) return nothing(ask, t(`${subject.en}: nothing in the last published closing.`, `${subject.ar}: مفيش حاجة في آخر إقفال منشور.`));
+  if (key.view !== "months" && !ask.when && !current.length) return nothing(ask, t(`${subject.en}: nothing in the last published closing.`, `${subject.ar}: مفيش حاجة في آخر إقفال منشور.`));
   const views = (["now", ...level.views] as ClosingView[]).filter((view) => view !== key.view);
-  return cut(ask, tool, key.view === "months" ? rows : current, {
+  return cut(ask, tool, key.view === "months" || ask.when ? rows : current, {
     actions: [...closingViews(key, views), ...more],
     by: key.view === "now" ? level.by : key.view,
     next: level.next,
@@ -290,6 +312,24 @@ async function belowTarget(ask: Ask): Promise<FinoAnswer> {
     today: ask.today,
   });
 }
+
+/** «تحقيقي نوفمبر»: a rep's own area in one month or one quarter. Without a period the page's own month answers (`tar`). */
+export const answerOwnTarget = (ask: Ask): Promise<FinoAnswer> => overall("products", ["smon", "inc", "stopped", "stock"]).answer(ask);
+
+/** Names, the same for everybody, and read again every ten minutes. */
+let productNames: { at: number; value: Array<{ code: string; name: string }> } | null = null;
+/** The products of the three tracked lines by name, for whoever reads sales: what a person types is a name, never a code. */
+export async function productsToAsk(now = Date.now()): Promise<Array<{ code: string; name: string }>> {
+  if (productNames && now - productNames.at < 10 * 60_000) return productNames.value;
+  const { loadTargetableProducts, SALES_LINES } = await import("@/lib/sales/monthly-targets");
+  const lines = await Promise.all(SALES_LINES.map((line) => loadTargetableProducts(line.code, null)));
+  const value = lines.flat().map((row) => ({ code: row.productCode, name: row.productName })).filter((row) => row.name !== row.code);
+  productNames = { at: now, value };
+  return value;
+}
+
+/** Somebody asked for a product that is not in their own published sales. */
+export const notInYourSales = (ask: Ask): FinoAnswer => nothing(ask, t("This product is not in your own published sales.", "المنتج ده مش في مبيعاتك المنشورة."));
 
 export const CLOSING_SOURCES: Record<FinoClosingQuestionId, Source> = {
   buy: pharmacies("buy"),

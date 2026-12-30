@@ -11,6 +11,8 @@ import type { FinoAnswer, FinoText } from "../types.ts";
 
 export const MARKETERS = ["Product Manager", "Group Product Manager", "Marketing Manager"] as const satisfies readonly PhoenixRole[];
 
+export const TEAMS = ["District Manager", "Regional Manager", "National Sales Manager"] as const satisfies readonly PhoenixRole[];
+
 /** One thing behind a name; null when it is not this person's to see. It throws when it could not be read. */
 export type Drill = (ask: Ask, code: string) => Promise<FinoAnswer | null>;
 

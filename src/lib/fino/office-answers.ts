@@ -323,6 +323,27 @@ export function interviewsAnswer(input: { href: string; interviews: FinoIntervie
   });
 }
 
+/** A manager's own interviews: those they conduct, asked for, sit in or were shared. */
+export function myInterviewsAnswer(input: { days: number; href: string; interviews: FinoInterview[]; today: string }): FinoAnswer {
+  const left = input.interviews.filter((row) => !row.done).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+  const [next] = left;
+  const when = (row: FinoInterview): FinoText => {
+    const [day, clock] = [dayText(row.date, input.today), clockText(row.start)];
+    return t(`${day.en}, ${clock.en}`, `${day.ar}، ${clock.ar}`);
+  };
+  return buildAnswer({
+    actions: [openPage("Interview Calendar", input.href)],
+    after: next ? { ar: [`الجاية مع ${next.candidate} يا {n}.`, ""], en: [`The next one is with ${next.candidate}, {n}.`, ""], feel: "smile" } : { ar: ["جدولك فاضي يا {n}.", ""], en: ["Nothing is booked, {n}.", ""], feel: "smile" },
+    cols: left.length ? [t("Time", "الميعاد"), CANDIDATE, JOB, t("Where", "فين")] : [],
+    head: left.length ? t(`You have ${countEn(left.length, "interview")} in the next ${figure(input.days)} days.`, `عندك ${countAr(left.length, "مقابلة واحدة", "مقابلتين", "مقابلات", "مقابلة")} في الـ ${figure(input.days)} يوم الجايين.`) : t(`You have no interview in the next ${figure(input.days)} days.`, `مفيش مقابلات عندك في الـ ${figure(input.days)} يوم الجايين.`),
+    line: next ? t(`The next one is ${when(next).en}.`, `الجاية ${when(next).ar}.`) : t("Interviews you conduct, asked for or were shared.", "المقابلات اللي {إنت|إنتي} فيها أو {طلبتها|طلبتيها} أو اتشاركت معاك."),
+    next: ["vacp", "tprob", "tleave"],
+    rows: left.map((row) => [when(row), same(row.candidate), row.job, row.declined ? t("The interviewer said no", "اللي هيقابل اعتذر") : row.place ? same(row.place) : PLATFORM[row.platform] ?? same(row.platform)]),
+    show: "cal",
+    source: from("Interview Calendar"),
+  });
+}
+
 export function screeningAnswer(input: { href: string; sources: Array<{ count: number; oldest: string; source: string }>; today: string; total: number; yesterday: number }): FinoAnswer {
   const sources = [...input.sources].sort((a, b) => b.count - a.count);
   return buildAnswer({

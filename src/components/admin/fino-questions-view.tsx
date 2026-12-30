@@ -117,7 +117,7 @@ function Answer({ row }: { row: FinoAskedRow }) {
   );
 }
 
-const hasMore = (answer: KeptAnswer | null): answer is KeptAnswer => Boolean(answer && (answer.rows.length || answer.d));
+const hasMore = (answer: KeptAnswer | null): answer is KeptAnswer => Boolean(answer && (answer.rows.length || answer.d || answer.steps?.length));
 
 function More({ onPress, open, row }: { onPress: () => void; open: boolean; row: FinoAskedRow }) {
   if (!hasMore(row.answer)) return null;
@@ -170,6 +170,16 @@ function Rest({ answer, ar }: { answer: KeptAnswer; ar: boolean }) {
             ))}
           </ul>
         </>
+      ) : null}
+      {answer.steps?.length ? (
+        <ul className="space-y-1.5 border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 text-slate-800">
+          {answer.steps.map(([mark, line], index) => (
+            <li className="flex gap-2 text-start" key={index}>
+              {mark && mark !== "h" ? <span className="shrink-0 font-bold text-slate-500">{mark}</span> : null}
+              <bdi className={mark === "h" ? "font-bold" : undefined}>{line}</bdi>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {answer.d ? (
         <div className="border-s-2 border-orange-500 ps-3 text-sm">
