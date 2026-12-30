@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { GET as answerRoute, POST as askRoute } from "@/app/api/fino/answer/route.ts";
 import { bellAnswer } from "@/lib/fino/answers.ts";
 import { choicesOf, clarify, FINO_PERIODS, fitsMoreThanOne, mayBeAskedAbout, periodQuestion, saysNothingYet } from "@/lib/fino/clarify.ts";
-import { isAnswer, isHalfUnderstood, rankQuestions } from "@/lib/fino/match.ts";
+import { CUSTOMER_ASPECTS, customerFinder, customerKey, readCustomerKey } from "@/lib/fino/customers.ts";
+import { customerAnswer, myCustomersAnswer } from "@/lib/fino/field-answers.ts";
+import { isAnswer, isHalfUnderstood, matchScore, rankQuestions } from "@/lib/fino/match.ts";
 import { NOT_OFFICIAL } from "@/lib/fino/not-official.ts";
 import { noticesToKnow, readHref, tellNotices, type BellNotice } from "@/lib/fino/notices.ts";
 import { FINO_QUESTIONS } from "@/lib/fino/questions.ts";
@@ -100,6 +102,90 @@ const notice = (id: string, kind: string, title: string, over: Partial<BellNotic
 };
 const LEAVE = { details: [{ label: "Period", value: "2026-12-22 → 2026-12-23" }], href: "/employee-portals/vacation-report" };
 
+/**
+ * A rep's own sentences of 28 Dec 2026, with the names changed: he told her eight times to type the customer's name,
+ * and it stood in every one of them.
+ */
+const LIST = ["أشرف سعيد خشت", "بسام حسيني نكير", "بسام دحدح", "باهر محمد حافظ", "أسامة الجنيدي Ent", "محمد سامي حلمى", "علي محمد نوار", "احمد علي محمد", "منى عبد السلام", "صيدلية النور", "مستشفي الوادي العام", "احمد توفيق", "اية ندا"].map((name, id) => ({ id, name }));
+function testACustomerInsideASentence() {
+  const mine = FINO_QUESTIONS.filter((question) => !("seats" in question) || (question.seats as readonly string[]).includes("Medical Rep"));
+  const find = customerFinder(LIST, (word) => mine.some((question) => question.id !== "doc" && matchScore(question, word) >= 1));
+  for (const [typed, match, aspect, name] of [
+    ["قبل اخر مرة لبسام نكير امتى", "sure", "before", "بسام حسيني نكير"],
+    ["اخر مرة زرت فيها خشت", "sure", "last", "أشرف سعيد خشت"],
+    ["اشرف خشت اخر مرة امتى", "sure", "last", "أشرف سعيد خشت"],
+    ["آخر مرة زرت العميل ده إمتى، ومواعيد العيادة إيه؟ أسامة الجنيدي", "sure", "last", "أسامة الجنيدي Ent"],
+    ["اخر زيارة لدكتور الباهر امتى", "sure", "last", "باهر محمد حافظ"],
+    ["امتى اخر زيارة لبسام دحدح", "sure", "last", "بسام دحدح"],
+    // One letter wrong: the nearest name is offered, and he says it is not exactly the one typed.
+    ["اخر زيارة ل اشرف خسـت", "near", "last", "أشرف سعيد خشت"],
+    ["اخر زيارة لدكتور زكريا", "none", "last", undefined],
+    ["محمد سا", "sure", "last", "محمد سامي حلمى"],
+    ["مواعيد منى عبدالسلام", "sure", "hours", "منى عبد السلام"],
+    ["زيارة لعبد السلام", "sure", "last", "منى عبد السلام"],
+    ["علي محمد", "sure", "last", "علي محمد نوار"],
+    ["عرضت ايه لبسام دحدح", "sure", "said", "بسام دحدح"],
+    ["فين عيادة بسام دحدح", "sure", "where", "بسام دحدح"],
+    ["هزور بسام دحدح امتى", "sure", "next", "بسام دحدح"],
+    ["زرت بسام دحدح كام مرة", "sure", "count", "بسام دحدح"],
+    ["بسام دحدح كلاس ايه", "sure", "class", "بسام دحدح"],
+    ["when did i last visit mona abdelsalam", "sure", "last", "منى عبد السلام"],
+    ["زيارة لدكتور علي نوار", "sure", "last", "علي محمد نوار"],
+    ["عرضت ايه لدكتورة آية ندا", "sure", "said", "اية ندا"],
+  ] as const) {
+    const found = find(typed);
+    assert.deepEqual([found?.match, found?.aspect, found?.customers[0]?.name], [match, aspect, name], typed);
+  }
+  assert.equal(find("بسام")?.customers.length, 2, "two customers fit, and he asks which");
+  // A question of his stays a question, whatever the customers are called.
+  for (const typed of [...mine.flatMap((question) => [question.t, question.ar]), "اجازة", "عايزة اخد اجازة", "التارجت", "خصم", "ازاي افتح الزيارة بالبصمه", "فاضل لى كام يوم", "انا رقم كام على الشركة؟", "اخر", "How I validation Doctor that not have name in their clinic", "محتاج ادخل دكتور فى الليسته بس مش عارف اعملو validation علشان معندوش يفطه اى العمل ؟"]) assert.equal(find(typed), null, typed);
+  assert.equal(customerFinder([])("بسام"), null, "nobody but a rep has customers of their own");
+  for (const aspect of CUSTOMER_ASPECTS) assert.deepEqual(readCustomerKey(customerKey("a-1", aspect)), { aspect, id: "a-1" });
+  for (const key of ["customer:", "customer:a.pay", "customer:a.last.hours", "ZZ-9"]) assert.equal(readCustomerKey(key), null, key);
+}
+
+function testTheCustomersCard() {
+  const card = (change: Partial<Parameters<typeof customerAnswer>[0]> = {}) =>
+    customerAnswer({
+      aspect: "last",
+      asks: 3,
+      customer: { brick: "Maadi", grade: "A", id: "a-1", lastVisit: "2026-12-26", list: "PM", name: "Samy Fouad" },
+      href: "/x",
+      next: { day: "2026-12-30", status: "submitted", through: "2026-12-31" },
+      places: [{ brick: "Maadi", label: null, week: [6, 0, 1, 2, 3, 4, 5].map((weekday) => ({ weekday, windows: weekday === 1 || weekday === 3 ? [{ end: null, start: 960 }] : [] })) }],
+      thisMonth: 1,
+      today: TODAY,
+      tomorrow: 2,
+      visits: [{ day: "2026-12-26", products: ["Ivyronc"] }, { day: "2026-12-14", products: [] }],
+      waiting: false,
+      ...change,
+    });
+  const row = (answer: ReturnType<typeof card>, label: RegExp) => answer.en.rows.find(([name]) => label.test(String(name)))?.[1];
+  assert.match(card().en.h, /last visit to Samy Fouad was on Saturday 26 December/);
+  assert.match(card({ aspect: "before" }).en.h, /before the last one was on Monday 14 December/, "the visit before the last is a question of its own");
+  assert.match(card({ aspect: "before", visits: [{ day: "2026-12-26", products: [] }] }).en.h, /one visit only, on Saturday 26 December/);
+  assert.match(card({ aspect: "last", thisMonth: 0, visits: [] }).en.h, /has no visit yet/);
+  assert.match(card({ aspect: "hours" }).en.h, /receives on Monday, Wednesday\./);
+  assert.match(String(card({ aspect: "hours" }).en.rows[0]), /Clinic hours,Monday, Wednesday: From/, "what was asked comes first, and days with one timetable are one line");
+  assert.match(card({ aspect: "said" }).en.h, /covered Ivyronc/);
+  assert.match(card({ aspect: "next" }).en.h, /in your plan on Wednesday 30 December/);
+  assert.match(String(row(card(), /plan/)), /with your manager/);
+  assert.match(String(row(card({ next: null }), /plan/)), /could not be read/, "a plan that did not answer is never \"not planned\"");
+  assert.match(String(row(card(), /December/)), /1 visit\. Class A asks for 3 visits a month\. 1 more visit is saved and not counted/, "the count is every screen's own, and the visit beside it is named");
+  assert.match(String(row(card({ waiting: true }), /list/)), /Not validated yet/);
+  for (const aspect of CUSTOMER_ASPECTS) {
+    for (const answer of [card({ aspect }), card({ asks: null, aspect, customer: { brick: null, grade: null, lastVisit: null, list: "AM", name: "Nour" }, next: { day: null, status: null, through: null }, places: [], thisMonth: 0, visits: [] })]) {
+      assert.ok(!/undefined|null|NaN|\[object/.test(JSON.stringify([answer.en, answer.ar])), `${aspect} says ${JSON.stringify(answer.en)}`);
+      assert.ok(answer.en.rows.every((cells) => cells.length === answer.en.cols.length));
+    }
+  }
+  const engine = readFileSync(new URL("../src/components/fino/fino-engine.js", import.meta.url), "utf8");
+  assert.match(engine, /if \(r\.who\) \{\s*customers\(r, q, ar\);\s*return;/, "a named customer stands before the ready questions, whose first answer was \"type the name\"");
+  const all = myCustomersAnswer({ customers: [{ brick: null, grade: "B", id: "b", lastVisit: null, list: "PM", name: "Mona", thisMonth: 0 }, { brick: "Maadi", grade: "A", id: "a", lastVisit: "2026-12-26", list: "AM", name: "El Salam", thisMonth: 1 }, { brick: null, grade: null, id: "c", lastVisit: null, list: "Pharmacy", name: "El Nour", thisMonth: 0 }], href: "/x", today: TODAY });
+  assert.equal(all.en.h, "On your list: 1 AM, 1 PM and 1 pharmacy.", "the three lists stand apart");
+  assert.deepEqual(all.en.rows[0][0], ["El Salam", "ask:@customer:a"], "class A first, and a press opens the card");
+}
+
 function testTheBellInHisWords() {
   const know = (...bell: BellNotice[]) => noticesToKnow(bell, TODAY);
 
@@ -186,6 +272,8 @@ export async function runFinoAsksBackTests() {
   testEveryPeriodHeOffersIsOneTheServerTakes();
   testHeAsksWhichQuestion();
   testHeSaysWhenHeIsNotSure();
+  testACustomerInsideASentence();
+  testTheCustomersCard();
   testTheBellInHisWords();
   testWhatWaitsForTheRepComesFirst();
   testNoAnswerIsOfficial();

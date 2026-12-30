@@ -1,5 +1,6 @@
 import { choicesOf, clarify, FINO_PERIODS, fitsMoreThanOne, periodQuestion, saysNothingYet, splitAsked } from "@/lib/fino/clarify";
-import { isAnswer, isHalfUnderstood, meansThePage, normal as norm, rankQuestions } from "@/lib/fino/match";
+import { customerFinder } from "@/lib/fino/customers";
+import { isAnswer, isHalfUnderstood, matchScore, meansThePage, normal as norm, rankQuestions } from "@/lib/fino/match";
 import { noticesToKnow, tellNotices } from "@/lib/fino/notices";
 import { NOT_OFFICIAL } from "@/lib/fino/not-official";
 import { finoPlace, finoReach, finoSpotAt } from "@/lib/fino/place";
@@ -118,6 +119,20 @@ export function startFino(opts) {
     ar: p.nameAr || p.name,
     href: p.href
   };
+  // «قبل اخر مرة لوائل بكير امتى» names a customer inside the question: found by the name, answered by what is asked.
+  const MINE = START.people.filter(p => p.group);
+  let naming = null;
+  const named = q => {
+    if (!MINE.length) return null;
+    naming ||= customerFinder(MINE, w => START.questions.some(o => o.id !== "doc" && matchScore(o, w) >= 1));
+    return naming(q);
+  };
+  // The customer's card, opened on what was asked: «@customer:<id>.before».
+  const about1 = (p, aspect) => {
+    const id = "@" + p.id + (aspect && aspect !== "last" ? "." + aspect : "");
+    Q[id] ||= Q["@" + p.id];
+    return id;
+  };
   // «ded~2026-11»: the question about one month or one day. It is not in the list; it is made when it is asked.
   const base = id => splitAsked(id).base,
     about = id => {
@@ -153,9 +168,15 @@ export function startFino(opts) {
     const word = t => !!t && (norm(t).split(" ").some(w => w.startsWith(n)) || norm(t).includes(n));
     // The name of a page nobody asks a question about: the page is offered, not the nearest question.
     if (qs.length && meansThePage(Q[qs[0][0]], q, START.pages)) qs.forEach(x => { x[1] = x[2] = 0; });
+    // A sentence that names a customer is about the customer, and no ready question stands in front of the name.
+    const who = named(q),
+      near = who && who.match !== "sure" && qs.length && (qs[0][0] === "doc" || !isAnswer(qs[0])) ? who : null;
+    if (who && who.match === "sure" || near) qs.forEach(x => { x[1] = x[2] = 0; });
+    const theirs = who && who.match === "sure" || near ? who.customers : [];
     return {
       qs,
-      people: n.length > 1 ? START.people.filter(p => word(p.name) || word(p.nameAr)).slice(0, 8) : [],
+      who: who && who.match === "sure" ? who : near,
+      people: n.length > 1 ? [...theirs, ...START.people.filter(p => !theirs.includes(p) && (word(p.name) || word(p.nameAr)))].slice(0, 8) : [],
       pages: n.length > 1 ? START.pages.filter(p => word(p.label)) : []
     };
   }
@@ -204,6 +225,10 @@ export function startFino(opts) {
     setDir(ar);
     const r = find(q),
       good = r.qs.filter(isAnswer).slice(0, 5);
+    if (r.who) {
+      customers(r, q, ar);
+      return;
+    }
     // «مين» alone, or one letter: he asks what it is about, and sends nobody anywhere.
     if (!good.length && !r.people.length && !r.pages.length && saysNothingYet(q)) {
       out.innerHTML = you(`<div class="none"><h2>${ar ? "عن إيه بالظبط يا {n}؟" : "About what, {n}?"}</h2><p>${ar ? "{كمّل|كمّلي} السؤال، أو {اختار|اختاري} من دول:" : "Write a little more, or choose one of these:"}</p></div>`) + START.questions.filter(o => o.section === "job").slice(0, 5).map(o => row({
@@ -236,6 +261,22 @@ export function startFino(opts) {
       html: hl(p.label, q)
     })).join("")}` : "") + '<div style="height:10px"></div>';
     if (which) sel = -1;else pick(0);
+  }
+  // The customers a sentence names. One is opened by Enter; several are asked about; a name nobody has is said.
+  function customers(r, q, ar) {
+    const { aspect, customers: all, match, name } = r.who,
+      card = p => row({
+        go: p.group ? about1(p, aspect) : "@" + p.id,
+        i: p.group ? "stethoscope" : "user-round",
+        html: hl(ar && p.nameAr ? p.nameAr : p.name, name),
+        small: p.note
+      }),
+      // Two customers may fit: he asks which. The whole name typed is that one.
+      which = match === "sure" && all.length > 1 && norm(all[0].name) !== norm(name),
+      left = all.length - r.people.filter(p => p.group).length,
+      head = match === "none" ? [ar ? `ملقتش «${name}» على لستتك.` : `I did not find "${name}" on your list.`, ar ? "{اكتب|اكتبي} الاسم زي ما هو على اللستة، أو {اضغط|اضغطي} Enter والسؤال يتحفظ." : "Type the name as your list has it, or press Enter to keep your question."] : match === "near" ? [ar ? `ملقتش «${name}» بالظبط. {تقصد|تقصدي} مين؟` : `I did not find exactly "${name}". Who do you mean?`, ""] : which ? [ar ? "{تقصد|تقصدي} أنهي عميل؟" : "Which customer do you mean?", left > 0 ? ar ? `وفيه ${left} كمان. {كمّل|كمّلي} الاسم.` : `And ${left} more. Write more of the name.` : ""] : null;
+    out.innerHTML = (head ? you(`<div class="none"><h2${which ? ' id="which"' : ""}>${esc(head[0])}</h2>${head[1] ? `<p${match === "none" ? ' id="kept"' : ""}>${esc(head[1])}</p>` : ""}</div>`) : `<div class="sec">${ar ? "عملاء" : "Customers"}</div>`) + r.people.map(card).join("") + (match === "none" && Q.mycu ? qrow("mycu", ar ? q : "") : "") + '<div style="height:10px"></div>';
+    if (which || match === "none") sel = -1;else pick(0);
   }
   // Which month, which day: asked back when the words leave it open. What was typed waits for the answer.
   let asking = null;
@@ -282,11 +323,14 @@ export function startFino(opts) {
       to = h.slice(cut + 1);
     return to ? `<a href="${esc(to)}" data-read="${ids}">${esc(text)}</a>` : `<button class="in" data-read="${ids}">${esc(text)}</button>`;
   };
+  const areFacts = cols => cols.length === 2 && !cols[0] && !cols[1];
   function tbl(cols, rows, num = []) {
     const cell = v => {
       const [t, h] = link(v);
       return h ? place2(h, t, t) : esc(t);
     };
+    // Facts about one thing: every row is a name and its value, so no heading stands over them.
+    if (areFacts(cols)) return `<div class="facts"><dl>${rows.map(([name, value]) => `<dt>${cell(name)}</dt><dd>${cell(value)}</dd>`).join("")}</dl></div>`;
     return `<table class="big ${num.includes(0) ? "" : "wd"}"><thead><tr>${cols.map((c, i) => `<th class="${num.includes(i) ? "n" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${num.includes(i) ? "n" : ""} ${i === 0 && !num.includes(0) ? "lead" : ""}">${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table><div class="cards">${rows.map(r => `<div class="card"><dl>${r.map((c, i) => cols[i] ? `<dt>${esc(cols[i])}</dt><dd>${cell(c)}</dd>` : `<dt></dt><dd>${cell(c)}</dd>`).join("")}</dl></div>`).join("")}</div>`;
   }
   // the same question about another month or another day, one press away
@@ -308,11 +352,12 @@ export function startFino(opts) {
       X = DONE[id];
     if (!X) return;
     const A = X[ar ? "ar" : "en"],
-      rows = wide ? A.rows : A.rows.slice(0, FEW);
+      short = A.rows.length > FEW && !areFacts(A.cols),
+      rows = wide || !short ? A.rows : A.rows.slice(0, FEW);
     cur = id;
     setDir(ar);
     const sv = saved.has(base(id));
-    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${A.rows.length > FEW ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p><p class="guide">${ar ? NOT_OFFICIAL.ar : NOT_OFFICIAL.en}</p></div>${o.hide ? "" : rateRow(ar)}${otherPeriods(id, ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
+    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${short ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p><p class="guide">${ar ? NOT_OFFICIAL.ar : NOT_OFFICIAL.en}</p></div>${o.hide ? "" : rateRow(ar)}${otherPeriods(id, ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
       go: k,
       i: Q[k].i,
       html: esc(ar ? Q[k].ar : Q[k].t)
@@ -2630,7 +2675,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
           d: .4
         });
         talk(ar ? "عرفت! {اضغط|اضغطي} Enter." : "I know this one! Press Enter.", "", 3000);
-      } else if (!hit && f.people[0] && knew !== "p") {
+      } else if (!hit && f.people[0] && !(f.who && f.who.match === "near") && knew !== "p") {
         knew = "p";
         feel("smile", 1.2);
         talk(ar ? "لقيت " + (f.people[0].nameAr || f.people[0].name) + "." : "Found: " + f.people[0].name + ".", "", 2600);

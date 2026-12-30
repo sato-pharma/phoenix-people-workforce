@@ -9,6 +9,7 @@ import { AREA, buildAnswer, DASH, from, LINE, MANAGER, openPage, person, t, type
 import { pressRep, repActions } from "./team-answers.ts";
 import type { FinoAnswer, FinoText } from "./types.ts";
 import { whenText } from "./clarify.ts";
+import { customerKey, type CustomerAspect } from "./customers.ts";
 import { clockText, countAr, countEn, dayText, daysText, figure, monthText, weekdayText } from "./words.ts";
 
 const CUSTOMER = t("Customer", "العميل");
@@ -42,7 +43,10 @@ export function lockedAnswer(href: string): FinoAnswer {
 
 // ── the medical rep ─────────────────────────────────────────────────────────────────────────────
 
-export type FinoCustomer = { brick: string | null; grade: string | null; lastVisit: string | null; list: string; name: string };
+/** `id`: the asker's own customer, so a press on the name opens the card. */
+export type FinoCustomer = { brick: string | null; grade: string | null; id?: string; lastVisit: string | null; list: string; name: string };
+
+const pressCustomer = ({ id, name }: Pick<FinoCustomer, "id" | "name">): Cell => (id ? { href: `ask:@${customerKey(id)}`, text: same(name) } : same(name));
 
 const listText = (row: Pick<FinoCustomer, "grade" | "list">): FinoText => (row.grade ? t(`${row.list}, class ${row.grade}`, `${row.list}، كلاس ${row.grade}`) : same(row.list));
 
@@ -67,7 +71,7 @@ export function stillToVisitAnswer(input: { customers: FinoCustomer[]; href: str
       ? t(`${classA ? `${figure(classA)} of them ${classA === 1 ? "is" : "are"} class A. ` : ""}Pharmacies are not in this list.`, `${classA ? `${figure(classA)} منهم كلاس A. ` : ""}الصيدليات مش في القايمة دي.`)
       : t("Pharmacies are not in this list.", "الصيدليات مش في القايمة دي."),
     next: ["plan", "doc", "kpi"],
-    rows: left.map((row) => [same(row.name), listText(row), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),
+    rows: left.map((row) => [pressCustomer(row), listText(row), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),
     show: "pin",
     source: from("Phoenix CRM"),
   });
@@ -83,37 +87,170 @@ const windowsText = (windows: FinoWindow[]): FinoText => {
   return t(texts.map((text) => text.en).join(", "), texts.map((text) => text.ar).join("، "));
 };
 
-/** One customer of the rep's own: the last visit, and when each place receives. */
+/** The next day the customer stands in the rep's own plan. */
+export type FinoNextPlan = {
+  day: string | null;
+  status: FinoPlanStatus;
+  /** The last day a plan of theirs reaches; null when no plan is made from today on. */
+  through: string | null;
+};
+
+const PLAN_NOTE: Record<Exclude<FinoPlanStatus, null>, FinoText> = {
+  approved: t("", ""),
+  draft: t(" The plan is not sent yet.", " الخطة لسه متبعتتش."),
+  returned: t(" The plan was returned to you.", " الخطة رجعت لك."),
+  submitted: t(" The plan is with your manager.", " الخطة عند مديرك."),
+};
+
+/**
+ * One customer of the rep's own, whole: the last visits and what was covered, this month, the next planned day, the
+ * class and the clinic hours. The headline answers what was asked, and its rows come first.
+ */
 export function customerAnswer(input: {
+  aspect: CustomerAspect;
+  /** Visits a month the customer's class asks for; null when the company set none, or for a customer with no class. */
+  asks: number | null;
   customer: FinoCustomer;
   href: string;
+  /** Null when the plan could not be read. */
+  next: FinoNextPlan | null;
   /** The places, each with its windows by weekday (Sunday 0). */
   places: Array<{ brick: string | null; label: string | null; week: Array<{ weekday: number; windows: FinoWindow[] }> }>;
+  /** The visits that count this month, as every screen counts them. */
   thisMonth: number;
   today: string;
   tomorrow: number;
+  /** Every saved visit, the newest first. */
+  visits: Array<{ day: string; products: string[] }>;
+  /** Nobody has validated the customer's place yet. */
+  waiting: boolean;
 }): FinoAnswer {
-  const { customer } = input;
-  const last = customer.lastVisit ? dayText(customer.lastVisit, input.today) : null;
-  const rows = input.places.flatMap((place) =>
-    place.week
-      .filter((day) => day.windows.length)
-      .map((day): Cell[] => [weekdayText(day.weekday), windowsText(day.windows), orDash([place.label, place.brick].filter(Boolean).join(", "))]),
-  );
+  const { aspect, customer, next } = input;
+  const { name } = customer;
+  const days = [...new Set(input.visits.map((visit) => visit.day))].map((day) => ({ day, products: [...new Set(input.visits.filter((visit) => visit.day === day).flatMap((visit) => visit.products))] }));
+  const [last, before] = days;
+  const on = (day: string) => dayText(day, input.today);
+  const visitRow = ({ day, products }: { day: string; products: string[] }, label: FinoText): Cell[] => [
+    label,
+    products.length ? t(`${on(day).en}. Products: ${products.join(", ")}`, `${on(day).ar}. المنتجات: ${products.join("، ")}`) : on(day),
+  ];
+  const visits: Cell[][] = days.length
+    ? days.slice(0, 3).map((visit, index) => visitRow(visit, [t("Last visit", "آخر زيارة"), t("The one before it", "الزيارة اللي قبلها"), t("And before that", "واللي قبلهم")][index]))
+    : [[t("Last visit", "آخر زيارة"), NEVER]];
+
+  const month = monthText(input.today.slice(0, 7), input.today);
+  const saved = input.visits.filter((visit) => visit.day.startsWith(input.today.slice(0, 7))).length;
+  const uncounted = Math.max(0, saved - input.thisMonth);
+  const made = t(input.thisMonth ? countEn(input.thisMonth, "visit") : "no visit", input.thisMonth ? countAr(input.thisMonth, "زيارة واحدة", "زيارتين", "زيارات", "زيارة") : "مفيش زيارة");
+  const askedText = input.asks === null ? t("", "") : t(` Class ${customer.grade} asks for ${countEn(input.asks, "visit")} a month.`, ` كلاس ${customer.grade} محتاج ${countAr(input.asks, "زيارة واحدة", "زيارتين", "زيارات", "زيارة")} في الشهر.`);
+  const extra = uncounted ? t(` ${countEn(uncounted, "more visit is", "more visits are")} saved and not counted.`, ` وفيه ${countAr(uncounted, "زيارة", "زيارتين", "زيارات", "زيارة")} متسجلة ومش محسوبة.`) : t("", "");
+  const monthRow: Cell[] = [t(`Visits in ${month.en}`, `زيارات ${month.ar}`), t(`${made.en[0].toUpperCase()}${made.en.slice(1)}.${askedText.en}${extra.en}`, `${made.ar}.${askedText.ar}${extra.ar}`)];
+
+  const planText = !next
+    ? t("The plan could not be read.", "الخطة ماتقرتش.")
+    : next.day
+      ? t(`${on(next.day).en}.${next.status ? PLAN_NOTE[next.status].en : ""}`, `${on(next.day).ar}.${next.status ? PLAN_NOTE[next.status].ar : ""}`)
+      : next.through
+        ? t(`Not in your plan up to ${on(next.through).en}.`, `مش في خطتك لحد ${on(next.through).ar}.`)
+        : t("No plan is made for the coming days yet.", "لسه مفيش خطة للأيام الجاية.");
+  const planRow: Cell[] = [t("Next in your plan", "في خطتك"), planText];
+
+  const bricks = [...new Set(input.places.map((place) => place.brick).filter((brick): brick is string => Boolean(brick)))];
+  const list = listText(customer);
+  const who: Cell[][] = [
+    [t("On your list", "على لستتك"), input.waiting ? t(`${list.en}. Not validated yet.`, `${list.ar}. لسه مش Validated.`) : list],
+    ...(bricks.length ? [[BRICK, same(bricks.join(", "))] as Cell[]] : []),
+  ];
+
+  // Days with the same hours at the same place are one line.
+  const several = input.places.length > 1;
+  const hours = input.places.flatMap((place) => {
+    const same = new Map<string, { days: FinoText[]; open: FinoText }>();
+    for (const day of place.week.filter(({ windows }) => windows.length)) {
+      const open = windowsText(day.windows);
+      const line = same.get(open.en) ?? { days: [], open };
+      line.days.push(weekdayText(day.weekday));
+      same.set(open.en, line);
+    }
+    const at = several ? [place.label, place.brick].filter(Boolean).join(", ") : "";
+    return [...same.values()].map(({ days: on, open }): Cell[] => [
+      t("Clinic hours", "مواعيد العيادة"),
+      t(`${on.map((day) => day.en).join(", ")}: ${open.en}.${at ? ` ${at}` : ""}`, `${on.map((day) => day.ar).join("، ")}: ${open.ar}.${at ? ` ${at}` : ""}`),
+    ]);
+  });
+  const openDays = [6, 0, 1, 2, 3, 4, 5].filter((weekday) => input.places.some((place) => place.week.some((day) => day.weekday === weekday && day.windows.length)));
+  const hoursRows = hours.length ? hours : [[t("Clinic hours", "مواعيد العيادة"), t("None are saved.", "مفيش مواعيد محفوظة.")] as Cell[]];
   const open = input.places.flatMap((place) => place.week.find((day) => day.weekday === input.tomorrow)?.windows ?? []);
+
+  const none = t(`${name} has no visit yet.`, `${name} لسه مفيش زيارة.`);
+  const HEAD: Record<CustomerAspect, () => FinoText> = {
+    before: () =>
+      before
+        ? t(`The visit to ${name} before the last one was on ${on(before.day).en}.`, `الزيارة اللي قبل الأخيرة لـ ${name} كانت ${on(before.day).ar}.`)
+        : last
+          ? t(`${name} has one visit only, on ${on(last.day).en}.`, `${name} ليه زيارة واحدة بس، ${on(last.day).ar}.`)
+          : none,
+    class: () => (customer.grade ? t(`${name} is class ${customer.grade}, on your ${customer.list} list.`, `${name} كلاس ${customer.grade}، على لستة الـ ${customer.list}.`) : t(`${name} has no class yet.`, `${name} لسه ملوش كلاس.`)),
+    count: () => t(`${name}: ${made.en} in ${month.en}.`, `${name}: ${made.ar} في ${month.ar}.`),
+    hours: () =>
+      openDays.length
+        ? t(`${name} receives on ${openDays.map((day) => weekdayText(day).en).join(", ")}.`, `${name} بيستقبل يوم ${openDays.map((day) => weekdayText(day).ar).join("، ")}.`)
+        : t(`No clinic hours are saved for ${name}.`, `مفيش مواعيد محفوظة لـ ${name}.`),
+    last: () => (last ? t(`The last visit to ${name} was on ${on(last.day).en}.`, `آخر زيارة لـ ${name} كانت ${on(last.day).ar}.`) : none),
+    next: () => (next?.day ? t(`${name} is in your plan on ${on(next.day).en}.`, `${name} في خطتك ${on(next.day).ar}.`) : t(`${name}: ${planText.en[0].toLowerCase()}${planText.en.slice(1)}`, `${name}: ${planText.ar}`)),
+    said: () =>
+      !last
+        ? none
+        : last.products.length
+          ? t(`The last visit to ${name} covered ${last.products.join(", ")}.`, `آخر زيارة لـ ${name} كانت عن ${last.products.join("، ")}.`)
+          : t(`The last visit to ${name} has no product written in it.`, `آخر زيارة لـ ${name} مفيش فيها منتج مكتوب.`),
+    where: () => (bricks.length ? t(`${name} is in ${bricks.join(", ")}.`, `${name} في ${bricks.join("، ")}.`) : t(`No brick is saved for ${name}.`, `مفيش بريك محفوظ لـ ${name}.`)),
+  };
+  const ORDER: Record<CustomerAspect, Cell[][][]> = {
+    before: [visits, [monthRow], [planRow], hoursRows, who],
+    class: [who, [monthRow], visits, [planRow], hoursRows],
+    count: [[monthRow], visits, [planRow], hoursRows, who],
+    hours: [hoursRows, visits, [monthRow], [planRow], who],
+    last: [visits, [monthRow], [planRow], hoursRows, who],
+    next: [[planRow], hoursRows, visits, [monthRow], who],
+    said: [visits, [monthRow], [planRow], hoursRows, who],
+    where: [who, hoursRows, visits, [monthRow], [planRow]],
+  };
   return buildAnswer({
     actions: [openPage("Phoenix CRM", input.href)],
     after: open.length
       ? { ar: ["العيادة فاتحة بكرة يا {n}.", `${windowsText(open).ar}.`], en: ["The clinic is open tomorrow, {n}.", `${windowsText(open).en}.`], feel: "smile" }
       : { ar: ["بكرة مش من أيام العيادة يا {n}.", ""], en: ["Tomorrow is not a clinic day, {n}.", ""], feel: "smile" },
-    cols: rows.length ? [t("Day", "اليوم"), t("Hours", "المواعيد"), t("Place", "المكان")] : [],
-    head: last ? t(`The last visit to ${customer.name} was on ${last.en}.`, `آخر زيارة لـ ${customer.name} كانت ${last.ar}.`) : t(`${customer.name} has no visit yet.`, `${customer.name} لسه مفيش زيارة.`),
-    line: t(
-      `${input.thisMonth ? countEn(input.thisMonth, "visit") : "No visit"} this month. ${rows.length ? `${listText(customer).en}.` : "No clinic hours are saved."}`,
-      `${input.thisMonth ? countAr(input.thisMonth, "زيارة واحدة", "زيارتين", "زيارات", "زيارة") : "مفيش زيارة"} الشهر ده. ${rows.length ? `${listText(customer).ar}.` : "مفيش مواعيد عيادة محفوظة."}`,
-    ),
-    next: ["vis", "plan"],
-    rows,
+    // Facts about one customer, each with its own name: no heading over them (the box draws them as a list).
+    cols: [t("", ""), t("", "")],
+    head: HEAD[aspect](),
+    line: t(`${list.en}. ${made.en[0].toUpperCase()}${made.en.slice(1)} this month.`, `${list.ar}. ${made.ar} الشهر ده.`),
+    next: ["mycu", "vis", "plan"],
+    rows: ORDER[aspect].flat(),
+    show: "pin",
+    source: from("Phoenix CRM"),
+  });
+}
+
+/** Every customer on the rep's list: class A first, and the longest wait first inside a class. */
+export function myCustomersAnswer(input: { customers: Array<FinoCustomer & { thisMonth: number }>; href: string; today: string }): FinoAnswer {
+  const rows = [...input.customers].sort(
+    (a, b) => (a.grade ?? "Z").localeCompare(b.grade ?? "Z") || Number(a.list === "Pharmacy") - Number(b.list === "Pharmacy") || (a.lastVisit ?? "").localeCompare(b.lastVisit ?? "") || a.name.localeCompare(b.name),
+  );
+  const of = (listed: string, grade?: string) => figure(rows.filter((row) => row.list === listed && (!grade || row.grade === grade)).length);
+  return buildAnswer({
+    actions: [openPage("Phoenix CRM", input.href)],
+    after: { ar: ["{اضغط|اضغطي} على أي اسم وأنا أقول لك كل حاجة عنه يا {n}.", ""], en: ["Press any name and I will tell you all about it, {n}.", ""], feel: "smile" },
+    cols: rows.length ? [CUSTOMER, t("List", "اللستة"), BRICK, t("Last visit", "آخر زيارة"), t("This month", "الشهر ده")] : [],
+    head: rows.length
+      ? t(`On your list: ${of("AM")} AM, ${of("PM")} PM and ${countEn(rows.filter((row) => row.list === "Pharmacy").length, "pharmacy", "pharmacies")}.`, `على لستتك: ${of("AM")} AM و${of("PM")} PM و${countAr(rows.filter((row) => row.list === "Pharmacy").length, "صيدلية واحدة", "صيدليتين", "صيدليات", "صيدلية")}.`)
+      : t("I found no customers on your list.", "ملقتش عملاء على لستتك."),
+    line: rows.length
+      ? t(`Class A comes first: ${of("AM", "A")} AM and ${of("PM", "A")} PM. In each class the longest wait is first.`, `كلاس A الأول: ${of("AM", "A")} AM و${of("PM", "A")} PM. وفي كل كلاس اللي مستني أكتر الأول.`)
+      : t("They come once customers are added to your territory.", "بيظهروا لما يتضاف عملاء على منطقتك."),
+    next: ["vis", "freq", "plan"],
+    num: rows.length ? [4] : [],
+    rows: rows.map((row) => [pressCustomer(row), listText(row), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER, figure(row.thisMonth)]),
     show: "pin",
     source: from("Phoenix CRM"),
   });
@@ -126,12 +263,12 @@ export function clinicsTodayAnswer(input: { customers: Array<FinoCustomer & { wi
     actions: [openPage("Phoenix CRM", input.href)],
     after: { ar: ["{اكتب|اكتبي} الاسم وأنا أقول لك يا {n}.", ""], en: ["Type a name and I will tell you, {n}.", ""], feel: "curious" },
     cols: open.length ? [CUSTOMER, t("Hours today", "مواعيد النهارده"), BRICK, t("Last visit", "آخر زيارة")] : [],
-    head: t("Type the customer's name in the box.", "{اكتب|اكتبي} اسم العميل في الخانة."),
+    head: t("Type the customer's name, or press one here.", "{اكتب|اكتبي} اسم العميل، أو {اضغط|اضغطي} على اسم من هنا."),
     line: open.length
       ? t(`${countEn(open.length, "customer receives", "customers receive")} today. The earliest is first.`, `${customersAr(open.length)} بيستقبلوا النهارده. الأبدر مكتوب الأول.`)
       : t("No customer of yours receives today.", "مفيش عميل عندك بيستقبل النهارده."),
-    next: ["vis", "plan"],
-    rows: open.map((row) => [same(row.name), windowsText(row.windows), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),
+    next: ["mycu", "vis", "plan"],
+    rows: open.map((row) => [pressCustomer(row), windowsText(row.windows), orDash(row.brick), row.lastVisit ? dayText(row.lastVisit, input.today) : NEVER]),
     show: "pin",
     source: from("Phoenix CRM"),
   });
@@ -146,7 +283,7 @@ export function planAnswer(input: {
   day: string;
   href: string;
   status: FinoPlanStatus;
-  stops: Array<{ brick: string | null; list: string; name: string; windows: FinoWindow[] }>;
+  stops: Array<{ brick: string | null; id?: string; list: string; name: string; windows: FinoWindow[] }>;
   today: string;
 }): FinoAnswer {
   const day = dayText(input.day, input.today);
@@ -179,7 +316,7 @@ export function planAnswer(input: {
       ? t(`${day.en}. ${input.status === "approved" ? "The plan is approved." : "The plan is with your manager."}${alsoEn}`, `${day.ar}. ${input.status === "approved" ? "الخطة معتمدة." : "الخطة عند مديرك."}${alsoAr}`)
       : t(`${day.en}. ${input.count ? `It holds ${countEn(input.count, "customer")}.` : "It holds no customer."}${alsoEn}`, `${day.ar}. ${input.count ? `فيها ${customersAr(input.count)}.` : "مفيهاش عملاء."}${alsoAr}`),
     next: ["vis", "doc", "kpi"],
-    rows: stops.map((stop) => [same(stop.name), same(stop.list), orDash(stop.brick), stop.windows.length ? windowsText(stop.windows) : t("Not a clinic day", "مش يوم عيادة")]),
+    rows: stops.map((stop) => [pressCustomer(stop), same(stop.list), orDash(stop.brick), stop.windows.length ? windowsText(stop.windows) : t("Not a clinic day", "مش يوم عيادة")]),
     show: "cal",
     source: from("Phoenix CRM"),
   });

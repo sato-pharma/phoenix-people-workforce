@@ -20,7 +20,7 @@ import { finoKeeps } from "./access.ts";
 import type { FinoAskedFilter, FinoAskedRow, KeptAnswer } from "./asked-shape.ts";
 import { periodQuestion, splitAsked } from "./clarify.ts";
 import { isClosingKey, isPharmacyKey } from "./closing-answers.ts";
-import { isCustomerKey } from "./field-sources.ts";
+import { isCustomerKey } from "./customers.ts";
 import { isMarketingKey } from "./marketing/press.ts";
 import { cairoDay, nameOf } from "./people.ts";
 import { FINO_LINES } from "./questions.ts";
