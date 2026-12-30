@@ -40,4 +40,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (17):** `.claude/module-notes/approvals.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (18):** `.claude/module-notes/approvals.md` — open it before acting on anything this module's notes may cover.
