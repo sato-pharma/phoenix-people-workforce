@@ -87,6 +87,8 @@ export function matchesFilter(row: Row, key: string, raw: string): boolean {
     return String(value) === want;
   }
   if (raw.startsWith("in.(") && raw.endsWith(")")) return listOf(raw.slice(3)).includes(String(value ?? ""));
+  // A whole value matched whatever its case, as the leave-balance ledger is read; a real % or _ pattern is not modelled.
+  if (raw.startsWith("ilike.") && !/(?<!\\)[%_*]/.test(raw.slice(6))) return String(value ?? "").toLowerCase() === raw.slice(6).replace(/\\(.)/g, "$1").toLowerCase();
   if (raw.startsWith("gt.")) return value != null && compare(value, raw.slice(3)) > 0;
   if (raw.startsWith("gte.")) return value != null && compare(value, raw.slice(4)) >= 0;
   if (raw.startsWith("lt.")) return value != null && compare(value, raw.slice(3)) < 0;

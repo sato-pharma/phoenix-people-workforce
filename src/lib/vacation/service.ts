@@ -33,7 +33,7 @@ import {
   type EmployeeDirectoryData,
   type EmployeeDirectoryRow,
 } from "@/lib/employees/employee-directory";
-import { continuousServiceStartDate, ownAndEarlierRecordHrIds } from "@/lib/employees/continuous-service";
+import { continuousServiceStartDate, earlierRecordHrIds, ownAndEarlierRecordHrIds } from "@/lib/employees/continuous-service";
 import { loadAegisDaysNote } from "@/lib/vacation/aegis-days";
 import { earlierWaitingMessage, findEarlierWaitingRequest, loadEarlierWaitingRequest } from "@/lib/vacation/earlier-waiting";
 import type { SystemNotificationChannel } from "@/lib/notifications/system";
@@ -620,6 +620,24 @@ function buildVisibleHrIdSet(employees: EmployeeDirectoryRow[]): Set<string> {
     if (stored && stored !== canonical) ids.push(stored);
   }
   return new Set(ids);
+}
+
+/**
+ * Whose approved leave a BALANCE is counted from: these people, and any earlier HR record of theirs
+ * (continuous-service.ts). A number only. Which REQUESTS a viewer may open stays with
+ * buildVisibleHrIdSet: counted from that set alone, a manager's report left out what a re-hired person
+ * took under the earlier record, and showed more days left than the next request is priced on.
+ */
+function buildBalanceHrIdSet(employees: EmployeeDirectoryRow[]): Set<string> {
+  const ids = buildVisibleHrIdSet(employees);
+  for (const employee of employees) {
+    for (const earlierHrId of earlierRecordHrIds(employee.hrId)) {
+      const canonical = canonicalHrId(earlierHrId);
+      if (canonical) ids.add(canonical);
+      ids.add(earlierHrId.trim().toUpperCase());
+    }
+  }
+  return ids;
 }
 
 /**
@@ -3359,6 +3377,13 @@ export async function annualBalanceLedgerDays(
 const DEFERRED_DEBT_PERIODS_READ_TOGETHER = 6;
 
 /**
+ * What the leave years before this one were read as: every paid annual day since `from`. The carried
+ * debt and the days that moved in were worked out from exactly these, so the approval hands them to the
+ * database, which reads them again under its lock and refuses a price made from days that have moved.
+ */
+type PastLeaveYears = { from: string | null; paidDays: number };
+
+/**
  * Exported for its test, with approvedPaidDaysInPeriod above; `client` is injected only there.
  */
 export async function getCarriedDaysFromPreviousPeriods(input: {
@@ -3370,7 +3395,7 @@ export async function getCarriedDaysFromPreviousPeriods(input: {
   failClosedLedgerRead?: boolean;
   /** Today in Cairo; given only by a test. */
   today?: string;
-}, client?: VacationBalanceReadClient): Promise<{ debtDays: number; movedInDays: number }> {
+}, client?: VacationBalanceReadClient): Promise<{ debtDays: number; movedInDays: number; pastYears: PastLeaveYears }> {
   // THE PERIODS FIRST, THEN THEIR READS TOGETHER (2026-10-01, "slow to transfer between page and
   // page"). Which periods the walk visits is decided by dates alone — the same loop and the same
   // 50-period cap as before — never by what a period's read returned, so the list is built up front.
@@ -3404,13 +3429,19 @@ export async function getCarriedDaysFromPreviousPeriods(input: {
 
   // Only the periods that were read: a batch holding a failure stops the reads, and the fold throws
   // that failure when it reaches it.
-  return carriedVacationDays({
+  let paidDays = 0;
+  const carried = carriedVacationDays({
     employeeHrId: input.employeeHrId,
     hireDate: input.hireDate,
     periods: periods.slice(0, usedPaidDaysReads.length),
     today: input.today ?? currentCairoDateOnlyIso(),
-    usedPaidDaysOf: (_period, index) => settledValueOrThrow(usedPaidDaysReads[index]),
+    usedPaidDaysOf: (_period, index) => {
+      const usedPaidDays = settledValueOrThrow(usedPaidDaysReads[index]);
+      paidDays += usedPaidDays;
+      return usedPaidDays;
+    },
   });
+  return { ...carried, pastYears: { from: periods[0]?.periodStart ?? null, paidDays } };
 }
 
 /**
@@ -3455,7 +3486,7 @@ export async function calculatePaymentForRequest(input: {
       startDate: input.startDate,
       vacationType: input.vacationType,
     });
-    return { ...payment, carriedOverDebtDays: 0 };
+    return { ...payment, carriedOverDebtDays: 0, pastLeaveYears: { from: null, paidDays: 0 } as PastLeaveYears };
   }
 
   const period = getVacationBalancePeriod({
@@ -3475,8 +3506,9 @@ export async function calculatePaymentForRequest(input: {
 
   let carriedOverDebtDays = 0;
   let movedInDays = 0;
+  let pastLeaveYears: PastLeaveYears = { from: null, paidDays: 0 };
   if ((input.vacationType === "annual" || input.vacationType === "emergency") && period?.periodStart && input.hireDate) {
-    ({ debtDays: carriedOverDebtDays, movedInDays } = await getCarriedDaysFromPreviousPeriods({
+    ({ debtDays: carriedOverDebtDays, movedInDays, pastYears: pastLeaveYears } = await getCarriedDaysFromPreviousPeriods({
       employeeHrId: input.employeeHrId,
       excludeRequestId: input.excludeRequestId,
       failClosedLedgerRead: input.failClosedLedgerRead,
@@ -3498,7 +3530,8 @@ export async function calculatePaymentForRequest(input: {
   });
   // `usedPaidDays` on the payment includes the debt. Returned apart so a caller comparing it with
   // this period's own ledgers can take the debt back out — otherwise debt masks a missing day.
-  return { ...payment, carriedOverDebtDays };
+  // `pastLeaveYears` is what the debt was worked out from; the final approval sends both to the database.
+  return { ...payment, carriedOverDebtDays, pastLeaveYears };
 }
 
 export function sanitizeStorageSegment(value: string | null | undefined, fallback: string) {
@@ -4904,17 +4937,17 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
   const isFinal = evaluation.isFinal;
   const allApproved = nextStatus === "approved";
 
-  let balance: VacationBalanceSnapshot = input.request;
-  if (allApproved) {
-    balance = await calculatePaymentForRequest({
-      durationDays: input.request.durationDays,
-      employeeHrId: input.request.employeeHrId,
-      excludeRequestId: input.request.id,
-      hireDate: input.request.employeeHireDate,
-      startDate: input.request.startDate,
-      vacationType: input.request.vacationType,
-    });
-  }
+  const priced = allApproved
+    ? await calculatePaymentForRequest({
+        durationDays: input.request.durationDays,
+        employeeHrId: input.request.employeeHrId,
+        excludeRequestId: input.request.id,
+        hireDate: input.request.employeeHireDate,
+        startDate: input.request.startDate,
+        vacationType: input.request.vacationType,
+      })
+    : null;
+  const balance: VacationBalanceSnapshot = priced ?? input.request;
 
   const now = new Date().toISOString();
 
@@ -4923,7 +4956,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
   // missing_hire_date). For those, the used-paid-days read and the write MUST be atomic to
   // stop two concurrent approvals in the same period from both consuming the same balance.
   const isPaidBalanceContended =
-    allApproved &&
+    priced !== null &&
     (input.request.vacationType === "annual" || input.request.vacationType === "emergency") &&
     balance.unpaidReason !== "first_six_months" &&
     balance.unpaidReason !== "missing_hire_date" &&
@@ -4938,9 +4971,16 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
     // decision in one transaction. The request-local period/entitlement (computed above by
     // calculatePaymentForRequest) is passed in; the contended values are recomputed inside.
     //
+    // 🔴 IT COUNTS WHAT THE PRICE ABOVE COUNTED (20261231035154_leave_approval_counts_every_spent_day.sql):
+    // requests, leave-balance charges and payroll settlements, under the person's own HR ID and any
+    // earlier record's, plus the debt carried from an earlier leave year. A new way to spend the balance
+    // goes in approvedPaidDaysInPeriod AND in that function, or a day priced unpaid is approved as paid.
+    // The debt keeps its one fold (carriedVacationDays) and is sent; the days it was worked out from are
+    // read again under the lock, and an approval priced from days that have moved is refused.
+    //
     // phx_apply_vacation_paid_approval_with_step decides the step (and closes the HR siblings) and
-    // then calls that unchanged RPC, in the same transaction - the step and the request commit
-    // together or not at all.
+    // then calls that RPC, in the same transaction - the step and the request commit together or
+    // not at all.
     const { data, error } = await getSupabaseAdmin().rpc("phx_apply_vacation_paid_approval_with_step", {
       p_request_id: input.request.id,
       p_expected_status: input.request.status,
@@ -4956,6 +4996,10 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
       p_period_end: balance.periodEnd,
       p_duration_days: input.request.durationDays,
       p_vacation_type: input.request.vacationType,
+      p_earlier_hr_ids: earlierRecordHrIds(input.request.employeeHrId),
+      p_carried_debt_days: priced.carriedOverDebtDays,
+      p_seen_past_days: priced.pastLeaveYears.paidDays,
+      p_past_from: priced.pastLeaveYears.from,
     });
     if (error) throw vacationDecisionWriteError(error);
     if (!data) throw conflictError("Vacation request was updated by another user. Refresh and try again.", "vacation_decision_conflict");
@@ -7621,6 +7665,8 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
     access,
     await getEmployeeDirectoryRows({ includeInactive: true }),
   );
+  // Everyone who can have a row on the Entitlements tab, for its Used and Balance figures alone.
+  const balanceHrIds = buildBalanceHrIdSet(visibleIncludingDeparted);
   const data = await fetchVacationReportRowsFromDatabase({ access, filters: clean, visibleEmployeeHrIds });
 
   const scopedRows = await withManagerDisplayNames(
@@ -7640,7 +7686,7 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
     markVacationDecisionAccess(access, scopedRows),
     enrichVacationRows(scopedRows),
     fetchHolidaysForRows(scopedRows),
-    fetchVacationReportRowsFromDatabase({ access, filters: {}, visibleEmployeeHrIds }),
+    fetchVacationReportRowsFromDatabase({ access, filters: {}, visibleEmployeeHrIds: balanceHrIds }),
     fetchLatestVacationSlaRun(),
   ]);
   const rowsWithDecisionAccess = settledValueOrThrow(decisionAccessRead);
@@ -7658,13 +7704,15 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
   // Entitlements tab: the Used/Balance arithmetic reads EVERY approved day, not just the rows the
   // current filters happen to be showing (see buildEmployeeEligibilityRows). Re-reading with no
   // filters is cheap — fetchVacationReportRowsFromDatabase serves the cross-request-cached row set
-  // (loadAllVacationRequestRowsCached) and re-applies only the access scope in memory, so this adds
-  // no database round-trip. enrichVacationRows is deliberately NOT applied: it fetches events and
+  // (loadAllVacationRequestRowsCached) and re-applies only the scope in memory, so this adds
+  // no database round-trip. Its scope is balanceHrIds, wider than the requests shown above by the
+  // leavers with a row and by a re-hired person's earlier record; these rows are summed, never listed.
+  // enrichVacationRows is deliberately NOT applied: it fetches events and
   // evidence reviews per request id for the timeline UI, and the balance sum reads none of that.
   // (The re-read itself was started with the others above.)
   const allScopedRows = settledValueOrThrow(allScopedRead)
     .map((row) => mapVacationRow(row))
-    .filter((row) => canSeeVacation(access, row, visibleEmployeeHrIds));
+    .filter((row) => canSeeVacation(access, row, balanceHrIds));
   // Deductions taken from annual leave (owner, 2026-10-09). A failed read must not take the whole
   // report down, but it must not read as "none" either — it is logged and the section says so.
   // TWO READS, STARTED TOGETHER. The charges section shows the deductions fold — one row per
@@ -7839,16 +7887,10 @@ export async function getEmployeeAnnualLeaveBalanceDays(employeeHrId: string | n
   // A re-hired person's leave under an earlier record is spent from the same balance
   // (continuous-service.ts), so it is read too and counted as theirs.
   const ownAndEarlier = ownAndEarlierRecordHrIds(employee.hrId);
-  const visibleHrIds = buildVisibleHrIdSet([employee]);
-  for (const earlier of ownAndEarlier.slice(1)) {
-    const canonical = canonicalHrId(earlier);
-    if (canonical) visibleHrIds.add(canonical);
-    visibleHrIds.add(earlier.toUpperCase());
-  }
   const scopedRows = (await fetchVacationReportRowsFromDatabase({
     access: systemAccessContext,
     filters: {},
-    visibleEmployeeHrIds: visibleHrIds,
+    visibleEmployeeHrIds: buildBalanceHrIdSet([employee]),
   }))
     .map((row) => mapVacationRow(row))
     .filter((row) => ownAndEarlier.some((hrId) => hrIdsMatch(row.employeeHrId, hrId)))

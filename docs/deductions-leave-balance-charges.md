@@ -477,11 +477,63 @@ redefinition at all**. Each was read to confirm it before the migration was writ
 | `phx_attendance_settle_digest_line` | SQL function |
 | `phx_apply_vacation_paid_approval` | SQL function |
 
+The fourth, `phx_apply_vacation_paid_approval`, was redefined on 31 December 2026 for the days it did
+**not** count: see "The approval counts what the price counted" below.
+
 A **return** is not an edit or a delete — the ledger is immutable. It is a mirroring **negative** row
 carrying `reverses_charge_id`, which nets itself out of every one of those readers.
 
 `buildEmployeeEligibilityRows({ balanceCharges })` adds the charged days to `usedPaidDays`, so the
 Entitlements tab and the portal tile agree with the Vacation Report.
+
+## The approval counts what the price counted — 2026-12-31
+
+A leave request is priced in `calculatePaymentForRequest`. Its final approval does not reuse that price:
+`phx_apply_vacation_paid_approval` works paid and unpaid out again under a per-person lock, so two
+approvals at the same moment cannot both spend the same days. Until 31 December 2026 the function counted
+one HR ID's approved requests and leave-balance charges. The price also counted:
+
+| Days | Counted by the price | Counted by the approval, before |
+| --- | --- | --- |
+| settled from the balance by payroll (`payroll_copilot_vacation_settlements`, live rows) | yes | no |
+| spent under the person's earlier HR record, all three ways | yes | no |
+| owed from an earlier leave year | yes | no |
+
+So someone who owed 2 days, had used 17 of 21 and asked for 4 was priced 2 paid and 2 unpaid, and approved
+as 4 paid.
+
+**What it cost: nothing.** Read only on production on 31 December 2026: the 744 approved annual and
+emergency requests that reach the paid split were replayed in the order they were decided, with every way of
+spending a day. None was paid differently from what it should have been. The missing days were on 22
+approvals of three people (B-155, B-185 and CN-0013), all far inside their balance. CN-0013's requests of 9
+and 23 December are the plain trace: approved with 0.5 and 1.5 days used, where the price counted 10 and 11.
+Nobody holds a carried debt. No past row was changed; `used_paid_days` on a request is a display figure.
+
+**The fix** (`20261231035154_leave_approval_counts_every_spent_day.sql`):
+
+- the function sums all three pools, under the person's own HR ID and every earlier one the service sends,
+  and takes the lock of each, always in the same order;
+- the debt is **sent, not recomputed**. How one year hands a debt, or up to three unused days, to the next is
+  `carriedVacationDays` and nothing else, and a copy in SQL would be a second one. What the function does
+  check is the days that sum was made from: the service sends their total and the first day they cover
+  (`pastLeaveYears`), the function adds the same days up again under the lock, and an approval priced from
+  days that have moved is refused with a 409 and priced again on the next press;
+- the wrapper's four new arguments have defaults, so the server already running kept working between the
+  migration and the deploy. The inner function has none.
+
+**The manager's Vacation Report** had the same gap for a re-hired person. Its Used and Balance were summed from
+the requests the viewer may open, and an earlier record has left and may have reported to someone else, so a
+manager read more days left than the next request is priced on. The sum now reads `balanceHrIds`: everyone
+who can have a row, and their earlier records. Which requests are listed has not moved. A charged leaver's row
+had the same gap for his own requests and reads right now too. The Super Admin's report was always right.
+
+**Proof.** The real SQL, in a throwaway Postgres holding production's table definitions and the live function
+(same `md5(prosrc)`): six cases, 4 paid before and 2 paid with 2 unpaid after, and a charge written under the
+earlier record while an approval was running, which the approval waited for and counted. In the suite:
+`tests/hr-decisions-rollback-and-race.test.ts` (c) runs the price and the approval on one set of days, and
+`tests/deductions-leave-balance.test.ts` §13 runs the report as a District Manager. Six breaks, each caught:
+the earlier record, the debt, the past days and their first day not sent; the report reading or keeping only
+the requests he may open.
 
 ## The guard that keeps salary and leave from both holding the same day
 

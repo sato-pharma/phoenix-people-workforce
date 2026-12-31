@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { ApiError } from "../src/lib/http/api-errors.ts";
 import { createRetentionConversation, updateRetentionConversation } from "../src/lib/retention/service.ts";
-import { decideVacationRequest } from "../src/lib/vacation/service.ts";
+import { calculatePaymentForRequest, decideVacationRequest } from "../src/lib/vacation/service.ts";
 import {
   atomically,
   RpcRaise,
@@ -38,7 +38,9 @@ import {
 //    resolution, workflow registry, sequencing, pricing), through phx_apply_vacation_step_decision and
 //    phx_apply_vacation_paid_approval_with_step
 //    (supabase/migrations/20261113161725_vacation_step_and_request_atomic.sql), the paid part modelled
-//    from phx_apply_vacation_paid_approval (supabase/migrations/20260915210000_weekly_digest_release_and_balance_choice.sql).
+//    from phx_apply_vacation_paid_approval (supabase/migrations/20261231035154_leave_approval_counts_every_spent_day.sql).
+//    A third question is asked of that one: (c) THE APPROVAL PAYS WHAT THE REQUEST WAS PRICED AT, whichever way the
+//    balance was spent.
 
 /** Lets any detached follow-up (the audit outbox's opportunistic drain) finish inside the stand-in. */
 async function settle(): Promise<void> {
@@ -628,32 +630,53 @@ function vacationFunctions(trace: string[], faultBox: { fault: VacationFault }) 
     return { ...request };
   }
 
-  // phx_apply_vacation_paid_approval (20260915210000), unchanged by the wrapper.
+  // phx_apply_vacation_paid_approval (20261231035154).
   function paidApproval(draft: Tables, args: Record<string, unknown>): Row {
     const request = draft.v2_vacation_requests.find((row) => row.id === args.p_request_id);
     if (!request) throw new RpcRaise("P0002", "Vacation request was not found.");
     if (request.status !== args.p_expected_status) {
       throw new RpcRaise("40001", "Vacation request was updated by another user. Refresh and try again.");
     }
-    const employee = String(request.employee_hr_id).toLowerCase();
+    // The wrapper's defaults: a caller that does not send the new four is answered as before.
+    const { p_carried_debt_days: carriedDebt = 0, p_earlier_hr_ids: earlierHrIds = [], p_past_from: pastFrom = null, p_seen_past_days: seenPastDays = null } = args;
+    const hrIds = [request.employee_hr_id, ...(earlierHrIds as string[])].map((hrId) => String(hrId).toLowerCase());
+    const compactHrIds = hrIds.map((hrId) => hrId.replace(/[^a-z0-9]+/g, ""));
+    const isHis = (hrId: unknown) => hrIds.includes(String(hrId).toLowerCase());
     const periodStart = String(args.p_period_start);
     const periodEnd = String(args.p_period_end);
     const annualPool = (type: unknown) => type === "annual" || type === "emergency";
-    let used = draft.v2_vacation_requests
+    const spent = draft.v2_vacation_requests
       .filter(
         (row) =>
-          String(row.employee_hr_id).toLowerCase() === employee &&
+          isHis(row.employee_hr_id) &&
           row.status === "approved" &&
           row.id !== args.p_request_id &&
-          String(row.start_date) >= periodStart &&
-          String(row.start_date) < periodEnd &&
           (annualPool(args.p_vacation_type) ? annualPool(row.vacation_type) : row.vacation_type === args.p_vacation_type),
       )
-      .reduce((sum, row) => sum + Number(row.paid_duration_days ?? 0), 0);
+      .map((row) => ({ days: Number(row.paid_duration_days ?? 0), on: String(row.start_date) }));
     if (annualPool(args.p_vacation_type)) {
-      used += (draft.attendance_annual_balance_charges ?? [])
-        .filter((row) => String(row.employee_hr_id).toLowerCase() === employee && String(row.work_date) >= periodStart && String(row.work_date) < periodEnd)
-        .reduce((sum, row) => sum + Number(row.days ?? 0), 0);
+      spent.push(
+        ...(draft.attendance_annual_balance_charges ?? [])
+          .filter((row) => isHis(row.employee_hr_id))
+          .map((row) => ({ days: Number(row.days ?? 0), on: String(row.work_date) })),
+        ...(draft.payroll_copilot_vacation_settlements ?? [])
+          .filter(
+            (row) =>
+              compactHrIds.includes(String(row.employee_hr_id_compact)) &&
+              ["balance", "partial_balance", "defer_to_balance"].includes(String(row.settlement_method)) &&
+              row.superseded_at == null,
+          )
+          .map((row) => ({ days: Number(row.balance_days_consumed ?? 0), on: String(row.start_date) })),
+      );
+    }
+    const spentIn = (from: string, to: string) => spent.filter((day) => day.on >= from && day.on < to).reduce((sum, day) => sum + day.days, 0);
+    let used = spentIn(periodStart, periodEnd);
+    if (annualPool(args.p_vacation_type)) {
+      const pastDays = pastFrom == null ? 0 : spentIn(String(pastFrom), periodStart);
+      if (seenPastDays != null && round2(pastDays) !== round2(Number(seenPastDays))) {
+        throw new RpcRaise("40001", "The leave balance changed while this request was being approved. Refresh and try again.");
+      }
+      used += Math.max(0, Number(carriedDebt));
     }
     used = round2(used);
     const entitlement = Number(args.p_entitlement_days);
@@ -863,6 +886,157 @@ async function leaveTwoAdminsFinalApproval(): Promise<void> {
   });
 }
 
+/**
+ * (c) THE APPROVAL PAYS WHAT THE REQUEST WAS PRICED AT (31 Dec 2026). The database function worked paid and
+ * unpaid out again from one HR ID's requests and leave-balance charges, so a day spent any other way was
+ * forgotten between the price and the approval: someone with 2 days left who asked for 4 was priced 2 paid
+ * and 2 unpaid, and approved as 4 paid. Each case leaves exactly 2 of 21 and spends the rest its own way.
+ */
+async function leaveApprovalPaysWhatWasPriced(): Promise<void> {
+  const taken = (hrId: string, days: number, startDate: string): Row => ({
+    duration_days: days,
+    employee_hr_id: hrId,
+    id: `taken-${hrId}-${startDate}`,
+    paid_duration_days: days,
+    payment_status: "paid",
+    start_date: startDate,
+    status: "approved",
+    vacation_type: "annual",
+  });
+  const charged = (hrId: string, days: number, workDate: string): Row => ({ days, employee_hr_id: hrId, work_date: workDate });
+  const settled = (hrId: string, days: number, startDate: string, method = "balance", supersededAt: string | null = null): Row => ({
+    balance_days_consumed: days,
+    employee_hr_id_compact: hrId.toLowerCase().replace(/[^a-z0-9]+/g, ""),
+    run_id: null,
+    settlement_method: method,
+    start_date: startDate,
+    superseded_at: supersededAt,
+  });
+  type Spent = { charges?: Row[]; hireDate?: string; hrId?: string; requests?: Row[]; settlements?: Row[]; type?: "annual" | "emergency" };
+
+  /** A four-day request at HR's step, by someone whose balance was already spent as `spent` says. */
+  const tablesFor = (spent: Spent): Tables => {
+    const tables = vacationTables(true);
+    const request = tables.v2_vacation_requests.find((row) => row.id === REQUEST_ID)!;
+    Object.assign(request, {
+      duration_days: 4,
+      employee_hire_date: spent.hireDate ?? "2020-01-01",
+      employee_hr_id: spent.hrId ?? "B-200",
+      vacation_type: spent.type ?? "annual",
+    });
+    tables.v2_vacation_requests = [request, ...(spent.requests ?? [])];
+    tables.attendance_annual_balance_charges = spent.charges ?? [];
+    tables.payroll_copilot_vacation_settlements = spent.settlements ?? [];
+    return tables;
+  };
+
+  const REHIRED = { hireDate: "2026-11-01", hrId: "CN-0013" }; // the linked re-hire of B-3 (continuous-service.ts), leave year from 4 March
+  const cases: Array<[string, Spent]> = [
+    ["2 days owed from last year, 17 taken this year", { requests: [taken("B-200", 23, "2025-03-02"), taken("B-200", 17, "2026-03-08")] }],
+    ["the same, asked for as emergency leave", { requests: [taken("B-200", 23, "2025-03-02"), taken("B-200", 17, "2026-03-08")], type: "emergency" }],
+    [
+      "17 taken, 2 settled by payroll in its three ways; a replaced settlement counts for nothing",
+      {
+        requests: [taken("B-200", 17, "2026-03-08")],
+        settlements: [
+          settled("B-200", 1, "2026-07-01"),
+          settled("B-200", 0.5, "2026-07-08", "partial_balance"),
+          settled("B-200", 0.5, "2026-08-02", "defer_to_balance"),
+          settled("B-200", 1, "2026-09-01", "balance", "2026-09-05T08:00:00+00:00"),
+        ],
+      },
+    ],
+    [
+      "a re-hired person: 19 days spent under the earlier record, each of the three ways",
+      {
+        ...REHIRED,
+        charges: [charged("B-3", 1, "2026-05-04")],
+        requests: [taken("B-3", 16, "2026-04-05"), taken("CN-0013", 0.5, "2026-11-23")],
+        settlements: [settled("B-3", 1.5, "2026-06-01")],
+      },
+    ],
+    [
+      "every way at once: a debt left under the earlier record, and all three pools on both records",
+      {
+        ...REHIRED,
+        charges: [charged("B-3", 22, "2025-06-02"), charged("CN-0013", 0.5, "2026-11-09")],
+        requests: [taken("B-3", 15, "2026-04-05"), taken("CN-0013", 1, "2026-11-23")],
+        settlements: [settled("B-3", 1, "2026-06-01"), settled("CN-0013", 0.5, "2026-11-30")],
+      },
+    ],
+  ];
+  for (const [what, spent] of cases) {
+    const tables = tablesFor(spent);
+    await withStandIn({ rpc: vacationFunctions([], { fault: null }), tables }, async () => {
+      const priced = await calculatePaymentForRequest({
+        durationDays: 4,
+        employeeHrId: spent.hrId ?? "B-200",
+        excludeRequestId: REQUEST_ID,
+        hireDate: spent.hireDate ?? "2020-01-01",
+        startDate: "2026-12-06",
+        vacationType: spent.type ?? "annual",
+      });
+      assert.deepEqual([priced.paidDurationDays, priced.unpaidDurationDays], [2, 2], `(c) ${what}: the request page prices 2 paid and 2 unpaid`);
+      const approved = await decideVacationRequest(superAdmin("B-10"), { decision: "approve", requestId: REQUEST_ID });
+      await settle();
+      assert.equal(approved.status, "approved", `(c) ${what}: approved`);
+      const stored = tables.v2_vacation_requests.find((row) => row.id === REQUEST_ID)!;
+      assert.deepEqual(
+        [stored.paid_duration_days, stored.unpaid_duration_days, stored.payment_status, stored.unpaid_reason],
+        [2, 2, "partial", "insufficient_balance"],
+        `(c) HEADLINE — ${what}: approved as it was priced, 2 paid and 2 unpaid, never 4 paid`,
+      );
+      assert.deepEqual(
+        [stored.entitlement_days, stored.used_paid_days, stored.balance_before_days, stored.balance_after_days, stored.period_start, stored.period_end],
+        [priced.entitlementDays, priced.usedPaidDays, priced.balanceBeforeDays, priced.balanceAfterDays, priced.periodStart, priced.periodEnd],
+        `(c) ${what}: every balance figure on the request is the one it was priced with`,
+      );
+    });
+  }
+
+  // A DAY SPENT BETWEEN THE PRICE AND THE LOCK. In this leave year the function counts it itself; in an
+  // earlier one it would change the debt the price was made from, so the approval is refused, whole.
+  const approveWhile = async (lands: Row) => {
+    const tables = tablesFor({ requests: [taken("B-200", 23, "2025-03-02"), taken("B-200", 17, "2026-03-08")] });
+    const functions = vacationFunctions([], { fault: null });
+    let after: Tables | null = null;
+    let refusal: unknown = null;
+    await withStandIn(
+      {
+        rpc: {
+          ...functions,
+          phx_apply_vacation_paid_approval_with_step: (args, live) => {
+            live.v2_vacation_requests.push(lands);
+            after = snapshot(live);
+            return functions.phx_apply_vacation_paid_approval_with_step(args, live);
+          },
+        },
+        tables,
+      },
+      async (seen) => {
+        await decideVacationRequest(superAdmin("B-10"), { decision: "approve", requestId: REQUEST_ID }).catch((error: unknown) => {
+          refusal = error;
+        });
+        await settle();
+        if (refusal) assert.deepEqual(tableWrites(seen), [], "(c) a refused approval writes nothing around the refusal");
+      },
+    );
+    return { after: after as unknown as Tables, refusal: refusal as unknown, tables };
+  };
+  const thisYear = await approveWhile(taken("B-200", 1, "2026-10-04"));
+  assert.equal(thisYear.refusal, null);
+  assert.deepEqual(
+    [thisYear.tables.v2_vacation_requests[0].paid_duration_days, thisYear.tables.v2_vacation_requests[0].unpaid_duration_days],
+    [1, 3],
+    "(c) a day approved in this leave year a moment earlier is counted under the lock: 1 paid, not 2",
+  );
+  const lastYear = await approveWhile(taken("B-200", 1, "2025-10-05"));
+  assert.ok(lastYear.refusal instanceof ApiError, "(c) a day approved in last year's leave changes the debt, so this price is refused");
+  assert.equal((lastYear.refusal as ApiError).status, 409, "(c) as a Conflict the screen reloads on");
+  assert.match((lastYear.refusal as ApiError).message, /leave balance changed while this request was being approved/);
+  assert.deepEqual(stored(lastYear.tables), stored(lastYear.after), "(c) and nothing is decided, priced or moved");
+}
+
 export async function runHrDecisionsRollbackAndRaceTests(): Promise<void> {
   await retentionCreateRollsBack();
   await retentionUpdateRollsBack();
@@ -871,4 +1045,5 @@ export async function runHrDecisionsRollbackAndRaceTests(): Promise<void> {
   await leavePaidApprovalRollsBack();
   await leaveManagerDoubleApproval();
   await leaveTwoAdminsFinalApproval();
+  await leaveApprovalPaysWhatWasPriced();
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { calculateVacationPayment } from "../src/lib/vacation/calculations.ts";
 
@@ -59,16 +59,49 @@ export function runVacationPaidApprovalAtomicTests() {
   assert.match(migration, /grant execute on function public\.phx_apply_vacation_paid_approval[\s\S]*to service_role/);
   assert.match(migration, /from authenticated/);
 
+  // ---- THE FUNCTION IN FORCE COUNTS EVERY WAY A DAY IS SPENT (31 Dec 2026). ----
+  // The newest migration that defines it, whichever that is by now: a redefinition that drops a pool, the
+  // earlier HR record or the carried debt approves as paid a day the request page priced as unpaid. What the
+  // service sends, and that approval and price then agree, is RUN in tests/hr-decisions-rollback-and-race.test.ts (c).
+  const definesIt = /create or replace function public\.phx_apply_vacation_paid_approval\(/;
+  const newest = readdirSync("supabase/migrations")
+    .filter((name) => name.endsWith(".sql") && definesIt.test(source(`supabase/migrations/${name}`)))
+    .sort()
+    .at(-1);
+  assert.ok(newest && newest >= "20261231035154", `the function in force is defined by ${newest}`);
+  const inForce = source(`supabase/migrations/${newest}`).replace(/\r\n/g, "\n");
+  const from = inForce.search(definesIt);
+  const paidApproval = inForce.slice(from, inForce.indexOf("\n$$;", from)).replace(/--[^\n]*/g, "");
+  const spent = paidApproval.slice(paidApproval.indexOf("with spent as ("), paidApproval.indexOf("into v_used, v_past_days"));
+  assert.equal((spent.match(/union all/g) ?? []).length, 2, "three pools: requests, leave-balance charges, payroll settlements");
+  assert.match(spent, /from public\.v2_vacation_requests r\s+where lower\(r\.employee_hr_id\) = any \(v_hr_ids\)\s+and r\.status = 'approved'\s+and r\.id <> p_request_id/);
+  assert.match(spent, /from public\.attendance_annual_balance_charges c\s+where v_annual_pool\s+and lower\(c\.employee_hr_id\) = any \(v_hr_ids\)/);
+  assert.match(
+    spent,
+    /from public\.payroll_copilot_vacation_settlements s\s+where v_annual_pool\s+and s\.employee_hr_id_compact = any \(v_compact_hr_ids\)\s+and s\.settlement_method in \('balance', 'partial_balance', 'defer_to_balance'\)\s+and s\.superseded_at is null/,
+  );
+  assert.match(source("src/lib/vacation/service.ts"), /\.in\("settlement_method", \["balance", "partial_balance", "defer_to_balance"\]\)/, "the same three methods the price counts");
+  assert.match(paidApproval, /array_append\(coalesce\(p_earlier_hr_ids, '\{\}'::text\[\]\), v_row\.employee_hr_id\)/, "his own HR ID and every earlier one");
+  assert.match(paidApproval, /order by lower\(ids\.hr_id\)\) into v_hr_ids/, "in one fixed order, so two approvals cannot wait on each other");
+  assert.ok(
+    paidApproval.indexOf("perform pg_advisory_xact_lock(hashtext(v_lock_hr_id));") > 0 &&
+      paidApproval.indexOf("perform pg_advisory_xact_lock(hashtext(v_lock_hr_id));") < paidApproval.indexOf("with spent as ("),
+    "every one of them locked BEFORE the days are counted",
+  );
+  assert.match(paidApproval, /round\(v_past_days, 2\) <> round\(p_seen_past_days, 2\)[\s\S]{0,200}errcode = '40001'/, "a price made from days that have moved is refused");
+  assert.match(paidApproval, /v_used := v_used \+ greatest\(0, coalesce\(p_carried_debt_days, 0\)\);/, "the debt carried from an earlier year is spent");
+  assert.doesNotMatch(paidApproval.slice(0, paidApproval.indexOf("returns ")), /default/, "a caller that forgets the earlier record or the debt is an error, never a zero");
+
   // ---- Service rewire: contended final approval routes through the atomic RPC. ----
   const service = source("src/lib/vacation/service.ts");
   assert.match(service, /const isPaidBalanceContended =/);
   // Since 13 Nov 2026 (F-HR-010) through the wrapper that writes the approver's step in the same
-  // transaction; the wrapper runs this RPC unchanged (pinned in tests/hr-atomic-writes.test.ts).
+  // transaction (pinned in tests/hr-atomic-writes.test.ts), and hands this RPC all sixteen values.
   assert.match(service, /\.rpc\("phx_apply_vacation_paid_approval_with_step"/);
   assert.match(
-    source("supabase/migrations/20261113161725_vacation_step_and_request_atomic.sql"),
-    /from public\.phx_apply_vacation_paid_approval\(/,
-    "the wrapper must still run the unchanged paid-balance RPC",
+    inForce,
+    /perform public\.phx_apply_vacation_step_decision\([\s\S]*?from public\.phx_apply_vacation_paid_approval\([^)]*p_vacation_type,\s+p_earlier_hr_ids,\s+p_carried_debt_days,\s+p_seen_past_days,\s+p_past_from\s+\)/,
+    "the wrapper decides the step, then runs the paid-balance RPC with every value it was given",
   );
   assert.match(service, /p_expected_status: input\.request\.status/);
   // Forced-unpaid and compensatory must NOT take the atomic path.
