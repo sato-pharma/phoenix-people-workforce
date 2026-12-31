@@ -22,10 +22,17 @@
 // any other PR — a PR opened by a workflow's GITHUB_TOKEN would start no CI at all.
 //
 // WHAT IT REFUSES, writing the reason to its log and opening nothing:
-//   - a second refresh PR while one is still open — one at a time, so a slow merge never stacks them
+//   - a second refresh PR while a FRESH one is still open — one at a time, so a slow merge never stacks them
 //   - a refresh that changed pnpm-workspace.yaml: pnpm writes `minimumReleaseAgeExclude` there only to
 //     adopt a version younger than the quarantine, and the floors' own notes refuse that hole
 // A refresh that moved nothing pushes nothing it leaves behind: the branch is deleted again.
+//
+// 🔴 A STUCK REFRESH PR IS REPLACED, NOT WAITED FOR (owner, 31 Dec 2026: "Make it self-rebuild"). #1395 opened on
+// 21 December, met a conflict in the lockfile and sat for ten days; the 27 December run saw it open and did nothing, so
+// the one that finally merged moved 180 packages instead of 42. Now a refresh PR that conflicts with `main`, or has
+// waited six days, is closed once its replacement is OPEN, never before: a run that fails leaves the old one as it was.
+// A PR somebody added a commit to is left alone. Closing is all it does: the old branch stays, because nothing
+// here may delete on a schedule (his rule, 23 Dec 2026), and nothing here merges.
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,6 +57,8 @@ const WORKFLOW = "lockfile.yml";
 // and went red on tests/offer-pdf-runtime.test.ts).
 const FILES = ["pnpm-lock.yaml", "pnpm-workspace.yaml", "infra/runtime-extras/package.json", "infra/runtime-extras/package-lock.json"];
 const WAIT_MINUTES = 30;
+/** A refresh PR this old has missed a whole week: the task runs every seven days, and may start a few hours early or late. */
+export const STUCK_AFTER_DAYS = 6;
 
 /**
  * The resolved versions in a pnpm lockfile's `packages:` section, by package name. Only that section:
@@ -71,6 +80,40 @@ export function resolvedVersions(lock) {
     versions.get(name).add(version);
   }
   return versions;
+}
+
+/**
+ * Whether an open refresh PR is stuck, so this run replaces it, or is left alone, and why in words.
+ * @param {{ mergeable: string, createdAt: string, commits: unknown[] }} pr as `gh pr view --json` answers it
+ * @param {number} now
+ * @returns {{ replace: boolean, why: string }}
+ */
+export function openRefreshVerdict(pr, now) {
+  // The script commits once. Any more is a person's work, and a rebuild would leave it behind.
+  if (pr.commits.length !== 1) return { replace: false, why: `it holds ${pr.commits.length} commits, so somebody worked on it` };
+  if (pr.mergeable === "CONFLICTING") return { replace: true, why: "it conflicts with main" };
+  const days = Math.floor((now - Date.parse(pr.createdAt)) / 86_400_000);
+  if (days >= STUCK_AFTER_DAYS) return { replace: true, why: `it has waited ${days} days` };
+  return { replace: false, why: "it is still fresh and mergeable" };
+}
+
+/**
+ * Close the PRs a new one replaces. Never deletes a branch. A close that fails is said, never thrown: the new PR is
+ * already open, and failing here would make the run delete that PR's branch.
+ * @param {{ number: number, why: string }[]} stuck
+ * @param {string} because the sentence that names what replaced them
+ * @param {(...args: string[]) => string} gh
+ * @param {(line: string) => void} say
+ */
+export function closeReplaced(stuck, because, gh, say) {
+  for (const pr of stuck) {
+    try {
+      gh("pr", "close", String(pr.number), "--comment", `Closed by the weekly dependency refresh: ${pr.why}. ${because} The branch is kept.`);
+      say(`closed #${pr.number} (${pr.why})`);
+    } catch (error) {
+      say(`could not close #${pr.number}, close it by hand: ${String(error?.message ?? error).split("\n")[0]}`);
+    }
+  }
 }
 
 /**
@@ -115,10 +158,22 @@ function main() {
   const gh = (...args) => run("gh", args, root);
 
   const open = JSON.parse(gh("pr", "list", "--state", "open", "--limit", "200", "--json", "number,headRefName,url"));
-  const waiting = open.find((pr) => pr.headRefName.startsWith(BRANCH_PREFIX));
-  if (waiting) {
-    say(`a refresh PR is still open (#${waiting.number}, ${waiting.url}) — one at a time, so nothing new is opened`);
-    return;
+  const stuck = [];
+  for (const waiting of open.filter((pr) => pr.headRefName.startsWith(BRANCH_PREFIX))) {
+    // GitHub works out `mergeable` only when asked, and answers UNKNOWN until it has.
+    let pr;
+    for (let ask = 0; ask < 6; ask += 1) {
+      if (ask > 0) pause(5_000);
+      pr = JSON.parse(gh("pr", "view", String(waiting.number), "--json", "mergeable,createdAt,commits"));
+      if (pr.mergeable !== "UNKNOWN") break;
+    }
+    const verdict = openRefreshVerdict(pr, Date.now());
+    if (!verdict.replace) {
+      say(`a refresh PR is still open (#${waiting.number}, ${waiting.url}) and ${verdict.why} — one at a time, so nothing new is opened`);
+      return;
+    }
+    say(`#${waiting.number} is stuck: ${verdict.why} — this run replaces it`);
+    stuck.push({ number: waiting.number, why: verdict.why });
   }
 
   let branch = `${BRANCH_PREFIX}${cairoDay()}`;
@@ -162,6 +217,7 @@ function main() {
 
     if (changed.length === 0) {
       say("NOCHANGE — every package already resolves to the newest version its range allows");
+      if (!dryRun) closeReplaced(stuck, "main already holds every version it would move.", gh, say);
       return;
     }
     if (changed.includes("pnpm-workspace.yaml")) {
@@ -210,6 +266,7 @@ function main() {
     const url = gh("pr", "create", "--base", "main", "--head", branch, "--title", title, "--body-file", bodyFile);
     keepBranch = true;
     say(`opened ${url}`);
+    closeReplaced(stuck, `Replaced by ${url}, built from today's main.`, gh, say);
   } finally {
     if (!keepBranch) {
       try {
