@@ -266,7 +266,14 @@ overrides:
   # automatic pong responses, >=8.0.0 <8.23.0). Reached in production only through openai > ws and
   # puppeteer-core > ws, so the audit failed every PR the day the advisory landed. Not one of our own
   # dependencies, so the bare entry is safe. 8.23.0 published 2026-11-12, past the cooling-off window.
-  ws: 8.23.0
+  # RE-BUMPED 2026-12-31 for GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr (both high: memory exhaustion via
+  # retained backing buffers, and a crash on a malformed frame; >=8.0.0 <8.23.2). They were published
+  # 2026-12-30 21:10 UTC, between two merges: main was green at 21:44 UTC and red at 23:40 with no change
+  # to this graph, and the release gate then held BOTH merges after it out of production. A caret this
+  # time, so the weekly refresh can carry the next patch without an advisory forcing it. 8.23.4 published
+  # 2026-12-18, past the cooling-off window. The production image installs its OWN copy from
+  # infra/runtime-extras/package-lock.json, which this entry does not reach — move that one with it.
+  ws: ^8.23.4
   # Added 2026-09-02 for GHSA-6gmq-8vp8-gcm6 (medium): XML fragment injection via an invalid
   # EntityReference.nodeName during requireWellFormed serialization. Advisory covers
   # `>=0.7.0 <=0.8.14` and patches at 0.8.15; the graph had resolved 0.8.13.
