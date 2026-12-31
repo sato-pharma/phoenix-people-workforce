@@ -1683,6 +1683,11 @@ read the inbox only AFTER the save, so a dead inbox was found out only once a ma
   look-up, and nothing remembers the answer. With more allowed hires than look-ups, the same first 15 were
   looked up every morning. `rotateForToday` starts each Cairo day's window where the last one ended, so a
   queue of N hires is reached within ceil(N / 15) days. A queue that fits in one window keeps its order.
+  **Since 31 Dec 2026 the newest starters are outside that rotation** (owner: "Newest starters first"). With 30
+  open the window read the queue in halves, so a starter added on 31 December for 2 January was in that day's
+  run and not in the next day's. `orderForToday` (`run-order.ts`) now keeps 5 of the 15 look-ups for the latest
+  start dates every day, and the rest moves on 10 a day. The two newest go first and the other three last, so
+  starters that fail every morning never take the third create place.
 
 Pinned in `tests/new-hire-mailbox-runner.test.ts` (`runInviteInboxGateCases`,
 `runCreatedWithoutPasswordCases`, `runLookupWindowCases`) and `tests/new-hire-mailbox-invite-inbox-reader.test.ts`
