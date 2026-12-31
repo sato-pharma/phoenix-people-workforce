@@ -2144,7 +2144,8 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         placeId: away.placeId,
         metres: away.metres,
         farMeters: away.farMeters,
-        ownLine: ownFarLine !== null,
+        // Only when his own line is what refused him: a row that narrows nothing keeps every safeguard on.
+        ownLine: away.farMeters < farRefusalLineFor(visitedListType, settings.visitFarMeters),
         isTest,
         captureDay,
       });

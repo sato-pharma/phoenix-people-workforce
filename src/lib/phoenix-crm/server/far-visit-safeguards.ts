@@ -16,8 +16,8 @@
  *       (owner, 2026-11-11), for a place and for a building alike.
  *   F · `holdVisitsBeforePlace` — a rep's visits logged before the customer had a place, found past the
  *       line of the place he was then validated at, are kept as refused attempts exactly as C keeps one.
- *   G · `loadOwnFarLines` — the narrower line the owner set for ONE rep at ONE customer (31 Dec 2026). He has
- *       already looked at that place, so its refusals never say "the place may be wrong": no alert, no hold.
+ *   G · `loadOwnFarLines` — the narrower line the owner set for ONE rep at ONE customer (31 Dec 2026). A try that
+ *       line refused never says "the place may be wrong": no alert, no hold. Anybody else's there still does.
  *
  * 🔴 EVERY READ HERE FAILS OPEN TOWARDS THE RULE THAT WAS ALREADY THERE. A read that fails gives no anchor
  * (no impossible refusal), no tries (no hold, no alert) — the rep meets exactly the door he met before
@@ -299,7 +299,7 @@ export async function farVisitOutcome(input: {
   placeId: string | null;
   metres: number | null;
   farMeters: number;
-  /** The owner set this rep's own line here: the place is right, so the try is refused and nothing more. */
+  /** Refused by this rep's own closer line, set by the owner: the place is right, so it is refused and nothing more. */
   ownLine?: boolean;
   isTest: boolean;
   /** The day the visit was captured, as the save will date it — the hold's own day. Today when absent. */

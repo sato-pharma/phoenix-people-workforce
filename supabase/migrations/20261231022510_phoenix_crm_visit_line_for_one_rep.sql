@@ -34,7 +34,7 @@ create index if not exists phoenix_crm_rep_customer_far_lines_customer
   on public.phoenix_crm_rep_customer_far_lines (customer_id);
 
 comment on table public.phoenix_crm_rep_customer_far_lines is
-  'The narrower distance the owner set for one rep at one customer (31 December 2026). The refusal of a rep''s own visit reads it (loadOwnFarLines); no screen shows or writes it, and the rep and the managers are told nothing.';
+  'The narrower distance the owner set for one rep at one customer (31 December 2026). The refusal of a rep''s own visit reads it (loadOwnFarLines). No screen writes it, the rep is told nothing new, and whoever reads refused tries sees the line that refused one.';
 
 alter table public.phoenix_crm_rep_customer_far_lines enable row level security;
 create policy phoenix_crm_rep_customer_far_lines_service_role

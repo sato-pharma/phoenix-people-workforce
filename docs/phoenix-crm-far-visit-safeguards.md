@@ -274,14 +274,18 @@ The owner asked for a stricter distance for one rep at one customer only. The 50
 at a small centre it can reach a home, and a visit saved there passes.
 
 - **The row.** `phoenix_crm_rep_customer_far_lines`: the rep, the customer, the metres (50 to 500), who set it. It is
-  ended (`ended_at`, `ended_by_hr_id`), never deleted. One line in force a rep and customer. No screen shows or writes
-  it, and the rep and the managers are told nothing. Who has one is in the table, never here: this repository is public.
+  ended (`ended_at`, `ended_by_hr_id`), never deleted. One line in force a rep and customer. No screen writes it. Who
+  has one is in the table, never here: this repository is public.
+- **Who sees it.** The rep reads the same sentence as anybody refused, with no distance in it. The people who read refused
+  tries (Refused readings and the far-visit week) see the line that refused this one, 150 m for example.
 - **What reads it.** `loadOwnFarLines` and `ownFarLineOf`, then `farRefusalLineFor(listType, settings, ownMeters)`: the
   smaller of the two lines. The save asks it for the rep's own visit, and the re-stamp for a visit logged before the
   place. A table that cannot be read leaves the line everybody has.
-- **What it switches off.** The place is one the owner has already looked at, so its refusals raise no stuck alert, keep
-  no refused attempt and never put the customer under Places to re-check, which would offer the spot the rep stood at as
-  the place's new home.
+- **What it switches off, for that rep there alone.** A try the closer line refused raises no stuck alert and keeps no
+  refused attempt at the door, and Places to re-check reads neither those tries nor that rep's visits there: it would offer
+  the spot the rep stood at as the place's new home. Another rep's tries at the same customer still do all three. A row
+  that narrows nothing switches nothing off. A visit logged before the customer had a place is still kept as refused when
+  it turns out to be past the line, as for anybody.
 - **A customer listed twice** on a territory needs a row for each record, or the second one stays at the usual line.
 - **To set one:** `insert into phoenix_crm_rep_customer_far_lines (rep_hr_id, customer_id, max_meters, set_by_hr_id) values (...)`,
   on the owner's word. **To end it:** set `ended_at` and `ended_by_hr_id`. Both act on the next save, with no release.

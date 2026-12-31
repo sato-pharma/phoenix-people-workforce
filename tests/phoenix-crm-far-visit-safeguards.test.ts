@@ -754,6 +754,7 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
           accuracy_meters: 5,
           place_id: "place",
           distance_meters: 480,
+          max_accuracy_meters: 150,
         })),
       },
     });
@@ -798,11 +799,23 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
       assert.deepEqual((await readPlacesToRecheck(now)).list, [], "🔴 and the spot is never offered as the place's new home");
     });
     await withPostgrestStandIn(world([]), async () => assert.equal((await readPlacesToRecheck(now)).list.length, 1, "without the line the same tries do list the place"));
+    // The line is one person's: another rep turned away from one spot there still says the place may be wrong.
+    const twoReps = world([line]);
+    for (const row of [...twoReps.tables.phoenix_crm_refused_readings!]) twoReps.tables.phoenix_crm_refused_readings!.push({ ...row, id: `${String(row.id)}-other`, rep_hr_id: "CN-2", ...metresNorth(900), distance_meters: 900, max_accuracy_meters: 500 });
+    await withPostgrestStandIn(twoReps, async () => {
+      const [listed] = (await readPlacesToRecheck(now)).list;
+      assert.equal(listed?.findings[0]?.count, 5, "🔴 the other rep's five tries, and only theirs");
+      assert.ok(Math.abs(distanceMeters(listed!.candidate!, metresNorth(900))) < 5, "and the spot offered is where the OTHER rep stood");
+    });
+    // The rep's old visits there, saved under the wider line, say nothing about the place either.
+    const visitsThere = (rep: string): StandIn => ({ tables: { ...world([line]).tables, phoenix_crm_refused_readings: [], phoenix_crm_visits: ["a", "b", "c"].map((id) => ({ id, place_id: "place", customer_id: "centre", rep_hr_id: rep, location_flag: "far", captured_at: "2026-12-29T10:00:00Z", is_test: false, archived_at: null, imported_from_ireports360_at: null })) } });
+    await withPostgrestStandIn(visitsThere("CN-1"), async () => assert.deepEqual((await readPlacesToRecheck(now)).list, [], "the rep's own far visits do not list the place"));
+    await withPostgrestStandIn(visitsThere("CN-2"), async () => assert.equal((await readPlacesToRecheck(now)).list.length, 1, "🔴 another rep's still do"));
 
     const saveVisit = functionBody(stripComments(read("src/lib/phoenix-crm/server/visits.ts")), /export async function saveVisit\(/);
     assert.match(saveVisit, /enteredAs === "rep" \? loadOwnFarLines\(visit\.customerId\) : Promise\.resolve\(\[\]\),/, "the save reads the lines of the customer being visited");
     assert.match(saveVisit, /const ownFarLine = ownFarLineOf\(ownFarLines, viewer\.hrId\);/, "🔴 and takes only the line of the rep who is saving");
-    assert.match(saveVisit, /ownLine: ownFarLine !== null,/);
+    assert.match(saveVisit, /ownLine: away\.farMeters < farRefusalLineFor\(visitedListType, settings\.visitFarMeters\),/, "🔴 a row that narrows nothing switches no safeguard off");
   }
 
   console.log("phoenix-crm-far-visit-safeguards: PASS");

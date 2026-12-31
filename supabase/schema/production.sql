@@ -77556,7 +77556,7 @@ ALTER TABLE public.phoenix_crm_rep_customer_far_lines OWNER TO postgres;
 -- Name: TABLE phoenix_crm_rep_customer_far_lines; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON TABLE public.phoenix_crm_rep_customer_far_lines IS 'The narrower distance the owner set for one rep at one customer (31 December 2026). The refusal of a rep''s own visit reads it (loadOwnFarLines); no screen shows or writes it, and the rep and the managers are told nothing.';
+COMMENT ON TABLE public.phoenix_crm_rep_customer_far_lines IS 'The narrower distance the owner set for one rep at one customer (31 December 2026). The refusal of a rep''s own visit reads it (loadOwnFarLines). No screen writes it, the rep is told nothing new, and whoever reads refused tries sees the line that refused one.';
 
 --
 -- Name: phoenix_crm_settings; Type: TABLE; Schema: public; Owner: postgres
