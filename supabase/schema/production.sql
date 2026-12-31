@@ -25581,16 +25581,20 @@ ALTER TABLE public.v2_vacation_requests OWNER TO postgres;
 COMMENT ON COLUMN public.v2_vacation_requests.evidence_waiver_note IS 'Owner-granted exception to the evidence requirement (who, when, why). When set, a compensatory day is complete without an attachment. Never write a placeholder attachment path instead.';
 
 --
--- Name: phx_apply_vacation_paid_approval(uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: phx_apply_vacation_paid_approval(uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text, text[], numeric, numeric, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) RETURNS public.v2_vacation_requests
+CREATE FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) RETURNS public.v2_vacation_requests
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare
-  v_employee_hr_id text;
+  v_annual_pool constant boolean := p_vacation_type in ('annual', 'emergency');
+  v_hr_ids text[];
+  v_compact_hr_ids text[];
+  v_lock_hr_id text;
   v_used numeric;
+  v_past_days numeric;
   v_balance_before numeric;
   v_paid numeric;
   v_unpaid numeric;
@@ -25609,38 +25613,61 @@ begin
     raise exception 'Vacation request was updated by another user. Refresh and try again.'
       using errcode = '40001';
   end if;
-  v_employee_hr_id := v_row.employee_hr_id;
 
-  -- Serialize ALL paid-balance decisions for this employee for the rest of the
-  -- transaction, so two concurrent approvals in the same period cannot both consume
-  -- the same remaining entitlement. Released automatically at commit/rollback.
-  perform pg_advisory_xact_lock(hashtext(lower(v_employee_hr_id)));
+  -- The person's own HR ID and any earlier record's (src/lib/employees/continuous-service.ts).
+  select array_agg(distinct lower(ids.hr_id) order by lower(ids.hr_id)) into v_hr_ids
+  from unnest(array_append(coalesce(p_earlier_hr_ids, '{}'::text[]), v_row.employee_hr_id)) as ids(hr_id)
+  where coalesce(ids.hr_id, '') <> '';
+  select array_agg(distinct regexp_replace(ids.hr_id, '[^a-z0-9]+', '', 'g')) into v_compact_hr_ids
+  from unnest(v_hr_ids) as ids(hr_id);
 
-  -- Authoritative used-paid-days in the balance period. Mirrors approvedPaidDaysInPeriod:
-  -- annual and emergency share one period bucket; other types match exactly. paid_duration_days
-  -- is NOT NULL, so summing it is equivalent to the JS branch.
-  select coalesce(sum(paid_duration_days), 0) into v_used
-  from public.v2_vacation_requests
-  where lower(employee_hr_id) = lower(v_employee_hr_id)
-    and status = 'approved'
-    and id <> p_request_id
-    and start_date >= p_period_start
-    and start_date <  p_period_end
-    and (
-      (p_vacation_type in ('annual', 'emergency') and vacation_type in ('annual', 'emergency'))
-      or (p_vacation_type not in ('annual', 'emergency') and vacation_type = p_vacation_type)
-    );
+  -- Serialize ALL paid-balance decisions for this person for the rest of the transaction, so two
+  -- concurrent approvals in the same period cannot both consume the same remaining entitlement.
+  -- One lock per HR ID, always in the same order. Released automatically at commit/rollback.
+  foreach v_lock_hr_id in array v_hr_ids loop
+    perform pg_advisory_xact_lock(hashtext(v_lock_hr_id));
+  end loop;
 
-  -- ADDED 2026-09-15: annual leave already spent on attendance deductions. Same pool as annual
-  -- and emergency requests, same lock (phx_attendance_settle_digest_line takes it too).
-  if p_vacation_type in ('annual', 'emergency') then
-    v_used := v_used + coalesce((
-      select sum(days)
-      from public.attendance_annual_balance_charges
-      where lower(employee_hr_id) = lower(v_employee_hr_id)
-        and work_date >= p_period_start
-        and work_date <  p_period_end
-    ), 0);
+  -- Every paid day the balance has already been spent on. Mirrors approvedPaidDaysInPeriod: annual
+  -- and emergency are one pool, which leave-balance charges and payroll settlements also draw on;
+  -- any other type counts its own requests alone.
+  with spent as (
+    select r.start_date as spent_on, r.paid_duration_days as days
+    from public.v2_vacation_requests r
+    where lower(r.employee_hr_id) = any (v_hr_ids)
+      and r.status = 'approved'
+      and r.id <> p_request_id
+      and case when v_annual_pool then r.vacation_type in ('annual', 'emergency')
+               else r.vacation_type = p_vacation_type end
+    union all
+    select c.work_date, c.days
+    from public.attendance_annual_balance_charges c
+    where v_annual_pool
+      and lower(c.employee_hr_id) = any (v_hr_ids)
+    union all
+    select s.start_date, s.balance_days_consumed
+    from public.payroll_copilot_vacation_settlements s
+    where v_annual_pool
+      and s.employee_hr_id_compact = any (v_compact_hr_ids)
+      and s.settlement_method in ('balance', 'partial_balance', 'defer_to_balance')
+      and s.superseded_at is null
+  )
+  select
+    coalesce(sum(days) filter (where spent_on >= p_period_start and spent_on < p_period_end), 0),
+    coalesce(sum(days) filter (where spent_on >= p_past_from and spent_on < p_period_start), 0)
+  into v_used, v_past_days
+  from spent;
+
+  if v_annual_pool then
+    -- The carried debt, and the unused days inside p_entitlement_days, were worked out from the days
+    -- of the leave years before this one. If those moved since, this price is no longer true.
+    -- Compared at 3 decimals, the ledger's own: the service adds in floating point, and at 2 a total
+    -- such as 0.785 rounds one way there and the other way here, refusing the person every time.
+    if p_seen_past_days is not null and round(v_past_days, 3) <> round(p_seen_past_days, 3) then
+      raise exception 'The leave balance changed while this request was being approved. Refresh and try again.'
+        using errcode = '40001';
+    end if;
+    v_used := v_used + greatest(0, coalesce(p_carried_debt_days, 0));
   end if;
 
   -- Paid/unpaid split (mirrors splitVacationPayment; roundDays = round to 2 decimals).
@@ -25686,13 +25713,13 @@ begin
 end;
 $$;
 
-ALTER FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) OWNER TO postgres;
+ALTER FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) OWNER TO postgres;
 
 --
--- Name: phx_apply_vacation_paid_approval_with_step(uuid, text, uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: phx_apply_vacation_paid_approval_with_step(uuid, text, uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text, text[], numeric, numeric, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) RETURNS public.v2_vacation_requests
+CREATE FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[] DEFAULT '{}'::text[], p_carried_debt_days numeric DEFAULT 0, p_seen_past_days numeric DEFAULT NULL::numeric, p_past_from date DEFAULT NULL::date) RETURNS public.v2_vacation_requests
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -25724,7 +25751,11 @@ begin
     p_period_start,
     p_period_end,
     p_duration_days,
-    p_vacation_type
+    p_vacation_type,
+    p_earlier_hr_ids,
+    p_carried_debt_days,
+    p_seen_past_days,
+    p_past_from
   );
   if v_row.id is null then
     raise exception 'Vacation request was updated by another user. Refresh and try again.'
@@ -25735,7 +25766,7 @@ begin
 end;
 $$;
 
-ALTER FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) OWNER TO postgres;
+ALTER FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) OWNER TO postgres;
 
 --
 -- Name: phx_apply_vacation_step_decision(uuid, text, uuid, text, text, text, text, timestamp with time zone, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -117511,18 +117542,18 @@ GRANT ALL ON FUNCTION public.phx_apply_direct_order_decision(p_request_id uuid, 
 GRANT ALL ON TABLE public.v2_vacation_requests TO service_role;
 
 --
--- Name: FUNCTION phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text); Type: ACL; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date); Type: ACL; Schema: public; Owner: postgres
 --
 
-REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) TO service_role;
+REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) TO service_role;
 
 --
--- Name: FUNCTION phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text); Type: ACL; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date); Type: ACL; Schema: public; Owner: postgres
 --
 
-REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) TO service_role;
+REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) TO service_role;
 
 --
 -- Name: FUNCTION phx_apply_vacation_step_decision(p_request_id uuid, p_expected_status text, p_step_id uuid, p_step_status text, p_decision_comment text, p_overridden_by_hr_id text, p_actor_hr_id text, p_now timestamp with time zone, p_request_patch jsonb); Type: ACL; Schema: public; Owner: postgres
