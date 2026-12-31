@@ -18,3 +18,28 @@
 export function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
+
+/** How long a paced stretch of work may hold the thread before it lets everyone else be answered. */
+export const PACE_MS = 25;
+
+export type Pacer = {
+  /** True once this stretch has held the thread for its share. Cheap enough to ask on every row. */
+  due: () => boolean;
+  /** Let the event loop run, then start a new stretch. */
+  rest: () => Promise<void>;
+};
+
+/**
+ * For work that is one long loop rather than a few heavy steps: ask `due()` as it goes and `await rest()` when
+ * it says so. Timed, never counted: a row of forty styled cells and a row of two are not the same work.
+ */
+export function createPacer(holdMs: number = PACE_MS): Pacer {
+  let since = performance.now();
+  return {
+    due: () => performance.now() - since >= holdMs,
+    rest: async () => {
+      await yieldToEventLoop();
+      since = performance.now();
+    },
+  };
+}

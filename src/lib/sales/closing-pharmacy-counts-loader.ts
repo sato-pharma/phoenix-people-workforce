@@ -11,6 +11,7 @@
 // same readers as the admin Closing Matrix, who already see every validated month.
 
 import type { AccessContext } from "@/lib/auth/permissions";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { buildClosingPharmacyCounts, type ClosingPharmacyCounts } from "@/lib/sales/closing-pharmacy-counts";
 import {
   loadMonthlyClosingDetails,
@@ -23,6 +24,13 @@ import { resolvePortalClosingScope } from "@/lib/sales/monthly-closing-portal";
 export type ClosingPharmacyCountsResult =
   | { ok: true; counts: ClosingPharmacyCounts }
   | { ok: false; status: 403 | 404; message: string };
+
+/**
+ * Months read side by side, the consolidated workbook's own number. 🔴 Never all of them: twelve at once sent the
+ * database some four hundred reads in one second on 29 and 30 Dec 2026, this count hit its 15 second limit and
+ * failed, and the CRM requests beside it failed with it.
+ */
+export const PHARMACY_COUNT_MONTHS_AT_ONCE = 3;
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 100;
@@ -56,24 +64,22 @@ async function loadRows(input: {
   areaCodes?: readonly string[] | null;
   productCodes?: ReadonlySet<string> | null;
 }): Promise<{ period: string; rows: ClosingDetailRow[] }[] | null> {
-  const loaded = await Promise.all(
-    input.periods.map(async (period) => {
-      const details = await loadMonthlyClosingDetails({
-        access: input.access,
-        line: input.line,
-        period,
-        availableLines: [input.line],
-        availablePeriods: input.periods,
-        unpaged: true,
-      });
-      if (details.outOfScope || details.line !== input.line) return null;
-      const narrowed = input.areaCodes ? narrowClosingDetailsToAreas(details, [...input.areaCodes]) : details;
-      const rows = input.productCodes
-        ? narrowed.rows.filter((row) => input.productCodes!.has(row.productCode.toUpperCase()))
-        : narrowed.rows;
-      return { period, rows };
-    }),
-  );
+  const loaded = await mapWithConcurrency(input.periods, PHARMACY_COUNT_MONTHS_AT_ONCE, async (period) => {
+    const details = await loadMonthlyClosingDetails({
+      access: input.access,
+      line: input.line,
+      period,
+      availableLines: [input.line],
+      availablePeriods: input.periods,
+      unpaged: true,
+    });
+    if (details.outOfScope || details.line !== input.line) return null;
+    const narrowed = input.areaCodes ? narrowClosingDetailsToAreas(details, [...input.areaCodes]) : details;
+    const rows = input.productCodes
+      ? narrowed.rows.filter((row) => input.productCodes!.has(row.productCode.toUpperCase()))
+      : narrowed.rows;
+    return { period, rows };
+  });
   return loaded.some((entry) => entry === null) ? null : (loaded as { period: string; rows: ClosingDetailRow[] }[]);
 }
 
