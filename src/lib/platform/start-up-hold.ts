@@ -40,3 +40,32 @@ export function visitorsAreHeld(): boolean {
   const now = performance.now();
   return [...((globalThis as unknown as Holder)[HOLD_KEY] ?? [])].some((hold) => now < hold.until);
 }
+
+// The first "ready" a server gives: from that moment Railway may send it people, so from then on a freeze is felt.
+const LET_IN_KEY = Symbol.for("phoenix.visitorsLetIn");
+
+type LetIn = { done: boolean; waiting: Array<() => void> };
+
+function letIn(): LetIn {
+  const holder = globalThis as unknown as Record<symbol, LetIn | undefined>;
+  return (holder[LET_IN_KEY] ??= { done: false, waiting: [] });
+}
+
+/** Said by /api/readyz each time it answers "ready"; only the first counts. */
+export function visitorsMayComeNow(): void {
+  const state = letIn();
+  state.done = true;
+  for (const tell of state.waiting.splice(0)) tell();
+}
+
+/** Calls `tell` once, when people may first arrive; at once when they already may. */
+export function whenVisitorsMayCome(tell: () => void): void {
+  const state = letIn();
+  if (state.done) tell();
+  else state.waiting.push(tell);
+}
+
+/** Test-only. */
+export function _resetVisitorsLetIn(): void {
+  Object.assign(letIn(), { done: false, waiting: [] });
+}

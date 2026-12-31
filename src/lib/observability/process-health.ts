@@ -23,6 +23,9 @@
 // Since 2026-12-31 it also carries `processor`: how long this minute the page thread ran, and how long it was ready to run
 // but Railway's machine gave it no processor (processor-share.ts). A long wait beside a freeze is the machine, not our code.
 //
+// And since the same day a freeze of LONG_FREEZE_MS or more, once people may be on the server, sends the owner a Telegram
+// every time (long-freeze.ts). The new-error message above it still goes once per culprit, for the shorter ones.
+//
 // Started once from instrumentation.ts, production only: a dev server or a test run has no use
 // for a line every minute, and the timer is unref'd so it never holds a process open.
 
@@ -30,10 +33,12 @@ import { PerformanceObserver, constants as perfConstants, monitorEventLoopDelay 
 import { getHeapStatistics } from "node:v8";
 
 import { logInfo, logWarning } from "@/lib/observability/log";
+import { LONG_FREEZE_MS, createLongFreezeWatch, freezeCause, keepForNextMessage, longFreezesDue, takeLongestFreezeReading, type LongFreeze } from "@/lib/observability/long-freeze";
 import { processorShareBetween, readProcessorShare } from "@/lib/observability/processor-share";
 import { drainJobWindow } from "@/lib/observability/running-jobs";
 import { drainTimings } from "@/lib/observability/timings";
 import { resolveProcessRole, type ProcessRole } from "@/lib/platform/process-role";
+import { whenVisitorsMayCome } from "@/lib/platform/start-up-hold";
 
 const REPORT_INTERVAL_MS = 60_000;
 
@@ -167,6 +172,60 @@ async function alertFirstStall(alert: StallAlert): Promise<void> {
   }
 }
 
+/** Longer than Railway waits for a release: past it people are on the server even if nobody ever asked it "ready?". */
+const PEOPLE_ARE_ON_IT_AFTER_S = 15 * 60;
+/** The recorder hands its reading over just after the freeze ends; the minute's line can come first. */
+const READING_ARRIVES_WITHIN_MS = 5_000;
+
+/** The longest hold since it was last asked, counted only from when people may be on this server. */
+export function createFeltFreezeMeter(): { takeLongestMs: (uptimeS: number) => number } {
+  let histogram: ReturnType<typeof monitorEventLoopDelay> | null = null;
+  const begin = () => {
+    if (histogram) return;
+    // What was read before anybody could be here is nobody's freeze.
+    takeLongestFreezeReading();
+    histogram = monitorEventLoopDelay({ resolution: 20 });
+    histogram.enable();
+  };
+  whenVisitorsMayCome(begin);
+  return {
+    takeLongestMs: (uptimeS) => {
+      if (!histogram && uptimeS >= PEOPLE_ARE_ON_IT_AFTER_S) begin();
+      if (!histogram) return 0;
+      const longest = nsToMs(histogram.max);
+      histogram.reset();
+      return longest;
+    },
+  };
+}
+
+type FreezeSender = (freezes: LongFreeze[]) => Promise<boolean>;
+
+const sendByTelegram: FreezeSender = async (freezes) => (await import("@/lib/observability/long-freeze-alert")).sendLongFreezes(freezes);
+
+/** Asked every minute with the longest hold people felt in it. Never throws, and nothing waits for it. */
+export function createLongFreezeTeller(
+  send: FreezeSender = sendByTelegram,
+  readingArrivesWithinMs: number = READING_ARRIVES_WITHIN_MS,
+  now: () => number = Date.now,
+): (feltMs: number) => Promise<void> {
+  const watch = createLongFreezeWatch();
+  return async (feltMs) => {
+    try {
+      const minuteEndedAt = now();
+      const long = feltMs >= LONG_FREEZE_MS;
+      if (long) await new Promise<void>((resolve) => setTimeout(resolve, readingArrivesWithinMs).unref());
+      // Asked in a quiet minute too, so an old short freeze's reading is never taken for a later long one's.
+      const reading = takeLongestFreezeReading();
+      const freeze = long ? { at: reading?.at ?? minuteEndedAt, cause: freezeCause(reading?.share ?? null), ms: feltMs } : null;
+      const due = longFreezesDue(watch, freeze, now());
+      if (due && !(await send(due))) keepForNextMessage(watch, due);
+    } catch {
+      // Telemetry must never become a second incident.
+    }
+  };
+}
+
 let started = false;
 
 export function startProcessHealthReporter(): void {
@@ -179,6 +238,9 @@ export function startProcessHealthReporter(): void {
   histogram.enable();
   let lastStallAtMs: number | null = null;
   let processorBefore = readProcessorShare();
+  // A freeze of the worker makes no page wait.
+  const felt = role === "worker" ? null : createFeltFreezeMeter();
+  const tellOfLongFreezes = createLongFreezeTeller();
 
   // The collections of the current minute, observed and drained in this module instance.
   const gcWindow = createGcWindow();
@@ -227,6 +289,8 @@ export function startProcessHealthReporter(): void {
           uptimeS: Math.round(process.uptime()),
         },
       });
+      const feltMs = felt?.takeLongestMs(process.uptime()) ?? 0;
+      if (felt) void tellOfLongFreezes(feltMs);
       const alert = stallAlertFor({ jobs, maxMs: eventLoopDelayMs.max, role });
       if (alert) {
         // The 2026-10-17 freezes with no job running recurred every exactly 65:00. Seconds since the previous stall and
@@ -250,7 +314,8 @@ export function startProcessHealthReporter(): void {
             uptimeS: Math.round(process.uptime()),
           },
         });
-        void alertFirstStall(alert);
+        // A long one has its own message, sent every time.
+        if (feltMs < LONG_FREEZE_MS) void alertFirstStall(alert);
       }
       // The ended hours' page timings go to the page_timings table — one RPC per web process once an
       // hour (page-timing-flush.ts). A dynamic import keeps the Supabase client out of this module's own

@@ -237,6 +237,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     new_app_error: UNTIL_OPENED,
     notification_drain_stranded: UNTIL_OPENED,
     notification_held_for_review: UNTIL_OPENED,
+    page_server_froze: UNTIL_OPENED,
     scheduled_job_stranded: UNTIL_OPENED,
     search_console_not_indexed: UNTIL_OPENED,
     system_audit_daily: UNTIL_OPENED,

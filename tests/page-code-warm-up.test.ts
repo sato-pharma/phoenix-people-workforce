@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { DOUBLE_VISIT_WARM_UP_DELAY_MS, _resetDoubleVisitWeeksWarmUp, startDoubleVisitWeeksWarmUp } from "../src/lib/double-visit-analytics/warm-weeks.ts";
 import { _resetPageCodeWarmUp, builtPages, filesOfPage, loadBeforeVisitors, loadPageCode, pageCodeWarmUpRefusal, startPageCodeWarmUp, type PageEntry } from "../src/lib/platform/page-code-warm-up.ts";
-import { START_UP_HOLD_LIMIT_MS, holdVisitors, visitorsAreHeld } from "../src/lib/platform/start-up-hold.ts";
+import { START_UP_HOLD_LIMIT_MS, _resetVisitorsLetIn, holdVisitors, visitorsAreHeld, whenVisitorsMayCome } from "../src/lib/platform/start-up-hold.ts";
 import { WEEKLY_WARM_UP_DELAY_MS, _resetWeeklyRowsWarmUp, startWeeklyRowsWarmUp } from "../src/lib/sales/weekly/warm-rows.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
@@ -129,15 +129,21 @@ async function nobodyIsLetInMeanwhile() {
       for (const end of ["loaded", "failed"] as const) {
         _resetPageCodeWarmUp();
         assert.deepEqual(await asked(), ready, "a server that loads nothing is ready at once");
+        _resetVisitorsLetIn();
+        let mayCome = 0;
+        whenVisitorsMayCome(() => (mayCome += 1));
         let finish: () => void = () => {};
         const load = () => new Promise<typeof done>((resolve, reject) => (finish = () => (end === "loaded" ? resolve(done) : reject(new Error("the list of pages is missing")))));
         startPageCodeWarmUp(web, load, 0);
         assert.deepEqual(await asked(), notYet, "from the first moment, before the loading has even begun, it asks to be given nobody");
         await settle();
         assert.deepEqual(await asked(), notYet, "and all the while it loads");
+        assert.equal(mayCome, 0, "and until then a freeze is nobody's (long-freeze.ts)");
         finish();
         await settle();
         assert.deepEqual(await asked(), ready, `and it takes visitors once the pages have ${end}`);
+        await asked();
+        assert.equal(mayCome, 1, "which is told once");
       }
 
       _resetPageCodeWarmUp();
@@ -156,9 +162,9 @@ async function nobodyIsLetInMeanwhile() {
     { env: { CRON_SECRET: "made-up-for-this-test", PHOENIX_AUTH_SECRET: "made-up-for-this-test" } },
   );
 
-  holdVisitors(30);
+  holdVisitors(1_000);
   assert.equal(visitorsAreHeld(), true);
-  await settle();
+  await new Promise((resolve) => setTimeout(resolve, 1_100));
   assert.equal(visitorsAreHeld(), false, "a loading that never ends lets the release through by itself");
   const railway = readFileSync(new URL("../.railway/railway.ts", import.meta.url), "utf8");
   const windows = [...railway.matchAll(/healthcheckTimeout: (\d+),/g)].map((found) => Number(found[1]) * 1_000);

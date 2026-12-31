@@ -58,6 +58,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "notification_drain_stranded",
   "notification_held_for_review",
   "notification_holds_expired",
+  // The long-freeze Telegram (31 Dec 2026), Telegram only like the new-error one.
+  "page_server_froze",
   "scheduled_job_stranded",
   "share_link_dead_token_polled",
   "system_audit_daily",
