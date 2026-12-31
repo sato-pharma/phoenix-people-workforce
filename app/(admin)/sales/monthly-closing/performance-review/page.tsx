@@ -8,6 +8,7 @@ import {
   loadClosingPerformanceReview,
   type ClosingPerformanceReview,
 } from "@/lib/sales/closing-performance-review";
+import { downloadsOneClosingMonthOnly } from "@/lib/sales/closing-consolidated";
 import {
   canOpenClosingPerformanceReview,
   canOpenPortalClosingPerformanceReview,
@@ -67,5 +68,11 @@ export default async function ClosingPerformanceReviewPage({
     initialError = error instanceof Error ? error.message : "Failed to load the Performance Review.";
   }
 
-  return <ClosingPerformanceReviewWorkspace initialError={initialError} initialReview={initialReview} />;
+  return (
+    <ClosingPerformanceReviewWorkspace
+      initialError={initialError}
+      initialReview={initialReview}
+      oneMonthDownloads={downloadsOneClosingMonthOnly(access.role)}
+    />
+  );
 }

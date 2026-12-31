@@ -15,6 +15,7 @@ import {
 } from "@/lib/sales/closing-performance-review-access";
 import { loadScopedClosingPerformanceReview } from "@/lib/sales/closing-performance-review-portal";
 import { buildClosingPerformanceReviewWorkbook } from "@/lib/sales/closing-performance-review-export";
+import { downloadsOneClosingMonthOnly, ONE_CLOSING_MONTH_MESSAGE } from "@/lib/sales/closing-consolidated";
 import { parseCodeList, parsePeriodSelection } from "@/lib/sales/monthly-closing-period-merge";
 
 export const runtime = "nodejs";
@@ -90,6 +91,11 @@ export async function POST(request: Request) {
     const requestedPeriod =
       typeof body.period === "string" && body.period.trim() !== "" ? body.period : null;
     const months = Number.isFinite(body.months) ? Number(body.months) : PERFORMANCE_REVIEW_MONTHS;
+    const requestedPeriods = parsePeriodSelection(body.periods);
+    // One month, never several, for the SFE Manager (owner, 2026-12-31) — asked before anything is read.
+    if (requestedPeriods.length > 1 && downloadsOneClosingMonthOnly(access.role)) {
+      return Response.json({ error: ONE_CLOSING_MONTH_MESSAGE }, { status: 403 });
+    }
 
     let review;
     if (isAdminAudience) {
@@ -98,7 +104,7 @@ export async function POST(request: Request) {
         line: requestedLine,
         months,
         period: requestedPeriod,
-        periods: parsePeriodSelection(body.periods),
+        periods: requestedPeriods,
       });
     } else {
       const scoped = await loadScopedClosingPerformanceReview({
@@ -107,7 +113,7 @@ export async function POST(request: Request) {
         months,
         requestedLine,
         requestedPeriod,
-        requestedPeriods: parsePeriodSelection(body.periods),
+        requestedPeriods,
       });
       if (scoped.refusedLine) {
         return Response.json({ error: "That product line is outside your scope." }, { status: 403 });

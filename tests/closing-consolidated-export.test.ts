@@ -7,6 +7,8 @@ import JSZip from "jszip";
 import {
   ConsolidatedClosingSelectionError,
   canExportConsolidatedClosing,
+  downloadsOneClosingMonthOnly,
+  ONE_CLOSING_MONTH_MESSAGE,
   consolidateEngineFill,
   consolidatedFilePeriod,
   consolidatedSpanLabel,
@@ -139,15 +141,15 @@ export async function runClosingConsolidatedExportTests() {
   // ── Who, and how many months ─────────────────────────────────────────────────────────────────
   assert.equal(canExportConsolidatedClosing("Super Admin"), true);
   assert.equal(canExportConsolidatedClosing("CEO"), true);
-  // Owner, 2026-12-08: "SFE Manager too". Until then the SFE Manager picked several months, found his
-  // three export buttons greyed out with no consolidated ones beside them, and the one Export left to
-  // press — the Details tab's — downloaded the last month of the span alone.
-  assert.equal(
-    canExportConsolidatedClosing("SFE Manager"),
-    true,
-    "the SFE Manager downloads the months he picked as one file, not the last month alone",
-  );
-  // The two roles he was offered in the same question and did not choose, then everyone else.
+  // 🔴 Owner, 2026-12-31: one month, never multiple months. He had it from 2026-12-08 ("SFE Manager
+  // too"), and his twelve-month file froze Phoenix for everybody on 29 and 30 December.
+  assert.equal(canExportConsolidatedClosing("SFE Manager"), false, "the SFE Manager never downloads several months as one file");
+  assert.equal(downloadsOneClosingMonthOnly("SFE Manager"), true, "nor through the Performance Review workbook, which takes a span too");
+  for (const role of ["Super Admin", "CEO", "National Sales Manager", "Regional Manager", "District Manager", null, undefined]) {
+    assert.equal(downloadsOneClosingMonthOnly(role), false, `${String(role)} keeps the Performance Review span it had`);
+  }
+  assert.match(ONE_CLOSING_MONTH_MESSAGE, /one month at a time/, "the refusal says what to do instead");
+  // The two roles offered beside him on 2026-12-08 and not chosen, then everyone else.
   for (const role of ["Finance Manager", "Marketing Manager", "National Sales Manager", "Medical Rep", "Employee", "", null, undefined]) {
     assert.equal(canExportConsolidatedClosing(role), false, `${String(role)} is not offered a consolidated closing`);
   }
@@ -237,6 +239,22 @@ export async function runClosingConsolidatedExportTests() {
     assert.ok(permission > 0 && role > permission, `${route} checks the export permission, then the role`);
     assert.ok(build > role, `${route} refuses anyone the role gate does not admit before it builds anything`);
   }
+
+  // The one other closing file that takes a span: refused before anything is read, and greyed out on his screen.
+  const reviewExport = read("app/api/sales/monthly-closing/performance-review/export/route.ts");
+  const oneMonth = reviewExport.indexOf("if (requestedPeriods.length > 1 && downloadsOneClosingMonthOnly(access.role)) {");
+  const refusal = reviewExport.indexOf("ONE_CLOSING_MONTH_MESSAGE }, { status: 403 }");
+  const load = reviewExport.indexOf("await loadClosingPerformanceReview({");
+  assert.ok(oneMonth > 0 && refusal > oneMonth && load > refusal, "the Performance Review export refuses the SFE Manager a span before it loads one");
+  assert.equal(reviewExport.split("parsePeriodSelection(body.periods)").length - 1, 1, "the months that are checked are the months that are loaded");
+  assert.ok(
+    read("app/(admin)/sales/monthly-closing/performance-review/page.tsx").includes("oneMonthDownloads={downloadsOneClosingMonthOnly(access.role)}"),
+    "the Performance Review screen asks the same question as its route",
+  );
+  assert.ok(
+    read("src/components/sales/closing-performance-review-workspace.tsx").includes("disabled={isExporting || isLoading || (oneMonthDownloads && isMultiPeriod)}"),
+    "his Export button is greyed out while several months are on screen",
+  );
 
   const registry = read("src/lib/security/access-registry.ts");
   for (const path of ["/api/sales/monthly-closing/consolidated-export", "/api/sales/monthly-closing/consolidated-premium-export"]) {
