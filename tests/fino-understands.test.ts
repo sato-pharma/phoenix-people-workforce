@@ -66,7 +66,9 @@ const TYPED: Heard[] = [
   ["Medical Rep", "الانسنتف بيتحسب ازاي", "inc"],
   ["Medical Rep", "ازاي اجيب خطاب تعريف", "@how:hr_support_request"],
   ["Medical Rep", "ازاي اسجل زيارة", "@how:crm_visit"],
-  ["HR Resourcing", "ازاي اطبع الشهادة الصحية", "no answer"],
+  ["HR Resourcing", "ازاي اصلح العربية", "no answer"],
+  // Talent Acquisition prints papers since HR Forms opened to that seat (31 Dec 2026), so it is offered there.
+  ["HR Resourcing", "ازاي اطبع الشهادة الصحية", "? glook eforms"],
 
   // a colleague, a product or a customer named inside the sentence
   ["District Manager", "بلان شريف اليوم", "@rep:plan:ZZ-0001~2026-12-30"],
