@@ -81,9 +81,9 @@ export function runEmployeeCvCarryFromRecruitmentTests() {
   assert.equal(nameless.get("c1")?.fileName, "CV");
 
   // ── 2. THE PHONE IS SHOWN AS EVIDENCE, NEVER AS A WHOLE NUMBER ────────────────────────────
-  assert.equal(digitsOf("+20 100 000 0000"), "201000000000", "spacing and + must not make two numbers of one");
-  assert.equal(digitsOf("01000000000"), "01000000000");
-  assert.equal(phoneTailOf("+20 100 000 0000"), "8700", "only the last four digits are shown");
+  assert.equal(digitsOf("+20 100 000 0700"), "201000000700", "spacing and + must not make two numbers of one");
+  assert.equal(digitsOf("01000000700"), "01000000700");
+  assert.equal(phoneTailOf("+20 100 000 0700"), "0700", "only the last four digits are shown");
   assert.equal(phoneTailOf("123"), null, "too short to be a phone tail is null, never a partial number");
   assert.equal(phoneTailOf(null), null);
 
@@ -120,11 +120,11 @@ export function runEmployeeCvCarryFromRecruitmentTests() {
   assert.deepEqual(byName.tokens, ["salwa", "abdelrahman", "abdelghany", "sharkawi"]);
 
   // THE PHONE. The same number in the two formats production actually stores must plan to the
-  // SAME comparison. "+20 100 000 0000" splits the digits with spaces, so a digits-only ilike
+  // SAME comparison. "+20 100 000 0700" splits the digits with spaces, so a digits-only ilike
   // matched the unformatted copies and silently missed the formatted ones — including the one
   // candidate the search was looking for.
-  const spaced = planCandidateQuery("+20 100 000 0000");
-  const plain = planCandidateQuery("01000000000");
+  const spaced = planCandidateQuery("+20 100 000 0700");
+  const plain = planCandidateQuery("01000000700");
   assert.equal(
     spaced.phoneTailDigits,
     plain.phoneTailDigits,
@@ -132,15 +132,15 @@ export function runEmployeeCvCarryFromRecruitmentTests() {
   );
   assert.deepEqual(
     spaced.filters,
-    ['phone.ilike."%8700%"'],
-    "the DB filter is the last FOUR digits: the longest run that survives \"+20 100 000 0000\"",
+    ['phone.ilike."%0700%"'],
+    "the DB filter is the last FOUR digits: the longest run that survives \"+20 100 000 0700\"",
   );
   assert.equal(spaced.tokens.length, 0, "a phone query must not also search names");
   // And the precise comparison the loop applies afterwards, which is what stops the loose 4-digit
   // filter returning everyone whose number merely ends the same way.
-  assert.ok(digitsOf("+20 100 000 0000").endsWith(spaced.phoneTailDigits ?? "x"));
+  assert.ok(digitsOf("+20 100 000 0700").endsWith(spaced.phoneTailDigits ?? "x"));
   assert.ok(
-    !digitsOf("01234568700").endsWith(spaced.phoneTailDigits ?? "x"),
+    !digitsOf("01234560700").endsWith(spaced.phoneTailDigits ?? "x"),
     "a stranger sharing the last four digits must be dropped by the digits-only check",
   );
 

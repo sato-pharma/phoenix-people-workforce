@@ -1004,7 +1004,7 @@ export function runRecruitmentCvExtractionTests() {
   const corrected = withCorrectedWebmailEnding(ayasRead);
   assert.deepEqual(
     corrected.fields.email,
-    { confidence: "high", value: "example22@example.com" },
+    { confidence: "high", value: "example78@yahoo.com" },
     "the misspelt ending is put right and the read keeps its confidence",
   );
   assert.equal(corrected.fields.fullName, ayasRead.fields.fullName, "no other field is touched");

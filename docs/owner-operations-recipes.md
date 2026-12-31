@@ -2213,3 +2213,17 @@ For somebody who joined before 1 January 2027; whoever joins later is put on it 
   under `railway run`; it uses the real email layout and stops a bare one.
 - **Proof:** `loadMyCourse` as the person (`preview` false, the three videos answer), then `email_delivery_events`.
 - The weekly reminders follow by themselves from 1 January 2027; a person named earlier gets the first a week after the row.
+
+### Add a signed pharmacovigilance training sheet ("add this sheet to the QPPV's evidence")
+
+A sheet carries names and signatures, so nothing of it is a file in this repository, which is public.
+
+- **The scan:** cut the page as a JPEG, up to 5 MB, named with the next page number (`sheet-33.jpg`), and upload it to the
+  private production bucket `pv-training-evidence` with `upsert: false`.
+- **The names:** download `attendees.json` from the same bucket and keep a copy. Add the page number with one
+  `{ name, title, hrId }` per signature: the name as the sheet prints it, the HR ID read from production, `null` when it
+  matches nobody. A crossed-out row did not attend. Upload it back with `upsert: true`.
+- **The session:** add it to `PV_TRAINING_SESSIONS` in `src/lib/pv-training/training-sheets.ts` (serial, day, time, title,
+  place, pages) and ship it. 🔴 The names go up BEFORE the merge: a page with no names on file stops the whole list by design.
+- **The badges:** `scripts/issue-pv-training-badges.ts` under `railway run`, a dry run first; one already issued is never repeated.
+- **Proof:** `loadPvTrainingSheets()` counts the new page, and its scan reads back.

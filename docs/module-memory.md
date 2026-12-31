@@ -96,7 +96,7 @@ fold splits off is in its parent's group by itself.
 
 | Module | Loads when a session touches |
 | --- | --- |
-| `employees` — Employees and the HR lifecycle | `src/lib/{employees,employee-lifecycle,employee-360,hr,hr-reminders,hr-ops-reports,resignations,retention,retention-risk,lifecycle-risk,new-hire-mailbox}/**` and 4 more |
+| `employees` — Employees and the HR lifecycle | `src/lib/{employees,employee-lifecycle,employee-360,hr,hr-reminders,hr-ops-reports,resignations,retention,retention-risk,lifecycle-risk,new-hire-mailbox}/**` and 6 more |
 | `employees-hiring` — Employees — hiring a person: the two doors and the hand-off | `src/lib/employees/{hire-handoff,hire-handoff-reconciler,access-provisioning}.ts` and 6 more |
 | `employees-history` — Employees — the change history: the two logs and the panel that reads them | `src/lib/employees/change-history*.ts` and 4 more |
 | `employee-360` — Employee 360 — one person's report, its figures and who may open it | `src/lib/employee-360/**` and 7 more |
@@ -230,7 +230,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |
-| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 13 more |
+| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 17 more |
 | `devices` — Devices and tablet management (Headwind MDM) | `src/lib/devices/**` and 4 more |
 | `devices-positions` — Devices — the tablets' own position agent and the location trail | `src/lib/devices/positions/**` and 4 more |
 

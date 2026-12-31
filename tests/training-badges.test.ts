@@ -9,7 +9,7 @@ import { pvSheetDayLabel, pvSheetIsoDay, pvTrainingBadgeCandidates, pvTrainingBa
 import { mergeTrainingRows, pvSheetRows, type TrainingPassRow } from "../src/lib/badges/training-pass-list.ts";
 import { normalizeTrainingTitle, parseTrainingPass, TRAINING_PASS_MAX_PEOPLE } from "../src/lib/badges/training-pass-rules.ts";
 import { loadTrainingPassesView, recordTrainingPasses, TrainingPassError } from "../src/lib/badges/training-passes.ts";
-import { PV_TRAINING_SHEETS, type PvTrainingSheet } from "../src/lib/pv-training/training-sheets.ts";
+import { PV_TRAINING_SESSIONS, type PvTrainingSheet } from "../src/lib/pv-training/training-sheets.ts";
 import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
 
 // The "Training passed" badge (owner, 15 Dec 2026): earned by BOTH an HR-recorded pass on
@@ -127,9 +127,10 @@ function pvTests() {
   assert.equal(candidates[0].title, "Pharmacovigilance awareness, 25 Feb 2026");
   assert.equal(pvTrainingBadgeTitle({ date: "Wednesday, 25 February 2026", title: " PV " }), "PV, 25 Feb 2026");
 
-  const real = pvTrainingBadgeCandidates(PV_TRAINING_SHEETS);
-  assert.ok(real.length > 0, "the real sheets carry matched attendees");
-  assert.ok(real.every((c) => c.hrId && c.sourceId && c.title), "every real candidate names a person, a session and a title");
+  // The real sessions, each with one made-up name: who really signed is never a file in this repository.
+  const each = pvTrainingBadgeCandidates(PV_TRAINING_SESSIONS.map(({ pages, ...session }) => ({ ...session, attendees: [{ hrId: "ZZ-0001", name: "Test Person", title: "Tester" }], page: pages[0] })));
+  assert.equal(each.length, PV_TRAINING_SESSIONS.length, "every session gives its own badge");
+  assert.ok(each.every((c) => c.hrId && c.sourceId && c.title), "every candidate names a person, a session and a title");
 }
 
 // The PV badges on the Training Passes list (owner, 15 Dec 2026: "show the PV badges on the Training Passes screen").
@@ -158,7 +159,7 @@ function pvListTests() {
   assert.deepEqual(mergeTrainingRows([hr], rows).map((row) => row.id), ["p1", "badge-1", "badge-2"], "newest day first, an unknown day last");
 
   const real = pvSheetRows(
-    pvTrainingBadgeCandidates().map((c, i) => ({ hr_id: c.hrId, id: `b${i}`, source_id: c.sourceId })),
+    PV_TRAINING_SESSIONS.map((session, i) => ({ hr_id: "ZZ-0001", id: `b${i}`, source_id: session.serial })),
     [],
   );
   assert.ok(real.every((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.passedOn)), "every real PV sheet's printed date reads as a day");
