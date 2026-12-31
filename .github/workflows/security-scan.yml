@@ -97,6 +97,11 @@ on:
   schedule:
     - cron: "17 20 * * *" # daily 20:17 UTC (23:17 Cairo), requested early on purpose — see above
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Send one TEST library-warning Telegram and stop: no scan runs"
+        type: boolean
+        default: false
 
 # 🔴 cancel-in-progress WENT FALSE ON 2026-09-30, AND IT IS THE SAME RULE AS THE `continue-on-error`
 # ON THE TWO SCANNING STEPS BELOW. A CANCELLED check suite withholds a production deploy exactly as a
@@ -119,6 +124,52 @@ env:
   SEMGREP_VERSION: "1.171.0"
 
 jobs:
+  # ── A LIBRARY WARNING THAT WOULD BLOCK THE NEXT DEPLOY (owner, 31 Dec 2026: "Add the nightly alert") ──
+  # The dependency audit behind the required `checks` reads an advisory feed that moves on its own. Two
+  # `ws` advisories published on 30 Dec at 21:10 UTC turned `main` red for two merges that had touched no
+  # library, the release gate held both out of production, and the first anyone knew was Railway saying
+  # "failed". This asks the gate's own question every night and Telegrams him the library and the safe
+  # version. A job of its own, so a broken scanner download below can never silence it.
+  # It installs nothing: `pnpm audit` reads the lockfile. The check never holds the Telegram token.
+  # Pinned by tests/nightly-library-warnings.test.ts.
+  library-warnings:
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
+    environment: main-secrets # its secrets live only in this main-only environment (docs/security/secret-rotation.md)
+    # 5 (check) + 3 (Telegram), above the five minutes of setup tests/github-workflow-validity.test.ts asks for.
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Enable Corepack (pnpm)
+        run: corepack enable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Ask whether a library warning would block a deploy
+        id: library_warnings
+        if: ${{ !inputs.test_alert }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+        run: node scripts/nightly-library-warnings.mjs
+
+      - name: Notify Telegram of a library warning
+        if: ${{ always() && (steps.library_warnings.outcome == 'failure' || inputs.test_alert) }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          IS_TEST: ${{ inputs.test_alert }}
+        run: node scripts/nightly-library-warnings.mjs --send
+
   # Every switchable `runs-on` reads `${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}` (2026-11-05): the free
   # plan's Actions minutes ran out, so CI moves to a free self-hosted ARM64 machine while the repository
   # variable CI_RUNNER_LABEL is `phoenix-ci`, and stays on GitHub's runners while it is unset. Pinned by
@@ -127,6 +178,7 @@ jobs:
   # NOTE: `secret-scan` is not a required check — it was demoted from branch protection on 2026-09-29 and
   # taken off `pull_request` in the same change; gitleaks runs in `bash-guard.mjs` C12 before a push.
   secret-scan:
+    if: ${{ !inputs.test_alert }}
     runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     environment: main-secrets # its secrets live only in this main-only environment (credentials audit, 18 Nov 2026; docs/security/secret-rotation.md)
     # 🔴 EVERY `continue-on-error` STEP BELOW CARRIES ITS OWN `timeout-minutes`, AND THIS CEILING
@@ -520,7 +572,7 @@ jobs:
   # surfaces within a day, with a notification, instead of sitting in a summary nobody opens.
   sast-scan:
     # Never on a PR. github.event_name is `schedule` or `workflow_dispatch` here.
-    if: github.event_name != 'pull_request'
+    if: ${{ github.event_name != 'pull_request' && !inputs.test_alert }}
     runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     environment: main-secrets # its secrets live only in this main-only environment (credentials audit, 18 Nov 2026; docs/security/secret-rotation.md)
     # 🔴 EVERY `continue-on-error` STEP BELOW CARRIES ITS OWN `timeout-minutes`, AND THIS CEILING
