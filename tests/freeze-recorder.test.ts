@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { FREEZE_RECORD_AFTER_MS, FREEZE_WATCHER_SOURCE, freezeRecorderRefusal, watchForFreezes, type FreezeReading } from "../src/lib/observability/freeze-recorder.ts";
+import { FREEZE_RECORD_AFTER_MS, FREEZE_STACK_EXPRESSION, FREEZE_WATCHER_SOURCE, freezeRecorderRefusal, watchForFreezes, type FreezeReading } from "../src/lib/observability/freeze-recorder.ts";
 import { EVENT_LOOP_STALL_ALERT_MS } from "../src/lib/observability/process-health.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -27,13 +27,24 @@ async function aFreezeNamesItself() {
   const readings: FreezeReading[] = [];
   const failures: string[] = [];
   const watch = watchForFreezes({ afterMs: 300, forMs: 400, gapMs: 0, onFailure: (reason) => failures.push(reason), onReading: (reading) => readings.push(reading) });
+  // The reading runs INSIDE the freeze, so it must let nothing else run there and leave both borrowed settings alone.
+  const before = { limit: Error.stackTraceLimit, prepare: Error.prepareStackTrace };
+  let ranInside = 0;
   const names = (reading: FreezeReading) => [...reading.path, ...reading.self].map((frame) => frame.name);
   const named = () => readings.some((reading) => names(reading).includes("holdTheThreadOnPurpose"));
   try {
     // The watcher takes a moment to start, and on a busy machine longer; a freeze before that is not seen.
     for (let attempt = 0; attempt < 5 && !named(); attempt += 1) {
       await wait(400);
+      let held = true;
+      const inside = () => {
+        if (held) ranInside += 1;
+      };
+      process.nextTick(inside);
+      void Promise.resolve().then(inside);
+      setImmediate(inside);
       holdTheThreadOnPurpose(1_300);
+      held = false;
       await until(named, 1_500);
     }
     assert.deepEqual(failures, [], "the reading never fails");
@@ -42,8 +53,12 @@ async function aFreezeNamesItself() {
     assert.ok(reading.heldMs >= 300, "it is asked for only once the thread has been held");
     const frame = [...reading.path, ...reading.self].find((one) => one.name === "holdTheThreadOnPurpose");
     assert.match(String(frame?.at), /tests\/freeze-recorder\.test\.ts:\d+:\d+$/, "with the file and the place");
-    assert.match(String(frame?.code), /holdTheThreadOnPurpose|\(ms/, "and a few words of its code, which is all production's one-letter names leave to go on");
+    assert.match(String(frame?.code), /performance\.now|Math\.sqrt/, "and a few words of the code it was at, which is all production's one-letter names leave to go on");
+    assert.ok(reading.path.some((one) => one.name === "aFreezeNamesItself"), "and who called it");
     assert.ok(Number(frame?.ms) > 50, "and how much of the reading went in it");
+    assert.ok(reading.self.length > 0, "and what the time went in itself");
+    assert.equal(ranInside, 0, "nothing that was waiting for the thread ran in the middle of the held call");
+    assert.deepEqual({ limit: Error.stackTraceLimit, prepare: Error.prepareStackTrace }, before, "and what the reading borrowed was put back");
   } finally {
     await watch.stop();
   }
@@ -82,6 +97,8 @@ function wiring() {
   assert.match(FREEZE_WATCHER_SOURCE, /finally \{\s*session\.disconnect\(\);/, "the reading lets go however it ended");
   assert.equal(FREEZE_WATCHER_SOURCE.split("connectToMainThread").length - 1, 1, "and is attached in one place, inside a freeze");
   assert.ok(!/inspector\.open|--inspect|inspector\.url/.test(recorder), "no port is ever opened");
+  // Starting V8's profiler lists every compiled function on the held thread: 1.4 s more freeze in a large process.
+  assert.ok(!/Profiler\.|Debugger\./.test(FREEZE_WATCHER_SOURCE + FREEZE_STACK_EXPRESSION), "and no profiler or debugger is started: the reading never lengthens the freeze it reads");
 
   const boot = read("instrumentation.ts");
   const production = boot.slice(boot.indexOf('if (process.env.NODE_ENV === "production") {'));

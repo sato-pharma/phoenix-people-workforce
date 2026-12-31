@@ -73,7 +73,9 @@ collator per sorting rule (`localeCompare` with options costs 20 microseconds a 
 menu's pages is not the cause (10 to 100 ms each; they were caught in a freeze). The manager's home, the sidebar badges
 and the CRM page hold the thread for under 0.3 s. From this release a freeze names itself: `server_freeze_reading`
 (`src/lib/observability/freeze-recorder.ts`). Production's function names are one letter, so the line carries a few words
-of the code; search the repository for them.
+of the code; search the repository for them. It reads the held thread's own list of open calls (half a millisecond each,
+40 a second, for a second at most). V8's profiler was tried first and dropped: starting it held the thread for up to 1.4 s
+more, and it missed a loop V8 had already compiled in place.
 
 Pinned by `tests/page-server-short-stops.test.ts`, `tests/shared-intl.test.ts` and `tests/freeze-recorder.test.ts`.
 

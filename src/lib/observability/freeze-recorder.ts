@@ -6,13 +6,19 @@
 // names itself.
 //
 // HOW. The page thread adds one to a shared counter ten times a second. A second thread watches the counter. When it
-// has not moved for FREEZE_RECORD_AFTER_MS the watcher attaches V8's own sampling profiler to the page thread for at
-// most FREEZE_RECORD_FOR_MS, detaches, and hands back one summary: the functions that were running and a few words of
-// each one's code, because production's function names are one letter long.
+// has not moved for FREEZE_RECORD_AFTER_MS the watcher asks the page thread for its own list of open calls, 40 times a
+// second for at most FREEZE_RECORD_FOR_MS, lets go, and hands back one summary: the functions that were running and a few
+// words of the code each was at, because production's function names are one letter long.
+//
+// 🔴 NEVER V8's PROFILER HERE. Starting it holds the very thread it is about to read while it lists every function the
+// process has compiled: 0.07 s in a small process, 1.4 s with 60,000 functions, so it would double the freeze it came to
+// explain. And it cannot name a loop V8 had already compiled in place, only its caller. One list of open calls costs
+// half a millisecond in either process and is exact (measured 31 Dec 2026).
 //
 // 🔴 ATTACHED ONLY DURING A FREEZE. Nothing is attached the rest of the time: an attached session makes Node wait for it
 // at shutdown. No port is opened and nobody outside can reach it. The watcher thread gets NO environment (`env: {}`), so
-// no key reaches it, and what it reports is code and milliseconds, never a request, a row or a name.
+// no key reaches it, and what it reports is code and milliseconds, never a request, a row or a name. The one line it runs
+// on the page thread (FREEZE_STACK_EXPRESSION) is fixed text that reads the call list and leaves nothing behind.
 //
 // A freeze that is ONE native step (a huge JSON.parse) cannot be interrupted, so the reading starts as it ends and says
 // so (`missedMs`): what ran next is usually its caller.
@@ -32,15 +38,17 @@ export const FREEZE_RECORD_FOR_MS = 1_000;
 export const FREEZE_RECORD_GAP_MS = 60_000;
 export const FREEZE_RECORDS_PER_HOUR = 20;
 const BEAT_MS = 100;
+/** How often the open calls are read during a reading. */
+const READ_EVERY_MS = 25;
 
 export type FreezeFrame = {
   /** The function's own name, one letter in production. */
   name: string;
-  /** The file it is in, and where the function starts. */
+  /** The file it is in, and the place it was at most of the time. */
   at: string;
   /** Milliseconds of the reading spent in it, or under it. */
   ms: number;
-  /** A few words of its code, to find it by. */
+  /** A few words of the code at that place, to find it by. */
   code?: string;
 };
 
@@ -50,11 +58,35 @@ export type FreezeReading = {
   /** How long it was held after that before the reading could begin: a native step that cannot be interrupted. */
   missedMs: number;
   readMs: number;
-  /** Phoenix's own functions the time went under, outermost first. */
+  /** Phoenix's own functions the time went under, outermost first; the ones awaiting the held call come first of all. */
   path: FreezeFrame[];
   /** Where the time went itself, heaviest first. */
   self: FreezeFrame[];
 };
+
+const STACK_SOURCE = "phoenix-freeze-recorder";
+
+/**
+ * What the watcher asks of the held thread: its open calls, innermost first. It runs between two steps of whatever holds
+ * the thread, so it must leave no trace: both settings it borrows are put back before it answers.
+ */
+export const FREEZE_STACK_EXPRESSION = `(() => {
+  const limit = Error.stackTraceLimit;
+  const prepare = Object.getOwnPropertyDescriptor(Error, "prepareStackTrace");
+  try {
+    Error.stackTraceLimit = 200;
+    Object.defineProperty(Error, "prepareStackTrace", { configurable: true, writable: true, value: (_, calls) => calls.map((call) => [
+      call.getFunctionName() || "", call.getFileName() || "", call.getLineNumber() || 0, call.getColumnNumber() || 0,
+      call.getEnclosingLineNumber() || 0, call.getEnclosingColumnNumber() || 0,
+    ]) });
+    return JSON.stringify(new Error().stack);
+  } finally {
+    Error.stackTraceLimit = limit;
+    if (prepare) Object.defineProperty(Error, "prepareStackTrace", prepare);
+    else delete Error.prepareStackTrace;
+  }
+})()
+//# sourceURL=${STACK_SOURCE}`;
 
 /**
  * The watcher, as text: it runs in a thread of its own with no build, no import of ours and no environment. Plain
@@ -65,73 +97,84 @@ const { parentPort, workerData } = require("node:worker_threads");
 const { readFileSync } = require("node:fs");
 const { fileURLToPath } = require("node:url");
 const inspector = require("node:inspector");
-const { afterMs, beatMs, beats, forMs, gapMs, perHour } = workerData;
+const { afterMs, beatMs, beats, everyMs, expression, forMs, gapMs, perHour, stackSource } = workerData;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // One file at a time and none kept: production's files are megabytes on a line.
-const codeOf = (frame) => {
-  if (!frame.url || frame.url.startsWith("node:")) return undefined;
+const codeAt = (file, lineNumber, columnNumber) => {
+  if (!file || file.startsWith("node:")) return undefined;
   try {
-    const text = readFileSync(frame.url.startsWith("file:") ? fileURLToPath(frame.url) : frame.url, "utf8");
+    const text = readFileSync(file.startsWith("file:") ? fileURLToPath(file) : file, "utf8");
     let line = 0;
-    for (let past = 0; past < frame.lineNumber; past += 1) {
+    for (let past = 1; past < lineNumber; past += 1) {
       line = text.indexOf("\\n", line) + 1;
       if (line === 0) return undefined;
     }
-    const at = line + frame.columnNumber;
-    return text.slice(Math.max(line, at - 30), at + 130).split("\\n")[0].trim();
+    const at = line + columnNumber - 1;
+    return text.slice(Math.max(line, at - 60), at + 100).split("\\n")[0].trim();
   } catch {
     return undefined;
   }
 };
-const describe = (frame, ms) => ({
-  name: frame.functionName || "(no name)",
-  at: frame.url ? frame.url.replace(/^.*?(\\.next\\/server\\/|node_modules\\/|src\\/|tests\\/)/, "$1").slice(-110) + ":" + (frame.lineNumber + 1) + ":" + (frame.columnNumber + 1) : "",
-  ms: Math.round(ms),
-  code: codeOf(frame),
-});
-const isOurs = (frame) => Boolean(frame.url) && !frame.url.startsWith("node:") && !/node_modules/.test(frame.url);
-function summarize(profile) {
-  const nodes = new Map(profile.nodes.map((node) => [node.id, { node, own: 0, total: 0, parent: null }]));
-  for (const { node } of nodes.values()) for (const child of node.children || []) nodes.get(child).parent = node.id;
-  profile.samples.forEach((id, index) => { nodes.get(id).own += Math.max(0, profile.timeDeltas[index] || 0) / 1000; });
-  // A child always comes after its parent in V8's list, so one pass from the end adds every subtree up.
-  for (const node of [...profile.nodes].reverse()) {
-    const entry = nodes.get(node.id);
-    entry.total += entry.own;
-    if (entry.parent !== null) nodes.get(entry.parent).total += entry.total;
-  }
-  const path = [];
-  for (let at = nodes.get(profile.nodes[0].id); at; ) {
-    if (isOurs(at.node.callFrame)) path.push(describe(at.node.callFrame, at.total));
-    at = (at.node.children || []).map((id) => nodes.get(id)).sort((a, b) => b.total - a.total)[0];
-    if (at && at.total < 20) break;
-  }
+const describe = (call) => {
+  const [place] = [...call.places.values()].sort((a, b) => b.ms - a.ms);
+  return {
+    name: call.name || "(no name)",
+    at: call.file ? call.file.replace(/^.*?(\\.next\\/server\\/|node_modules\\/|src\\/|tests\\/)/, "$1").slice(-110) + ":" + place.line + ":" + place.column : "",
+    ms: Math.round(call.ms),
+    code: codeAt(call.file, place.line, place.column),
+  };
+};
+const isOurs = (call) => Boolean(call.file) && !call.file.startsWith("node:") && !/node_modules/.test(call.file);
+// A function is its file and where it starts; where it was AT moves from one list to the next.
+const add = (held, [name, file, line, column, fromLine, fromColumn], ms) => {
+  const key = file + ":" + fromLine + ":" + fromColumn + ":" + name;
+  const call = held.get(key) || { name, file: file.split("\\\\").join("/"), ms: 0, places: new Map(), under: new Map() };
+  const spot = line + ":" + column;
+  const place = call.places.get(spot) || { line, column, ms: 0 };
+  place.ms += ms;
+  call.places.set(spot, place);
+  call.ms += ms;
+  held.set(key, call);
+  return call;
+};
+function summarize(lists) {
+  const outermost = new Map();
   const own = new Map();
-  for (const { node, own: ms } of nodes.values()) {
-    const key = node.callFrame.url + ":" + node.callFrame.lineNumber + ":" + node.callFrame.columnNumber + ":" + node.callFrame.functionName;
-    const held = own.get(key) || { frame: node.callFrame, ms: 0 };
-    held.ms += ms;
-    own.set(key, held);
+  for (const { calls, ms } of lists) {
+    let level = outermost;
+    for (const call of [...calls].reverse()) level = add(level, call, ms).under;
+    if (calls.length > 0) add(own, calls[0], ms);
   }
-  const self = [...own.values()].filter((entry) => entry.ms >= 20 && entry.frame.functionName !== "(root)").sort((a, b) => b.ms - a.ms).slice(0, 6);
-  return { path: path.slice(-8), self: self.map((entry) => describe(entry.frame, entry.ms)) };
+  const heaviest = (held) => [...held.values()].sort((a, b) => b.ms - a.ms);
+  const path = [];
+  for (let [at] = heaviest(outermost); at && at.ms >= 20; [at] = heaviest(at.under)) if (isOurs(at)) path.push(describe(at));
+  return { path: path.slice(-8), self: heaviest(own).filter((call) => call.ms >= 20).slice(0, 6).map(describe) };
 }
 async function read(heldMs, seen) {
   const session = new inspector.Session();
   session.connectToMainThread();
-  const post = (method, params) => new Promise((resolve, reject) => {
-    session.post(method, params, (error, result) => (error ? reject(new Error(method + ": " + (error.message || error.code))) : resolve(result)));
+  const openCalls = () => new Promise((resolve, reject) => {
+    session.post("Runtime.evaluate", { expression, returnByValue: true, silent: true }, (error, answer) => {
+      if (error || answer.exceptionDetails) return reject(new Error("the call list was not given: " + (error ? error.message || error.code : answer.exceptionDetails.text)));
+      resolve(JSON.parse(answer.result.value).filter((call) => call[1] !== stackSource));
+    });
   });
   try {
     const asked = performance.now();
-    await post("Profiler.enable");
-    await post("Profiler.setSamplingInterval", { interval: 4000 });
-    await post("Profiler.start");
-    const began = performance.now();
-    while (Atomics.load(beats, 0) === seen && performance.now() - began < forMs) await sleep(25);
-    const { profile } = await post("Profiler.stop");
-    await post("Profiler.disable");
-    return { heldMs: Math.round(heldMs), missedMs: Math.round(began - asked), readMs: Math.round(performance.now() - began), ...summarize(profile) };
+    const lists = [];
+    let began = 0;
+    let last = 0;
+    do {
+      const calls = await openCalls();
+      const now = performance.now();
+      if (began === 0) began = now;
+      // No open call: the thread was let go before it answered.
+      if (calls.length === 0) break;
+      lists.push({ calls, ms: lists.length === 0 ? everyMs : now - last });
+      last = now;
+      await sleep(everyMs);
+    } while (Atomics.load(beats, 0) === seen && performance.now() - began < forMs);
+    return { heldMs: Math.round(heldMs), missedMs: Math.round(began - asked), readMs: Math.round(performance.now() - began), ...summarize(lists) };
   } finally {
     session.disconnect();
   }
@@ -189,9 +232,12 @@ export function watchForFreezes(options: Options = {}): { stop: () => Promise<vo
       afterMs: options.afterMs ?? FREEZE_RECORD_AFTER_MS,
       beatMs: BEAT_MS,
       beats,
+      everyMs: READ_EVERY_MS,
+      expression: FREEZE_STACK_EXPRESSION,
       forMs: options.forMs ?? FREEZE_RECORD_FOR_MS,
       gapMs: options.gapMs ?? FREEZE_RECORD_GAP_MS,
       perHour: FREEZE_RECORDS_PER_HOUR,
+      stackSource: STACK_SOURCE,
     },
   });
   worker.unref();
